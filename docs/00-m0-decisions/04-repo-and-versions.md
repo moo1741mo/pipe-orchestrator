@@ -47,3 +47,12 @@ The move to 3.12 happens when an environment with 3.12 is available and the batt
 run on it; that change carries a date and a gate run, and this line is replaced then. The
 date is the owner's to set. Until it is set, the pin is 3.10 and every gate's tool-version
 line in the bundle says so.
+
+CPython's schedule puts Python 3.10's end of life on 1 October 2026 (confirmed on
+python.org, `devguide.python.org/versions/`), and today, 6 December 2026, is past that date:
+the interpreter every gate ran on no longer receives security fixes. A service that holds a
+boundary between confidential project data and model providers must not run on an unpatched
+interpreter, so the move off 3.10 needs a date before any confidential project runs (M10),
+not merely before the next milestone. Until that date is set and the battery has run on the
+new interpreter, this repository stays `synthetic` and `public` only, which is what rule 5 of
+the data classification policy already requires until the pilot.

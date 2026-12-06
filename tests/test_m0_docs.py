@@ -64,7 +64,7 @@ def test_the_hybrid_is_self_hosted_for_volume_and_paid_for_t1():
     assert "both" in funding and "cleared for `confidential`" in funding
 
 
-def test_the_pins_name_the_interpreter_the_gates_run_on():
+def test_the_pins_state_the_3_10_position_and_the_end_of_life_date():
     layout = text("04-repo-and-versions.md")
     running = f"| Python | {sys.version_info.major}.{sys.version_info.minor} |"
     assert running in layout, (
@@ -73,6 +73,19 @@ def test_the_pins_name_the_interpreter_the_gates_run_on():
     assert "| Postgres | 16.x (current minor) |" in layout
     assert "stays on 3.10 until a dated change" in layout
     assert "| Node.js | 20 LTS |" not in layout
+    # M0.4: the end-of-life date, confirmed on python.org, and the dated move before M10
+    assert "1 October 2026" in layout
+    assert "past that date" in layout
+    assert "before any confidential project runs (M10)" in layout
+
+
+def test_the_policy_says_the_recheck_is_manual_and_owner_only_is_a_record():
+    """M0.1: rule 9 states what "owner only" can and cannot mean in release 1."""
+    policy = flat("01-data-classification.md")
+    assert "manual until gg-09 (m2)" in policy
+    assert "nothing here refuses a provider whose" in policy
+    assert "recorded as the owner's decision" in policy
+    assert "not access control" in policy
 
 
 def test_the_layout_counts_six_deliverables_and_migrations_to_0004():

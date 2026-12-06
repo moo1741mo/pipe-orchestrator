@@ -48,7 +48,13 @@ Rules that come with the table:
    provider row is edited by the owner only, by hand, after reading the provider's
    live terms page, and the date is recorded in `terms_checked_on`. Terms are
    re-read when the provider announces a change and at least every 90 days; a
-   provider past that date is treated as not cleared until it is re-read.
+   provider past that date is treated as not cleared until it is re-read. That
+   re-check is manual until GG-09 (M2), because the system does not enforce it:
+   nothing here refuses a provider whose `terms_checked_on` has gone stale, so the
+   owner is the one who keeps the date honest. In release 1, "owner only" means
+   "recorded as the owner's decision", not access control: the owner string on a
+   `pipe policy` command is a free-text field, and nothing stops another caller
+   from writing it (plan 2.2 ships no operator permissions).
 10. **Breach runbook.** If confidential content reaches a provider that is not
    cleared for it: stop the pipeline, follow `docs/00-m0-decisions/07-breach-runbook.md`,
    and record the incident before any further run.
