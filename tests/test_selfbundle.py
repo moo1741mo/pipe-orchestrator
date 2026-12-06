@@ -271,10 +271,24 @@ def test_the_checklist_evidence_matches_the_artifacts():
         assert gap_id in evidence, gap_id
     rounds = sorted(path.name.split("_")[0] for path in (ROOT / "migrations").glob("*.up.sql"))
     assert f"migrations {rounds[0]} to {rounds[-1]}" in checklist["M1-03"]["evidence"]
-    records = [json.loads(line) for path in sorted((ROOT / "var" / "mut").glob("s[1-9].jsonl"))
-               for line in path.read_text().splitlines() if line.strip()]
-    if not records:
-        pytest.skip("no per-mutant records in var/mut; run the shard sweep first")
-    killed = sum(1 for record in records if record["status"] == "killed")
-    assert f"runner.py {killed} of {len(records)}" in checklist["M1-09"]["evidence"], (
-        checklist["M1-09"]["evidence"])
+    # D-42(d): the mutation line quotes the battery run's own records, never a cached file.
+    # A module the run did not mutate must be named as unmeasured rather than quoted from
+    # an older sweep, which is what this test used to require.
+    runs = sorted(path for path in (ROOT / "var" / "runs").glob("*/run.json"))
+    if not runs:
+        pytest.skip("no battery run under var/runs; run scripts/m1_battery_run.py first")
+    run_dir = runs[-1].parent
+    run = json.loads(runs[-1].read_text(encoding="utf-8"))
+    evidence = checklist["M1-09"]["evidence"]
+    quoted = 0
+    for module in ("state.py", "invalidation.py", "runner.py"):
+        item = run.get("mutations", {}).get(module)
+        if item is None:
+            assert f"{module} is not mutated in this run" in evidence, evidence
+            continue
+        records = [json.loads(line) for line in
+                   (run_dir / item["results"]).read_text().splitlines() if line.strip()]
+        killed = sum(1 for record in records if record["status"] == "killed")
+        assert f"{module} {killed} of {len(records)} mutants killed" in evidence, evidence
+        quoted += 1
+    assert quoted >= 1, "the checklist quotes no mutation number at all"
