@@ -43,7 +43,7 @@
     },
     "G1-11": {
       "name": "Critic pass",
-      "element": "critic pass on the PRD, with the rounding rule (half-up to 2 dp) quoted from the requirement"
+      "element": "critic pass on the PRD, with the rounding rule quoted from the requirement: half-up to the currency's own exponent, which is 2 for the golden project's single currency"
     },
     "G2-01": {
       "name": "Accessibility scan",
