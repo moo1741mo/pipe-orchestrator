@@ -1,0 +1,42 @@
+D-32 implementation plan, written at commit cdf45da. Not implemented yet: the run ended
+before the code was written, so nothing here is claimed as done.
+
+What D-32 asks for (round-4 verdict, line 34)
+  Record all four reviews with their true verdicts (round 1 fail, round 2 fail,
+  round 3 escalate, round 4 escalate) and walk the stage through the machine, keeping
+  one database across rounds. Fix the filename mismatch: the writer's required-file list
+  names diff-vs-round3.patch and m1-defect-log.json, which the writer does not produce.
+  Supply a diff limited to src/, scripts/, migrations/ and tests/*.py, excluding goldens.
+  Acceptance: a database with the recorded reviews and a stage in escalated, and a bundle
+  that carries a source diff.
+
+What exists today (src/pipe/selfbundle.py)
+  * record_review_history() records ONE round, the one named in fixtures/m1_changelog.json
+    (round 3, verdict fail, 19 defects). Round 4 is derived, not stored, so the reviewer's
+    point stands: the only review row is the one this script writes from its own file.
+  * build() already walks failed -> repairing -> begin_round -> authoring -> in_review and
+    refuses to build while the stage is escalated, pointing at scripts/m1_delta_bundle.py.
+  * No diff is produced at all: nothing in src/ or scripts/ mentions diff-vs-round3.patch
+    or m1-defect-log.json, so the names in the required-file list are stale text.
+
+Planned change
+  1. fixtures/m1_review_history.json: one entry per round (round, reviewer, verdict,
+     evidence_ref, note, defects). Rounds 3 and 4 have their verdict files in hand
+     (file:verdict-round3-5e85965b-58cb1bff.txt, file:verdict-round4-2026-12-06-713b793a.txt).
+     Rounds 1 and 2 have NO verdict file in this workspace: their evidence_ref must not be
+     invented. Open question for the next run: recover the round-1 and round-2 verdict
+     files from the parent's archives, or record them with an explicit "evidence file not
+     in this archive" reference and say so in the delta.
+  2. record_review_history() takes the list, records every round idempotently with stable
+     uuid5 ids, and keeps the compare-never-rewrite rule for a row that already exists.
+  3. A walk_review_history() helper moves the stage through the machine per verdict:
+     fail -> in_review -> failed -> repairing -> begin_round -> authoring -> gating ->
+     in_review for the next round; escalate -> in_review -> escalated with the reason.
+     The escalate edge needs a recorded reason below the round limit (state._escalation_justified),
+     so the reason comes from the history entry, not from the caller.
+  4. Replace the stale required-file names with the files the writer really produces, and
+     add the source diff as a real file: git diff 1ee594d..HEAD limited to src/, scripts/,
+     migrations/ and tests/*.py, excluding goldens (the round-4 bundle carries 5.3M chars
+     because it inlined everything; the source-only diff is the fix).
+  5. Tests: four review rows with their verdicts, the stage in escalated, no duplicate row
+     on rebuild, and a bundle whose text carries the source diff and no golden content.
