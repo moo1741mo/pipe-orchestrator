@@ -131,11 +131,11 @@ def evidence(record: dict[str, Any], tests: dict[str, int], cov: dict[str, float
     open_gaps = [gap["id"] for gap in gaps if gap.get("status") != "closed"]
     rounds = sorted(path.name.split("_")[0] for path in (ROOT / "migrations").glob("*.up.sql"))
     written = {
-        "M1-02": (f"{tests['tests']} tests ran in run {record['run_id']} on tree "
-                  f"{record['tree_sha256'][:12]}, {tests['failures']} failed, {tests['errors']} errored"),
+        "M1-02": (f"{tests['tests']} tests ran, {tests['failures']} failed, {tests['errors']} errored, "
+                  "from the JUnit report of the battery run"),
         "M1-03": f"migrations {rounds[0]} to {rounds[-1]} apply up, down and up again",
         "M1-08": (f"state.py {cov['state.py']:.0f}% and invalidation.py "
-                  f"{cov['invalidation.py']:.0f}% line coverage, measured in run {record['run_id']}"),
+                  f"{cov['invalidation.py']:.0f}% line coverage, measured by the battery run"),
         "M1-12": (f"{len(gaps)} gate gaps, {closed} closed, {len(open_gaps)} open: "
                   f"{', '.join(open_gaps)}"),
     }
@@ -143,8 +143,8 @@ def evidence(record: dict[str, Any], tests: dict[str, int], cov: dict[str, float
         state, inval = mut["state.py"], mut["invalidation.py"]
         written["M1-09"] = (
             f"state.py {state.get('killed', 0)} of {state['total']} mutants killed, "
-            f"invalidation.py {inval.get('killed', 0)} of {inval['total']}, measured in run "
-            f"{record['run_id']}")
+            f"invalidation.py {inval.get('killed', 0)} of {inval['total']}, from the battery "
+            "run's per-mutant records")
     return written
 
 
@@ -163,6 +163,8 @@ def main() -> int:
     parser = argparse.ArgumentParser(description="write the M1 checklist evidence from one run")
     parser.add_argument("--run", default=None, help="a run directory under var/runs (default: the latest)")
     parser.add_argument("--dry-run", action="store_true", help="print the evidence without writing it")
+    parser.add_argument("--check", action="store_true",
+                        help="compare the committed checklist against this run and write nothing")
     args = parser.parse_args()
 
     run_dir = Path(args.run) if args.run else latest_run()
@@ -186,6 +188,19 @@ def main() -> int:
 
     checklist_path = ROOT / "fixtures" / "m1_checklist.json"
     checklist = json.loads(checklist_path.read_text(encoding="utf-8"))
+    if args.check:
+        committed = {item["id"]: item.get("evidence", "") for item in checklist}
+        wrong = {key: (committed.get(key, ""), text) for key, text in written.items()
+                 if committed.get(key, "") != text}
+        for key, (have, measured) in wrong.items():
+            print(f"MISMATCH {key}\n  checklist: {have}\n  this run:  {measured}", file=sys.stderr)
+        if wrong:
+            print(f"FAIL: {len(wrong)} checklist line(s) disagree with run {record['run_id']}",
+                  file=sys.stderr)
+            return 1
+        print(f"OK: the committed checklist says what run {record['run_id']} measured")
+        return 0
+
     checklist = apply_evidence(checklist, written, unmeasured)
     for key, text in written.items():
         print(f"{key}: {text}")
