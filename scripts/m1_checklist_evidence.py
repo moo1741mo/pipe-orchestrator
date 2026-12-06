@@ -209,6 +209,7 @@ def main() -> int:
     done: set[str] = set()
     sweep = runner_sweep(tree_sha256)
     if sweep is not None and "M1-09" in written:
+        written["M1-09"] = written["M1-09"].split("; runner.py is not mutated")[0]
         written["M1-09"] += (
             f"; runner.py {sweep['killed']} of {sweep['total']} mutants killed in {sweep['shards']} "
             f"shards on this same tree, {sweep['equivalent']} documented equivalent, "

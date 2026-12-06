@@ -1,0 +1,10 @@
+{
+  "tree_sha256": "49440ca46ed1afec33fbbe3879cb321ceb8adb4955179750f7f668c33847eba3",
+  "commit": "53bdfcfef9b8a86fce5fb8994c3ead9b53e8bd54",
+  "total": 42,
+  "killed": 41,
+  "equivalent": 1,
+  "survivors": 0,
+  "shards": 8,
+  "source": "var/runs/20261206T232000Z-runner-sweep-final4"
+}
