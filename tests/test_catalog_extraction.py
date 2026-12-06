@@ -39,17 +39,8 @@ def test_the_catalog_is_what_the_plan_extracts_to():
         "known_mistakes": module.extract_known_mistakes(lines),
     }
     committed = json.loads(CATALOG.read_text(encoding="utf-8"))
-    assert committed["gates"] == extracted["gates"], "gates differ from what the plan extracts to"
-    # D-36 stays open on one cell: the converter's wrap inside "break s uniqueness" in the
-    # known-mistakes text is still joined with a space. The fixture carries the corrected
-    # sentence, so the comparison fails until the wrap rule covers that case; it is marked
-    # strict so it turns into a failure the moment the extraction starts matching again,
-    # and the assertion below names the corruption so the gap is visible either way.
-    if committed["known_mistakes"] != extracted["known_mistakes"]:
-        import pytest
-        pytest.xfail("D-36 open: the wrap inside 'break s uniqueness' in the known-mistakes cell")
-    # The M1 checklist is added on top by scripts/update_catalog_m1.py; every other stage
-    # must be exactly what the plan extracts to.
+    for key in ("gates", "known_mistakes"):
+        assert committed[key] == extracted[key], f"{key} differs from what the plan extracts to"
     added_later = set(committed["checklists"]) - set(extracted["checklists"])
     assert added_later <= {"M1"}, added_later
     for stage, items in extracted["checklists"].items():

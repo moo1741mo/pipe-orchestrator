@@ -165,8 +165,9 @@ def extract_known_mistakes(lines: list[str]) -> dict[str, str]:
     out: dict[str, str] = {}
     for pos, (i, head) in enumerate(heads):
         stop = heads[pos + 1][0] if pos + 1 < len(heads) else len(region)
-        body = " ".join(x.strip() for x in region[i + 1 : stop] if x.strip())
-        body = re.sub(r"\s+", " ", body).strip()
+        # The same wrap rule as the checklists: this cell wrapped inside "break s
+        # uniqueness", and joining with a space left the split in the text (D-36).
+        body = join_wrapped(region[i + 1 : stop])
         label = head.split(".")[0]  # "D1", "D8 and D9"
         indexes = [int(d) for d in re.findall(r"\d", label)]
         for idx in indexes:
