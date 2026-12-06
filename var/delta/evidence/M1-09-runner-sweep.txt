@@ -1,0 +1,29 @@
+M1-09: RUNNER.PY MUTATED ON THE FINAL TREE, PER MUTANT
+
+Tree aa35a8f0, commit 6f489e2, working tree clean at the time of the sweep.
+Eight shards, each its own process: python3 tests/mutation/run_mutations.py --module runner.py --shard I/8 --fresh
+
+total 42 mutants: 41 killed, 1 documented equivalent, 0 survivors
+
+per shard:
+  runner-s1.jsonl: 6 mutants, killed 5, equivalent 1, sha256 a76fd3463a3eb0177514c8672ad42cda2cf91b870879844c49a65387a4933ba1
+  runner-s2.jsonl: 6 mutants, killed 6, equivalent 0, sha256 0d97d013aaddca3b72f91d8d90c18e4c53e18d5374a6aa6fe5efa66d88abfeea
+  runner-s3.jsonl: 5 mutants, killed 5, equivalent 0, sha256 229e755dd1fafa93dd39039f4117c691e970a8409d6fb6781a9e77239a3acfca
+  runner-s4.jsonl: 5 mutants, killed 5, equivalent 0, sha256 500e80e44350c8cde596ca9e32a2e51e452c8ab4c279782d5fae5b8ec2c28214
+  runner-s5.jsonl: 5 mutants, killed 5, equivalent 0, sha256 b6d27315913b005a4858e417044cec9a2d901137e057248f4fe8ba631cb4bc0a
+  runner-s6.jsonl: 5 mutants, killed 5, equivalent 0, sha256 246895991965fe4db04f7691e315d3dbb1c233e8dbc3a2a142e1fe9f83a5ef9d
+  runner-s7.jsonl: 5 mutants, killed 5, equivalent 0, sha256 4b1f0b11943877c6d21e21c721f5fb065eb2ccbc78dc4c2fab002bf76d3f18b1
+  runner-s8.jsonl: 5 mutants, killed 5, equivalent 0, sha256 5a50ac03bcc871a1ccca1b0cab6d17052bef50b0637eecf6016a70b4d4ce692b
+
+the one equivalent mutant: runner.py:constant:L255:C99 (sort_keys=True -> False on the jsonb
+change_log write). jsonb normalises key order, so the stored value cannot be told apart.
+EQUIVALENT carries that reason, and a test refuses a key the module no longer generates.
+
+SOURCE IDENTITY, for the question of whether the earlier dfc2982 sweep still applies:
+  runner.py blob at dfc2982: 19053a7fa65bc5b23be34c9cf15d001465274ee1
+  runner.py blob at 6f489e2: 19053a7fa65bc5b23be34c9cf15d001465274ee1
+  tests/mutation/run_mutations.py blob at dfc2982: feeb4a92904be521d84aecd272e00bd81871e5d4
+  tests/mutation/run_mutations.py blob at 6f489e2: feeb4a92904be521d84aecd272e00bd81871e5d4
+  git diff dfc2982..6f489e2 -- src/pipe/runner.py tests/mutation/ : no output
+
+The sweep above is on the final tree anyway, so the identity is corroboration, not the argument.

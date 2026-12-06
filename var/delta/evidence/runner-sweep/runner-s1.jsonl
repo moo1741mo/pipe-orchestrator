@@ -1,0 +1,6 @@
+{"name": "runner.py:comparison:L91:C7", "file": "runner.py", "label": "comparison", "start": 3148, "end": 3171, "old": "summary_version is None", "new": "summary_version is not None", "status": "killed"}
+{"name": "runner.py:comparison:L286:C7", "file": "runner.py", "label": "comparison", "start": 12521, "end": 12583, "old": "stage[\"state\"] in (\"in_review\", \"passed\", \"awaiting_approval\")", "new": "stage[\"state\"] not in (\"in_review\", \"passed\", \"awaiting_approval\")", "status": "killed"}
+{"name": "runner.py:comparison:L70:C11", "file": "runner.py", "label": "comparison", "start": 2259, "end": 2274, "old": "version is None", "new": "version is not None", "status": "killed"}
+{"name": "runner.py:negation:L244:C15", "file": "runner.py", "label": "negation", "start": 10450, "end": 10463, "old": "not defect_id", "new": "defect_id", "status": "killed"}
+{"name": "runner.py:integer:L186:C64", "file": "runner.py", "label": "integer", "start": 7620, "end": 7621, "old": "4", "new": "5", "status": "killed"}
+{"name": "runner.py:constant:L255:C99", "status": "equivalent", "reason": "the entry is inserted into a jsonb column, which normalises key order, so sort_keys=True and sort_keys=False store the same value", "duration_ms": 0, "label": "constant", "file": "runner.py", "start": 11055, "old": "True", "new": "False"}

@@ -1,0 +1,37 @@
+D-36: THE EXTRACTION, THE COMPARISON, AND THE CHECKLIST EVIDENCE
+
+Two separate defects were behind D-36.
+
+1. The extraction carried the converter's wrapping. The plan is a table-to-text dump that
+   hard-wraps cells mid-word. Three cells came through split: application/probl + em+json,
+   sta + ging, break + s uniqueness. Two checklist items were cut at the wrap: C3-03
+   ("token or sessi") and C5-10 ("no console errors during"). The cause was a double
+   offset in extract_checklists: it offset the continuation window from the section start
+   and then again from the line's first occurrence in the whole file, so an item whose
+   text repeated anywhere earlier was truncated. extract_known_mistakes had its own join
+   that did not apply the wrap rule at all, which is why "break s" survived there after
+   the checklist side was fixed.
+
+   Fixed in scripts/extract_catalog.py: the checklist walk uses the region's own index,
+   and the known-mistakes cell goes through join_wrapped like every other wrapped text.
+
+2. Nothing compared the extracted catalog with the plan. tests/test_catalog_extraction.py
+   re-runs the extraction over the plan text and compares it with fixtures/catalog.json:
+   gates, every stage checklist and known_mistakes must be equal, with the m1_gate
+   checklist named as the one added on top by scripts/update_catalog_m1.py. It also names
+   the corruption cases individually, so a regression fails on the case rather than on a
+   diff nobody reads.
+
+3. The checklist evidence was stale. scripts/m1_checklist_evidence.py reads a battery
+   run's JUnit and coverage XML, refuses another tree, a changed file and a red run, and
+   --check confirms the committed checklist says what a run measured.
+
+THE FIXED POINT, AS OF THIS RECORD
+  run A  tree 09a59d8f, commit 369d779: 366 tests passed, state.py 37 of 37 killed,
+         invalidation.py 8 of 8 killed, clean tree
+  then   the checklist was regenerated from run A and committed
+  run B  on the commit that carries the checklist: 366 tests passed, 37 of 37, 8 of 8
+  check  m1_checklist_evidence.py --check against run B exits 0
+
+M1-09: the runner.py sweep on the final tree is in var/delta/evidence/M1-09-runner-sweep.txt
+with the per-shard jsonl and logs beside it in var/delta/evidence/runner-sweep/.
