@@ -8,9 +8,11 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import psycopg
 import pytest
 
 from pipe import bundles, db, gates, paperrun, projects, review, runner
+from pipe.hashing import sha256_text
 from pipe.stubs import StubAgents
 
 GOLDEN = Path(__file__).parent / "golden" / "bundles"
@@ -235,22 +237,27 @@ def test_bundle_text_is_stored_for_audit(conn, store, project, tmp_path):
 
 
 def test_the_bundle_hash_is_recomputed_after_a_timing_change(conn, store, project, tmp_path):
-    """D-24: round 3's test asserted the stored hash equalled itself."""
+    """D-24 and D-37: the stored hashes are recomputed, and attached evidence cannot move.
+
+    Round 3's test asserted the stored hash equalled itself. This one recomputes both
+    hashes from their inputs, and shows that the timing text cannot be edited afterwards
+    because a result attached to a bundle is immutable.
+    """
     result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
     stage = projects.stage_row(conn, project["id"], "requirements")
     bundle = bundles.current_bundle(conn, stage["id"])
-    before_hash = bundle["bundle_hash"]
-    before_render = bundle["render_hash"]
-    assert bundles.compute_bundle_hash(conn, bundle["version_ids"]) == before_hash
+    assert bundles.compute_bundle_hash(conn, bundle["version_ids"]) == bundle["bundle_hash"]
 
-    db.x(conn, "UPDATE gate_result SET duration_ms = duration_ms + 1234 WHERE bundle_id = %s",
-         (bundle["id"],))
+    with pytest.raises(psycopg.errors.RaiseException, match="evidence is immutable"):
+        db.x(conn, "UPDATE gate_result SET duration_ms = duration_ms + 1234 WHERE bundle_id = %s",
+             (bundle["id"],))
+
     text = bundles.render_bundle(conn, store, bundle["id"])
     row = db.q1(conn, "SELECT * FROM bundle WHERE id = %s", (bundle["id"],))
-    assert bundles.compute_bundle_hash(conn, bundle["version_ids"]) == before_hash == row["bundle_hash"], \
-        "timing text never moves bundle_hash"
-    assert row["render_hash"] != before_render, "the rendered text did change, and its hash records that"
-    assert "duration" in text and result["bundle_hash"] == before_hash
+    assert bundles.compute_bundle_hash(conn, bundle["version_ids"]) == row["bundle_hash"] \
+        == result["bundle_hash"], "bundle_hash covers artifact versions only"
+    assert row["render_hash"] == sha256_text(text), "render_hash is the hash of the rendered text"
+    assert "duration" in text
 
 
 def test_the_bundle_hash_is_canonical_over_order_and_newlines(conn, store, project, tmp_path):

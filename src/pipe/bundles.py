@@ -39,8 +39,8 @@ REQUIRED_FULL_TEXT = {
     "m1_gate/migration-0001-init.up.sql",
     "m1_gate/tests-test_db_and_invariants.py",
     "m1_gate/fixtures-catalog.json",
-    "m1_gate/diff-vs-round3.patch",
-    "m1_gate/m1-defect-log.json",
+    "m1_gate/round3-diff.txt",
+    "m1_gate/m1-changelog.json",
 }
 
 
@@ -199,6 +199,15 @@ def check_evidence(conn: psycopg.Connection, stage: dict[str, Any], attempt: dic
         raise BundleError(
             f"{stage_key}: gate set does not match the expected set "
             f"(missing {missing or 'none'}, unexpected {extra or 'none'})")
+    # D-37: an id is not enough. A result from a different version of the definition, or one
+    # whose blocking flag differs, is a different gate and does not stand in.
+    for row in results:
+        want = expected[row["gate_def_id"]]
+        if row["gate_def_version"] != want["version"] or bool(row["blocking"]) != want["blocking"]:
+            raise BundleError(
+                f"{stage_key}: gate {row['gate_def_id']} ran as v{row['gate_def_version']} "
+                f"(blocking={bool(row['blocking'])}); the expected set is v{want['version']} "
+                f"(blocking={want['blocking']}). A bundle does not mix gate versions.")
     hashes = gates.evidence_hashes(conn, attempt["id"])
     if len(hashes) != 1 or "" in hashes:
         raise BundleError(

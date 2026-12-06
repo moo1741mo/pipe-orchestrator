@@ -10,7 +10,7 @@ from typing import Any
 
 import psycopg
 
-from . import attempts, bundles, db, events, projects, registry, state
+from . import attempts, bundles, db, events, faults, projects, registry, state
 from .hashing import canonical_hash
 from .ids import stable_id
 from .store import ArtifactStore
@@ -35,7 +35,19 @@ def _activate_next(conn: psycopg.Connection, project_id: str, current_ord: int) 
     return None
 
 
-def record_review(
+def record_review(conn: psycopg.Connection, store: ArtifactStore, stage: dict[str, Any],
+                  **kwargs: Any) -> dict[str, Any]:
+    """Record a review, and the transition it causes, as one unit.
+
+    A review that cannot move the stage (an early escalation with no reason, say) must
+    not leave a review row behind: the round would then look reviewed and the next
+    attempt would be refused as a rewrite. One transaction, so it is all or nothing.
+    """
+    with conn.transaction():
+        return _record_review(conn, store, stage, **kwargs)
+
+
+def _record_review(
     conn: psycopg.Connection,
     store: ArtifactStore,
     stage: dict[str, Any],
@@ -80,21 +92,53 @@ def record_review(
         )
         attempts.finish(conn, attempt["id"], status="ok")
 
-    round_no = state.derive_round(conn, stage["id"], stage["outer_round"])
+    # Which round is this review? The round that already reviewed this bundle, or the
+    # next one. A re-run after an invalidation produces a new bundle in the same stage,
+    # and a review of it is a new round, not a rewrite of the old one (D-32, D-37).
+    rounds = state.review_rounds(conn, stage["id"])
+    same = next((row["outer_round"] for row in rounds
+                 if str(row["bundle_id"] or "") == str(bundle["id"])), None)
+    if same is not None:
+        round_no = int(same)
+    elif rounds:
+        round_no = max(int(row["outer_round"]) for row in rounds) + 1
+    else:
+        round_no = 1
+    if round_no > stage["outer_round"]:
+        db.x(conn, "UPDATE stage SET outer_round = %s, inner_repairs_used = 0 WHERE id = %s",
+             (round_no, stage["id"]))
+        events.log_event(conn, actor, "stage.round",
+                         {"stage": stage["stage_key"], "outer_round": round_no,
+                          "reason": "review of a new bundle"},
+                         project_id=stage["project_id"], stage_id=stage["id"])
+        stage = projects.stage_row(conn, stage["project_id"], stage["stage_key"])
     review_id = stable_id("review", stage["id"], round_no, verdict)
-    db.x(
-        conn,
-        """
-        INSERT INTO review (id, stage_id, outer_round, reviewer, bundle_id, verdict, evidence_ref)
-        VALUES (%s, %s, %s, %s, %s, %s, %s)
-        ON CONFLICT (id) DO UPDATE SET verdict = EXCLUDED.verdict, bundle_id = EXCLUDED.bundle_id,
-            reviewer = EXCLUDED.reviewer, evidence_ref = EXCLUDED.evidence_ref
-        """,
-        (review_id, stage["id"], round_no, reviewer, bundle["id"], verdict,
-         evidence_ref or f"bundle:{bundle['bundle_hash']}"),
-    )
-    db.x(conn, "DELETE FROM defect WHERE review_id = %s", (review_id,))
-    for index, defect in enumerate(defects, start=1):
+    evidence = evidence_ref or f"bundle:{bundle['bundle_hash']}"
+    # A recorded review is history (D-37): the same round is compared, never rewritten, so
+    # a build interrupted after the insert finishes the walk instead of changing what a
+    # reviewer said.
+    existing = db.q1(conn, "SELECT * FROM review WHERE stage_id = %s AND outer_round = %s",
+                     (stage["id"], round_no))
+    fresh = existing is None
+    if existing is not None:
+        if (existing["verdict"] != verdict or existing["reviewer"] != reviewer
+                or existing["evidence_ref"] != evidence):
+            raise ReviewError(
+                f"{stage['stage_key']}: round {round_no} is already recorded as "
+                f"{existing['verdict']} by {existing['reviewer']} ({existing['evidence_ref']}); "
+                f"this call would rewrite it as {verdict} by {reviewer} ({evidence})")
+        review_id = str(existing["id"])
+    else:
+        db.x(
+            conn,
+            """
+            INSERT INTO review (id, stage_id, outer_round, reviewer, bundle_id, verdict, evidence_ref)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            """,
+            (review_id, stage["id"], round_no, reviewer, bundle["id"], verdict, evidence),
+        )
+    faults.fault_point("review-recorded")
+    for index, defect in enumerate(defects if fresh else [], start=1):
         local_id = defect.get("id") or f"D{index}"
         db.x(
             conn,
@@ -124,7 +168,9 @@ def record_review(
         return {"review_id": review_id, "state": outcome, "bundle_hash": bundle["bundle_hash"]}
 
     if verdict == "escalate":
-        stage = state.transition(conn, stage, "escalated", actor=actor, reason="reviewer escalated")
+        stage = state.transition(conn, stage, "escalated", actor=actor,
+                                 reason=f"reviewer escalated round {round_no}",
+                                 ctx={"escalation_reason": evidence_ref})
         return {"review_id": review_id, "state": stage["state"], "bundle_hash": bundle["bundle_hash"]}
 
     # verdict == fail

@@ -8,6 +8,7 @@ import psycopg
 import pytest
 from support42 import ConformanceError, parse
 
+from pipe.hashing import sha256_text
 from pipe import bundles, db, migrate, projects
 from pipe import store as store_mod
 
@@ -71,12 +72,17 @@ def test_bundle_hash_ignores_timing_but_follows_content(conn, store, project, tm
     stage = projects.stage_row(conn, project["id"], "qa_security")
     bundle = bundles.current_bundle(conn, stage["id"])
     first = bundles.render_bundle(conn, store, bundle["id"])
-    db.x(conn, "UPDATE gate_result SET duration_ms = duration_ms + 1234 WHERE bundle_id = %s", (bundle["id"],))
-    second = bundles.render_bundle(conn, store, bundle["id"])
-    assert first != second  # the text carries the durations
     row = db.q1(conn, "SELECT * FROM bundle WHERE id = %s", (bundle["id"],))
+    assert row["render_hash"] == sha256_text(first)  # the render hash is over the text
     assert row["bundle_hash"] == bundle["bundle_hash"]
-    assert row["render_hash"] is not None
+    # D-37: the durations in that text cannot be edited afterwards, because a result
+    # attached to a bundle is immutable. Timing therefore never moves either hash.
+    import psycopg
+    import pytest as _pytest
+
+    with _pytest.raises(psycopg.errors.RaiseException, match="evidence is immutable"):
+        db.x(conn, "UPDATE gate_result SET duration_ms = duration_ms + 1234 WHERE bundle_id = %s",
+             (bundle["id"],))
 
     # Changing one artifact byte changes bundle_hash. Artifact content is immutable,
     # so the change is a new version of the same artifact.

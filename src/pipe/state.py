@@ -145,13 +145,23 @@ def _outer_budget_left(conn: psycopg.Connection, stage: dict[str, Any], to_state
         )
 
 
-def _round_limit_reached(conn: psycopg.Connection, stage: dict[str, Any], to_state: str,
-                         ctx: dict[str, Any]) -> None:
-    if stage["outer_round"] < stage["max_outer_rounds"]:
-        raise TransitionRefused(
-            f"{stage['stage_key']}: escalation needs {stage['max_outer_rounds']} rounds, "
-            f"this is round {stage['outer_round']}"
-        )
+def _escalation_justified(conn: psycopg.Connection, stage: dict[str, Any], to_state: str,
+                          ctx: dict[str, Any]) -> None:
+    """A stage escalates when its rounds are spent, or earlier for a recorded reason.
+
+    Plan 4.4 lets a reviewer escalate before the round limit when the finding is beyond
+    the author's reach (D-30). The reason is the reviewer's evidence reference, and an
+    early escalation without one is refused: an escalation nobody can explain is a stage
+    that silently stops.
+    """
+    if stage["outer_round"] >= stage["max_outer_rounds"]:
+        return
+    if str(ctx.get("escalation_reason", "")).strip():
+        return
+    raise TransitionRefused(
+        f"{stage['stage_key']}: escalation at round {stage['outer_round']} of "
+        f"{stage['max_outer_rounds']} needs a recorded reason (plan 4.4 level 1)"
+    )
 
 
 def _upstream_stale(conn: psycopg.Connection, stage: dict[str, Any], to_state: str,
@@ -167,7 +177,7 @@ GUARDS: dict[tuple[str, str], Guard] = {
     ("waiting_capacity", "authoring"): _run_preconditions,
     ("gating", "repairing"): _inner_budget_left,
     ("in_review", "passed"): _blocking_gates_pass,
-    ("in_review", "escalated"): _round_limit_reached,
+    ("in_review", "escalated"): _escalation_justified,
     ("passed", "awaiting_approval"): _needs_approval,
     ("passed", "approved"): _no_approval_needed,
     ("awaiting_approval", "approved"): _approval_recorded,
@@ -179,7 +189,7 @@ GUARDS: dict[tuple[str, str], Guard] = {
 def review_rounds(conn: psycopg.Connection, stage_id: str) -> list[dict[str, Any]]:
     return db.q(
         conn,
-        "SELECT outer_round, reviewer, verdict, evidence_ref FROM review "
+        "SELECT outer_round, reviewer, verdict, evidence_ref, bundle_id FROM review "
         "WHERE stage_id = %s ORDER BY outer_round, created_at",
         (stage_id,),
     )
@@ -232,7 +242,8 @@ def transition(
     ctx: dict[str, Any] | None = None,
 ) -> dict[str, Any]:
     """Move a stage to ``to_state`` or refuse. Returns the refreshed stage row."""
-    ctx = ctx or {}
+    ctx = dict(ctx or {})
+    ctx.setdefault("reason", reason)
     from_state = stage["state"]
     if from_state == to_state:
         return stage
@@ -247,10 +258,16 @@ def transition(
         UPDATE stage
            SET state = %s,
                opened_at = CASE WHEN %s = 'authoring' AND opened_at IS NULL THEN now() ELSE opened_at END,
-               closed_at = CASE WHEN %s IN ('approved', 'invalidated') THEN now() ELSE closed_at END
+               closed_at = CASE WHEN %s IN ('approved', 'invalidated') THEN now() ELSE closed_at END,
+               -- plan 4.4: level 1 is the escalation itself, level 2 is human takeover.
+               escalation_level = CASE
+                   WHEN %s = 'escalated' THEN GREATEST(escalation_level, 1)
+                   WHEN %s = 'human_takeover' THEN 2
+                   ELSE escalation_level
+               END
          WHERE id = %s
         """,
-        (to_state, to_state, to_state, stage["id"]),
+        (to_state, to_state, to_state, to_state, to_state, stage["id"]),
     )
     events.log_event(
         conn,

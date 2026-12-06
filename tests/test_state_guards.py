@@ -90,18 +90,23 @@ def test_invalidation_needs_a_reason(conn, project):
 def test_escalation_paths(conn, store, project, tmp_path):
     runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
     stage = projects.stage_row(conn, project["id"], "requirements")
-    with pytest.raises(state.TransitionRefused, match="escalation needs 3 rounds"):
+    with pytest.raises(state.TransitionRefused, match="needs a recorded reason"):
         review.record_review(conn, store, stage, verdict="escalate", defects=[])
-    stage = _set_stage(conn, projects.stage_row(conn, project["id"], "requirements"), outer_round=3)
-    stage = review.record_review(conn, store, stage, verdict="escalate", defects=[])["state"]
-    assert stage == "escalated"
+    early = review.record_review(conn, store, stage, verdict="escalate", defects=[],
+                                 evidence_ref="docs/reference/verdict-early.txt")
+    assert early["state"] == "escalated"
+    assert projects.stage_row(conn, project["id"], "requirements")["escalation_level"] == 1
+    # The full walk out of escalation: level 1 means a rerun on a higher tier.
     stage_row = projects.stage_row(conn, project["id"], "requirements")
     higher = state.transition(conn, stage_row, "rerun_on_higher_tier", reason="level 1")
     assert higher["state"] == "rerun_on_higher_tier"
     assert state.transition(conn, higher, "ready", reason="round 4")["state"] == "ready"
 
+    # Level 2 is human takeover, and the level is recorded on the stage.
     takeover = _set_stage(conn, projects.stage_row(conn, project["id"], "design"), state="escalated")
-    assert state.transition(conn, takeover, "human_takeover", reason="level 2")["state"] == "human_takeover"
+    human = state.transition(conn, takeover, "human_takeover", reason="level 2")
+    assert human["state"] == "human_takeover"
+    assert human["escalation_level"] == 2
 
 
 def test_review_refuses_a_verdict_for_a_stage_without_a_critic(conn, store, project, tmp_path):

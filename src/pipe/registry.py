@@ -16,6 +16,46 @@ from . import db, paths
 from .hashing import canonical_hash
 
 
+def _as_datetime(value: Any) -> Any:
+    """A timestamptz fixture string as the datetime the database returns."""
+    if value is None or not isinstance(value, str):
+        return value
+    from datetime import datetime
+
+    return datetime.fromisoformat(value)
+
+
+def _as_list(value: Any) -> Any:
+    """An array column as a list of strings, whichever way the driver hands it back."""
+    if isinstance(value, str):
+        return [part for part in value.strip("{}").split(",") if part]
+    if isinstance(value, (list, tuple, set)):
+        return list(value)
+    return value
+
+
+def _verify_policy(conn: psycopg.Connection, *, table: str, key: dict[str, Any],
+                   expected: dict[str, Any], command: str) -> None:
+    """Refuse a seed that would have to overwrite an owner-only column (D-29).
+
+    The seed inserts these rows and then checks them. It never rewrites a boundary: a
+    provider's allowed data classes and status, a pack's certification, a stage's
+    approval rule and round limits are the owner's to set, by hand, through
+    ``pipe policy``, which writes an audit event. A fixture that disagrees with the
+    database is an error, not an update.
+    """
+    where = " AND ".join(f"{column} = %s" for column in key)
+    row = db.q1(conn, f"SELECT * FROM {table} WHERE {where}", tuple(key.values()))
+    assert row is not None
+    differing = sorted(column for column, value in expected.items()
+                       if _as_list(row[column]) != _as_list(value))
+    if differing:
+        raise RuntimeError(
+            f"{table} {key} differs from the fixture in {differing}; these columns are owner-only. "
+            f"Change them with `{command}` (which records an audit event and a reason), or correct "
+            f"the fixture.")
+
+
 def load_json(path: str | Path) -> dict[str, Any]:
     return cast(dict[str, Any], json.loads(Path(path).read_text(encoding="utf-8")))
 
@@ -36,13 +76,19 @@ def seed(conn: psycopg.Connection, catalog_path: str | Path | None = None,
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 1)
             ON CONFLICT (key) DO UPDATE SET
                 ord = EXCLUDED.ord, tier = EXCLUDED.tier, gate_set = EXCLUDED.gate_set,
-                needs_approval = EXCLUDED.needs_approval, approval_role = EXCLUDED.approval_role,
-                max_inner_repairs = EXCLUDED.max_inner_repairs,
-                max_outer_rounds = EXCLUDED.max_outer_rounds, title = EXCLUDED.title
+                title = EXCLUDED.title
             """,
             (stage["key"], stage["ord"], stage["tier"], stage["gate_set"], stage["needs_approval"],
              stage["approval_role"], stage["max_inner_repairs"], stage["max_outer_rounds"], stage["title"]),
         )
+        # D-29: approval rules and round limits are owner-only. The seed sets them once.
+        _verify_policy(
+            conn, table="stage_def", key={"key": stage["key"]},
+            expected={"needs_approval": stage["needs_approval"],
+                      "approval_role": stage["approval_role"],
+                      "max_inner_repairs": stage["max_inner_repairs"],
+                      "max_outer_rounds": stage["max_outer_rounds"]},
+            command=f"pipe policy set-stage-limits {stage['key']} ...")
         counts["stage_def"] += 1
 
     thresholds = registry.get("gate_thresholds", {})
@@ -87,13 +133,19 @@ def seed(conn: psycopg.Connection, catalog_path: str | Path | None = None,
             INSERT INTO pack (id, kind, name, version, status, manifest_hash, certified_at, manifest_json)
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT (id) DO UPDATE SET
-                kind = EXCLUDED.kind, name = EXCLUDED.name, version = EXCLUDED.version,
-                status = EXCLUDED.status, manifest_hash = EXCLUDED.manifest_hash,
-                certified_at = EXCLUDED.certified_at, manifest_json = EXCLUDED.manifest_json
+                name = EXCLUDED.name, version = EXCLUDED.version,
+                manifest_hash = EXCLUDED.manifest_hash, manifest_json = EXCLUDED.manifest_json
             """,
             (pack["id"], pack["kind"], pack["name"], pack["version"], pack["status"],
              canonical_hash(manifest), pack.get("certified_at"), json.dumps(manifest, sort_keys=True)),
         )
+        # D-29: a pack's certification is a record of a run, not a fixture value to
+        # rewrite on every seed.
+        _verify_policy(
+            conn, table="pack", key={"id": pack["id"]},
+            expected={"kind": pack["kind"], "status": pack["status"],
+                      "certified_at": _as_datetime(pack.get("certified_at"))},
+            command=f"pipe policy set-pack-certification {pack['id']} ...")
         counts["pack"] += 1
 
     for pair in registry["pairs"]:
@@ -116,13 +168,20 @@ def seed(conn: psycopg.Connection, catalog_path: str | Path | None = None,
             INSERT INTO provider (id, name, allowed_data_classes, terms_url, terms_checked_on, status)
             VALUES (%s, %s, %s, %s, %s, %s)
             ON CONFLICT (id) DO UPDATE SET
-                name = EXCLUDED.name, allowed_data_classes = EXCLUDED.allowed_data_classes,
-                terms_url = EXCLUDED.terms_url, terms_checked_on = EXCLUDED.terms_checked_on,
-                status = EXCLUDED.status
+                name = EXCLUDED.name, terms_url = EXCLUDED.terms_url,
+                terms_checked_on = EXCLUDED.terms_checked_on
             """,
             (provider["id"], provider["name"], provider["allowed_data_classes"],
              provider["terms_url"], provider.get("terms_checked_on"), provider.get("status", "proposed")),
         )
+        # D-29 and plan rule 9: which data a provider may see, and whether it is active,
+        # are the owner's decisions, by hand, with an audit event.
+        _verify_policy(
+            conn, table="provider", key={"id": provider["id"]},
+            expected={"allowed_data_classes": provider["allowed_data_classes"],
+                      "status": provider.get("status", "proposed")},
+            command=f"pipe policy set-provider-classes {provider['id']} ... / "
+                    f"pipe policy set-provider-status {provider['id']} ...")
         counts["provider"] += 1
 
     for model in registry["models"]:

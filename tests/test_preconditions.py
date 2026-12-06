@@ -47,7 +47,7 @@ def test_an_unavailable_pack_is_a_problem(conn, project):
 def test_no_provider_for_the_data_class_is_a_problem(conn, project):
     db.x(conn, "UPDATE provider SET allowed_data_classes = ARRAY[]::data_class[]")
     problems = projects.preconditions(conn, project, "requirements")
-    assert any("no enabled provider is allowed for data class synthetic" in p for p in problems)
+    assert any("no active enabled provider is allowed for data class synthetic" in p for p in problems)
 
 
 def test_a_clean_project_has_no_preconditions_outstanding(conn, project):

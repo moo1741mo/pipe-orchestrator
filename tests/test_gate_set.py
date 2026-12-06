@@ -4,9 +4,10 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
+import psycopg
 import pytest
 
-from pipe import bundles, db, paths, registry, runner
+from pipe import bundles, db, paths, projects, registry, runner
 from pipe.ids import stable_id
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -23,12 +24,31 @@ def test_the_rendered_set_equals_the_catalogs_set(conn, store, project, tmp_path
          if g["stage_key"] == "requirements"])
 
 
-def test_a_gate_omitted_from_the_evidence_refuses_the_bundle(conn, store, project, tmp_path):
+def test_a_gate_omitted_from_the_evidence_refuses_the_bundle(conn, store, project, tmp_path,
+                                                            monkeypatch):
+    """A bundle whose evidence is missing a gate is refused (D-37).
+
+    The evidence can no longer be deleted from the database, so the missing gate is
+    presented to the check directly: that is the situation the check exists for, and a
+    test that had to break the database to reach it would not be a test of the check.
+    """
     runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
-    stage = __import__("pipe.projects", fromlist=["stage_row"]).stage_row(conn, project["id"], "requirements")
-    db.x(conn, "DELETE FROM gate_result WHERE gate_def_id = 'G1-01'")
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    real = bundles.gates.results_for_attempt
+
+    def without_g1_01(connection, attempt_id):
+        return [row for row in real(connection, attempt_id) if row["gate_def_id"] != "G1-01"]
+
+    monkeypatch.setattr(bundles.gates, "results_for_attempt", without_g1_01)
     with pytest.raises(bundles.BundleError, match="does not match the expected set"):
         bundles.create_bundle(conn, stage, store)
+
+
+def test_a_gate_result_attached_to_a_bundle_cannot_be_deleted(conn, store, project, tmp_path):
+    """D-37: what a reviewer was shown is immutable."""
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    with pytest.raises(psycopg.errors.RaiseException, match="evidence is immutable"):
+        db.x(conn, "DELETE FROM gate_result WHERE gate_def_id = 'G1-01'")
 
 
 def test_an_unexpected_gate_refuses_the_bundle(conn, store, project, tmp_path):

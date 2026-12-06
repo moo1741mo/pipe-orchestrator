@@ -1,8 +1,28 @@
+-- Reverting 0004 (D-28: this file must not fail on this project's own review rows).
+--
+-- Under 0004 a review of an external paste may have no bundle. The pre-0004 schema
+-- requires one, and inventing a bundle for a review that never had one would rewrite
+-- history, so this file refuses with a message that names the rows and says what to do,
+-- instead of failing halfway through with a bare not-null violation.
+DO $$
+DECLARE
+    orphan int;
+BEGIN
+    SELECT count(*) INTO orphan FROM review WHERE bundle_id IS NULL;
+    IF orphan > 0 THEN
+        RAISE EXCEPTION 'down refused: % review row(s) have no bundle_id (recorded against an '
+            'external paste under 0004). Give each one a bundle or delete it, then revert again.',
+            orphan;
+    END IF;
+END;
+$$;
+
 DROP TRIGGER IF EXISTS defect_no_truncate ON defect;
 DROP TRIGGER IF EXISTS review_no_truncate ON review;
 DROP TRIGGER IF EXISTS gate_def_immutable ON gate_def;
 DROP FUNCTION IF EXISTS forbid_gate_def_change();
 
+ALTER TABLE review DROP CONSTRAINT IF EXISTS review_evidence_ref_present;
 ALTER TABLE review DROP COLUMN IF EXISTS evidence_ref;
 ALTER TABLE review ALTER COLUMN bundle_id SET NOT NULL;
 
@@ -47,6 +67,8 @@ $$ LANGUAGE plpgsql;
 CREATE TRIGGER attempt_data_class BEFORE INSERT OR UPDATE OF provider_id, model_id ON attempt
 FOR EACH ROW EXECUTE FUNCTION check_attempt_data_class();
 
+ALTER TABLE gate_result DROP CONSTRAINT IF EXISTS gate_result_tree_hash_present;
+ALTER TABLE gate_result DROP CONSTRAINT IF EXISTS gate_result_tool_version_present;
 ALTER TABLE gate_result DROP COLUMN IF EXISTS source_tree_hash;
 ALTER TABLE gate_result DROP COLUMN IF EXISTS tool_version;
 ALTER TABLE gate_result DROP COLUMN IF EXISTS started_at;

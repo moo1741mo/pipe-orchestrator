@@ -16,6 +16,7 @@ import psycopg
 
 from . import (
     artifacts,
+    faults,
     attempts,
     bundles,
     db,
@@ -40,28 +41,13 @@ class RunRefused(RuntimeError):
     pass
 
 
-KILL_POINT_ENV = "PIPE_KILL_AT"
-KILL_MARKER_ENV = "PIPE_KILL_MARKER"
-
-
 def _fault_point(name: str) -> None:
-    """Test hook: block at a named point so the parent can SIGKILL this process.
+    """Block at a named point so a test can SIGKILL this process (M1 review D-06).
 
-    Enabled only by ``PIPE_KILL_AT``, which a normal run never sets. The process
-    writes a marker file, then waits to be killed, so the crash is a real signal from
-    outside the process rather than an exit code the process chose to return
-    (M1 review D-06: the round-3 evidence was a literal 137 that runner.py returned).
+    The points live in ``pipe.faults``; this wrapper keeps the call sites short. A
+    normal run never sets ``PIPE_KILL_AT``.
     """
-    if os.environ.get(KILL_POINT_ENV) != name:
-        return
-    marker = os.environ.get(KILL_MARKER_ENV)
-    if marker:
-        with open(marker, "w", encoding="utf-8") as handle:
-            handle.write(name)
-            handle.flush()
-            os.fsync(handle.fileno())
-    while True:  # the parent kills us here
-        time.sleep(0.05)
+    faults.fault_point(name)
 
 
 def _catalog() -> dict[str, Any]:
@@ -76,19 +62,24 @@ def _input_bundle_hash(upstream: list[dict[str, Any]]) -> str:
 def _store_output(conn: psycopg.Connection, store: ArtifactStore, *, project: dict[str, Any],
                   stage: dict[str, Any], attempt: dict[str, Any], output: dict[str, Any]) -> list[str]:
     """Write the agent's files and its structured output as immutable versions."""
-    existing = artifacts.versions_by_attempt(conn, attempt["id"])
-    if existing:
-        return [row["id"] for row in existing]
+    # D-31: the set is completed against the list this attempt is supposed to produce,
+    # never trusted as a whole because one version exists. A kill between two files used
+    # to leave a partial set that the next run accepted as complete.
     version_ids: list[str] = []
-    for file in output["files"]:
-        version = artifacts.create_version(
-            conn, store,
-            project_id=project["id"],
-            logical_name=f"{stage['stage_key']}/{file['path']}",
-            content=file["content"],
-            attempt_id=attempt["id"],
-        )
+    for index, file in enumerate(output["files"]):
+        logical_name = f"{stage['stage_key']}/{file['path']}"
+        version = artifacts.version_for_attempt(conn, attempt["id"], logical_name)
+        if version is None:
+            version = artifacts.create_version(
+                conn, store,
+                project_id=project["id"],
+                logical_name=logical_name,
+                content=file["content"],
+                attempt_id=attempt["id"],
+            )
         version_ids.append(version["id"])
+        if index == 0:
+            _fault_point("artifacts-between-files")
     summary = {
         "files": [file["path"] for file in output["files"]],
         "checklist": output.get("checklist", []),
@@ -97,13 +88,16 @@ def _store_output(conn: psycopg.Connection, store: ArtifactStore, *, project: di
         "contract_issues": output.get("contract_issues", []),
         "change_log": output.get("change_log", {}),
     }
-    summary_version = artifacts.create_version(
-        conn, store,
-        project_id=project["id"],
-        logical_name=f"{stage['stage_key']}/agent_output.json",
-        content=json.dumps(summary, indent=2, sort_keys=True) + "\n",
-        attempt_id=attempt["id"],
-    )
+    summary_name = f"{stage['stage_key']}/agent_output.json"
+    summary_version = artifacts.version_for_attempt(conn, attempt["id"], summary_name)
+    if summary_version is None:
+        summary_version = artifacts.create_version(
+            conn, store,
+            project_id=project["id"],
+            logical_name=summary_name,
+            content=json.dumps(summary, indent=2, sort_keys=True) + "\n",
+            attempt_id=attempt["id"],
+        )
     version_ids.append(summary_version["id"])
     return version_ids
 
@@ -149,6 +143,7 @@ def _record_gates(conn: psycopg.Connection, store: ArtifactStore, stage: dict[st
             source_tree_hash=sha256_text(f"{stage['project_id']}|{stage['stage_key']}|stub-replay"),
         )
         results.append(result)
+        _fault_point("gates-between-results")
     _fault_point("gates")
     return results
 
@@ -309,6 +304,7 @@ def _run_stage(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
         stage = state.transition(conn, stage, "in_review", actor="orchestrator",
                                  reason="gates passed" if not failures else "inner repair budget spent")
         bundle = bundles.create_bundle(conn, stage, store)
+        _fault_point("bundle-created")
         written = bundles.write_bundle(conn, store, bundle["id"], outdir=outdir)
         events.log_event(conn, "orchestrator", "bundle.written",
                          {"stage": stage_key, "bundle_hash": bundle["bundle_hash"], "path": written["path"]},

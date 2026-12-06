@@ -160,13 +160,15 @@ def preconditions(conn: psycopg.Connection, project: dict[str, Any], stage_key: 
         """
         SELECT p.id, p.name
           FROM provider p JOIN model_registry m ON m.provider_id = p.id AND m.enabled
-         WHERE %s = ANY (p.allowed_data_classes)
+         WHERE %s = ANY (p.allowed_data_classes) AND p.status = 'active'
          ORDER BY p.id LIMIT 1
         """,
         (project["data_class"],),
     )
     if allowed is None:
-        problems.append(f"no enabled provider is allowed for data class {project['data_class']}")
+        # D-29: a provider that is not active is not an allowed provider.
+        problems.append(
+            f"no active enabled provider is allowed for data class {project['data_class']}")
     return problems
 
 

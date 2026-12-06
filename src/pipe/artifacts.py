@@ -141,6 +141,20 @@ def versions_by_attempt(conn: psycopg.Connection, attempt_id: str) -> list[dict[
     )
 
 
+def version_for_attempt(conn: psycopg.Connection, attempt_id: str,
+                        logical_name: str) -> dict[str, Any] | None:
+    """The version this attempt already produced for ``logical_name``, if any (D-31)."""
+    return db.q1(
+        conn,
+        """
+        SELECT v.* FROM artifact_version v JOIN artifact a ON a.id = v.artifact_id
+         WHERE v.produced_by_attempt_id = %s AND a.logical_name = %s
+         ORDER BY v.version_no DESC LIMIT 1
+        """,
+        (attempt_id, logical_name),
+    )
+
+
 def versions_of_stage_round(conn: psycopg.Connection, stage_id: str, outer_round: int) -> list[dict[str, Any]]:
     return db.q(
         conn,

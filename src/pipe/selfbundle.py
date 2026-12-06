@@ -294,13 +294,23 @@ def build(conn: psycopg.Connection, store: ArtifactStore, *, evidence: list[dict
             f"{STAGE_KEY} is in_review: record the review verdict for round {stage['outer_round']} "
             "before building the next round")
     if stage["state"] == "failed":
+        # A failed review starts the next round with the author answering the defects. The
+        # machine has no failed -> authoring edge, and inventing one would let a failed
+        # round skip the repair state, so the author writes the round while the stage is
+        # repairing and gating follows from there (D-30).
         stage = state.transition(conn, stage, "repairing", actor="operator",
-                                 reason="round-3 verdict recorded")
-    if stage["state"] in ("ready", "repairing"):
+                                 reason="review verdict recorded; the author answers it")
+    if stage["state"] in ("ready", "repairing") and state.review_rounds(conn, stage["id"]):
         stage = state.begin_round(conn, stage, actor="operator", reason="next review round")
+    if stage["state"] == "ready":
         stage = state.transition(conn, stage, "authoring", actor="operator",
                                  reason="escalation author writes this round")
-    if stage["state"] != "authoring":
+    if stage["state"] == "escalated":
+        raise BundleError(
+            f"{STAGE_KEY} is escalated: a hand-fixed delta is not a numbered round, so it is not "
+            "built through the round writer. Build it with scripts/m1_delta_bundle.py, which does "
+            "not move the stage")
+    if stage["state"] not in ("authoring", "repairing"):
         raise BundleError(f"{STAGE_KEY} is {stage['state']}; it cannot be authored from there")
 
     pin = registry.model_pin(conn, STAGE_KEY, "author")

@@ -68,6 +68,20 @@ def record_gate_result(
                 f"gate {gate_def['id']}: exit code {exit_code} cannot be recorded as {status!r}")
         status = status or "fail"
     result_id = stable_id("gate_result", attempt_id, gate_def["id"], gate_def["version"])
+    # D-37: a result that already exists for this attempt is evidence. Re-running the gate
+    # after a crash compares against it instead of rewriting what a reviewer was shown.
+    existing = db.q1(conn, "SELECT * FROM gate_result WHERE id = %s", (result_id,))
+    if existing is not None:
+        differing = sorted(
+            field for field, value in (("status", status), ("exit_code", exit_code),
+                                       ("source_tree_hash", source_tree_hash),
+                                       ("tool_version", tool_version))
+            if existing[field] != value)
+        if differing:
+            raise GateEvidenceError(
+                f"gate {gate_def['id']}: a result for this attempt is already recorded with a "
+                f"different {', '.join(differing)}; a recorded result is evidence and is not rewritten")
+        return existing
     _, raw_ref = store.put(raw_output)
     db.x(
         conn,
@@ -76,12 +90,6 @@ def record_gate_result(
                                  raw_output_ref, score, duration_ms, exit_code, started_at,
                                  tool_version, source_tree_hash)
         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-        ON CONFLICT (id) DO UPDATE SET
-            bundle_id = EXCLUDED.bundle_id, status = EXCLUDED.status,
-            raw_output_ref = EXCLUDED.raw_output_ref, score = EXCLUDED.score,
-            duration_ms = EXCLUDED.duration_ms, exit_code = EXCLUDED.exit_code,
-            started_at = EXCLUDED.started_at, tool_version = EXCLUDED.tool_version,
-            source_tree_hash = EXCLUDED.source_tree_hash
         """,
         (result_id, attempt_id, bundle_id, gate_def["id"], gate_def["version"], status,
          raw_ref, score, duration_ms, exit_code, started_at, tool_version, source_tree_hash),
