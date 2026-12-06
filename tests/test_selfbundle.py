@@ -231,8 +231,15 @@ def test_all_four_reviews_are_recorded_with_their_true_verdicts_and_the_stage_es
     assert [row["evidence_ref"] for row in rows] == [
         "file:verdict-cc81ecee.txt", "file:verdict-round2-0eb26ab1.txt",
         "file:verdict-round3-5e85965b-58cb1bff.txt", "file:verdict-round4-2026-12-06-713b793a.txt"]
-    # the third round's defects came with it; the other rounds' defects stayed in their files
-    assert db.scalar(conn, "SELECT count(*) FROM defect") == len(changelog["defects"])
+    # the changelog's round brings its defects, and round 4 brings the twelve its verdict named
+    assert db.scalar(conn, "SELECT count(*) FROM defect") == len(changelog["defects"]) + 12
+    round4 = db.q(conn, """
+        SELECT d.local_id, d.severity, d.state FROM defect d
+        JOIN review r ON r.id = d.review_id WHERE r.outer_round = 4 ORDER BY d.local_id
+    """)
+    assert [row["local_id"] for row in round4] == [f"D-{n}" for n in range(27, 39)]
+    assert sum(1 for row in round4 if row["severity"] == "major") == 8
+    assert sum(1 for row in round4 if row["state"] == "open") == 7
 
 
 def test_walking_the_history_twice_records_no_second_row(conn, store, tmp_path, tree):

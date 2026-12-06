@@ -152,6 +152,20 @@ def review_history() -> list[dict[str, Any]]:
                 json.loads(path.read_text(encoding="utf-8"))["reviews"])
 
 
+def _round_defects(entry: dict[str, Any], changelog: dict[str, Any]) -> list[dict[str, Any]]:
+    """The defects a round's own verdict listed, or the changelog's for the changelog's round.
+
+    A round that carries its defects in the history file is recorded with them, so the
+    round-4 verdict's twelve defects are rows against round 4 rather than prose in a file.
+    """
+    own = entry.get("defects") or []
+    if own:
+        return cast(list[dict[str, Any]], own)
+    if int(entry["round"]) == int(changelog["round"]):
+        return cast(list[dict[str, Any]], changelog["defects"])
+    return []
+
+
 def _record_review(conn: psycopg.Connection, stage: dict[str, Any], entry: dict[str, Any],
                    defects: list[dict[str, Any]]) -> None:
     """Record one review and its defects. A rebuild compares its own row, never rewrites it."""
@@ -202,16 +216,16 @@ def record_review_history(conn: psycopg.Connection, stage: dict[str, Any],
     The verdict comes from the history file, never from the changelog: round 3 ended in an
     escalate, and a changelog that calls it a fail is a bug in the changelog. Rounds 1 to 3
     are reviews of pasted bundles, so there is no bundle row for them here and
-    ``bundle_id`` is null; ``evidence_ref`` names the verdict file instead. The defects of
-    the changelog's own round are inserted with it; the other rounds' defects stay in their
-    verdict files.
+    ``bundle_id`` is null; ``evidence_ref`` names the verdict file instead. Each round is
+    recorded with the defects its verdict listed: the changelog's own round from the
+    changelog, and any round that carries a ``defects`` list in the history file from there
+    (round 4 carries the twelve D-27 to D-38 defects its verdict named).
     """
     changelog_round = int(changelog["round"])
     for entry in review_history():
         if int(entry["round"]) > changelog_round:
             continue
-        defects = changelog["defects"] if int(entry["round"]) == changelog_round else []
-        _record_review(conn, stage, entry, defects)
+        _record_review(conn, stage, entry, _round_defects(entry, changelog))
     return changelog_round
 
 
@@ -239,8 +253,7 @@ def walk_review_history(conn: psycopg.Connection, stage: dict[str, Any],
     escalated = stage["state"] == "escalated"
     for entry in review_history():
         round_no = int(entry["round"])
-        defects = changelog["defects"] if round_no == int(changelog["round"]) else []
-        _record_review(conn, stage, entry, defects)
+        _record_review(conn, stage, entry, _round_defects(entry, changelog))
         if escalated:
             # A later review of an escalated stage is recorded, not walked: a hand fix is
             # not a numbered round and does not move the stage.

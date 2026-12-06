@@ -1,5 +1,5 @@
 {
-  "source": "the reviews this stage has answered, in order, with the verdict each one actually gave",
+  "source": "the reviews this stage has answered, in order, with the verdict each one actually gave, and the defects each round's verdict listed",
   "reviews": [
     {
       "round": 1,
@@ -27,7 +27,141 @@
       "reviewer": "claude",
       "verdict": "escalate",
       "evidence_ref": "file:verdict-round4-2026-12-06-713b793a.txt",
-      "note": "round 4: ESCALATE on this same family's work; the hand-fixed delta answers it"
+      "note": "round 4: ESCALATE on this same family's work; its twelve defects are rows here, each with the delta verdict's disposition",
+      "defects": [
+        {
+          "id": "D-27",
+          "severity": "major",
+          "location": "protected.py TEST_SKIP_MARKERS",
+          "description": "xit( is a substring of exit(, so any agent file containing process.exit(1), sys.exit(0) or os._exit( is rejected as a test-skip marker. Markers also applied to non-test files and docs, and no negative test existed.",
+          "required_fix": "Word-boundary match for xit( and xdescribe(; limit markers to test files; add negative cases.",
+          "status": "open",
+          "change": "",
+          "verification": "",
+          "reason": "not listed as closed by the delta verdict; the marker scoping work is recorded under D-39"
+        },
+        {
+          "id": "D-28",
+          "severity": "major",
+          "location": "migrations/0004_*.up/down.sql",
+          "description": "The up migration could not apply to a populated database: SET NOT NULL on exit_code and started_at fails when gate_result has rows, and the down migration's review.bundle_id SET NOT NULL fails on this project's own rows. tool_version and source_tree_hash kept DEFAULT '', so inserts with no evidence succeeded.",
+          "required_fix": "Backfill before NOT NULL; drop the defaults and add CHECK (<> ''); make down refuse or clean up explicitly.",
+          "status": "fixed",
+          "change": "0005 backfills before the NOT NULL and drops the empty-string defaults; 0006 closes the bypasses the verdict found afterwards",
+          "verification": "file:verdict-delta-2026-12-06-4f6fd95b.txt",
+          "reason": "the delta verdict records D-28 closed"
+        },
+        {
+          "id": "D-29",
+          "severity": "major",
+          "location": "registry.seed, selfbundle.ensure_stage_def, runbook step 1",
+          "description": "The seed upserted provider.allowed_data_classes, pack status and certified_at, and stage approval and round limits from a fixture on every run, which contradicts policy rule 9 (owner only, by hand). The runbook's step 1 says set provider.status = 'disabled', but the data-class trigger and the preconditions never read status.",
+          "required_fix": "Seed inserts only; changing classes, status or approvals needs an explicit owner command with an audit event; the trigger and preconditions refuse a provider whose status is not active.",
+          "status": "open",
+          "change": "pipe policy CLI with an owner, a reason and an audit event; the seed now inserts only",
+          "verification": "",
+          "reason": "the delta verdict does not record D-29 closed"
+        },
+        {
+          "id": "D-30",
+          "severity": "major",
+          "location": "state.py in_review -> escalated guard, review.record_review, selfbundle.build",
+          "description": "A reviewer's escalate verdict raised unless outer_round == max, so the 4.4 early triggers could not be recorded; escalation_level was never set; the escalated -> rerun_on_higher_tier -> ready path was untested; and selfbundle's failed -> repairing -> authoring branch was illegal under ALLOWED.",
+          "required_fix": "Allow early escalation with a recorded reason; set the level; fix or remove the dead branch.",
+          "status": "fixed",
+          "change": "early escalation is allowed with a recorded reason, the level is set, and the walk is tested end to end",
+          "verification": "file:verdict-delta-2026-12-06-4f6fd95b.txt",
+          "reason": "the delta verdict records D-30 closed"
+        },
+        {
+          "id": "D-31",
+          "severity": "major",
+          "location": "runner._store_output, test_kill_matrix.py",
+          "description": "Kills only happened between phases, and _store_output returned early if the attempt had any version, so a kill between two files would resume with a partial set accepted as complete. The random-moment test blocked at a named point first.",
+          "required_fix": "Write the set atomically or complete it against the expected list; add fault points between files, between gate results, and around bundle creation and review recording.",
+          "status": "fixed",
+          "change": "the stored set is completed against the expected list and the new fault points are exercised by the kill matrix",
+          "verification": "file:verdict-delta-2026-12-06-4f6fd95b.txt",
+          "reason": "the delta verdict records D-31 closed"
+        },
+        {
+          "id": "D-32",
+          "severity": "major",
+          "location": "selfbundle.record_review_history, build, sections 6 and 7",
+          "description": "D-22 was only partly closed for m1_gate: only round 3 existed as a review row, round 3 was stored as fail though the verdict was ESCALATE, the stage never passed through failed, escalated or rerun_on_higher_tier, every artifact was v1, and the writer's required-file list named a diff and a defect log it then summarised.",
+          "required_fix": "Record all four reviews with their true verdicts and walk the stage through the machine; keep one database across rounds; fix the filename mismatch; supply a source diff.",
+          "status": "open",
+          "change": "all four reviews are recorded with their true verdicts and the stage walks to escalated; the round-4 defects are rows as of this change",
+          "verification": "",
+          "reason": "the delta verdict does not record D-32 closed; the source diff and the round-4 rows are the remaining work"
+        },
+        {
+          "id": "D-33",
+          "severity": "major",
+          "location": "run_mutations.py, M1-09",
+          "description": "runner.py went from 30 killed mutants in round 3 to none; the 120-second limit was the shell's, not the harness's; the harness could not be sharded (--limit has no offset and nothing skips finished mutants); and a truncated run exited 0 because report() counted only executed mutants.",
+          "required_fix": "Add --shard i/n and fail unless executed equals generated; add M1-MUTATION-RUNNER shards; consider mutating the ALLOWED and GUARDS tables.",
+          "status": "open",
+          "change": "the harness now shards and a truncated run exits non-zero",
+          "verification": "",
+          "reason": "the delta verdict closes D-33 only once per-mutant output for state.py and invalidation.py is supplied"
+        },
+        {
+          "id": "D-34",
+          "severity": "major",
+          "location": "docs/00-m0-decisions/04-repo-and-versions.md",
+          "description": "The pins said Python 3.12 but every gate ran on Python 3.10.12; pyproject.toml, mypy and ruff all target 3.10, and the M0 test only grepped the document text, so the pin was false.",
+          "required_fix": "Run the battery on 3.12 and move the targets, or state plainly that development stays on 3.10 until a dated change.",
+          "status": "fixed",
+          "change": "the document states the 3.10 position and the boundary-holding sentence",
+          "verification": "file:verdict-delta-2026-12-06-4f6fd95b.txt",
+          "reason": "the delta verdict records D-34 closed"
+        },
+        {
+          "id": "D-35",
+          "severity": "minor",
+          "location": "EQUIVALENT in run_mutations.py",
+          "description": "state.py:integer:L135:C38 is [:12] to [:13] in an error message, which changes observable text, so it is not equivalent; it is merely unpinned by any test, and labelling it equivalent lifted the state score from 96.6% to 100%.",
+          "required_fix": "Count it as a survivor or add the assertion; require a justification for any EQUIVALENT entry.",
+          "status": "fixed",
+          "change": "the entry is counted as a survivor and every EQUIVALENT entry carries a justification",
+          "verification": "file:verdict-delta-2026-12-06-4f6fd95b.txt",
+          "reason": "the delta verdict records D-35 closed"
+        },
+        {
+          "id": "D-36",
+          "severity": "minor",
+          "location": "catalog.json, m1_checklist.json",
+          "description": "Extraction corruption survived in the gate fixtures (probl em+json, sta ging, break s uniqueness, two truncated checklist items) and those fixtures feed the prompts; the M1 checklist evidence was stale against the run it described; GG-06 was open though its test exists.",
+          "required_fix": "Compare extracted text against the plan; generate checklist evidence from the run.",
+          "status": "open",
+          "change": "the extraction is repaired and the checklist evidence is generated from the run's JUnit and coverage XML",
+          "verification": "",
+          "reason": "the delta verdict does not record D-36 closed; m1_checklist_evidence.py is the remaining work"
+        },
+        {
+          "id": "D-37",
+          "severity": "minor",
+          "location": "bundles.check_evidence, gates, review",
+          "description": "check_evidence compared gate ids only, so version and blocking differences were reported but did not refuse a bundle; gate_result, finding, defect and review rows were mutable because record_gate_result upserted; review was not unique per (stage, round); and evidence status derivation had no direct test.",
+          "required_fix": "Make results immutable once attached to a bundle; refuse on version or blocking mismatch; add a unique constraint; test each.",
+          "status": "open",
+          "change": "attached results are immutable and check_evidence refuses on version and blocking mismatch",
+          "verification": "",
+          "reason": "the delta verdict does not record D-37 closed"
+        },
+        {
+          "id": "D-38",
+          "severity": "minor",
+          "location": "protected.py",
+          "description": "fnmatchcase is case-sensitive, so PYPROJECT.TOML bypassed it on a case-insensitive filesystem; symlinks were not handled; and conftest.py, pyproject.toml, setup.cfg and any directory named gates were blocked everywhere, which would stop normal work.",
+          "required_fix": "Casefold the comparison; refuse symlinked targets; define a dependency step or per-pack allow-list.",
+          "status": "open",
+          "change": "the comparison is casefolded and a symlinked target is refused",
+          "verification": "",
+          "reason": "the delta verdict does not record D-38 closed"
+        }
+      ]
     }
   ]
 }
