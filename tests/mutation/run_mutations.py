@@ -57,7 +57,14 @@ TARGETS = {
 # text, so it was a survivor the tests simply did not pin, and
 # tests/test_state_guards.py::test_the_approval_refusal_quotes_twelve_characters_of_the_bundle_hash
 # now pins it.
-EQUIVALENT: dict[str, str] = {}
+EQUIVALENT: dict[str, str] = {
+    # D-33. The defect change log is inserted into a jsonb column, and jsonb does not keep
+    # key order: it parses the document and stores it in its own normal form, so sorting the
+    # keys before the insert changes no stored value and nothing a read can tell apart.
+    "runner.py:constant:L233:C45":
+        "the entry is inserted into a jsonb column, which normalises key order, "
+        "so sort_keys=True and sort_keys=False store the same value",
+}
 
 COMPARE_SWAPS = {
     ast.Gt: ast.LtE, ast.GtE: ast.Lt, ast.Lt: ast.GtE, ast.LtE: ast.Gt,

@@ -1,6 +1,8 @@
 """Stage state machine, artifact versioning and invalidation (plan sections 2.4, 2.6)."""
 from __future__ import annotations
 
+import json
+
 import psycopg
 import pytest
 
@@ -266,3 +268,152 @@ def test_a_spent_inner_budget_says_so_in_the_transition_reason(conn, store, proj
     row = db.q1(conn, "SELECT payload_json FROM event_log WHERE type = 'stage.transition' "
                       "ORDER BY id DESC LIMIT 1")
     assert row["payload_json"]["reason"] == "inner repair budget spent"
+
+
+class MixedGateStatuses(StubAgents):
+    """A stub gate runner that returns one failing gate and one gate that could not run."""
+
+    def gate_scenario(self, stage_key: str, index: int) -> dict:
+        return {
+            "failures": {
+                "G1-02": {
+                    "status": "fail",
+                    "raw": "$ pipe-gate G1-02 --stage requirements\nvague term\n",
+                    "findings": [{"severity": "blocker", "rule_id": "G1-02", "location": "prd.json:7",
+                                  "message": "vague term 'robust'"}],
+                },
+                "G1-05": {
+                    "status": "error",
+                    "raw": "$ pipe-gate G1-05 --stage requirements\ntraceback: the tool crashed\n",
+                    "findings": [{"severity": "blocker", "rule_id": "G1-05", "location": "prd.json",
+                                  "message": "the gate tool crashed before it reported"}],
+                },
+            }
+        }
+
+
+def test_each_gate_status_records_its_own_exit_code(conn, store, project, tmp_path):
+    """D-33: pass, fail and error each record their own exit code, and error is not fail.
+
+    The stub replay is the only thing in M1 that writes an exit code, so these three
+    numbers are the runner's own mapping and nothing else. A gate that could not run
+    records 2: a crash and a finding are different evidence.
+    """
+    db.x(conn, "UPDATE stage_def SET max_inner_repairs = 0 WHERE key = 'requirements'")
+    runner.run_stage(conn, store, project["name"], "requirements",
+                     stubs=MixedGateStatuses(), outdir=str(tmp_path))
+    rows = {row["gate_def_id"]: (row["status"], row["exit_code"]) for row in db.q(
+        conn, "SELECT gate_def_id, status, exit_code FROM gate_result")}
+    assert rows["G1-02"] == ("fail", 1), rows
+    assert rows["G1-05"] == ("error", 2), rows
+    passing = {code for status, code in rows.values() if status == "pass"}
+    assert passing == {0}, f"a passing gate records 0: {sorted(passing)}"
+
+
+def test_the_stub_attempt_records_its_token_counts(conn, store, project, tmp_path):
+    """D-33: the author attempt and the repair attempt record the stub's own token counts."""
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    rows = db.q(conn, "SELECT kind, status, tokens_in, tokens_out FROM attempt ORDER BY inner_index, kind")
+    assert rows, "the run recorded no attempt"
+    finished = [row for row in rows if row["status"] == "ok"]
+    assert {row["kind"] for row in finished} >= {"author", "repair"}, rows
+    assert {row["tokens_out"] for row in finished} == {400}, rows
+    assert all(row["tokens_in"] and row["tokens_in"] > 0 for row in finished), rows
+
+
+def test_a_passing_stub_gate_records_the_replay_duration(conn, store, project, tmp_path):
+    """D-33: a passing gate records the stub's own 40 ms, which is not a failure's 55 ms."""
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    durations = {row["duration_ms"] for row in db.q(
+        conn, "SELECT duration_ms FROM gate_result WHERE status = 'pass'")}
+    assert durations == {40}, f"the passing replay duration moved: {sorted(durations)}"
+
+
+def test_the_summary_artifact_is_written_with_sorted_keys(conn, store, project, tmp_path):
+    """D-33: agent_output.json is canonical JSON, so the same run writes the same bytes."""
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    row = db.q1(
+        conn,
+        "SELECT v.storage_ref FROM artifact_version v JOIN artifact a ON a.id = v.artifact_id "
+        "WHERE a.logical_name = 'requirements/agent_output.json' ORDER BY v.version_no DESC LIMIT 1",
+    )
+    text = store.get(row["storage_ref"])
+    assert text == json.dumps(json.loads(text), indent=2, sort_keys=True) + "\n", (
+        "the summary keys are not in the order they are inserted, so unsorted output differs")
+
+
+def test_the_author_attempt_counts_its_prompt_in_quarter_tokens(conn, store, project, tmp_path):
+    """D-33: tokens_in is the recorded prompt's length over four, and the prompt is the one pinned."""
+    from pipe import prompt as prompt_mod
+    from pipe.hashing import sha256_text
+
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    row = db.q1(conn, "SELECT * FROM attempt WHERE kind = 'author' AND status = 'ok' "
+                      "ORDER BY inner_index LIMIT 1")
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    upstream = prompt_mod.upstream_versions(conn, project, stage)
+    text = prompt_mod.build_author_prompt(
+        conn, store, project=project, stage=stage, catalog=runner._catalog(),
+        upstream_versions=upstream,
+    )
+    assert sha256_text(text) == row["prompt_hash"], "the rebuilt prompt is not the one the attempt ran"
+    assert row["tokens_in"] == len(text) // 4, (
+        f"tokens_in {row['tokens_in']} is not the prompt length {len(text)} over four")
+
+
+def test_a_failed_stage_is_refused_with_the_state_it_is_in(conn, store, project, tmp_path):
+    """D-33: a stage that cannot be run names its own state instead of falling through."""
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    state.transition(conn, stage, "failed", actor="reviewer", reason="review failed")
+    with pytest.raises(runner.RunRefused, match="failed and cannot be run"):
+        runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+
+
+def test_a_review_repair_writes_the_change_log_onto_each_defect(conn, store, project, tmp_path):
+    """D-33: a repair prompted by a failing review records what it changed on the defect."""
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    review.record_review(conn, store, stage, verdict="fail",
+                         defects=[{"id": "D1", "severity": "major", "location": "prd.json:3",
+                                   "description": "missing role", "required_fix": "add the support role"}])
+    assert projects.stage_row(conn, project["id"], "requirements")["state"] == "repairing"
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    row = db.q1(conn, "SELECT change_log FROM defect WHERE local_id = 'D1'")
+    assert row["change_log"] is not None, "the repair recorded nothing on the defect it was asked to fix"
+    assert row["change_log"]["status"] == "fixed", row["change_log"]
+    assert row["change_log"]["verification"], row["change_log"]
+
+
+def test_the_repair_attempt_counts_its_prompt_in_quarter_tokens(conn, store, project, tmp_path, monkeypatch):
+    """D-33: the repair attempt records its own prompt's length over four."""
+    from pipe import prompt as prompt_mod
+    from pipe.hashing import sha256_text
+
+    seen: list[str] = []
+    real = prompt_mod.build_repair_prompt
+
+    def record(*args, **kwargs):
+        text = real(*args, **kwargs)
+        seen.append(text)
+        return text
+
+    monkeypatch.setattr(prompt_mod, "build_repair_prompt", record)
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    assert seen, "the run built no repair prompt"
+    rows = db.q(conn, "SELECT * FROM attempt WHERE kind = 'repair' AND status = 'ok' ORDER BY inner_index")
+    assert len(rows) == len(seen), (len(rows), len(seen))
+    for row, text in zip(rows, seen, strict=True):
+        assert sha256_text(text) == row["prompt_hash"], "the recorded prompt is not the one that ran"
+        assert row["tokens_in"] == len(text) // 4, (
+            f"tokens_in {row['tokens_in']} is not the prompt length {len(text)} over four")
+
+
+def test_a_gate_spec_without_a_duration_uses_the_replay_default(conn, store, project, tmp_path):
+    """D-33: a scripted gate that states no duration records the stub's 55 ms default."""
+    db.x(conn, "UPDATE stage_def SET max_inner_repairs = 0 WHERE key = 'requirements'")
+    runner.run_stage(conn, store, project["name"], "requirements",
+                     stubs=MixedGateStatuses(), outdir=str(tmp_path))
+    durations = {row["duration_ms"] for row in db.q(
+        conn, "SELECT duration_ms FROM gate_result WHERE status <> 'pass'")}
+    assert durations == {55}, f"the default replay duration moved: {sorted(durations)}"
