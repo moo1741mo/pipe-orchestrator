@@ -227,3 +227,42 @@ def test_artifact_store_round_trip(tmp_path) -> None:
     digest, ref = store.put("content\n")
     assert store.get(ref) == "content\n"
     assert store.path_for(ref).name == digest
+
+
+def test_the_first_file_fault_point_fires_after_exactly_one_file(conn, store, project, tmp_path,
+                                                                 monkeypatch):
+    """D-33: the fault point sits between the first and second file, not after the last one.
+
+    This is a kill suite for the runner.py mutation gate, so the assertion is on the state
+    the point sees: with the comparison flipped it fires after the last file instead.
+    """
+    from pipe import runner as runner_mod
+
+    seen: list[int] = []
+
+    def record(name: str) -> None:
+        if name == "artifacts-between-files":
+            seen.append(int(db.scalar(conn, "SELECT count(*) FROM artifact_version")))
+
+    monkeypatch.setattr(runner_mod, "_fault_point", record)
+    runner_mod.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    assert seen and seen[0] == 1, (
+        "the first time the point fires, exactly one file has been stored; with the comparison "
+        f"flipped it fires after the last file instead: {seen}")
+
+
+def test_a_failing_stub_gate_records_the_replay_duration(conn, store, project, tmp_path):
+    """D-33: the replay duration of a scripted failing gate is a pinned number, not a loose one."""
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    durations = {row["duration_ms"] for row in db.q(
+        conn, "SELECT duration_ms FROM gate_result WHERE status <> 'pass'")}
+    assert durations == {55}, f"the scripted duration moved: {sorted(durations)}"
+
+
+def test_a_spent_inner_budget_says_so_in_the_transition_reason(conn, store, project, tmp_path):
+    """D-33: the reason on the move to review distinguishes spent budget from a clean pass."""
+    db.x(conn, "UPDATE stage_def SET max_inner_repairs = 0 WHERE key = 'requirements'")
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    row = db.q1(conn, "SELECT payload_json FROM event_log WHERE type = 'stage.transition' "
+                      "ORDER BY id DESC LIMIT 1")
+    assert row["payload_json"]["reason"] == "inner repair budget spent"

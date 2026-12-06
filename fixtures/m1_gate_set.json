@@ -1,5 +1,5 @@
 {
-  "source": "scripts/m1_gates.py gates_for(): the battery the M1 gate stage must run in round 4",
+  "source": "scripts/m1_gates.py gates_for(): the battery the M1 gate stage must run (round 4 plus the hand-fixed delta)",
   "stage_key": "m1_gate",
   "gates": [
     {
@@ -121,6 +121,54 @@
       "version": 1,
       "blocking": true,
       "name": "round, reviewer and verdict derived from review rows"
+    },
+    {
+      "id": "M1-MUTATION-RUNNER-S1",
+      "version": 1,
+      "blocking": true,
+      "name": "automated mutation score over runner.py, shard 1 of 8"
+    },
+    {
+      "id": "M1-MUTATION-RUNNER-S2",
+      "version": 1,
+      "blocking": true,
+      "name": "automated mutation score over runner.py, shard 2 of 8"
+    },
+    {
+      "id": "M1-MUTATION-RUNNER-S3",
+      "version": 1,
+      "blocking": true,
+      "name": "automated mutation score over runner.py, shard 3 of 8"
+    },
+    {
+      "id": "M1-MUTATION-RUNNER-S4",
+      "version": 1,
+      "blocking": true,
+      "name": "automated mutation score over runner.py, shard 4 of 8"
+    },
+    {
+      "id": "M1-MUTATION-RUNNER-S5",
+      "version": 1,
+      "blocking": true,
+      "name": "automated mutation score over runner.py, shard 5 of 8"
+    },
+    {
+      "id": "M1-MUTATION-RUNNER-S6",
+      "version": 1,
+      "blocking": true,
+      "name": "automated mutation score over runner.py, shard 6 of 8"
+    },
+    {
+      "id": "M1-MUTATION-RUNNER-S7",
+      "version": 1,
+      "blocking": true,
+      "name": "automated mutation score over runner.py, shard 7 of 8"
+    },
+    {
+      "id": "M1-MUTATION-RUNNER-S8",
+      "version": 1,
+      "blocking": true,
+      "name": "automated mutation score over runner.py, shard 8 of 8"
     }
   ]
 }

@@ -93,9 +93,49 @@
       "reason": "round 4 split the whole-tree mutation gate into one gate per module, because a whole-tree run needs more than one command's time limit and a gate that cannot finish is not evidence"
     },
     {
+      "id": "M1-MUTATION-RUNNER-S1",
+      "kind": "added",
+      "reason": "D-33: runner.py mutation, sharded. The whole module does not fit one command's time limit, and dropping the gate (round 4) left runner.py unmutated. Eight fixed shards cover every mutant, each shard exits non-zero if it did not run all of its own, and any survivor fails the shard"
+    },
+    {
+      "id": "M1-MUTATION-RUNNER-S2",
+      "kind": "added",
+      "reason": "D-33: runner.py mutation, sharded. The whole module does not fit one command's time limit, and dropping the gate (round 4) left runner.py unmutated. Eight fixed shards cover every mutant, each shard exits non-zero if it did not run all of its own, and any survivor fails the shard"
+    },
+    {
+      "id": "M1-MUTATION-RUNNER-S3",
+      "kind": "added",
+      "reason": "D-33: runner.py mutation, sharded. The whole module does not fit one command's time limit, and dropping the gate (round 4) left runner.py unmutated. Eight fixed shards cover every mutant, each shard exits non-zero if it did not run all of its own, and any survivor fails the shard"
+    },
+    {
+      "id": "M1-MUTATION-RUNNER-S4",
+      "kind": "added",
+      "reason": "D-33: runner.py mutation, sharded. The whole module does not fit one command's time limit, and dropping the gate (round 4) left runner.py unmutated. Eight fixed shards cover every mutant, each shard exits non-zero if it did not run all of its own, and any survivor fails the shard"
+    },
+    {
+      "id": "M1-MUTATION-RUNNER-S5",
+      "kind": "added",
+      "reason": "D-33: runner.py mutation, sharded. The whole module does not fit one command's time limit, and dropping the gate (round 4) left runner.py unmutated. Eight fixed shards cover every mutant, each shard exits non-zero if it did not run all of its own, and any survivor fails the shard"
+    },
+    {
+      "id": "M1-MUTATION-RUNNER-S6",
+      "kind": "added",
+      "reason": "D-33: runner.py mutation, sharded. The whole module does not fit one command's time limit, and dropping the gate (round 4) left runner.py unmutated. Eight fixed shards cover every mutant, each shard exits non-zero if it did not run all of its own, and any survivor fails the shard"
+    },
+    {
+      "id": "M1-MUTATION-RUNNER-S7",
+      "kind": "added",
+      "reason": "D-33: runner.py mutation, sharded. The whole module does not fit one command's time limit, and dropping the gate (round 4) left runner.py unmutated. Eight fixed shards cover every mutant, each shard exits non-zero if it did not run all of its own, and any survivor fails the shard"
+    },
+    {
+      "id": "M1-MUTATION-RUNNER-S8",
+      "kind": "added",
+      "reason": "D-33: runner.py mutation, sharded. The whole module does not fit one command's time limit, and dropping the gate (round 4) left runner.py unmutated. Eight fixed shards cover every mutant, each shard exits non-zero if it did not run all of its own, and any survivor fails the shard"
+    },
+    {
       "id": "M1-MUTATION-RUNNER",
-      "kind": "removed",
-      "reason": "runner.py has 37 mutants and one mutant's kill suite takes about 9 seconds, so a complete run is about six minutes: it cannot finish inside this environment's 120-second per-command limit. The harness still supports it with --module runner.py. Removing the gate is recorded here rather than shipping a gate whose evidence would be a cache or a partial run."
+      "kind": "restored",
+      "reason": "the removed whole-tree runner gate comes back as the eight M1-MUTATION-RUNNER-S* shards; the removal note is superseded by D-33"
     }
   ]
 }

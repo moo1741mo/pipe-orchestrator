@@ -31,6 +31,10 @@ from pipe import selfbundle  # noqa: E402
 
 PYTHON = sys.executable
 
+# D-33: runner.py has 37 mutants and one mutant's kill suite takes about 9 seconds. The
+# module is mutated in fixed shards so every shard fits one command's time limit.
+RUNNER_SHARDS = 8
+
 
 def _gate(gate_id: str, name: str, cmd: list[str], version: int, reason: str = "",
           blocking: bool = True) -> dict[str, Any]:
@@ -76,6 +80,17 @@ def gates_for(workdir: Path) -> list[dict[str, Any]]:
               "so a complete run is about six minutes and cannot finish inside this "
               "environment's per-command limit. The harness supports it with --module "
               "runner.py; the round-4 summary records the gap rather than a weaker claim"),
+        *[
+            _gate(f"M1-MUTATION-RUNNER-S{shard}",
+                  f"automated mutation score over runner.py, shard {shard} of {RUNNER_SHARDS}",
+                  [PYTHON, "tests/mutation/run_mutations.py", "--fresh", "--module", "runner.py",
+                   "--shard", f"{shard}/{RUNNER_SHARDS}",
+                   "--results", str(workdir / f"mutations-runner-s{shard}.jsonl")], 1,
+                  "new in the hand-fixed delta: D-33. runner.py's 37 mutants do not fit one "
+                  "command's time limit, so the module is mutated in fixed shards that together "
+                  "cover every mutant; a shard that does not run all of its mutants exits non-zero")
+            for shard in range(1, RUNNER_SHARDS + 1)
+        ],
         _gate("M1-MUTATION-SELFTEST", "the mutation harness reports a planted survivor as a survivor",
               [PYTHON, "tests/mutation/run_mutations.py", "--self-test"], 1,
               "new in round 4: gate gap 'harness self-test with a planted survivor'"),
