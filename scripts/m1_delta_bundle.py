@@ -24,7 +24,16 @@ FULL_TEXT = [
 ]
 DOCUMENTS = ["docs/00-m0-decisions/01-data-classification.md",
              "docs/00-m0-decisions/04-repo-and-versions.md"]
-DIFF_PATHS = ["src", "scripts", "migrations", "tests/*.py"]
+# D-42f: Appendix G.2 treats gate definitions and thresholds as protected
+# configuration, so the fixtures that define the gates are part of the source diff. A
+# reviewer reading a threshold change has to see it, not take it on trust.
+DIFF_PATHS = [
+    "src", "scripts", "migrations", "tests/*.py",
+    "fixtures/catalog.json", "fixtures/m1_gate_set.json", "fixtures/m1_gate_set_changes.json",
+    "fixtures/m1_gate_set_r3.json", "fixtures/registry.json", "fixtures/m1_checklist.json",
+    "fixtures/m1_asks.json", "fixtures/m1_changelog.json", "fixtures/m1_review_history.json",
+    "fixtures/golden_gate_map.json", "fixtures/gates",
+]
 
 
 def source_diff() -> str:
@@ -53,9 +62,11 @@ def main() -> int:
     add("=" * 70)
     add("1. SOURCE-ONLY DIFF")
     add("")
-    add("Scope: src/, scripts/, migrations/ and tests/*.py. Goldens and fixtures are excluded")
-    add("from the diff because they are evidence, not source; the documents the verdict asked")
-    add("about appear in full in section 4.")
+    add("Scope: src/, scripts/, migrations/ and tests/*.py, plus the fixtures that define the")
+    add("gates and thresholds (catalog.json, the m1_gate_set files, registry.json, the checklist,")
+    add("the asks, the changelog and the review history), which Appendix G.2 treats as protected")
+    add("configuration. Golden bundle text is excluded from the diff because it is evidence; the")
+    add("documents the verdict asked about appear in full in section 4.")
     add("")
     add("```diff")
     add(source_diff().rstrip("\n"))
