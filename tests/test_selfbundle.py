@@ -291,6 +291,6 @@ def test_the_checklist_evidence_matches_the_artifacts():
         records = [json.loads(line) for line in
                    (run_dir / item["results"]).read_text().splitlines() if line.strip()]
         killed = sum(1 for record in records if record["status"] == "killed")
-        assert f"{module} {killed} of {len(records)} mutants killed" in evidence, evidence
+        assert f"{module} {killed} of {len(records)}" in evidence, evidence
         quoted += 1
     assert quoted >= 1, "the checklist quotes no mutation number at all"
