@@ -1,0 +1,62 @@
+D-22: THE FOUR VERDICTS, THE FOUR REVIEW ROWS, AND THE MAPPING BETWEEN THEM
+
+The defect: the review rows are the source of truth, and nothing tied them back to the
+artifacts the reviewer actually produced. Below, each row is mapped to the file it names,
+and each file is hashed as it is held here.
+
+ARTIFACTS HELD (sha256 over the bytes on disk, no trailing newline added or removed):
+  round 1                            verdict-cc81ecee.txt
+                                     7013 bytes  sha256 7db01430c81394bf499d71e2d50f0182641f0b6512a93ff43a8728ac78221f17
+  round 2                            verdict-round2-0eb26ab1.txt
+                                     7531 bytes  sha256 015da432bed2baa558aea52da8f0a8653af85fa78a860f9edb61603f8d4073d8
+  round 3                            verdict-round3-5e85965b-58cb1bff.txt
+                                     10468 bytes  sha256 5e85965b65686ea86a67d128ee34abfe88971e0ba560446cebdd642a78bd1785
+  round 4                            verdict-round4-2026-12-06-713b793a.txt
+                                     12607 bytes  sha256 df0ef768ff467cee73ca49444f780ea9822535c8606cb07ecbba3ca9720a1e9b
+  the delta review (not a round row) verdict-delta-2026-12-06-4f6fd95b.txt
+                                     13198 bytes  sha256 de374cc38e807981d007c84fd796aebc0f8a41ed9a40c264a0a0688c8b1b1cfa
+
+REVIEW ROWS IN THE TREE (fixtures/m1_review_history.json) AND THEIR ARTIFACT:
+
+  round 1: verdict fail      reviewer claude   evidence_ref file:verdict-cc81ecee.txt
+           artifact sha256 7db01430c81394bf499d71e2d50f0182641f0b6512a93ff43a8728ac78221f17
+           note: round 1: VERDICT FAIL, consumes outer round 1 of 3
+  round 2: verdict fail      reviewer claude   evidence_ref file:verdict-round2-0eb26ab1.txt
+           artifact sha256 015da432bed2baa558aea52da8f0a8653af85fa78a860f9edb61603f8d4073d8
+           note: round 2: VERDICT FAIL, outer round 2 of 3 used
+  round 3: verdict escalate  reviewer claude   evidence_ref file:verdict-round3-5e85965b-58cb1bff.txt
+           artifact sha256 5e85965b65686ea86a67d128ee34abfe88971e0ba560446cebdd642a78bd1785
+           note: round 3: ESCALATE; its defects are the ones in m1_changelog.json
+  round 4: verdict escalate  reviewer claude   evidence_ref file:verdict-round4-2026-12-06-713b793a.txt
+           artifact sha256 df0ef768ff467cee73ca49444f780ea9822535c8606cb07ecbba3ca9720a1e9b
+           note: round 4: ESCALATE on this same family's work; its twelve defects are rows here, each with the delta verdict's disposition
+
+THE ORDER IS THE ROWS' OWN ORDER, NOT A CLAIM ABOUT THE FILES
+
+state.derive_round reads the review rows by outer_round, so the round the stage is in is
+derived from those four rows and nothing else. The stage's own history shows the same
+order, each transition naming the artifact it acted on:
+  round 1: fail     by claude evidence file:verdict-cc81ecee.txt bundle None
+  round 2: fail     by claude evidence file:verdict-round2-0eb26ab1.txt bundle None
+  round 3: escalate by claude evidence file:verdict-round3-5e85965b-58cb1bff.txt bundle None
+  round 4: escalate by claude evidence file:verdict-round4-2026-12-06-713b793a.txt bundle None
+  gating -> in_review: round 1 closed; its review is file:verdict-cc81ecee.txt
+  in_review -> failed: file:verdict-cc81ecee.txt failed round 1
+  failed -> repairing: the author answers the review
+  gating -> in_review: round 2 closed; its review is file:verdict-round2-0eb26ab1.txt
+  in_review -> failed: file:verdict-round2-0eb26ab1.txt failed round 2
+  failed -> repairing: the author answers the review
+  gating -> in_review: round 3 closed; its review is file:verdict-round3-5e85965b-58cb1bff.txt
+  in_review -> escalated: file:verdict-round3-5e85965b-58cb1bff.txt escalated round 3
+
+WHAT THIS DOES AND DOES NOT PROVE
+
+It proves the four review rows name four artifacts that exist, in the order the state
+machine walked, and that each artifact's bytes are the ones hashed above. It does not
+prove who typed them: the reviewer's verdicts arrived through the reviewer's own agent
+and are quoted here as artifacts, not as owner attestations.
+
+Round 3 was recovered from the reviewer's own delivery of the file: 10,468 bytes and the
+hash above, which matches the 5e85965b prefix in the artifact's own name. Round 4 is the
+copy held in this sandbox; a copy taken from the browser hashes differently and is not
+compared against this one.
