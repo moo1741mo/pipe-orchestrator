@@ -153,12 +153,33 @@ def evidence(record: dict[str, Any], tests: dict[str, int], cov: dict[str, float
     return written
 
 
+
+def runner_sweep(tree_sha256: str) -> dict[str, Any] | None:
+    """The runner.py sweep, if one was recorded for this exact tree (M1-09).
+
+    The battery run mutates state.py and invalidation.py because those sweeps are quick.
+    runner.py is swept separately, in shards, and its summary carries the tree hash it ran
+    on: a summary from another tree is refused here rather than quoted as if it were this
+    tree's measurement.
+    """
+    path = ROOT / "var" / "delta" / "evidence" / "runner-sweep-summary.json"
+    if not path.exists():
+        return None
+    summary = json.loads(path.read_text(encoding="utf-8"))
+    if summary.get("tree_sha256") != tree_sha256:
+        return None
+    return summary
+
+
 def apply_evidence(checklist: list[dict[str, Any]], written: dict[str, str],
-                   unmeasured: dict[str, str]) -> list[dict[str, Any]]:
+                   unmeasured: dict[str, str],
+                   done: set[str] | None = None) -> list[dict[str, Any]]:
     for item in checklist:
         if item["id"] in written:
             item["evidence"] = written[item["id"]]
             item["reason"] = ""
+            if done and item["id"] in done:
+                item["status"] = "done"
         elif item["id"] in unmeasured:
             item["reason"] = unmeasured[item["id"]]
     return checklist
@@ -185,6 +206,14 @@ def main() -> int:
 
     catalog = json.loads((ROOT / "fixtures" / "catalog.json").read_text(encoding="utf-8"))
     written = evidence(record, tests, cov, mut, catalog["gate_gaps"])
+    done: set[str] = set()
+    sweep = runner_sweep(tree_sha256)
+    if sweep is not None and "M1-09" in written:
+        written["M1-09"] += (
+            f"; runner.py {sweep['killed']} of {sweep['total']} mutants killed in {sweep['shards']} "
+            f"shards on this same tree, {sweep['equivalent']} documented equivalent, "
+            f"{sweep['survivors']} survivors")
+        done.add("M1-09")
     unmeasured = {}
     if "M1-09" not in written:
         unmeasured["M1-09"] = (
@@ -206,7 +235,7 @@ def main() -> int:
         print(f"OK: the committed checklist says what run {record['run_id']} measured")
         return 0
 
-    checklist = apply_evidence(checklist, written, unmeasured)
+    checklist = apply_evidence(checklist, written, unmeasured, done)
     for key, text in written.items():
         print(f"{key}: {text}")
     for key, text in unmeasured.items():

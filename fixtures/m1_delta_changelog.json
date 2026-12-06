@@ -212,6 +212,22 @@
         "tests/test_checklist_evidence.py::test_a_file_changed_after_the_run_is_refused",
         "tests/test_selfbundle.py::test_the_checklist_evidence_matches_the_artifacts"
       ]
+    },
+    {
+      "id": "D-33",
+      "severity": "major",
+      "location": "tests/mutation/run_mutations.py, M1-09",
+      "description": "runner.py went from 30 killed mutants in round 3 to none; the 120-second limit was the shell's, not the harness's; the harness could not be sharded and a truncated run exited 0.",
+      "required_fix": "Add --shard i/n and fail unless executed equals generated. Add M1-MUTATION-RUNNER shards.",
+      "status": "fixed",
+      "change": "the harness takes --shard i/n and refuses a shard that judges an entry outside its slice, a truncated run exits non-zero, and the runner.py sweep is run sharded: on the final tree, 8 shards, 42 mutants, 41 killed, 1 documented equivalent (runner.py:constant:L255:C99), 0 survivors, every shard exit 0. The per-shard jsonl, their sha256 and the runner.py and harness blob identities are in var/delta/evidence/M1-09-runner-sweep.txt and var/delta/evidence/runner-sweep/",
+      "reason": "the verdict asked for a per-mutant report for runner.py and for a truncated run to exit non-zero; both are in the tree and the sweep is recorded in it rather than described",
+      "verification": [
+        "tests/test_mutation_harness.py::test_a_shard_cannot_judge_an_entry_outside_its_own_slice",
+        "tests/test_mutation_harness.py::test_a_module_sweep_judges_only_its_own_equivalent_entries",
+        "tests/test_mutation_harness.py::test_an_entry_with_no_reason_is_refused",
+        "tests/test_mutation_harness.py::test_an_entry_that_names_no_mutant_in_the_plan_is_refused"
+      ]
     }
   ]
 }
