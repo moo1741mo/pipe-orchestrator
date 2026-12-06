@@ -8,9 +8,9 @@ import psycopg
 import pytest
 from support42 import ConformanceError, parse
 
-from pipe.hashing import sha256_text
-from pipe import bundles, db, migrate, projects
+from pipe import bundles, db, migrate, projects, runner
 from pipe import store as store_mod
+from pipe.hashing import sha256_text
 
 ROOT = __import__("pathlib").Path(__file__).resolve().parents[1]
 GOLDENS = sorted((ROOT / "tests" / "golden" / "bundles").glob("*.bundle.txt"))
@@ -191,3 +191,16 @@ def test_a_disabled_model_is_refused(conn, project):
             VALUES ('00000000-0000-0000-0000-0000000000ee', %s, 1, 0, 'author', 'T1',
                     'test-disabled', 'off-1', 'p', 'b', 'k-ee', 'parked')
         """, (stage["id"],))
+
+
+def test_every_rendered_timestamp_is_utc(conn, store, project, tmp_path):
+    """GG-11: a reviewer must never have to compare two offsets."""
+    import re as _re
+
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    bundle = bundles.current_bundle(conn, stage["id"])
+    text = bundles.render_bundle(conn, store, bundle["id"])
+    stamps = _re.findall(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?([+-]\d{2}:\d{2}|Z)", text)
+    assert stamps, "the bundle renders at least one timestamp"
+    assert set(stamps) <= {"+00:00", "Z"}, f"a non-UTC offset reached the bundle: {sorted(set(stamps))}"

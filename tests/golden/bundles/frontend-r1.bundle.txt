@@ -15,7 +15,7 @@ inner_repairs_used: 0 of 3
 rounds_so_far: 1 of 3
 round_source: outer_round is derived from the review rows for this stage (one row per review, highest round + 1 for the next bundle), not from a counter
 attempts:
-- id=6fed4cf7-df9a-5ed2-92e5-0f405743293a kind=author round=1 inner=0 tier=T2 provider=local-stub model=stub-author-v1 family=stub-author status=ok deviation=no prompt_hash=712888e9db51 input_bundle_hash=80e8c90e69ee
+- id=6fed4cf7-df9a-5ed2-92e5-0f405743293a kind=author round=1 inner=0 tier=T2 provider=local-stub model=stub-author-v1 family=stub-author status=ok deviation=no prompt_hash=9a664c1cc9af input_bundle_hash=80e8c90e69ee
 2. GATE SUMMARY TABLE
 gate_id | blocking | status | blocker | major | minor | duration_ms | gate_def_version
 G5-01 | yes | pass | 0 | 0 | 0 | 40 | 1

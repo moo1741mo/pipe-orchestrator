@@ -250,3 +250,12 @@ def test_a_version_already_stale_is_not_marked_again(conn, store, project, tmp_p
                                     new_version_id=version["id"])
     assert second["stale_versions"] == [], "a version already stale is skipped, not marked twice"
     assert db.scalar(conn, "SELECT count(*) FROM artifact_version WHERE status = 'stale'") == stale
+
+
+def test_the_approval_refusal_quotes_twelve_characters_of_the_bundle_hash(conn, store, project, tmp_path):
+    """D-35: the slice length is observable text, so it is pinned rather than called equivalent."""
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    stage = _set_stage(conn, projects.stage_row(conn, project["id"], "requirements"),
+                       state="awaiting_approval")
+    with pytest.raises(state.TransitionRefused, match=r"bundle [0-9a-f]{12}$"):
+        state.transition(conn, stage, "approved")

@@ -19,7 +19,7 @@ pipe-orchestrator/
 
 | Thing | Pin | Why |
 | --- | --- | --- |
-| Python | 3.12 | current stable; 3.10 reached end of life in October 2026, so it is not a pin |
+| Python | 3.10 | the interpreter every gate in this milestone ran on; the move to 3.12 is planned, not done |
 | Postgres | 16.x (current minor) | bundled by `pgserver` for tests (16.2 in this image); production tracks the current 16 minor, not a frozen patch |
 | Node.js | 22 LTS | current LTS and the version the React pack manifest requires (`node: 22.x`); Node 20 reached end of life in April 2026 |
 | Docker | optional | only for running Postgres locally; tests use `pgserver` instead |
@@ -35,3 +35,15 @@ file per deliverable, six, plus the breach runbook rule 10 points to.
 Frontend and backend pack pins (TypeScript strict options, ESLint configs, the
 no-restricted-imports rule for `fetch`) live in the pack manifest inside
 `fixtures/registry.json`, which is where the gates read them from.
+
+## Python: development stays on 3.10 until a dated change
+
+Every gate in this milestone ran on Python 3.10.12, and `pyproject.toml`, ruff and mypy all
+target 3.10. The environment this work was built and gated in has no 3.12 interpreter, so
+pinning 3.12 would be a pin the runs contradict, and the reviewer was right to call it out
+(D-34). This document therefore states 3.10 and says why.
+
+The move to 3.12 happens when an environment with 3.12 is available and the battery has been
+run on it; that change carries a date and a gate run, and this line is replaced then. The
+date is the owner's to set. Until it is set, the pin is 3.10 and every gate's tool-version
+line in the bundle says so.

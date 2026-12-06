@@ -7,8 +7,6 @@ leaves the stage ``in_review`` with a bundle written to disk.
 from __future__ import annotations
 
 import json
-import os
-import time
 from datetime import datetime, timezone
 from typing import Any, cast
 
@@ -16,11 +14,11 @@ import psycopg
 
 from . import (
     artifacts,
-    faults,
     attempts,
     bundles,
     db,
     events,
+    faults,
     gates,
     invalidation,
     paths,

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import json
 import re
+import sys
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -65,10 +66,12 @@ def test_the_hybrid_is_self_hosted_for_volume_and_paid_for_t1():
 
 def test_the_pins_are_not_past_end_of_life():
     layout = text("04-repo-and-versions.md")
-    assert "| Python | 3.12 |" in layout
+    running = f"| Python | {sys.version_info.major}.{sys.version_info.minor} |"
+    assert running in layout, (
+        f"the document pins a Python the tests do not run on: expected {running!r}")
     assert "| Node.js | 22 LTS |" in layout
     assert "| Postgres | 16.x (current minor) |" in layout
-    assert "| Python | 3.10 |" not in layout
+    assert "stays on 3.10 until a dated change" in layout
     assert "| Node.js | 20 LTS |" not in layout
 
 

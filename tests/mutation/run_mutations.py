@@ -52,9 +52,12 @@ TARGETS = {
 # Mutants that cannot be killed because they do not change behaviour, with the reason.
 # They are reported as equivalent, not as survivors: an equivalent mutant is a fact about
 # the code, and counting it as a gap would be dishonest in the other direction.
-EQUIVALENT = {
-    "state.py:integer:L135:C38": "the slice length of a hash quoted in an error message",
-}
+# D-35: every entry needs a reason, and the entry must exist in the plan. The single
+# round-4 entry (a hash slice length in an error message) is gone: it changed observable
+# text, so it was a survivor the tests simply did not pin, and
+# tests/test_state_guards.py::test_the_approval_refusal_quotes_twelve_characters_of_the_bundle_hash
+# now pins it.
+EQUIVALENT: dict[str, str] = {}
 
 COMPARE_SWAPS = {
     ast.Gt: ast.LtE, ast.GtE: ast.Lt, ast.Lt: ast.GtE, ast.LtE: ast.Gt,
@@ -198,8 +201,14 @@ def summary(records: list[dict]) -> tuple[int, dict[str, int]]:
     return len(records), counts
 
 
-def report(records: list[dict]) -> int:
+def report(records: list[dict], *, generated: int | None = None, shard: str = "all") -> int:
     total, counts = summary(records)
+    if generated is not None and total != generated:
+        # D-33: a truncated run is not a result. Round 4 counted only the mutants it ran,
+        # so --limit or --max-seconds ended with exit 0 and a perfect score.
+        print(f"INCOMPLETE: {total} of {generated} mutants ran (shard {shard}); a partial run is "
+              "not a score")
+        return 1
     killed = counts.get("killed", 0)
     # An equivalent mutant cannot be killed: the change does not alter behaviour, and the
     # reason for each one is written down in EQUIVALENT. Counting them in the denominator
@@ -306,6 +315,10 @@ def main() -> int:
     parser.add_argument("--module", default=None,
                         help="mutate one module only (state.py, invalidation.py, runner.py); "
                              "the gate runs one module per gate so each fits a single command")
+    parser.add_argument("--shard", default=None, metavar="I/N",
+                        help="run only shard I of N (1-based). A shard is a fixed slice of the "
+                             "module's mutants, so the shards together are the whole set and each "
+                             "one fits a single command (D-33)")
     options = parser.parse_args()
 
     workdir = Path(tempfile.mkdtemp(prefix="pipe-mutants-"))
@@ -341,6 +354,28 @@ def main() -> int:
         source = (package / "pipe" / file).read_text()
         plan.extend(mutants_for(file, source))
     print(f"mutants generated: {len(plan)} over {len(targets)} modules ({', '.join(targets)})")
+    shard_label = "all"
+    if options.shard:
+        try:
+            index_text, total_text = options.shard.split("/")
+            index, total = int(index_text), int(total_text)
+        except ValueError:
+            print(f"--shard wants I/N, for example 2/8; got {options.shard!r}")
+            return 2
+        if not (1 <= index <= total):
+            print(f"--shard {options.shard}: I must be between 1 and N")
+            return 2
+        whole = len(plan)
+        plan = [mutant for position, mutant in enumerate(plan) if position % total == index - 1]
+        shard_label = f"{index}/{total}"
+        print(f"shard {index}/{total}: {len(plan)} of {whole} mutants")
+    names = {mutant["name"] for mutant in plan}
+    unjustified = sorted(name for name, reason in EQUIVALENT.items() if not reason.strip())
+    unknown = sorted(name for name in EQUIVALENT if name not in names and options.module is None)
+    if unjustified or unknown:
+        print(f"EQUIVALENT is not justified: empty reason for {unjustified}, "
+              f"not in this plan {unknown}")
+        return 2
     started = time.monotonic()
     for mutant in plan:
         if options.limit and len(records) >= options.limit:
@@ -368,7 +403,7 @@ def main() -> int:
             for record in records:
                 handle.write(json.dumps(record) + "\n")
     print(f"elapsed {time.monotonic() - started:.0f}s")
-    status = report(records)
+    status = report(records, generated=len(plan), shard=shard_label)
     shutil.rmtree(workdir, ignore_errors=True)
     return status
 

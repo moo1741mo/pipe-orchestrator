@@ -54,3 +54,13 @@ Rules that come with the table:
    and record the incident before any further run.
 
 Signature: ______________________  Date: ____________
+
+## Rule 8: the private channel
+
+Rule 8 refers to the private channel the owner named. It is not named yet, and this decision
+is not signed until it is (M1 review, M0.1):
+
+    Private channel for confidential work: ______________________________________
+
+The owner fills that line in, by hand, before signing. Nothing else in this document depends
+on it.

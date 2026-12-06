@@ -56,17 +56,35 @@ def _blocks(lines: list[str]) -> list[str]:
     return blocks
 
 
-def _join_rule(parts: list[str]) -> str:
+def join_wrapped(lines: list[str]) -> str:
+    """Join hard-wrapped lines, closing a word the converter split (D-36).
+
+    The plan was produced by a table-to-text converter that wraps long cells at a fixed
+    width, sometimes in the middle of a word: ``application/probl`` then ``em+json``,
+    ``sta`` then ``ging``, ``break`` then ``s uniqueness``. Joining every line with a
+    space leaves those splits in the text, and the text is what the agents are prompted
+    with. A wrap that lands inside a word is closed here; a line that starts with
+    whitespace was a real word break and keeps its space.
+    """
     out = ""
-    for part in parts:
-        part = part.replace("\n", " ").strip()
+    for raw in lines:
+        part = raw.strip()
+        if not part:
+            continue
         if not out:
             out = part
-        elif out[-1:].isalnum() and part[:1].islower():
-            out += part  # hard wrap inside a word
+        elif out[-1:].isalnum() and part[:1].islower() and raw[:1] not in (" ", "\t"):
+            out += part  # the converter wrapped inside a word
         else:
             out += " " + part
     return re.sub(r"\s+", " ", out).strip()
+
+
+def _join_rule(parts: list[str]) -> str:
+    lines: list[str] = []
+    for part in parts:
+        lines.extend(part.split("\n"))
+    return join_wrapped(lines)
 
 
 def extract_gates(lines: list[str]) -> list[dict]:
@@ -117,8 +135,17 @@ def extract_checklists(lines: list[str]) -> dict[str, list[dict]]:
         m = re.match(r"^(C[1-9])-(\d\d) (.+)$", line.strip())
         if not m:
             continue
+        # A wrapped item continues on the lines that follow it, up to the next item or
+        # stage heading (D-36: C3-03 and C5-10 were truncated at the wrap).
+        parts = [m.group(3)]
+        for follower in lines[start + lines.index(line) + 1:end]:
+            text = follower.strip()
+            if not text or re.match(r"^C[1-9](-\d\d)?[ .]", text):
+                break
+            parts.append(follower)
         stage_key = stage_by_index[m.group(1)[1:]]
-        out.setdefault(stage_key, []).append({"id": f"{m.group(1)}-{m.group(2)}", "text": m.group(3).strip()})
+        out.setdefault(stage_key, []).append(
+            {"id": f"{m.group(1)}-{m.group(2)}", "text": join_wrapped(parts)})
     return out
 
 
