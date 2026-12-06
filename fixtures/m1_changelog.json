@@ -1,9 +1,9 @@
 {
   "round": 3,
   "reviewer": "claude",
-  "verdict": "fail",
+  "verdict": "escalate",
   "evidence_ref": "file:verdict-round3-5e85965b-58cb1bff.txt",
-  "note": "The round-3 verdict, answered item by item. Every defect claimed fixed names the tests that prove it; scripts/verify_claims.py fails this file if an id is absent from pytest --collect-only or did not pass in the bundle's own run.",
+  "note": "round 3 ended in ESCALATE, not fail: the review refused to accept the round and sent the stage to escalation, and the defects below are what it listed",
   "defects": [
     {
       "id": "D-18",

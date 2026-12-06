@@ -1,0 +1,33 @@
+{
+  "source": "the reviews this stage has answered, in order, with the verdict each one actually gave",
+  "reviews": [
+    {
+      "round": 1,
+      "reviewer": "claude",
+      "verdict": "fail",
+      "evidence_ref": "file:verdict-cc81ecee.txt",
+      "note": "round 1: VERDICT FAIL, consumes outer round 1 of 3"
+    },
+    {
+      "round": 2,
+      "reviewer": "claude",
+      "verdict": "fail",
+      "evidence_ref": "file:verdict-round2-0eb26ab1.txt",
+      "note": "round 2: VERDICT FAIL, outer round 2 of 3 used"
+    },
+    {
+      "round": 3,
+      "reviewer": "claude",
+      "verdict": "escalate",
+      "evidence_ref": "file:verdict-round3-5e85965b-58cb1bff.txt",
+      "note": "round 3: ESCALATE; its defects are the ones in m1_changelog.json"
+    },
+    {
+      "round": 4,
+      "reviewer": "claude",
+      "verdict": "escalate",
+      "evidence_ref": "file:verdict-round4-2026-12-06-713b793a.txt",
+      "note": "round 4: ESCALATE on this same family's work; the hand-fixed delta answers it"
+    }
+  ]
+}

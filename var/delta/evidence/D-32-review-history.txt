@@ -1,0 +1,21 @@
+/usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+  return Path(self.user_runtime_dir)
+stage m1_gate: state escalated, outer_round 3
+round 1: fail     by claude evidence file:verdict-cc81ecee.txt bundle None
+round 2: fail     by claude evidence file:verdict-round2-0eb26ab1.txt bundle None
+round 3: escalate by claude evidence file:verdict-round3-5e85965b-58cb1bff.txt bundle None
+round 4: escalate by claude evidence file:verdict-round4-2026-12-06-713b793a.txt bundle None
+defect rows: 19
+transitions:
+  ready -> authoring: the escalation author writes the round
+  authoring -> gating: authoring finished
+  gating -> in_review: round 1 closed; its review is file:verdict-cc81ecee.txt
+  in_review -> failed: file:verdict-cc81ecee.txt failed round 1
+  failed -> repairing: the author answers the review
+  repairing -> gating: repair finished
+  gating -> in_review: round 2 closed; its review is file:verdict-round2-0eb26ab1.txt
+  in_review -> failed: file:verdict-round2-0eb26ab1.txt failed round 2
+  failed -> repairing: the author answers the review
+  repairing -> gating: repair finished
+  gating -> in_review: round 3 closed; its review is file:verdict-round3-5e85965b-58cb1bff.txt
+  in_review -> escalated: file:verdict-round3-5e85965b-58cb1bff.txt escalated round 3

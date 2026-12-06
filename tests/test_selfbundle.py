@@ -85,7 +85,8 @@ def test_the_round_is_derived_from_the_review_rows(conn, store, tmp_path, tree):
     assert written["round"] == 4
     assert "outer_round: 4 (escalation round beyond the 3-round limit, plan 4.4 level 1)" in text
     rows = db.q(conn, "SELECT outer_round, reviewer, verdict FROM review ORDER BY outer_round")
-    assert [(row["outer_round"], row["reviewer"], row["verdict"]) for row in rows] == [(3, "claude", "fail")]
+    assert [(row["outer_round"], row["reviewer"], row["verdict"]) for row in rows] == [
+        (1, "claude", "fail"), (2, "claude", "fail"), (3, "claude", "escalate")]
 
 
 def test_the_attempt_is_attributed_to_the_escalation_author(conn, store, tmp_path, tree):
@@ -210,3 +211,40 @@ def test_a_stage_that_failed_can_still_be_authored(conn, store, tmp_path, tree):
     written = build(conn, store, tmp_path, tree, changelog={**CHANGELOG, "round": 2})
     assert written["round"] == 3
     assert projects.stage_row(conn, project["id"], "m1_gate")["state"] == "in_review"
+
+
+def test_all_four_reviews_are_recorded_with_their_true_verdicts_and_the_stage_escalates(conn, store, tmp_path, tree):
+    """D-32: four review rows, the verdicts each round actually gave, and a stage in escalated."""
+    changelog = json.loads((ROOT / "fixtures" / "m1_changelog.json").read_text())
+    selfbundle.ensure_stage_def(conn)
+    from pipe import registry
+
+    registry.seed(conn)
+    project = selfbundle.project_for(conn)
+    stage = projects.stage_row(conn, project["id"], "m1_gate")
+    final = selfbundle.walk_review_history(conn, stage, changelog)
+    assert final["state"] == "escalated"
+    assert final["outer_round"] == 3
+    rows = db.q(conn, "SELECT outer_round, verdict, evidence_ref FROM review ORDER BY outer_round")
+    assert [(row["outer_round"], row["verdict"]) for row in rows] == [
+        (1, "fail"), (2, "fail"), (3, "escalate"), (4, "escalate")]
+    assert [row["evidence_ref"] for row in rows] == [
+        "file:verdict-cc81ecee.txt", "file:verdict-round2-0eb26ab1.txt",
+        "file:verdict-round3-5e85965b-58cb1bff.txt", "file:verdict-round4-2026-12-06-713b793a.txt"]
+    # the third round's defects came with it; the other rounds' defects stayed in their files
+    assert db.scalar(conn, "SELECT count(*) FROM defect") == len(changelog["defects"])
+
+
+def test_walking_the_history_twice_records_no_second_row(conn, store, tmp_path, tree):
+    """D-32: a rebuild compares its own rows instead of writing history again."""
+    changelog = json.loads((ROOT / "fixtures" / "m1_changelog.json").read_text())
+    selfbundle.ensure_stage_def(conn)
+    from pipe import registry
+
+    registry.seed(conn)
+    project = selfbundle.project_for(conn)
+    selfbundle.walk_review_history(conn, projects.stage_row(conn, project["id"], "m1_gate"), changelog)
+    again = selfbundle.walk_review_history(
+        conn, projects.stage_row(conn, project["id"], "m1_gate"), changelog)
+    assert again["state"] == "escalated"
+    assert db.scalar(conn, "SELECT count(*) FROM review") == 4

@@ -26,7 +26,7 @@ import subprocess
 import uuid
 from datetime import datetime
 from pathlib import Path
-from typing import Any
+from typing import Any, cast
 
 import psycopg
 
@@ -145,25 +145,25 @@ def project_for(conn: psycopg.Connection, name: str = PROJECT_NAME) -> dict[str,
     )
 
 
-def record_review_history(conn: psycopg.Connection, stage: dict[str, Any],
-                          changelog: dict[str, Any]) -> int:
-    """Record the reviews this round answers, as reviews, with their defects.
+def review_history() -> list[dict[str, Any]]:
+    """The reviews this stage has answered, with the verdict each one actually gave (D-32)."""
+    path = paths.fixtures_dir() / "m1_review_history.json"
+    return cast(list[dict[str, Any]],
+                json.loads(path.read_text(encoding="utf-8"))["reviews"])
 
-    A review of an external paste has no stored bundle: the evidence is the verdict
-    file, so ``bundle_id`` is null and ``evidence_ref`` names the file. Re-running the
-    build must not duplicate or rewrite history, so an existing row is compared, not
-    updated.
-    """
-    round_no = int(changelog["round"])
+
+def _record_review(conn: psycopg.Connection, stage: dict[str, Any], entry: dict[str, Any],
+                   defects: list[dict[str, Any]]) -> None:
+    """Record one review and its defects. A rebuild compares its own row, never rewrites it."""
+    round_no = int(entry["round"])
     existing = db.q1(conn, "SELECT * FROM review WHERE stage_id = %s AND outer_round = %s",
                      (stage["id"], round_no))
     if existing is not None:
-        if existing["verdict"] != changelog["verdict"] or existing["reviewer"] != changelog["reviewer"]:
+        if existing["verdict"] != entry["verdict"] or existing["reviewer"] != entry["reviewer"]:
             raise BundleError(
                 f"review round {round_no} is already recorded as {existing['verdict']} by "
-                f"{existing['reviewer']}; this changelog says {changelog['verdict']} by "
-                f"{changelog['reviewer']}")
-        return round_no
+                f"{existing['reviewer']}; the history says {entry['verdict']} by {entry['reviewer']}")
+        return
     # review.id is a uuid column; derive a stable one so a rebuild finds its own row
     review_id = str(uuid.uuid5(uuid.NAMESPACE_URL, f"pipe:review:{STAGE_KEY}:r{round_no}"))
     db.x(
@@ -172,10 +172,9 @@ def record_review_history(conn: psycopg.Connection, stage: dict[str, Any],
         INSERT INTO review (id, stage_id, outer_round, reviewer, bundle_id, verdict, evidence_ref)
         VALUES (%s, %s, %s, %s, NULL, %s, %s)
         """,
-        (review_id, stage["id"], round_no, changelog["reviewer"], changelog["verdict"],
-         changelog["evidence_ref"]),
+        (review_id, stage["id"], round_no, entry["reviewer"], entry["verdict"], entry["evidence_ref"]),
     )
-    for defect in changelog["defects"]:
+    for defect in defects:
         db.x(
             conn,
             """
@@ -191,10 +190,78 @@ def record_review_history(conn: psycopg.Connection, stage: dict[str, Any],
                          ("status", "change", "verification", "reason")}, sort_keys=True)),
         )
     events.log_event(conn, "operator", "review.history_recorded",
-                     {"stage": STAGE_KEY, "round": round_no, "verdict": changelog["verdict"],
-                      "defects": len(changelog["defects"])},
+                     {"stage": STAGE_KEY, "round": round_no, "verdict": entry["verdict"],
+                      "evidence_ref": entry["evidence_ref"], "defects": len(defects)},
                      project_id=stage["project_id"], stage_id=stage["id"])
-    return round_no
+
+
+def record_review_history(conn: psycopg.Connection, stage: dict[str, Any],
+                          changelog: dict[str, Any]) -> int:
+    """Record every review up to and including the round in ``changelog`` (D-32).
+
+    The verdict comes from the history file, never from the changelog: round 3 ended in an
+    escalate, and a changelog that calls it a fail is a bug in the changelog. Rounds 1 to 3
+    are reviews of pasted bundles, so there is no bundle row for them here and
+    ``bundle_id`` is null; ``evidence_ref`` names the verdict file instead. The defects of
+    the changelog's own round are inserted with it; the other rounds' defects stay in their
+    verdict files.
+    """
+    changelog_round = int(changelog["round"])
+    for entry in review_history():
+        if int(entry["round"]) > changelog_round:
+            continue
+        defects = changelog["defects"] if int(entry["round"]) == changelog_round else []
+        _record_review(conn, stage, entry, defects)
+    return changelog_round
+
+
+def walk_review_history(conn: psycopg.Connection, stage: dict[str, Any],
+                        changelog: dict[str, Any]) -> dict[str, Any]:
+    """Record all four reviews and walk the stage the way their verdicts moved it (D-32).
+
+    Every edge used here is one the machine already allows, and each reason names the
+    verdict file it came from. Rounds 1 and 2 failed, so the stage went in_review ->
+    failed -> repairing -> the next round. Round 3 escalated at the round limit, and the
+    stage stays there: the hand-fixed delta is not a numbered round, so round 4 is recorded
+    as a row against the escalated stage, not walked as a round of its own.
+    """
+    if stage["state"] in ("pending", "invalidated"):
+        stage = state.transition(conn, stage, "ready", actor="operator",
+                                 reason="the stage runs its recorded rounds")
+    if stage["state"] == "ready":
+        stage = state.transition(conn, stage, "authoring", actor="operator",
+                                 reason="the escalation author writes the round")
+    if stage["state"] == "authoring":
+        stage = state.transition(conn, stage, "gating", actor="orchestrator",
+                                 reason="authoring finished")
+    # A stage already in escalated is history that has been walked once: the second pass
+    # records any row it is missing and moves nothing.
+    escalated = stage["state"] == "escalated"
+    for entry in review_history():
+        round_no = int(entry["round"])
+        defects = changelog["defects"] if round_no == int(changelog["round"]) else []
+        _record_review(conn, stage, entry, defects)
+        if escalated:
+            # A later review of an escalated stage is recorded, not walked: a hand fix is
+            # not a numbered round and does not move the stage.
+            continue
+        if stage["state"] == "gating":
+            stage = state.transition(conn, stage, "in_review", actor="orchestrator",
+                                     reason=f"round {round_no} closed; its review is {entry['evidence_ref']}")
+        if entry["verdict"] == "escalate":
+            stage = state.transition(conn, stage, "escalated", actor="reviewer",
+                                     reason=f"{entry['evidence_ref']} escalated round {round_no}",
+                                     ctx={"escalation_reason": str(entry["evidence_ref"])})
+            escalated = True
+            continue
+        stage = state.transition(conn, stage, "failed", actor="reviewer",
+                                 reason=f"{entry['evidence_ref']} failed round {round_no}")
+        stage = state.transition(conn, stage, "repairing", actor="operator",
+                                 reason="the author answers the review")
+        stage = state.begin_round(conn, stage, actor="operator", reason="next review round")
+        if stage["state"] == "repairing":
+            stage = state.transition(conn, stage, "gating", actor="orchestrator", reason="repair finished")
+    return stage
 
 
 def _version(conn: psycopg.Connection, store: ArtifactStore, *, project_id: str,
