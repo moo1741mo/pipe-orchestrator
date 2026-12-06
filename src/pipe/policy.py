@@ -18,7 +18,10 @@ import psycopg
 from . import db, events
 
 PROVIDER_STATUSES = ("active", "disabled", "proposed")
-PACK_STATUSES = ("available", "coming_soon", "retired")
+# The values the pack_status enum actually holds (migrations/0001_init.up.sql). The old
+# list said "retired", which the enum does not have, and could not set "certified",
+# "draft" or "deprecated" at all (M1 delta review D-40d).
+PACK_STATUSES = ("coming_soon", "draft", "certified", "available", "deprecated")
 
 
 class PolicyError(RuntimeError):

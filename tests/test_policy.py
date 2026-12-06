@@ -87,3 +87,126 @@ def test_the_run_stops_before_any_attempt_when_every_provider_is_disabled(conn, 
         policy.set_provider_status(conn, provider, "disabled", owner="owner", reason="breach drill")
     with pytest.raises(runner.RunRefused, match="no active enabled provider"):
         runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+
+
+# --- D-40: the CLI entry point, insert-only seeding, and the real enum ------------
+
+def _provider_id(conn) -> str:
+    return str(db.scalar(conn, "SELECT id FROM provider ORDER BY id LIMIT 1"))
+
+
+def test_the_policy_cli_exists_for_all_four_owner_commands(conn, dsn):
+    """D-40a: the owner-only path was a library with no entry point."""
+    from pipe import cli
+
+    provider = _provider_id(conn)
+    pack = str(db.scalar(conn, "SELECT id FROM pack ORDER BY id LIMIT 1"))
+    assert cli.main(["--dsn", dsn, "policy", "set-provider-status", provider, "disabled",
+                     "--owner", "owner", "--reason", "breach drill"]) == 0
+    assert db.scalar(conn, "SELECT status FROM provider WHERE id = %s", (provider,)) == "disabled"
+    assert cli.main(["--dsn", dsn, "policy", "set-provider-status", provider, "active",
+                     "--owner", "owner", "--reason", "drill over"]) == 0
+    assert cli.main(["--dsn", dsn, "policy", "set-provider-classes", provider,
+                     "--classes", "synthetic,public", "--owner", "owner",
+                     "--reason", "terms reviewed"]) == 0
+    assert db.scalar(conn, "SELECT array_to_string(allowed_data_classes, ',') FROM provider "
+                           "WHERE id = %s", (provider,)) == "public,synthetic"
+    assert cli.main(["--dsn", dsn, "policy", "set-pack-certification", pack, "certified",
+                     "--certified-at", "2026-12-06", "--owner", "owner",
+                     "--reason", "pack run recorded"]) == 0
+    assert db.scalar(conn, "SELECT status FROM pack WHERE id = %s", (pack,)) == "certified"
+    assert cli.main(["--dsn", dsn, "policy", "set-stage-limits", "requirements",
+                     "--max-inner-repairs", "0", "--owner", "owner",
+                     "--reason", "tighten the loop"]) == 0
+    assert db.scalar(conn, "SELECT max_inner_repairs FROM stage_def WHERE key = 'requirements'") == 0
+    events = [row["type"] for row in db.q(conn, "SELECT type FROM event_log ORDER BY id")]
+    for name in ("provider.status_changed", "provider.classes_changed",
+                 "pack.certification_changed", "stage_def.limits_changed"):
+        assert name in events, (name, events)
+
+
+def test_a_policy_command_without_an_owner_or_a_reason_is_refused(conn, dsn, capsys):
+    from pipe import cli
+
+    provider = _provider_id(conn)
+    assert cli.main(["--dsn", dsn, "policy", "set-provider-status", provider, "disabled",
+                     "--owner", "  ", "--reason", "because"]) == 2
+    assert "needs the owner" in capsys.readouterr().err
+    assert db.scalar(conn, "SELECT status FROM provider WHERE id = %s", (provider,)) != "disabled"
+
+
+def test_the_pack_statuses_are_the_enum_values(conn):
+    """D-40d: "retired" is not in the enum, and certified/draft/deprecated were unreachable."""
+    from pipe import policy
+
+    labels = {row["enumlabel"] for row in db.q(
+        conn,
+        "SELECT e.enumlabel FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid "
+        "WHERE t.typname = 'pack_status'")}
+    assert set(policy.PACK_STATUSES) == labels, (policy.PACK_STATUSES, labels)
+
+
+def test_set_pack_certification_records_the_run_and_the_audit_event(conn):
+    from pipe import policy
+
+    pack = str(db.scalar(conn, "SELECT id FROM pack ORDER BY id LIMIT 1"))
+    result = policy.set_pack_certification(conn, pack, "deprecated", owner="owner",
+                                           reason="superseded by the next pack")
+    assert result["status"] == "deprecated"
+    row = db.q1(conn, "SELECT status FROM pack WHERE id = %s", (pack,))
+    assert row["status"] == "deprecated"
+    with pytest.raises(policy.PolicyError, match="unknown pack status"):
+        policy.set_pack_certification(conn, pack, "retired", owner="owner", reason="x")
+
+
+def test_set_stage_limits_changes_the_budgets_and_refuses_a_bad_role(conn):
+    from pipe import policy
+
+    result = policy.set_stage_limits(conn, "requirements", needs_approval=True,
+                                     approval_role="client", max_inner_repairs=2,
+                                     max_outer_rounds=5, owner="owner", reason="tighter loop")
+    assert (result["max_inner_repairs"], result["max_outer_rounds"]) == (2, 5)
+    row = db.q1(conn, "SELECT * FROM stage_def WHERE key = 'requirements'")
+    assert (row["max_inner_repairs"], row["max_outer_rounds"], row["approval_role"]) == (2, 5, "client")
+    with pytest.raises(policy.PolicyError, match="needs the role"):
+        policy.set_stage_limits(conn, "requirements", needs_approval=True, approval_role=None,
+                                max_inner_repairs=2, max_outer_rounds=5, owner="owner", reason="x")
+    with pytest.raises(policy.PolicyError, match="at least one outer round"):
+        policy.set_stage_limits(conn, "requirements", needs_approval=False, approval_role=None,
+                                max_inner_repairs=2, max_outer_rounds=0, owner="owner", reason="x")
+
+
+def test_a_seed_after_a_policy_change_is_refused_and_the_fixture_is_the_fix(conn, tmp_path):
+    """D-40c: the procedure after an owner change, tested rather than assumed."""
+    import json
+    from pathlib import Path
+
+    provider = _provider_id(conn)
+    from pipe import policy
+
+    policy.set_provider_status(conn, provider, "disabled", owner="owner", reason="breach drill")
+    with pytest.raises(RuntimeError, match="pipe policy set-provider-status"):
+        registry.seed(conn)
+    registry_data = json.loads((Path("fixtures") / "registry.json").read_text())
+    for entry in registry_data["providers"]:
+        if entry["id"] == provider:
+            entry["status"] = "disabled"
+    fixture = tmp_path / "registry.json"
+    fixture.write_text(json.dumps(registry_data, indent=2))
+    counts = registry.seed(conn, registry_path=fixture)
+    assert counts["provider"] > 0
+
+
+def test_a_fixture_that_reparents_a_model_is_refused(conn, tmp_path):
+    """D-40b: provider, family, tier and enabled are inserted once, never re-applied."""
+    import json
+    from pathlib import Path
+
+    registry_data = json.loads((Path("fixtures") / "registry.json").read_text())
+    other = next(entry["id"] for entry in registry_data["providers"]
+                 if entry["id"] != registry_data["models"][0]["provider_id"])
+    registry_data["models"][0]["provider_id"] = other
+    fixture = tmp_path / "registry.json"
+    fixture.write_text(json.dumps(registry_data, indent=2))
+    with pytest.raises(RuntimeError, match="model_registry"):
+        registry.seed(conn, registry_path=fixture)

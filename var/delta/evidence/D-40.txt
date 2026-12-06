@@ -1,0 +1,77 @@
+D-40: failing-then-passing evidence
+old tree: /tmp/pre-d40 (commit 655161b (the delta tree the verdict reviewed), no fix for this defect applied)
+new tree: /tmp/work/pipe-orchestrator
+test ids: tests/test_policy.py::test_the_pack_statuses_are_the_enum_values, tests/test_policy.py::test_a_fixture_that_reparents_a_model_is_refused
+verdict: FAILED on the old code, PASSED on the fix
+
+===== OLD CODE: python -m pytest tests/test_policy.py::test_the_pack_statuses_are_the_enum_values tests/test_policy.py::test_a_fixture_that_reparents_a_model_is_refused =====
+exit code: 1
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+__________________ test_the_pack_statuses_are_the_enum_values __________________
+
+conn = <psycopg.Connection [IDLE] (user=postgres database=pipe_t_40df4eb693) at 0x7f9ed8f8fd60>
+
+    def test_the_pack_statuses_are_the_enum_values(conn):
+        """D-40d: "retired" is not in the enum, and certified/draft/deprecated were unreachable."""
+        from pipe import policy
+    
+        labels = {row["enumlabel"] for row in db.q(
+            conn,
+            "SELECT e.enumlabel FROM pg_enum e JOIN pg_type t ON t.oid = e.enumtypid "
+            "WHERE t.typname = 'pack_status'")}
+>       assert set(policy.PACK_STATUSES) == labels, (policy.PACK_STATUSES, labels)
+E       AssertionError: (('available', 'coming_soon', 'retired'), {'available', 'certified', 'coming_soon', 'deprecated', 'draft'})
+E       assert {'available',...n', 'retired'} == {'available',...ted', 'draft'}
+E         
+E         Extra items in the left set:
+E         'retired'
+E         Extra items in the right set:
+E         'certified'
+E         'deprecated'
+E         'draft'
+E         Use -v to get more diff
+
+tests/test_policy.py:146: AssertionError
+_______________ test_a_fixture_that_reparents_a_model_is_refused _______________
+
+conn = <psycopg.Connection [IDLE] (user=postgres database=pipe_t_5505fa4f2e) at 0x7f9ed8bc5c60>
+tmp_path = PosixPath('/tmp/pytest-of-sandbox/pytest-379/test_a_fixture_that_reparents_0')
+
+    def test_a_fixture_that_reparents_a_model_is_refused(conn, tmp_path):
+        """D-40b: provider, family, tier and enabled are inserted once, never re-applied."""
+        import json
+        from pathlib import Path
+    
+        registry_data = json.loads((Path("fixtures") / "registry.json").read_text())
+        other = next(entry["id"] for entry in registry_data["providers"]
+                     if entry["id"] != registry_data["models"][0]["provider_id"])
+        registry_data["models"][0]["provider_id"] = other
+        fixture = tmp_path / "registry.json"
+        fixture.write_text(json.dumps(registry_data, indent=2))
+>       with pytest.raises(RuntimeError, match="model_registry"):
+E       Failed: DID NOT RAISE RuntimeError
+
+tests/test_policy.py:211: Failed
+=============================== warnings summary ===============================
+tests/test_policy.py::test_the_pack_statuses_are_the_enum_values
+  /usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+    return Path(self.user_runtime_dir)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_policy.py::test_the_pack_statuses_are_the_enum_values - Ass...
+FAILED tests/test_policy.py::test_a_fixture_that_reparents_a_model_is_refused
+2 failed, 1 warning in 1.22s
+
+===== FIXED CODE: python -m pytest tests/test_policy.py::test_the_pack_statuses_are_the_enum_values tests/test_policy.py::test_a_fixture_that_reparents_a_model_is_refused =====
+exit code: 0
+..                                                                       [100%]
+=============================== warnings summary ===============================
+tests/test_policy.py::test_the_pack_statuses_are_the_enum_values
+  /usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+    return Path(self.user_runtime_dir)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+2 passed, 1 warning in 0.91s
+

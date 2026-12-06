@@ -110,7 +110,7 @@ def ensure_stage_def(conn: psycopg.Connection) -> None:
         INSERT INTO stage_def (key, ord, tier, gate_set, needs_approval, approval_role,
                                max_inner_repairs, max_outer_rounds, title)
         VALUES (%s, 99, 'T1', 'M1', false, NULL, 3, 3, %s)
-        ON CONFLICT (key) DO UPDATE SET max_inner_repairs = 3, max_outer_rounds = 3
+        ON CONFLICT (key) DO NOTHING
         """,
         (STAGE_KEY, STAGE_TITLE),
     )

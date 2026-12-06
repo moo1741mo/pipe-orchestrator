@@ -18,6 +18,7 @@ from . import (
     migrate,
     paperrun,
     paths,
+    policy,
     projects,
     registry,
     repair,
@@ -132,10 +133,83 @@ def build_parser() -> argparse.ArgumentParser:
     paper.add_argument("project")
     paper.add_argument("--out", default=None)
 
+    pol = sub.add_parser("policy", help="owner-only policy changes (plan rule 9)")
+    pol_sub = pol.add_subparsers(dest="policy_command", required=True)
+    for name, help_text in (
+        ("set-provider-classes", "change which data classes a provider may see"),
+        ("set-provider-status", "enable or disable a provider"),
+        ("set-pack-certification", "record a pack's certification"),
+        ("set-stage-limits", "change a stage's approval rule or loop budgets"),
+    ):
+        sub_command = pol_sub.add_parser(name, help=help_text)
+        if name == "set-provider-classes":
+            sub_command.add_argument("provider")
+            sub_command.add_argument("--classes", required=True,
+                                     help="comma-separated data classes")
+        elif name == "set-provider-status":
+            sub_command.add_argument("provider")
+            sub_command.add_argument("status", choices=list(policy.PROVIDER_STATUSES))
+        elif name == "set-pack-certification":
+            sub_command.add_argument("pack")
+            sub_command.add_argument("status", choices=list(policy.PACK_STATUSES))
+            sub_command.add_argument("--certified-at", default=None)
+        else:
+            sub_command.add_argument("stage")
+            sub_command.add_argument("--needs-approval", dest="needs_approval",
+                                     action="store_true", default=None)
+            sub_command.add_argument("--no-needs-approval", dest="needs_approval",
+                                     action="store_false", default=None)
+            sub_command.add_argument("--approval-role", default=None,
+                                     choices=["client", "owner", "human_reviewer"])
+            sub_command.add_argument("--max-inner-repairs", type=int, default=None)
+            sub_command.add_argument("--max-outer-rounds", type=int, default=None)
+        sub_command.add_argument("--owner", required=True, help="who made this decision")
+        sub_command.add_argument("--reason", required=True, help="why, in writing")
+
     ev = sub.add_parser("events", help="recent audit events")
     ev.add_argument("project")
     ev.add_argument("--limit", type=int, default=20)
     return parser
+
+
+def _run_policy(args: argparse.Namespace, database: db.Database) -> int:
+    """The four owner commands, one entry point (D-40a).
+
+    Each one takes the owner and a written reason, writes the change and leaves an audit
+    event. A refused change (no owner, no reason, an unknown value) exits non-zero with
+    the reason on stderr, so a runbook step can be run as a script.
+    """
+    try:
+        with database.autocommit() as conn:
+            if args.policy_command == "set-provider-classes":
+                classes = [item.strip() for item in args.classes.split(",") if item.strip()]
+                result = policy.set_provider_classes(conn, args.provider, classes,
+                                                     owner=args.owner, reason=args.reason)
+            elif args.policy_command == "set-provider-status":
+                result = policy.set_provider_status(conn, args.provider, args.status,
+                                                    owner=args.owner, reason=args.reason)
+            elif args.policy_command == "set-pack-certification":
+                result = policy.set_pack_certification(conn, args.pack, args.status,
+                                                       certified_at=args.certified_at,
+                                                       owner=args.owner, reason=args.reason)
+            else:
+                current = registry.stage_def(conn, args.stage)
+                result = policy.set_stage_limits(
+                    conn, args.stage,
+                    needs_approval=(current["needs_approval"] if args.needs_approval is None
+                                    else args.needs_approval),
+                    approval_role=(args.approval_role if args.approval_role is not None
+                                   else current["approval_role"]),
+                    max_inner_repairs=(current["max_inner_repairs"] if args.max_inner_repairs is None
+                                       else args.max_inner_repairs),
+                    max_outer_rounds=(current["max_outer_rounds"] if args.max_outer_rounds is None
+                                      else args.max_outer_rounds),
+                    owner=args.owner, reason=args.reason)
+    except policy.PolicyError as exc:
+        print(f"refused: {exc}", file=sys.stderr)
+        return 2
+    print(json.dumps(result, indent=2, sort_keys=True))
+    return 0
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -152,6 +226,9 @@ def main(argv: list[str] | None = None) -> int:
             else:
                 _print_table(migrate.status(conn), ["version", "name", "state"])
         return 0
+
+    if args.command == "policy":
+        return _run_policy(args, database)
 
     if args.command == "registry":
         with database.transaction() as conn:

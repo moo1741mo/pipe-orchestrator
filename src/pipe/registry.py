@@ -74,14 +74,14 @@ def seed(conn: psycopg.Connection, catalog_path: str | Path | None = None,
             INSERT INTO stage_def (key, ord, tier, gate_set, needs_approval, approval_role,
                                    max_inner_repairs, max_outer_rounds, title, version)
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 1)
-            ON CONFLICT (key) DO UPDATE SET
-                ord = EXCLUDED.ord, tier = EXCLUDED.tier, gate_set = EXCLUDED.gate_set,
-                title = EXCLUDED.title
+            ON CONFLICT (key) DO NOTHING
             """,
             (stage["key"], stage["ord"], stage["tier"], stage["gate_set"], stage["needs_approval"],
              stage["approval_role"], stage["max_inner_repairs"], stage["max_outer_rounds"], stage["title"]),
         )
-        # D-29: approval rules and round limits are owner-only. The seed sets them once.
+        # D-29 and D-40b: the seed inserts a stage once. Its approval rule and round
+        # limits are the owner's; its order, tier and gate set are what the pipeline
+        # version means, and a change to those is a new version, not a fixture rewrite.
         _verify_policy(
             conn, table="stage_def", key={"key": stage["key"]},
             expected={"needs_approval": stage["needs_approval"],
@@ -89,6 +89,12 @@ def seed(conn: psycopg.Connection, catalog_path: str | Path | None = None,
                       "max_inner_repairs": stage["max_inner_repairs"],
                       "max_outer_rounds": stage["max_outer_rounds"]},
             command=f"pipe policy set-stage-limits {stage['key']} ...")
+        _verify_policy(
+            conn, table="stage_def", key={"key": stage["key"]},
+            expected={"ord": stage["ord"], "tier": stage["tier"],
+                      "gate_set": stage["gate_set"], "title": stage["title"]},
+            command="a new stage definition version (ord, tier, gate set and title are "
+                    "part of what the pipeline version means)")
         counts["stage_def"] += 1
 
     thresholds = registry.get("gate_thresholds", {})
@@ -154,11 +160,18 @@ def seed(conn: psycopg.Connection, catalog_path: str | Path | None = None,
             """
             INSERT INTO pack_pair (frontend_pack_id, backend_pack_id, certified_at, cert_run_id)
             VALUES (%s, %s, %s, %s)
-            ON CONFLICT (frontend_pack_id, backend_pack_id) DO UPDATE SET
-                certified_at = EXCLUDED.certified_at, cert_run_id = EXCLUDED.cert_run_id
+            ON CONFLICT (frontend_pack_id, backend_pack_id) DO NOTHING
             """,
             (pair["frontend"], pair["backend"], pair["certified_at"], pair["cert_run_id"]),
         )
+        # D-40b: a pair's certification is the record of a run. The seed inserts it once.
+        _verify_policy(
+            conn, table="pack_pair",
+            key={"frontend_pack_id": pair["frontend"], "backend_pack_id": pair["backend"]},
+            expected={"certified_at": _as_datetime(pair["certified_at"]),
+                      "cert_run_id": pair["cert_run_id"]},
+            command="a recorded pair-certification run (the fixture is the record; correct it "
+                    "rather than letting a seed rewrite a certification)")
         counts["pack_pair"] += 1
 
     for provider in registry["providers"]:
@@ -191,16 +204,25 @@ def seed(conn: psycopg.Connection, catalog_path: str | Path | None = None,
             INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens,
                                         supports_json_schema, enabled, checked_on)
             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-            ON CONFLICT (id) DO UPDATE SET
-                tier = EXCLUDED.tier, provider_id = EXCLUDED.provider_id, model_id = EXCLUDED.model_id,
-                family = EXCLUDED.family, context_tokens = EXCLUDED.context_tokens,
-                supports_json_schema = EXCLUDED.supports_json_schema, enabled = EXCLUDED.enabled,
-                checked_on = EXCLUDED.checked_on
+            ON CONFLICT (id) DO NOTHING
             """,
             (model["id"], model["tier"], model["provider_id"], model["model_id"], model["family"],
              model.get("context_tokens"), model.get("supports_json_schema", False),
              model.get("enabled", True), model.get("checked_on")),
         )
+        # D-40b: which provider a model belongs to, its family and tier, and whether it is
+        # enabled are registry facts. The seed inserts the row once and checks it: a
+        # fixture that re-parents a model to another provider, or re-enables a disabled
+        # one, is refused instead of quietly applied.
+        _verify_policy(
+            conn, table="model_registry", key={"id": model["id"]},
+            expected={"tier": model["tier"], "provider_id": model["provider_id"],
+                      "model_id": model["model_id"], "family": model["family"],
+                      "context_tokens": model.get("context_tokens"),
+                      "supports_json_schema": model.get("supports_json_schema", False),
+                      "enabled": model.get("enabled", True)},
+            command="a corrected fixtures/registry.json (a model's provider, family, tier and "
+                    "enabled flag are inserted once, never re-written by a seed)")
         counts["model_registry"] += 1
 
     for stage_key, pins in registry["stage_pins"].items():
@@ -212,12 +234,17 @@ def seed(conn: psycopg.Connection, catalog_path: str | Path | None = None,
                 """
                 INSERT INTO stage_model_pin (stage_key, role, tier, primary_model_id, fallback_model_ids)
                 VALUES (%s, %s, %s, %s, %s)
-                ON CONFLICT (stage_key, role) DO UPDATE SET
-                    tier = EXCLUDED.tier, primary_model_id = EXCLUDED.primary_model_id,
-                    fallback_model_ids = EXCLUDED.fallback_model_ids
+                ON CONFLICT (stage_key, role) DO NOTHING
                 """,
                 (stage_key, role, pins[role]["tier"], pins[role]["model_id"], pins[role].get("fallbacks", [])),
             )
+            # D-40b: which model a stage's author runs on is a pin, not a fixture value to
+            # be re-applied on every seed.
+            _verify_policy(
+                conn, table="stage_model_pin", key={"stage_key": stage_key, "role": role},
+                expected={"tier": pins[role]["tier"], "primary_model_id": pins[role]["model_id"],
+                          "fallback_model_ids": pins[role].get("fallbacks", [])},
+                command="a corrected fixtures/registry.json (a stage pin is inserted once)")
             counts["stage_model_pin"] += 1
 
     return counts
