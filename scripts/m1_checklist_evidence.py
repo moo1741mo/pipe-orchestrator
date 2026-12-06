@@ -214,6 +214,10 @@ def main() -> int:
     if args.dry_run:
         return 0
     checklist_path.write_text(json.dumps(checklist, indent=2) + "\n", encoding="utf-8")
+    # the run the checklist was written from, kept beside the run and outside the tree, so a
+    # later reader (and the test that checks this) knows which run to compare against without
+    # the checklist having to name a run it cannot contain
+    (ROOT / "var" / "delta" / "checklist-run.txt").write_text(run_dir.name + "\n", encoding="utf-8")
     print(f"wrote {checklist_path.relative_to(ROOT)} from run {record['run_id']}")
     return 0
 

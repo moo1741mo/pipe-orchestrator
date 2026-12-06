@@ -115,6 +115,11 @@ def main() -> int:
                   f"{earlier.get('tree_sha256')}, and this tree is {tree['tree_sha256']}; "
                   "run the tests again rather than adopting another tree's report")
             return 2
+        if earlier.get("tests", {}).get("exit_code") != 0:
+            print(f"REFUSED: {Path(args.reuse).name} has a red test run "
+                  f"(exit {earlier['tests'].get('exit_code')}); a battery step does not carry a "
+                  "red report forward")
+            return 2
     run_dir = run_dir_for(args.label, tree["tree_sha256"])
     run_dir.mkdir(parents=True, exist_ok=False)
 

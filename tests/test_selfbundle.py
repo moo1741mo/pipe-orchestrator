@@ -279,13 +279,13 @@ def test_the_checklist_evidence_matches_the_artifacts():
     # D-42(d): the mutation line quotes the battery run's own records, never a cached file.
     # A module the run did not mutate must be named as unmeasured rather than quoted from
     # an older sweep, which is what this test used to require.
-    runs = [path for path in sorted((ROOT / "var" / "runs").glob("*/run.json"))
-            if json.loads(path.read_text(encoding="utf-8")).get("tests", {}).get("exit_code") == 0
-            and json.loads(path.read_text(encoding="utf-8")).get("mutations")]
-    if not runs:
-        pytest.skip("no green battery run with mutation records under var/runs")
-    run_dir = runs[-1].parent
-    run = json.loads(runs[-1].read_text(encoding="utf-8"))
+    pointer = ROOT / "var" / "delta" / "checklist-run.txt"
+    if not pointer.is_file():
+        pytest.skip("no checklist run recorded under var/delta")
+    run_dir = ROOT / "var" / "runs" / pointer.read_text(encoding="utf-8").strip()
+    if not (run_dir / "run.json").is_file():
+        pytest.skip(f"the checklist's run {run_dir.name} is not on disk")
+    run = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
     evidence = checklist["M1-09"]["evidence"]
     quoted = 0
     for module in ("state.py", "invalidation.py", "runner.py"):
