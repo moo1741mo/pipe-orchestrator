@@ -342,9 +342,15 @@ def _header(conn: psycopg.Connection, store: ArtifactStore, bundle: dict[str, An
     if source is None:
         lines.append("source_commit: <none recorded>")
         lines.append("source_tree: <none recorded>")
+        lines.append("working_tree: <not recorded> (no source tree artifact on this bundle)")
     else:
         lines.append(f"source_commit: {source['commit']}")
         lines.append(f"source_tree: {source['tree_sha256']} files={len(source['files'])}")
+        # D-26: the header says whether the tree the gates ran on was clean, so a bundle
+        # built on top of uncommitted edits cannot pass for a bundle of the commit.
+        clean = source.get("working_tree_clean")
+        state_text = "clean" if clean is True else "dirty" if clean is False else "<not recorded>"
+        lines.append(f"working_tree: {state_text} ({source.get('commit_kind', 'git')})")
     if pack_pair:
         lines.append(
             f"pack_pair: {project['frontend_pack_id']}@{pack_pair['frontend_version']} + "

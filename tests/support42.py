@@ -19,7 +19,7 @@ SECTIONS = [
 HEADER_KEYS = [
     "project_id:", "project_name:", "data_class:", "stage:", "outer_round:",
     "bundle_hash:", "pack_pair:", "pipeline_version:", "inner_repairs_used:",
-    "rounds_so_far:", "source_commit:", "source_tree:", "attempts:",
+    "rounds_so_far:", "source_commit:", "source_tree:", "working_tree:", "attempts:",
 ]
 
 GATE_TABLE_COLUMNS = ["gate_id", "blocking", "status", "duration_ms", "gate_def_version"]

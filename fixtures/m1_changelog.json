@@ -153,7 +153,7 @@
       "description": "not_done items M1-14 and M1-15 had a blank reason, the header showed the pair as certified with no fixture marker, and source_commit was a tree hash rather than a git commit.",
       "required_fix": "Fill the reasons, mark fixtures, and use a real commit.",
       "status": "fixed",
-      "change": "fixtures/m1_checklist.json now carries all fifteen catalog items; M1-14 and M1-15 are not_done with the reason that both are the owner's (the signature and the funding choice), and M1-12 is open with the reason that its rows are not yet in fixtures/catalog.json gate_gaps. The header prints the pack pair with a FIXTURE cert_run_id marker and the commit kind, and source_commit is a real git commit with working_tree_clean stated.",
+      "change": "fixtures/m1_checklist.json now carries all fifteen catalog items; M1-14 and M1-15 are not_done with the reason that both are the owner's (the signature and the funding choice), and M1-12 is open with the reason that its rows are not yet in fixtures/catalog.json gate_gaps. The header prints the pack pair with a FIXTURE cert_run_id marker and the commit kind, and source_commit is a real git commit with working_tree_clean stated. The 4.2 bundle header now carries working_tree: clean|dirty with the commit kind, taken from the same source-tree artifact the gates record, so a bundle built over uncommitted edits cannot pass for a bundle of the commit.",
       "verification": [
         "tests/test_selfbundle.py::test_the_source_tree_artifact_covers_code_and_moves_with_it",
         "tests/test_selfbundle.py::test_the_header_commit_changes_when_a_source_byte_changes",

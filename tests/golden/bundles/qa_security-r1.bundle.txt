@@ -9,6 +9,7 @@ bundle_hash: 36cf5e832c05204767de8b8566fe188f454510fe9f645220de509ee186e58aae
 hash_rule: bundle_hash = sha256 over the candidate's sorted artifact versions (logical_name, version_no, content_hash), per plan 2.6/2.7; render_hash = sha256 of this rendered text and is stored on the bundle row, so timing text never moves bundle_hash
 source_commit: <none recorded>
 source_tree: <none recorded>
+working_tree: <not recorded> (no source tree artifact on this bundle)
 pack_pair: frontend-react@1.0.0 + backend-node@1.0.0 (certified 2026-12-05T00:00:00Z; FIXTURE cert_run_id=cert-golden-react-node-1: no certification run has happened, certification is M6 work)
 pipeline_version: 0.1.0
 inner_repairs_used: 0 of 3

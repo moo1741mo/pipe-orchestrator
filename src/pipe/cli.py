@@ -24,6 +24,7 @@ from . import (
     repair,
     review,
     runner,
+    state,
 )
 from .store import ArtifactStore
 from .stubs import StubAgents
@@ -88,6 +89,19 @@ def build_parser() -> argparse.ArgumentParser:
     record.add_argument("--verdict", required=True, choices=["pass", "fail", "escalate"])
     record.add_argument("--defects", default=None, help="JSON file with a list of defects")
     record.add_argument("--reviewer", default="critic", choices=["critic", "claude", "human"])
+
+    stage_parser = sub.add_parser("stage", help="stage state")
+    stage_sub = stage_parser.add_subparsers(dest="stage_command", required=True)
+    takeover = stage_sub.add_parser("takeover", help="record the plan 4.4 level-2 human takeover")
+    takeover.add_argument("project")
+    takeover.add_argument("stage")
+    takeover.add_argument("--by", required=True, help="the person taking the stage over")
+    takeover.add_argument("--decision", required=True, choices=sorted(state.TAKEOVER_DECISIONS))
+    takeover.add_argument("--evidence", required=True,
+                          help="where the decision was given, for example telegram:<message id>")
+    takeover.add_argument("--authorizes", action="append", default=[],
+                          help="what the takeover authorizes; repeat for each item")
+    takeover.add_argument("--note", default="")
 
     approve = sub.add_parser("approve", help="record an approval")
     approve.add_argument("project")
@@ -341,6 +355,16 @@ def main(argv: list[str] | None = None) -> int:
             result = paperrun.run_paper(conn, store, args.project, stubs=StubAgents(), outdir=args.out)
         print(json.dumps(result, indent=2, sort_keys=True))
         return 0 if result["completed"] else 1
+
+    if args.command == "stage":
+        with database.transaction() as conn:
+            project = projects.require_project(conn, args.project)
+            row = projects.stage_row(conn, project["id"], args.stage)
+            record = state.record_human_takeover(
+                conn, row, actor=f"owner:{args.by}", decision=args.decision,
+                authorizes=args.authorizes, evidence_ref=args.evidence, note=args.note)
+        print(json.dumps(record, indent=2, sort_keys=True))
+        return 0
 
     if args.command == "events":
         with database.connection() as conn:

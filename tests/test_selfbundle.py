@@ -183,6 +183,11 @@ def test_the_source_tree_artifact_covers_code_and_moves_with_it(conn, store, tmp
     stored = json.loads(store.get(row["storage_ref"]))
     paths = [entry[0] for entry in stored["files"]]
     assert "src/pipe/state.py" in paths
+    # D-26: the 4.2 header says whether the tree the gates ran on was clean, so a bundle
+    # built over uncommitted edits cannot pass for a bundle of the commit
+    assert "working_tree_clean" in stored
+    expected = "clean" if stored["working_tree_clean"] else "dirty"
+    assert f"working_tree: {expected} (" in text
     assert all("__pycache__" not in path for path in paths)
 
 

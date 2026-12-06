@@ -244,6 +244,81 @@ def begin_round(conn: psycopg.Connection, stage: dict[str, Any], *, actor: str =
     return projects.stage_row(conn, stage["project_id"], stage["stage_key"])
 
 
+TAKEOVER_DECISIONS = {
+    "fix_by_hand": "fix it by hand",
+    "split_and_rerun": "split the task and re-run",
+    "loop_back_upstream": "loop back and change an upstream artifact, which invalidates it",
+    "defer_with_client": "defer the item through a change request with the client's agreement",
+}
+
+
+def record_human_takeover(
+    conn: psycopg.Connection,
+    stage: dict[str, Any],
+    *,
+    actor: str,
+    decision: str,
+    authorizes: list[str],
+    evidence_ref: str,
+    note: str = "",
+) -> dict[str, Any]:
+    """Plan 4.4 level 2: the owner takes an escalated stage over and says what happens next.
+
+    The takeover is a real transition (``escalated`` -> ``human_takeover``, which sets
+    ``escalation_level`` to 2), not a flag written beside the state, and the decision it
+    carries is written to the audit log in one row that names the person, the decision,
+    what it authorizes and where the decision was given. A takeover with no evidence, no
+    named decision or nothing authorized is refused: it is the record a reviewer reads to
+    know who took responsibility and for what.
+    """
+    from_state = stage["state"]
+    if from_state != "escalated":
+        raise TransitionRefused(
+            f"{stage['stage_key']}: a human takeover is recorded on an escalated stage; this one "
+            f"is {from_state}")
+    if decision not in TAKEOVER_DECISIONS:
+        raise TransitionRefused(
+            f"unknown takeover decision {decision!r}; choose from {sorted(TAKEOVER_DECISIONS)}")
+    if not actor.strip() or not evidence_ref.strip() or not authorizes:
+        raise TransitionRefused(
+            "a human takeover needs who took it, where the decision was given, and what it "
+            "authorizes")
+    moved = transition(conn, stage, "human_takeover", actor=actor,
+                       reason=f"plan 4.4 level 2: {TAKEOVER_DECISIONS[decision]} ({evidence_ref})",
+                       ctx={"takeover_decision": decision})
+    events.log_event(
+        conn,
+        actor,
+        "stage.human_takeover",
+        {"stage": stage["stage_key"], "from": from_state, "to": moved["state"],
+         "escalation_level": moved["escalation_level"], "decision": decision,
+         "decision_text": TAKEOVER_DECISIONS[decision], "authorizes": list(authorizes),
+         "evidence_ref": evidence_ref, "note": note},
+        project_id=stage["project_id"], stage_id=stage["id"],
+    )
+    row = db.q1(
+        conn,
+        "SELECT id, ts, actor, type, payload_json FROM event_log "
+        "WHERE stage_id = %s AND type = 'stage.human_takeover' ORDER BY id DESC LIMIT 1",
+        (stage["id"],),
+    )
+    if row is None:  # pragma: no cover - the insert above either wrote or raised
+        raise TransitionRefused("the takeover was not written to the audit log")
+    return {
+        "stage": stage["stage_key"],
+        "from_state": from_state,
+        "to_state": moved["state"],
+        "escalation_level": moved["escalation_level"],
+        "decision": decision,
+        "decision_text": TAKEOVER_DECISIONS[decision],
+        "authorizes": list(authorizes),
+        "evidence_ref": evidence_ref,
+        "recorded_by": actor,
+        "event_id": row["id"],
+        "recorded_at": row["ts"].isoformat(),
+    }
+
+
 def can_transition(from_state: str, to_state: str) -> bool:
     return to_state in WILDCARD_TARGETS or to_state in ALLOWED.get(from_state, set())
 
