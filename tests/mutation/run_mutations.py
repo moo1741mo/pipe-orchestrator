@@ -248,6 +248,31 @@ def report(records: list[dict], *, generated: int | None = None, shard: str = "a
     return 0 if not bad else 1
 
 
+def equivalent_problems(names: set[str], module: str | None, sharded: bool,
+                        equivalent: dict[str, str] | None = None) -> list[str]:
+    """What is wrong with the EQUIVALENT entries this sweep is responsible for (D-35, D-45).
+
+    An entry lifts a mutant out of the score, so every entry must carry a written reason and
+    must name a mutant this run actually generated. A sweep of one module is responsible for
+    that module's entries only: an entry for another module belongs to that module's sweep,
+    and refusing every ``--module`` run because of it made the D-45 check unusable the moment
+    one module carried an entry. A shard cannot see the rest of its module's plan, so it
+    cannot judge an entry that is not in its own slice.
+    """
+    table = EQUIVALENT if equivalent is None else equivalent
+    mine = {name: reason for name, reason in table.items()
+            if module is None or name.startswith(f"{module}:")}
+    problems: list[str] = []
+    empty = sorted(name for name, reason in mine.items() if not reason.strip())
+    if empty:
+        problems.append(f"empty reason for {empty}")
+    if not sharded:
+        unknown = sorted(name for name in mine if name not in names)
+        if unknown:
+            problems.append(f"not in this plan {unknown}")
+    return problems
+
+
 def child_env(package: Path, workdir: Path) -> dict[str, str]:
     """The mutated package on PYTHONPATH, the real fixtures, throwaway state dirs.
 
@@ -377,21 +402,9 @@ def main() -> int:
         shard_label = f"{index}/{total}"
         print(f"shard {index}/{total}: {len(plan)} of {whole} mutants")
     names = {mutant["name"] for mutant in plan}
-    unjustified = sorted(name for name, reason in EQUIVALENT.items() if not reason.strip())
-    # D-45: the check used to be skipped entirely when --module was given, which is the
-    # way every sweep in this project runs. An entry for another module is always an
-    # error; an entry for this module but another shard cannot be judged from a shard, so
-    # only an unsharded run can call it unknown.
-    if options.module is not None:
-        foreign = sorted(name for name in EQUIVALENT
-                         if not name.startswith(f"{options.module}:"))
-        unknown = [] if options.shard else sorted(name for name in EQUIVALENT if name not in names)
-        unknown = foreign + unknown
-    else:
-        unknown = sorted(name for name in EQUIVALENT if name not in names)
-    if unjustified or unknown:
-        print(f"EQUIVALENT is not justified: empty reason for {unjustified}, "
-              f"not in this plan {unknown}")
+    problems = equivalent_problems(names, options.module, sharded=bool(options.shard))
+    if problems:
+        print("EQUIVALENT is not justified: " + "; ".join(problems))
         return 2
     started = time.monotonic()
     for mutant in plan:

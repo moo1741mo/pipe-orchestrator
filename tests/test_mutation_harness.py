@@ -90,3 +90,46 @@ def test_the_harness_plants_a_survivor_and_a_kill():
     assert "SELFTEST PASS" in done.stdout
     assert "planted survivor" in done.stdout and "survived" in done.stdout
     assert "planted kill" in done.stdout and "killed" in done.stdout
+
+
+def test_a_module_sweep_judges_only_its_own_equivalent_entries():
+    """D-45: an entry for another module belongs to that module's sweep.
+
+    The first version of the justification check treated any entry outside the swept
+    module as an error, so every --module state.py run exited 2 while the one documented
+    equivalent mutant in EQUIVALENT names runner.py.
+    """
+    table = {"runner.py:constant:L233:C45": "jsonb normalises key order",
+             "state.py:integer:L10:C3": "a message width nothing can observe"}
+    assert harness.equivalent_problems({"state.py:integer:L10:C3"}, "state.py", sharded=False,
+                                       equivalent=table) == []
+    assert harness.equivalent_problems({"state.py:integer:L10:C3"}, "invalidation.py",
+                                       sharded=False, equivalent=table) == []
+
+
+def test_an_entry_with_no_reason_is_refused():
+    table = {"state.py:integer:L10:C3": "  "}
+    problems = harness.equivalent_problems({"state.py:integer:L10:C3"}, "state.py",
+                                           sharded=False, equivalent=table)
+    assert problems and "empty reason" in problems[0]
+
+
+def test_an_entry_that_names_no_mutant_in_the_plan_is_refused():
+    table = {"state.py:integer:L10:C3": "a message width nothing can observe"}
+    problems = harness.equivalent_problems({"state.py:integer:L11:C3"}, "state.py",
+                                           sharded=False, equivalent=table)
+    assert problems and "not in this plan" in problems[0]
+
+
+def test_a_shard_cannot_judge_an_entry_outside_its_own_slice():
+    table = {"state.py:integer:L10:C3": "a message width nothing can observe"}
+    assert harness.equivalent_problems({"state.py:integer:L99:C3"}, "state.py",
+                                       sharded=True, equivalent=table) == []
+
+
+def test_the_full_sweep_judges_every_entry():
+    table = {"runner.py:constant:L233:C45": "jsonb normalises key order",
+             "state.py:integer:L10:C3": "a message width nothing can observe"}
+    problems = harness.equivalent_problems({"state.py:integer:L10:C3"}, None,
+                                           sharded=False, equivalent=table)
+    assert problems and "runner.py:constant:L233:C45" in problems[0]
