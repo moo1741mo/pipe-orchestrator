@@ -141,6 +141,39 @@
         "tests/test_evidence_immutability.py::test_inserting_a_finding_into_an_attached_result_is_refused",
         "tests/test_evidence_immutability.py::test_detaching_a_result_from_its_bundle_is_refused"
       ]
+    },
+    {
+      "id": "D-38",
+      "severity": "minor",
+      "location": "protected.py",
+      "description": "fnmatchcase is case-sensitive, so PYPROJECT.TOML bypasses it on a case-insensitive filesystem. Symlinks are not handled. conftest.py, pyproject.toml, setup.cfg and any directory named gates are blocked everywhere, which would stop normal work such as new test fixtures or dependency additions.",
+      "required_fix": "Casefold compare. Refuse symlinked targets. Define a dependency step or per-pack allow-list.",
+      "status": "fixed",
+      "change": "the protected-path match is casefolded, so a differently cased name is refused on a case-insensitive filesystem too; a target that resolves through a symlink is refused, and the test exercises it with a real symlinked tree; a dependency manifest is rewritten only through the dependency step, so adding a dependency is a step rather than a blocked path; the pipeline's own calls pass no root, which is why the symlink check is stated as deferred in the M0.4 document rather than described as working protection",
+      "reason": "all three clauses are in the code with a test each, and the boundary the pipeline cannot yet enforce is written down instead of implied",
+      "verification": [
+        "tests/test_protected.py::test_a_protected_path_is_refused_whatever_its_case",
+        "tests/test_protected.py::test_a_symlinked_target_is_refused",
+        "tests/test_protected.py::test_an_allow_listed_path_is_still_checked_for_markers_and_symlinks",
+        "tests/test_protected.py::test_a_build_stage_may_not_rewrite_a_dependency_manifest",
+        "tests/test_m0_docs.py::test_the_symlink_check_is_stated_as_deferred_not_working"
+      ]
+    },
+    {
+      "id": "D-32",
+      "severity": "major",
+      "location": "selfbundle.record_review_history, build, section 6, section 7",
+      "description": "D-22 was only partly closed for m1_gate: only round 3 existed as a review row, so round 4 was derived from a row the same script wrote from a file it controls; round 3 was stored as fail against an ESCALATE verdict; the stage never passed through failed, escalated or rerun_on_higher_tier; every artifact was v1 with no previous bundle; the writer's required-file list named files the bundle did not carry, so the diff and the change log were summarised.",
+      "required_fix": "Record all four reviews with their true verdicts and walk the stage through the machine. Keep one database across rounds. Fix the filename mismatch. Supply a diff limited to src/, scripts/, migrations/ and tests/*.py, excluding goldens.",
+      "status": "fixed",
+      "change": "all four reviews are recorded with their true verdicts (fail, fail, escalate, escalate in fixtures/m1_review_history.json) in one database, and the stage walks the machine to escalated; the required-file list that named diff-vs-round3.patch and m1-defect-log.json is gone, the delta bundle writer carries the files it names; the bundle carries a source-only diff against baseline 1ee594d over src, scripts, migrations and tests/*.py with goldens excluded and the gate-defining fixtures included, because Appendix G.2 treats thresholds as protected configuration",
+      "reason": "the verdict's four clauses are each answered in the tree and the diff it asked for is in the bundle the reviewer is handed, not summarised",
+      "verification": [
+        "tests/test_selfbundle.py::test_all_four_reviews_are_recorded_with_their_true_verdicts_and_the_stage_escalates",
+        "tests/test_selfbundle.py::test_evidence_from_another_tree_is_refused",
+        "tests/test_selfbundle.py::test_the_checklist_evidence_matches_the_artifacts",
+        "tests/test_state_and_artifacts.py::test_three_recorded_rounds_are_derived_from_the_review_rows"
+      ]
     }
   ]
 }
