@@ -1,35 +1,48 @@
-D-45, item by item: what was fixed in this delta, and what is stated instead.
+D-45, item by item: what is fixed in this tree, and what is stated instead.
 
-FIXED (with tests)
-  - package.json and requirements*.txt / requirements*.in / Pipfile were protected by no
-    list at all. They are now in DEFAULT_PROTECTED_PATHS and in the dependency step's
-    carve-out, so a build stage cannot rewrite what the project installs and the
-    dependency step still can. Test: test_a_build_stage_may_not_rewrite_a_dependency_manifest.
-  - The EQUIVALENT unknown-key check in tests/mutation/run_mutations.py was skipped
-    whenever --module was given, which is how every sweep in this project runs. It now
-    runs: an entry for another module is always an error, and only a sharded run leaves
-    this module's other shards unjudged (they are not in the plan it holds).
-  - test_the_pins_are_not_past_end_of_life asserted the opposite of its name (that the
-    document pins the interpreter the gates run on, which is 3.10, past its end of life).
-    Renamed to test_the_pins_name_the_interpreter_the_gates_run_on. The end-of-life
-    sentence the verdict asks for in M0.4 is still to be written.
-  - The CHECK constraints 0004 added (tool_version <> '', source_tree_hash <> '') had no
-    test. Added, on an unattached row, because on an attached one the immutability
-    trigger fires first and the constraint is unreachable.
+The delta verdict calls D-45 "nine small items" and names seven. All seven are answered
+below. If the other two are meant, the verdict does not name them, and this file says so
+rather than inventing them.
+
+FIXED (each with the test that holds it)
+  1. package.json and requirements*.txt / requirements*.in / Pipfile were protected by no
+     list at all. They are in DEFAULT_PROTECTED_PATHS and in the dependency step's
+     carve-out, so a build stage cannot rewrite what the project installs and the
+     dependency step still can.
+     tests/test_protected.py::test_a_build_stage_may_not_rewrite_a_dependency_manifest
+  2. The CHECK constraints 0004 added (tool_version <> '', source_tree_hash <> '') had no
+     test. Added on an unattached row, because on an attached one the immutability trigger
+     fires first and the constraint is unreachable.
+     tests/test_evidence_immutability.py::test_the_0004_check_constraints_refuse_an_empty_version_and_tree
+  3. test_the_pins_are_not_past_end_of_life asserted the opposite of its name. It is now
+     test_the_pins_state_the_3_10_position_and_the_end_of_life_date, it checks the M0.4
+     end-of-life paragraph (CPython's 1 October 2026 date, confirmed on python.org) and the
+     dated move before any confidential project, and the round-3 changelog cites the new id.
+     tests/test_m0_docs.py::test_the_pins_state_the_3_10_position_and_the_end_of_life_date
+  4. The EQUIVALENT unknown-key check was skipped whenever --module was given, which is how
+     every sweep in this project runs. It now runs, it requires a written reason for every
+     entry, it requires an entry to name a mutant the sweep generated, and it judges only
+     the swept module's own entries, so a per-module sweep is possible at all.
+     tests/test_mutation_harness.py::test_a_module_sweep_judges_only_its_own_equivalent_entries
+     tests/test_mutation_harness.py::test_an_entry_with_no_reason_is_refused
+     tests/test_mutation_harness.py::test_an_entry_that_names_no_mutant_in_the_plan_is_refused
+     tests/test_mutation_harness.py::test_a_shard_cannot_judge_an_entry_outside_its_own_slice
+     tests/test_mutation_harness.py::test_the_full_sweep_judges_every_entry
 
 STATED, NOT FIXED (each with the reason, so nothing is silently missing)
-  - `approve --bundle` is optional, so an approval is not bound to the bundle a person
-    saw. Making it required changes the operator CLI contract and the approval tests, and
-    it belongs with the approval flow rather than with this batch. Proposed: make --bundle
-    required and refuse a hash that is not the current bundle's.
-  - 0004 was edited in place in an earlier batch, and migrate.py refuses a database that
-    applied the old version of a migration. That is true of this project's own history and
-    is now written down here: a database created before that edit must be rebuilt, and
-    every database this delta's tests create is built from the current files.
-  - The symlink check is dead code in the pipeline because runner._author and _repair call
-    protected.check_project without a root. In M1 an agent's output is text in the
-    artifact store; there is no filesystem target that could be a symlink, so there is
-    nothing to check yet. The check is live wherever a tree is passed (tests do), and the
-    runner has to pass one when M2 gives it a working tree. Deferred with that reason
-    rather than deleted, because deleting it would remove the rule that a diff may not
-    redirect a write outside the project.
+  5. `approve --bundle` is optional, so an approval is not bound to the bundle a person saw.
+     Making it required changes the operator CLI contract and the approval tests, and it
+     belongs with the approval flow rather than with a defect batch. Proposed: make
+     --bundle required and refuse a hash that is not the current bundle's. Left stated at
+     the owner's instruction.
+  6. 0004 was edited in place in an earlier batch, and migrate.py refuses a database that
+     applied the old version. That is true of this project's own history and is written
+     down here: a database created before that edit must be rebuilt, and every database
+     this tree's tests create is built from the current files.
+  7. The symlink check is dead code in the pipeline because runner._author and _repair call
+     protected.check_project without a root. In M1 an agent's output is text in the artifact
+     store; there is no filesystem target that could be a symlink, so there is nothing to
+     check yet. The check is live wherever a tree is passed (the tests do), and the runner
+     has to pass one when M2 gives it a working tree. Deferred with that reason rather than
+     deleted, because deleting it would remove the rule that a diff may not redirect a write
+     outside the project.

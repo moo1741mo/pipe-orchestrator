@@ -108,8 +108,8 @@
       "description": "Nine small items: approve --bundle optional, the 0004 CHECK constraints untested, 0004 edited in place, package.json and requirements files unprotected, a test named the opposite of what it checks, the EQUIVALENT check skipped under --module, and the symlink check dead in the pipeline",
       "required_fix": "Fix or state each",
       "status": "fixed",
-      "change": "six of the nine items fixed: dependency manifests protected, the EQUIVALENT check now runs under --module and judges only the swept module's own entries, the pin test renamed, the 0004 CHECK constraints tested, and the runner.py gap recorded as its own sharded gates. Three stated with their reasons in var/delta/evidence/D-45-stated.txt, as the verdict's required fix allows: approve --bundle still optional, 0004's in-place edit recorded, and the symlink check deferred until the runner is passed a working tree",
-      "reason": "the verdict's required fix is fix or state each; three are stated and named, none of them claimed as fixed",
+      "change": "four of the seven items the verdict names are fixed with tests (dependency manifests protected, the 0004 CHECK constraints tested, the pin test renamed and now checking the M0.4 end-of-life paragraph, and the EQUIVALENT check running under --module with a reason required and only the swept module's entries judged). Three are stated with their reasons in var/delta/evidence/D-45-stated.txt, item by item, as the verdict's required fix allows: approve --bundle still optional, 0004's in-place edit recorded, and the symlink check deferred until the runner is passed a working tree. The verdict calls the set nine items and names seven; the file says so.",
+      "reason": "the verdict's required fix is fix or state each; seven named items, four fixed and three stated by name, and the two unnamed items are reported as unnamed rather than invented",
       "verification": [
         "tests/test_protected.py::test_a_build_stage_may_not_rewrite_a_dependency_manifest",
         "tests/test_evidence_immutability.py::test_the_0004_check_constraints_refuse_an_empty_version_and_tree",
