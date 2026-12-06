@@ -62,7 +62,7 @@ EQUIVALENT: dict[str, str] = {
     # D-33. The defect change log is inserted into a jsonb column, and jsonb does not keep
     # key order: it parses the document and stores it in its own normal form, so sorting the
     # keys before the insert changes no stored value and nothing a read can tell apart.
-    "runner.py:constant:L233:C45":
+    "runner.py:constant:L255:C99":
         "the entry is inserted into a jsonb column, which normalises key order, "
         "so sort_keys=True and sort_keys=False store the same value",
 }

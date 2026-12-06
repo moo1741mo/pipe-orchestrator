@@ -150,3 +150,13 @@ def test_a_truncated_run_is_not_a_result():
 def test_a_survivor_is_not_a_pass():
     assert harness.report([_record("killed"), _record("survived")], generated=2) != 0
     assert harness.report([_record("killed"), _record("killed")], generated=2) == 0
+
+
+def test_every_equivalent_entry_names_a_mutant_the_module_actually_generates():
+    """D-02/D-33: a stale EQUIVALENT key silently stops excusing anything and turns into a
+    survivor, because the mutant it named no longer exists under that name."""
+    for name in harness.EQUIVALENT:
+        module = name.split(":")[0]
+        plan = harness.mutants_for(module, (ROOT / "src" / "pipe" / module).read_text())
+        assert name in {mutant["name"] for mutant in plan}, (
+            f"EQUIVALENT names {name}, which {module} no longer generates; the file moved")
