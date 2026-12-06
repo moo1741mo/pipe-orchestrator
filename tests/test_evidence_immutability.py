@@ -82,3 +82,26 @@ def test_a_defect_location_is_immutable(conn, store, attached):
     # the columns a repair round writes still move
     db.x(conn, "UPDATE defect SET state = 'claimed_fixed' WHERE local_id = 'D1'")
     assert db.scalar(conn, "SELECT state FROM defect WHERE local_id = 'D1'") == "claimed_fixed"
+
+
+def test_the_0004_check_constraints_refuse_an_empty_version_and_tree(conn, attached):
+    """D-45: the CHECK constraints 0004 added had no test.
+
+    The row is unattached on purpose: on an attached result the immutability trigger fires
+    first, so the constraint is only reachable before a bundle takes the row.
+    """
+    result_id = stable_id("gate_result", attached["result"]["attempt_id"], "unattached")
+    db.x(
+        conn,
+        """
+        INSERT INTO gate_result (id, attempt_id, gate_def_id, gate_def_version, status,
+                                 raw_output_ref, exit_code, started_at, tool_version,
+                                 source_tree_hash)
+        VALUES (%s, %s, %s, %s, 'pass', 'store:aa/bb', 0, now(), 'tool/1', 'tree-1')
+        """,
+        (result_id, attached["result"]["attempt_id"], attached["result"]["gate_def_id"],
+         attached["result"]["gate_def_version"]),
+    )
+    for column in ("tool_version", "source_tree_hash"):
+        with pytest.raises(psycopg.errors.CheckViolation):
+            db.x(conn, f"UPDATE gate_result SET {column} = '' WHERE id = %s", (result_id,))

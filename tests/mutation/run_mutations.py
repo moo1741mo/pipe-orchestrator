@@ -378,7 +378,17 @@ def main() -> int:
         print(f"shard {index}/{total}: {len(plan)} of {whole} mutants")
     names = {mutant["name"] for mutant in plan}
     unjustified = sorted(name for name, reason in EQUIVALENT.items() if not reason.strip())
-    unknown = sorted(name for name in EQUIVALENT if name not in names and options.module is None)
+    # D-45: the check used to be skipped entirely when --module was given, which is the
+    # way every sweep in this project runs. An entry for another module is always an
+    # error; an entry for this module but another shard cannot be judged from a shard, so
+    # only an unsharded run can call it unknown.
+    if options.module is not None:
+        foreign = sorted(name for name in EQUIVALENT
+                         if not name.startswith(f"{options.module}:"))
+        unknown = [] if options.shard else sorted(name for name in EQUIVALENT if name not in names)
+        unknown = foreign + unknown
+    else:
+        unknown = sorted(name for name in EQUIVALENT if name not in names)
     if unjustified or unknown:
         print(f"EQUIVALENT is not justified: empty reason for {unjustified}, "
               f"not in this plan {unknown}")

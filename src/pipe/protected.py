@@ -91,6 +91,12 @@ DEFAULT_PROTECTED_PATHS = [
     ".pre-commit-config.yaml",
     # pack manifest
     "pack.yaml",
+    # dependency declarations: adding one is the dependency step's job, and a build
+    # stage that rewrites the manifest has changed what the project installs (D-45)
+    "package.json",
+    "requirements*.txt",
+    "requirements*.in",
+    "Pipfile",
     # lockfiles
     "package-lock.json",
     "yarn.lock",
@@ -125,6 +131,9 @@ CONTRACT_OWNER_STAGE = "contract_schema"
 DEPENDENCY_OWNER_STAGE = "dependency_update"
 DEPENDENCY_PROTECTED_PATHS = [
     "pyproject.toml",
+    "requirements*.txt",
+    "requirements*.in",
+    "Pipfile",
     "setup.cfg",
     "pytest.ini",
     "conftest.py",

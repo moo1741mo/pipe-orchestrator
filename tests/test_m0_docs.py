@@ -64,7 +64,7 @@ def test_the_hybrid_is_self_hosted_for_volume_and_paid_for_t1():
     assert "both" in funding and "cleared for `confidential`" in funding
 
 
-def test_the_pins_are_not_past_end_of_life():
+def test_the_pins_name_the_interpreter_the_gates_run_on():
     layout = text("04-repo-and-versions.md")
     running = f"| Python | {sys.version_info.major}.{sys.version_info.minor} |"
     assert running in layout, (

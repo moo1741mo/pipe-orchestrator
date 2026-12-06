@@ -289,3 +289,15 @@ def test_an_allow_listed_path_is_still_checked_for_markers_and_symlinks(conn, pr
     symlinked = [{"path": "tests/fixtures/gates/link/g4.yaml", "content": "id: g4\n"}]
     assert [v.rule for v in protected.check_project(conn, project, symlinked, "backend",
                                                     root=tmp_path)] == ["SYMLINK-TARGET"]
+
+
+# --- D-45: the dependency files that were on no list --------------------------------
+
+@pytest.mark.parametrize("path", ["package.json", "requirements.txt", "requirements-dev.txt",
+                                  "requirements.in", "app/package.json"])
+def test_a_build_stage_may_not_rewrite_a_dependency_manifest(conn, project, path: str) -> None:
+    """D-45: package.json and requirements*.txt were protected by no list at all."""
+    found = protected.check_project(conn, project, [{"path": path, "content": "{}\n"}], "backend")
+    assert [v.rule for v in found] == ["PROTECTED-PATH"], path
+    assert protected.check_project(conn, project, [{"path": path, "content": "{}\n"}],
+                                   protected.DEPENDENCY_OWNER_STAGE) == []
