@@ -1,0 +1,4 @@
+Provenance, stated plainly: round 4 of this stage was written by our own build agent on the
+same platform, so plan 4.4 level 1's different-model-family condition was not met. This
+delta is therefore a same-family hand fix, not an independent round, and it is not counted
+as one: the stage stays in escalated while the delta is reviewed.
