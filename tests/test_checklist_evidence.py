@@ -1,0 +1,126 @@
+"""The checklist evidence reads one run and refuses a run from another tree (D-36).
+
+M1-02 said 105 tests when 244 ran, M1-03 named migrations 0001 and 0002, and M1-08 quoted
+96% from a coverage file nobody could tie to a tree. The script that writes those numbers
+now takes them from one run directory, and these tests hold it to that: a run from another
+tree, a file changed after the run, and a red run are each refused.
+"""
+from __future__ import annotations
+
+import importlib.util
+import json
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location(
+    "m1_checklist_evidence", ROOT / "scripts" / "m1_checklist_evidence.py")
+evidence = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(evidence)
+
+JUNIT = """<?xml version="1.0" encoding="utf-8"?>
+<testsuites><testsuite name="pytest" tests="331" failures="{failures}" errors="0" skipped="0">
+<testcase classname="tests.test_x" name="test_y"/></testsuite></testsuites>
+"""
+COVERAGE = """<?xml version="1.0" ?>
+<coverage line-rate="0.9"><packages><package name="pipe"><classes>
+<class filename="src/pipe/state.py" line-rate="0.966"/>
+<class filename="src/pipe/invalidation.py" line-rate="0.912"/>
+</classes></package></packages></coverage>
+"""
+
+
+def make_run(tmp_path: Path, tree_sha256: str, failures: int = 0,
+             junit_text: str | None = None) -> Path:
+    run = tmp_path / "run"
+    run.mkdir()
+    (run / "junit.xml").write_text(junit_text or JUNIT.format(failures=failures), encoding="utf-8")
+    (run / "coverage.xml").write_text(COVERAGE, encoding="utf-8")
+    (run / "coverage.json").write_text("{}", encoding="utf-8")
+    (run / "state.py.jsonl").write_text(
+        "\n".join(json.dumps({"name": f"state.py:{n}", "status": "killed"}) for n in range(29))
+        + "\n" + json.dumps({"name": "state.py:survivor", "status": "survived"}) + "\n",
+        encoding="utf-8")
+    (run / "invalidation.py.jsonl").write_text(
+        "\n".join(json.dumps({"name": f"invalidation.py:{n}", "status": "killed"}) for n in range(8))
+        + "\n", encoding="utf-8")
+    record = {
+        "run_id": run.name,
+        "tree_sha256": tree_sha256,
+        "commit": "test",
+        "tests": {"command": "pytest", "exit_code": 0, "duration_s": 1.0, "stdout_tail": "331 passed"},
+        "files": {name: evidence.sha256_file(run / name)
+                  for name in ("junit.xml", "coverage.xml", "coverage.json")},
+        "mutations": {
+            module: {"results": f"{module}.jsonl",
+                     "results_sha256": evidence.sha256_file(run / f"{module}.jsonl"),
+                     "exit_code": 0}
+            for module in ("state.py", "invalidation.py")
+        },
+    }
+    (run / "run.json").write_text(json.dumps(record), encoding="utf-8")
+    return run
+
+
+def test_a_run_from_another_tree_is_refused(tmp_path):
+    run = make_run(tmp_path, "0" * 64)
+    with pytest.raises(evidence.RunRefused) as refusal:
+        evidence.load_run(run, "1" * 64)
+    assert "another tree's numbers" in str(refusal.value)
+    assert "0" * 64 in str(refusal.value) and "1" * 64 in str(refusal.value)
+
+
+def test_a_file_changed_after_the_run_is_refused(tmp_path):
+    tree = evidence.source_tree(ROOT)["tree_sha256"]
+    run = make_run(tmp_path, tree)
+    (run / "junit.xml").write_text(JUNIT.format(failures=0) + "<!-- edited -->", encoding="utf-8")
+    with pytest.raises(evidence.RunRefused) as refusal:
+        evidence.load_run(run, tree)
+    assert "changed or swapped after the run" in str(refusal.value)
+
+
+def test_a_red_run_is_refused(tmp_path):
+    tree = evidence.source_tree(ROOT)["tree_sha256"]
+    run = make_run(tmp_path, tree, failures=3)
+    evidence.load_run(run, tree)
+    with pytest.raises(evidence.RunRefused) as refusal:
+        evidence.junit_numbers(run)
+    assert "3 failures" in str(refusal.value)
+
+
+def test_a_run_with_no_tests_is_refused(tmp_path):
+    tree = evidence.source_tree(ROOT)["tree_sha256"]
+    run = make_run(tmp_path, tree, junit_text=JUNIT.format(failures=0).replace('tests="331"', 'tests="0"'))
+    with pytest.raises(evidence.RunRefused) as refusal:
+        evidence.junit_numbers(run)
+    assert "no tests ran" in str(refusal.value)
+
+
+def test_the_numbers_come_from_this_runs_files(tmp_path):
+    tree = evidence.source_tree(ROOT)["tree_sha256"]
+    run = make_run(tmp_path, tree)
+    record = evidence.load_run(run, tree)
+    tests = evidence.junit_numbers(run)
+    cov = evidence.coverage_numbers(run)
+    mut = evidence.mutation_numbers(run, record)
+    assert tests["tests"] == 331 and tests["failures"] == 0
+    assert cov == {"state.py": 96.6, "invalidation.py": 91.2}
+    assert mut["state.py"] == {"total": 30, "killed": 29, "survived": 1}
+    assert mut["invalidation.py"] == {"total": 8, "killed": 8}
+    written = evidence.evidence(record, tests, cov, mut,
+                                [{"id": "GG-01", "status": "closed"}, {"id": "GG-06"}])
+    assert "331 tests ran" in written["M1-02"]
+    assert "state.py 97% and invalidation.py 91% line coverage" in written["M1-08"]
+    assert "state.py 29 of 30 mutants killed, invalidation.py 8 of 8" in written["M1-09"]
+    assert "2 gate gaps, 1 closed, 1 open: GG-06" in written["M1-12"]
+
+
+def test_a_run_that_did_not_mutate_leaves_the_mutation_line_alone(tmp_path):
+    tree = evidence.source_tree(ROOT)["tree_sha256"]
+    run = make_run(tmp_path, tree)
+    record = evidence.load_run(run, tree)
+    record.pop("mutations")
+    written = evidence.evidence(record, evidence.junit_numbers(run),
+                                evidence.coverage_numbers(run), {}, [])
+    assert "M1-09" not in written

@@ -1,98 +1,200 @@
 #!/usr/bin/env python3
-"""Write the M1 checklist's evidence from the run, not from memory (D-36).
+"""Write the M1 checklist's evidence from one battery run, and refuse anything else (D-36).
 
-Every number in fixtures/m1_checklist.json that can be measured is measured here: the
-test count from pytest's own collection, the migration list from migrations/, the
-mutation score from the per-mutant records the harness wrote, the coverage of state.py and
-invalidation.py from var/coverage.json, and the gate-gap counts from fixtures/catalog.json.
-Run it after a gate run; it rewrites the fixture and prints what it wrote.
+The numbers in fixtures/m1_checklist.json used to come from whatever was lying around: a
+collection count, an older coverage file, mutation records from an earlier tree. That is
+how M1-02 came to say 105 tests when 244 ran, and M1-03 to name migrations 0001 and 0002.
+This script reads exactly one run directory written by scripts/m1_battery_run.py and
+refuses it unless
+
+  * the run's tree hash is this tree's tree hash (a run from another tree is refused),
+  * every file the run recorded still hashes to what the run recorded (a file swapped in
+    after the run is refused),
+  * the test run exited 0 and its JUnit report has no failures or errors.
+
+Then it measures: the test count from the JUnit report, the coverage of state.py and
+invalidation.py from the coverage XML, the mutation counts from the per-mutant records in
+the same directory, and the gate-gap counts from fixtures/catalog.json. Anything it cannot
+measure from that run is left with a reason, never filled in from memory.
 """
 from __future__ import annotations
 
+import argparse
+import hashlib
 import json
-import subprocess
 import sys
-from collections import Counter
+import xml.etree.ElementTree as ET
 from pathlib import Path
+from typing import Any
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from pipe.selfbundle import source_tree  # noqa: E402
 
 
-def test_count() -> int:
-    out = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q"],
-                         cwd=ROOT, capture_output=True, text=True, check=False)
-    for line in reversed(out.stdout.splitlines()):
-        line = line.strip()
-        if line.endswith("tests collected") or " tests collected" in line:
-            return int(line.split()[0])
-    raise SystemExit("could not read the collected test count:\n" + out.stdout[-2000:])
+class RunRefused(Exception):
+    """The run directory is not this tree's run, so its numbers are not this tree's numbers."""
 
 
-def migrations() -> list[str]:
-    return sorted(path.name.split("_")[0] for path in (ROOT / "migrations").glob("*.up.sql"))
+def sha256_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def mutation(results: Path) -> tuple[int, int, int]:
-    records = [json.loads(line) for line in results.read_text().splitlines() if line.strip()]
-    counts = Counter(record["status"] for record in records)
-    return len(records), counts["killed"], counts["equivalent"]
+def latest_run() -> Path:
+    runs = sorted(path for path in (ROOT / "var" / "runs").glob("*") if (path / "run.json").is_file())
+    if not runs:
+        raise RunRefused("there is no run directory under var/runs; run scripts/m1_battery_run.py")
+    return runs[-1]
 
 
-def coverage(path: Path) -> tuple[float, float] | None:
-    """The two numbers M1-08 quotes, from a coverage run. None when there was no run."""
-    if not path.exists():
-        return None
-    data = json.loads(path.read_text())
-    files = data["files"]
-    state = files["src/pipe/state.py"]["summary"]["percent_covered"]
-    invalidation = files["src/pipe/invalidation.py"]["summary"]["percent_covered"]
-    return state, invalidation
+def load_run(run_dir: Path, tree_sha256: str) -> dict[str, Any]:
+    """The run's own record, checked against this tree and against the files it produced."""
+    record_path = run_dir / "run.json"
+    if not record_path.is_file():
+        raise RunRefused(f"{run_dir} has no run.json, so nothing ties it to a tree")
+    record = json.loads(record_path.read_text(encoding="utf-8"))
+    if record.get("tree_sha256") != tree_sha256:
+        raise RunRefused(
+            f"the run at {run_dir.name} was produced on tree {record.get('tree_sha256')}, "
+            f"and this tree is {tree_sha256}; its numbers are another tree's numbers")
+    for name, expected in record.get("files", {}).items():
+        path = run_dir / name
+        if not path.is_file():
+            raise RunRefused(f"{run_dir.name} records {name} but the file is gone")
+        actual = sha256_file(path)
+        if actual != expected:
+            raise RunRefused(
+                f"{name} in {run_dir.name} hashes to {actual}, and the run recorded {expected}; "
+                "the file was changed or swapped after the run")
+    tests = record.get("tests", {})
+    if tests.get("exit_code") != 0:
+        raise RunRefused(f"the run's test command exited {tests.get('exit_code')}, not 0")
+    return record
 
 
-def main() -> int:
-    checklist = json.loads((ROOT / "fixtures" / "m1_checklist.json").read_text(encoding="utf-8"))
-    catalog = json.loads((ROOT / "fixtures" / "catalog.json").read_text(encoding="utf-8"))
-    gaps = catalog["gate_gaps"]
+def junit_numbers(run_dir: Path) -> dict[str, int]:
+    """pytest's own totals: the tests it ran, and how many did not pass."""
+    root = ET.parse(run_dir / "junit.xml").getroot()
+    suites = [root] if root.tag == "testsuite" else list(root.findall("testsuite"))
+    if not suites:
+        raise RunRefused("the JUnit report has no testsuite element")
+    totals = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
+    for suite in suites:
+        for key in totals:
+            totals[key] += int(suite.get(key, "0") or 0)
+    if totals["tests"] == 0:
+        raise RunRefused("the JUnit report says no tests ran")
+    if totals["failures"] or totals["errors"]:
+        raise RunRefused(
+            f"the run has {totals['failures']} failures and {totals['errors']} errors; "
+            "the checklist does not quote a red run")
+    return totals
+
+
+def coverage_numbers(run_dir: Path) -> dict[str, float]:
+    """Line coverage per file, from coverage's own XML report."""
+    root = ET.parse(run_dir / "coverage.xml").getroot()
+    wanted = {"src/pipe/state.py": "state.py", "src/pipe/invalidation.py": "invalidation.py"}
+    found: dict[str, float] = {}
+    for cls in root.iter("class"):
+        name = cls.get("filename", "")
+        if name in wanted:
+            line_rate = float(cls.get("line-rate", "0"))
+            found[wanted[name]] = round(line_rate * 100, 1)
+    missing = sorted(set(wanted.values()) - set(found))
+    if missing:
+        raise RunRefused(f"the coverage XML has no line rate for {', '.join(missing)}")
+    return found
+
+
+def mutation_numbers(run_dir: Path, record: dict[str, Any]) -> dict[str, dict[str, int]]:
+    """Per-mutant counts for every module the run mutated, from that run's own records."""
+    out: dict[str, dict[str, int]] = {}
+    for module, item in record.get("mutations", {}).items():
+        path = run_dir / item["results"]
+        if not path.is_file():
+            raise RunRefused(f"the run records mutation results for {module} but {path.name} is gone")
+        if sha256_file(path) != item.get("results_sha256"):
+            raise RunRefused(f"{path.name} was changed after the run")
+        rows = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
+        counts: dict[str, int] = {"total": len(rows)}
+        for row in rows:
+            counts[row["status"]] = counts.get(row["status"], 0) + 1
+        out[module] = counts
+    return out
+
+
+def evidence(record: dict[str, Any], tests: dict[str, int], cov: dict[str, float],
+             mut: dict[str, dict[str, int]], gaps: list[dict[str, Any]]) -> dict[str, str]:
     closed = sum(1 for gap in gaps if gap.get("status") == "closed")
     open_gaps = [gap["id"] for gap in gaps if gap.get("status") != "closed"]
-    tests = test_count()
-    rounds = migrations()
-    state_total, state_killed, _state_equiv = mutation(ROOT / "var/mut/state.jsonl")
-    inv_total, inv_killed, _inv_equiv = mutation(ROOT / "var/mut/invalidation.jsonl")
-    run_total, run_killed, run_equiv = mutation(ROOT / "var/mut/s1.jsonl")
-    for index in range(2, 9):
-        path = ROOT / f"var/mut/s{index}.jsonl"
-        records = [json.loads(line) for line in path.read_text().splitlines() if line.strip()]
-        counts = Counter(record["status"] for record in records)
-        run_total += len(records)
-        run_killed += counts["killed"]
-        run_equiv += counts["equivalent"]
-    measured = coverage(ROOT / "var/coverage.json")
-    written: dict[str, str] = {
-        "M1-02": f"{tests} tests pass under the configured command",
+    rounds = sorted(path.name.split("_")[0] for path in (ROOT / "migrations").glob("*.up.sql"))
+    written = {
+        "M1-02": (f"{tests['tests']} tests ran in run {record['run_id']} on tree "
+                  f"{record['tree_sha256'][:12]}, {tests['failures']} failed, {tests['errors']} errored"),
         "M1-03": f"migrations {rounds[0]} to {rounds[-1]} apply up, down and up again",
-        "M1-08": (f"state.py {measured[0]:.0f}% and invalidation.py {measured[1]:.0f}% line coverage, "
-                  "enforced by a gate") if measured else
-                 "state.py and invalidation.py line coverage, enforced by the M1-COVERAGE gate",
-        "M1-09": (f"state.py {state_killed} of {state_total} mutants killed, invalidation.py "
-                  f"{inv_killed} of {inv_total}, runner.py {run_killed} of {run_total} with "
-                  f"{run_equiv} documented equivalent mutant; the M1-MUTATION-* gates"),
+        "M1-08": (f"state.py {cov['state.py']:.0f}% and invalidation.py "
+                  f"{cov['invalidation.py']:.0f}% line coverage, measured in run {record['run_id']}"),
         "M1-12": (f"{len(gaps)} gate gaps, {closed} closed, {len(open_gaps)} open: "
                   f"{', '.join(open_gaps)}"),
     }
+    if "state.py" in mut and "invalidation.py" in mut:
+        state, inval = mut["state.py"], mut["invalidation.py"]
+        written["M1-09"] = (
+            f"state.py {state.get('killed', 0)} of {state['total']} mutants killed, "
+            f"invalidation.py {inval.get('killed', 0)} of {inval['total']}, measured in run "
+            f"{record['run_id']}")
+    return written
+
+
+def apply_evidence(checklist: list[dict[str, Any]], written: dict[str, str],
+                   unmeasured: dict[str, str]) -> list[dict[str, Any]]:
     for item in checklist:
         if item["id"] in written:
             item["evidence"] = written[item["id"]]
             item["reason"] = ""
-        if item["id"] == "M1-08" and measured is None:
-            item["reason"] = (
-                "the coverage number was not regenerated in this environment: pytest-cov and "
-                "coverage are not installed here and there is no network to install them, so the "
-                "gate reads the number when it runs")
-    (ROOT / "fixtures" / "m1_checklist.json").write_text(json.dumps(checklist, indent=2) + "\n",
-                                                         encoding="utf-8")
+        elif item["id"] in unmeasured:
+            item["reason"] = unmeasured[item["id"]]
+    return checklist
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="write the M1 checklist evidence from one run")
+    parser.add_argument("--run", default=None, help="a run directory under var/runs (default: the latest)")
+    parser.add_argument("--dry-run", action="store_true", help="print the evidence without writing it")
+    args = parser.parse_args()
+
+    run_dir = Path(args.run) if args.run else latest_run()
+    tree_sha256 = source_tree(ROOT)["tree_sha256"]
+    try:
+        record = load_run(run_dir, tree_sha256)
+        tests = junit_numbers(run_dir)
+        cov = coverage_numbers(run_dir)
+        mut = mutation_numbers(run_dir, record)
+    except RunRefused as refusal:
+        print(f"REFUSED: {refusal}", file=sys.stderr)
+        return 2
+
+    catalog = json.loads((ROOT / "fixtures" / "catalog.json").read_text(encoding="utf-8"))
+    written = evidence(record, tests, cov, mut, catalog["gate_gaps"])
+    unmeasured = {}
+    if "M1-09" not in written:
+        unmeasured["M1-09"] = (
+            "this run did not mutate state.py and invalidation.py; run "
+            "scripts/m1_battery_run.py with --mutations state.py invalidation.py")
+
+    checklist_path = ROOT / "fixtures" / "m1_checklist.json"
+    checklist = json.loads(checklist_path.read_text(encoding="utf-8"))
+    checklist = apply_evidence(checklist, written, unmeasured)
     for key, text in written.items():
         print(f"{key}: {text}")
+    for key, text in unmeasured.items():
+        print(f"{key}: (not measured) {text}")
+    if args.dry_run:
+        return 0
+    checklist_path.write_text(json.dumps(checklist, indent=2) + "\n", encoding="utf-8")
+    print(f"wrote {checklist_path.relative_to(ROOT)} from run {record['run_id']}")
     return 0
 
 
