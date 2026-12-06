@@ -136,3 +136,91 @@ def test_a_root_anchored_pattern_does_not_match_at_depth() -> None:
     """Anchoring is opt-in, and it is what makes the default meaningful."""
     assert protected.matches("pyproject.toml", "/pyproject.toml") is True
     assert protected.matches("app/pyproject.toml", "/pyproject.toml") is False
+
+
+# --- D-27: markers match words, in test files, and nothing else -------------------
+
+@pytest.mark.parametrize("content", [
+    "process.exit(1);\n",
+    "sys.exit(0)\n",
+    "os._exit(3)\n",
+    "if (code !== 0) { process.exit(1); }\n",
+])
+def test_an_exit_call_is_not_a_skip_marker(content: str) -> None:
+    """`xit(` is a substring of `exit(`; an exit call is ordinary code (D-27)."""
+    found = protected.check_files([{"path": "src/pipe/cli.py", "content": content}],
+                                  protected.DEFAULT_PROTECTED_PATHS)
+    assert found == []
+
+
+def test_a_marker_quoted_in_a_document_is_not_a_skip_marker() -> None:
+    """A document that quotes a marker has not disabled a test (D-27)."""
+    found = protected.check_files(
+        [{"path": "docs/adr/0007-gates.md", "content": "Never add `it.skip(` to a test.\n"}],
+        protected.DEFAULT_PROTECTED_PATHS)
+    assert found == []
+
+
+@pytest.mark.parametrize("content,flagged", [
+    ("xit('is broken', () => {});\n", True),
+    ("xdescribe('group', () => {});\n", True),
+    ("exit(1);\n", False),
+    ("await exit(0);\n", False),
+])
+def test_xit_matches_on_a_word_boundary_only(content: str, flagged: bool) -> None:
+    found = protected.check_files([{"path": "tests/test_orders.py", "content": content}],
+                                  protected.DEFAULT_PROTECTED_PATHS)
+    assert [v.rule for v in found] == (["TEST-SKIP-MARKER"] if flagged else [])
+
+
+def test_a_marker_in_a_non_test_source_file_is_allowed() -> None:
+    found = protected.check_files([{"path": "src/app.ts", "content": "const note = 'test.skip(';\n"}],
+                                  protected.DEFAULT_PROTECTED_PATHS)
+    assert found == []
+
+
+# --- D-38: case, symlinks and the dependency allow-list ---------------------------
+
+@pytest.mark.parametrize("path", ["PYPROJECT.TOML", "PyProject.toml", "app/PYPROJECT.TOML"])
+def test_a_protected_path_is_refused_whatever_its_case(path: str) -> None:
+    """A case-insensitive filesystem opens PYPROJECT.TOML when asked for pyproject.toml."""
+    found = protected.check_files([{"path": path, "content": "[project]\n"}],
+                                  protected.DEFAULT_PROTECTED_PATHS)
+    assert [v.rule for v in found] == ["PROTECTED-PATH"]
+
+
+def test_a_symlinked_target_is_refused(tmp_path) -> None:
+    (tmp_path / "real").mkdir()
+    (tmp_path / "link").symlink_to(tmp_path / "real", target_is_directory=True)
+    found = protected.check_files([{"path": "link/orders.py", "content": "x = 1\n"}], [],
+                                  root=tmp_path)
+    assert [v.rule for v in found] == ["SYMLINK-TARGET"]
+
+
+def test_a_regular_target_under_a_root_is_allowed(tmp_path) -> None:
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "orders.py").write_text("x = 1\n")
+    assert protected.check_files([{"path": "src/orders.py", "content": "x = 1\n"}], [],
+                                 root=tmp_path) == []
+
+
+def test_a_pack_may_allow_its_own_fixture_paths(conn, project) -> None:
+    from pipe import db
+
+    db.x(conn, "UPDATE pack SET manifest_json = jsonb_set(manifest_json, '{protected_path_allow}', "
+               "'[\"tests/fixtures/gates/**\"]'::jsonb) WHERE id = 'backend-node'")
+    allowed = [{"path": "tests/fixtures/gates/g4.yaml", "content": "id: g4\n"}]
+    assert protected.check_project(conn, project, allowed, "backend") == []
+    assert [v.rule for v in protected.check_project(
+        conn, project, [{"path": "tests/other/gates/g4.yaml", "content": "id: g4\n"}], "backend")] \
+        == ["PROTECTED-PATH"]
+
+
+def test_the_dependency_stage_may_change_dependencies(conn, project) -> None:
+    """A normal stage may not add a dependency; the dependency step may (D-38)."""
+    files = [{"path": "pyproject.toml", "content": "[project]\nname='x'\n"},
+             {"path": "package-lock.json", "content": "{}\n"}]
+    for stage_key in ("backend", "frontend"):
+        assert {v.rule for v in protected.check_project(conn, project, files, stage_key)} \
+            == {"PROTECTED-PATH"}
+    assert protected.check_project(conn, project, files, protected.DEPENDENCY_OWNER_STAGE) == []

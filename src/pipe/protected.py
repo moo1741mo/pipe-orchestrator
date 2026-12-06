@@ -4,7 +4,7 @@ Every diff an agent produces is checked before gates run. A hit fails the attemp
 gate configuration, CI, lint and type-check configuration, coverage and mutation
 thresholds, pack manifests, lockfiles, and test-skip markers.
 
-Matching rules (M1 review D-19):
+Matching rules:
 
 * a pattern matches at any depth unless it starts with ``/`` (root-anchored);
   ``app/pyproject.toml`` and ``packs/frontend-react/pack.yaml`` are protected by the
@@ -13,7 +13,15 @@ Matching rules (M1 review D-19):
 * a path is normalised with ``posixpath.normpath`` first, so ``./pyproject.toml`` and
   ``a/../pyproject.toml`` are the same file as ``pyproject.toml``;
 * an absolute path, or one that still climbs out of the root (``../x``), is a
-  violation in its own right: the check refuses to guess which file it means.
+  violation in its own right: the check refuses to guess which file it means;
+* skip and suppression markers are matched on word boundaries and only in test files
+  (M1 review D-27): ``process.exit(1)``, ``sys.exit(0)`` and ``os._exit(`` are ordinary
+  code, and a marker quoted in a document is not a disabled test;
+* matching is case-insensitive, because a case-insensitive filesystem opens
+  ``PYPROJECT.TOML`` when the pattern says ``pyproject.toml`` (D-38);
+* a target that is a symlink is refused rather than followed, and a pack may publish
+  an allow-list for the paths its own fixtures need, while a dependency change is a
+  step of its own rather than something a build stage can slip in (D-38).
 """
 from __future__ import annotations
 
@@ -22,6 +30,7 @@ import re
 from collections.abc import Iterable
 from dataclasses import dataclass
 from fnmatch import fnmatchcase
+from pathlib import Path
 from typing import Any
 
 import psycopg
@@ -105,6 +114,30 @@ CONTRACT_PROTECTED_PATHS = [
 ]
 CONTRACT_OWNER_STAGE = "contract_schema"
 
+# Dependency and test-configuration changes are a step of their own: a normal build
+# stage may not add a dependency or switch a checker off, and the dependency stage may
+# (D-38: the blanket list stopped normal work such as adding a dependency).
+DEPENDENCY_OWNER_STAGE = "dependency_update"
+DEPENDENCY_PROTECTED_PATHS = [
+    "pyproject.toml",
+    "setup.cfg",
+    "pytest.ini",
+    "conftest.py",
+    "package.json",
+    "package-lock.json",
+    "yarn.lock",
+    "pnpm-lock.yaml",
+    "npm-shrinkwrap.json",
+    "*-lock.json",
+    "*-lock.yaml",
+    "*.lock",
+    "poetry.lock",
+    "Pipfile.lock",
+    "composer.lock",
+    "Gemfile.lock",
+    "uv.lock",
+]
+
 TEST_SKIP_MARKERS = [
     "it.skip(",
     "describe.skip(",
@@ -121,6 +154,15 @@ TEST_SKIP_MARKERS = [
     "/* eslint-disable",
     "# noqa",
 ]
+
+# D-27: the literal list above is what a reader checks against the plan. The check
+# matches it with a word boundary in front, so `xit(` is found where a person would
+# call it a marker and not where it is the tail of `exit(`.
+TEST_SKIP_PATTERNS = [re.compile(r"(?<![\w.])" + re.escape(marker)) for marker in TEST_SKIP_MARKERS]
+
+# D-27: a marker disables a test, so it only means anything in a test file. A marker in
+# src/ is a string in the product; a marker in a document is a quotation.
+TEST_DIR_PARTS = {"tests", "test", "__tests__", "spec", "specs", "e2e"}
 
 _DRIVE = re.compile(r"^[A-Za-z]:")
 
@@ -166,7 +208,8 @@ def _glob(path_parts: list[str], pattern_parts: list[str]) -> bool:
         return any(_glob(path_parts[start:], rest) for start in range(len(path_parts) + 1))
     if not path_parts:
         return False
-    if not fnmatchcase(path_parts[0], head):
+    # D-38: case-insensitive, because a case-insensitive filesystem would open the file.
+    if not fnmatchcase(path_parts[0].casefold(), head.casefold()):
         return False
     return _glob(path_parts[1:], pattern_parts[1:])
 
@@ -181,7 +224,7 @@ def matches(path: str, pattern: str) -> bool:
     pattern_parts = [part for part in raw_pattern.lstrip("/").split("/") if part not in ("", ".")]
     if not pattern_parts:
         return False
-    path_parts = normal.split("/")
+    path_parts = [part.casefold() for part in normal.split("/")]
     if anchored:
         return _glob(path_parts, pattern_parts)
     # Unanchored patterns match at any depth: a nested copy of a protected file is
@@ -203,9 +246,52 @@ def protected_paths_for(conn: psycopg.Connection, project: dict[str, Any]) -> li
     return patterns
 
 
+def allow_patterns_for(conn: psycopg.Connection, project: dict[str, Any]) -> list[str]:
+    """Paths a pack allows its own fixtures to use (D-38).
+
+    The default list blocks ``gates/**`` and ``conftest.py`` everywhere, which is right
+    for product code and wrong for a pack whose own test fixtures live in such a
+    directory. A pack manifest names those paths explicitly; nothing else is allowed.
+    """
+    allowed: list[str] = []
+    rows = db.q(
+        conn,
+        "SELECT manifest_json FROM pack WHERE id = ANY(%s)",
+        ([project["frontend_pack_id"], project["backend_pack_id"]],),
+    )
+    for row in rows:
+        for pattern in (row["manifest_json"] or {}).get("protected_path_allow", []):
+            if pattern not in allowed:
+                allowed.append(pattern)
+    return allowed
+
+
+def is_test_file(path: str) -> bool:
+    """True when ``path`` is a test file, the only place a skip marker means anything."""
+    parts = path.split("/")
+    if any(part.casefold() in TEST_DIR_PARTS for part in parts[:-1]):
+        return True
+    name = parts[-1].casefold()
+    return (name.startswith("test_") or name.endswith("_test.py")
+            or ".test." in name or ".spec." in name)
+
+
+def _symlinked(root: Path, normal: str) -> bool:
+    """True when the target, or any directory on the way to it, is a symlink."""
+    current = root
+    for part in normal.split("/"):
+        current = current / part
+        if current.is_symlink():
+            return True
+    return False
+
+
 def check_files(files: Iterable[dict[str, str]], patterns: list[str],
-                skip_markers: list[str] | None = None) -> list[Violation]:
-    markers = skip_markers if skip_markers is not None else TEST_SKIP_MARKERS
+                skip_markers: list[str] | None = None,
+                *, root: Path | None = None,
+                allow_patterns: Iterable[str] = ()) -> list[Violation]:
+    """Check a diff. ``root`` enables the filesystem checks (a symlinked target)."""
+    allow = [pattern for pattern in allow_patterns if pattern]
     violations: list[Violation] = []
     for file in files:
         path = file.get("path", "")
@@ -222,21 +308,36 @@ def check_files(files: Iterable[dict[str, str]], patterns: list[str],
         if problem == "empty":
             violations.append(Violation(path, "PATH-EMPTY", "empty path in a diff"))
             continue
+        if any(matches(normal, pattern) for pattern in allow):
+            continue
+        if root is not None and _symlinked(Path(root), normal):
+            violations.append(Violation(
+                normal, "SYMLINK-TARGET",
+                "the target is a symlink; a diff may not redirect a write outside the project"))
+            continue
         for pattern in patterns:
             if matches(normal, pattern):
                 violations.append(Violation(normal, "PROTECTED-PATH", f"matches protected pattern {pattern!r}"))
                 break
-        for marker in markers:
-            if marker in content:
+        if is_test_file(normal):
+            hit: str | None = None
+            if skip_markers is None:
+                found = next((item for item in TEST_SKIP_PATTERNS if item.search(content)), None)
+                hit = found.pattern if found is not None else None
+            else:
+                hit = next((marker for marker in skip_markers if marker in content), None)
+            if hit is not None:
                 violations.append(Violation(normal, "TEST-SKIP-MARKER",
-                                            f"contains the skip or suppression marker {marker!r}"))
-                break
+                                            f"contains the skip or suppression marker {hit!r}"))
     return violations
 
 
 def check_project(conn: psycopg.Connection, project: dict[str, Any],
-                  files: Iterable[dict[str, str]], stage_key: str | None = None) -> list[Violation]:
+                  files: Iterable[dict[str, str]], stage_key: str | None = None,
+                  *, root: Path | None = None) -> list[Violation]:
     patterns = protected_paths_for(conn, project)
-    if stage_key != CONTRACT_OWNER_STAGE:
+    if stage_key == DEPENDENCY_OWNER_STAGE:
+        patterns = [pattern for pattern in patterns if pattern not in DEPENDENCY_PROTECTED_PATHS]
+    elif stage_key != CONTRACT_OWNER_STAGE:
         patterns = patterns + CONTRACT_PROTECTED_PATHS
-    return check_files(files, patterns)
+    return check_files(files, patterns, allow_patterns=allow_patterns_for(conn, project), root=root)
