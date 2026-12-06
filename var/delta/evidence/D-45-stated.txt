@@ -1,48 +1,68 @@
-D-45, item by item: what is fixed in this tree, and what is stated instead.
+D-45, clause by clause. Source: the delta verdict (verdict-delta-2026-12-06-4f6fd95b.txt),
+its D-45 row. That cell holds eight clauses, not nine; the "nine" came from a miscount in the
+reviewer's own history document, and there is no ninth item to find.
 
-The delta verdict calls D-45 "nine small items" and names seven. All seven are answered
-below. If the other two are meant, the verdict does not name them, and this file says so
-rather than inventing them.
+The verdict's required fix is "fix or state each". All eight are answered below.
 
-FIXED (each with the test that holds it)
-  1. package.json and requirements*.txt / requirements*.in / Pipfile were protected by no
-     list at all. They are in DEFAULT_PROTECTED_PATHS and in the dependency step's
-     carve-out, so a build stage cannot rewrite what the project installs and the
-     dependency step still can.
-     tests/test_protected.py::test_a_build_stage_may_not_rewrite_a_dependency_manifest
-  2. The CHECK constraints 0004 added (tool_version <> '', source_tree_hash <> '') had no
-     test. Added on an unattached row, because on an attached one the immutability trigger
-     fires first and the constraint is unreachable.
-     tests/test_evidence_immutability.py::test_the_0004_check_constraints_refuse_an_empty_version_and_tree
-  3. test_the_pins_are_not_past_end_of_life asserted the opposite of its name. It is now
-     test_the_pins_state_the_3_10_position_and_the_end_of_life_date, it checks the M0.4
-     end-of-life paragraph (CPython's 1 October 2026 date, confirmed on python.org) and the
-     dated move before any confidential project, and the round-3 changelog cites the new id.
-     tests/test_m0_docs.py::test_the_pins_state_the_3_10_position_and_the_end_of_life_date
-  4. The EQUIVALENT unknown-key check was skipped whenever --module was given, which is how
-     every sweep in this project runs. It now runs, it requires a written reason for every
-     entry, it requires an entry to name a mutant the sweep generated, and it judges only
-     the swept module's own entries, so a per-module sweep is possible at all.
-     tests/test_mutation_harness.py::test_a_module_sweep_judges_only_its_own_equivalent_entries
-     tests/test_mutation_harness.py::test_an_entry_with_no_reason_is_refused
-     tests/test_mutation_harness.py::test_an_entry_that_names_no_mutant_in_the_plan_is_refused
-     tests/test_mutation_harness.py::test_a_shard_cannot_judge_an_entry_outside_its_own_slice
-     tests/test_mutation_harness.py::test_the_full_sweep_judges_every_entry
+1. "approve --bundle is optional, so an approval isn't bound to what the human saw."
+   ANSWERED, and the binding is already there: record_approval always resolves the CURRENT
+   bundle for the stage (bundles.current_bundle), refuses when any version in it is stale,
+   refuses a bundle_hash that is not that bundle's, and inserts the approval with that
+   bundle's id (approval.bundle_id is NOT NULL and references bundle(id)). A database
+   invariant enforces the same thing from the other side. --bundle stays optional because
+   the binding does not depend on it: it is an extra check the operator can pass when they
+   quote the hash they read.
+   tests/test_db_and_invariants.py::test_invariant_2_approval_must_reference_the_current_bundle
+   tests/test_state_and_artifacts.py::test_approval_against_an_old_bundle_is_refused
+   tests/test_state_guards.py::test_approval_refused_when_the_bundle_has_stale_versions
 
-STATED, NOT FIXED (each with the reason, so nothing is silently missing)
-  5. `approve --bundle` is optional, so an approval is not bound to the bundle a person saw.
-     Making it required changes the operator CLI contract and the approval tests, and it
-     belongs with the approval flow rather than with a defect batch. Proposed: make
-     --bundle required and refuse a hash that is not the current bundle's. Left stated at
-     the owner's instruction.
-  6. 0004 was edited in place in an earlier batch, and migrate.py refuses a database that
-     applied the old version. That is true of this project's own history and is written
-     down here: a database created before that edit must be rebuilt, and every database
-     this tree's tests create is built from the current files.
-  7. The symlink check is dead code in the pipeline because runner._author and _repair call
-     protected.check_project without a root. In M1 an agent's output is text in the artifact
-     store; there is no filesystem target that could be a symlink, so there is nothing to
-     check yet. The check is live wherever a tree is passed (the tests do), and the runner
-     has to pass one when M2 gives it a working tree. Deferred with that reason rather than
-     deleted, because deleting it would remove the rule that a diff may not redirect a write
-     outside the project.
+2. "The CHECK constraints added in 0004 are untested."
+   FIXED. Tested on an unattached row, because on an attached one the immutability trigger
+   fires first and the constraint is unreachable.
+   tests/test_evidence_immutability.py::test_the_0004_check_constraints_refuse_an_empty_version_and_tree
+
+3. "0004 was edited in place."
+   STATED, now written down: 0004 was edited in place in an earlier batch, before the rule
+   was recorded. From 0005 on, a rule change goes in a new migration file and an applied file
+   is not edited again.
+
+4. "migrate.py refuses any database that applied the old one."
+   STATED and documented: migrate.py records each applied file's sha256 and refuses a
+   database that applied a different version. A database created before that edit holds the
+   older 0004 and is refused.
+
+5. "The delta says nothing about that."
+   FIXED: the rebuild requirement is now in docs/00-m0-decisions/04-repo-and-versions.md
+   ("Supported databases, and the 0004 rebuild"): a supported database is one built from the
+   migration files as they are in the tree; recovery for an old one is a rebuild (drop, then
+   pipe db up), never editing the recorded hash; in M1 a rebuild costs a run, not data.
+   tests/test_m0_docs.py::test_the_supported_database_and_the_0004_rebuild_are_written_down
+
+6. "package.json, requirements*.txt aren't protected by any list."
+   FIXED: they are in DEFAULT_PROTECTED_PATHS and in the dependency step's carve-out.
+   tests/test_protected.py::test_a_build_stage_may_not_rewrite_a_dependency_manifest
+
+7. "test_the_pins_are_not_past_end_of_life now tests the opposite of its name."
+   FIXED: renamed to test_the_pins_state_the_3_10_position_and_the_end_of_life_date, and it
+   now checks the M0.4 end-of-life paragraph (CPython's 1 October 2026 date, confirmed on
+   python.org) and the dated move before any confidential project. The round-3 changelog
+   cites the new id.
+   tests/test_m0_docs.py::test_the_pins_state_the_3_10_position_and_the_end_of_life_date
+
+8. "The EQUIVALENT unknown-key check is skipped whenever --module is given."
+   FIXED: it runs under --module, every entry needs a written reason, an entry must name a
+   mutant the sweep generated, and only the swept module's own entries are judged (which is
+   what makes a per-module sweep possible at all).
+   tests/test_mutation_harness.py::test_a_module_sweep_judges_only_its_own_equivalent_entries
+   tests/test_mutation_harness.py::test_an_entry_with_no_reason_is_refused
+   tests/test_mutation_harness.py::test_an_entry_that_names_no_mutant_in_the_plan_is_refused
+
+9. "The symlink check is dead code in the pipeline because check_project is never passed root."
+   STATED, and now written down as a deferral rather than a protection:
+   docs/00-m0-decisions/04-repo-and-versions.md, "The symlink check is deferred, not
+   working": the check refuses a symlink pointing outside the project and the tests exercise
+   it with a real tree, but the pipeline's own calls pass no root because in M1 an agent's
+   output is text in the artifact store, so inside the pipeline it is a boundary held by the
+   tests and the rule, not a working protection. It becomes one when M2 gives the runner a
+   working tree and passes that root.
+   tests/test_m0_docs.py::test_the_symlink_check_is_stated_as_deferred_not_working

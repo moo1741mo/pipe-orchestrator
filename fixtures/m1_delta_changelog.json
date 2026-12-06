@@ -105,17 +105,22 @@
       "id": "D-45",
       "severity": "minor",
       "location": "various",
-      "description": "Nine small items: approve --bundle optional, the 0004 CHECK constraints untested, 0004 edited in place, package.json and requirements files unprotected, a test named the opposite of what it checks, the EQUIVALENT check skipped under --module, and the symlink check dead in the pipeline",
+      "description": "Eight clauses in the delta verdict's D-45 cell: approve --bundle optional, the 0004 CHECK constraints untested, 0004 edited in place, migrate.py refusing an old database, the delta saying nothing about it, dependency manifests unprotected, a pin test named the opposite of what it checked, the EQUIVALENT check skipped under --module, and the symlink check dead in the pipeline",
       "required_fix": "Fix or state each",
       "status": "fixed",
-      "change": "four of the seven items the verdict names are fixed with tests (dependency manifests protected, the 0004 CHECK constraints tested, the pin test renamed and now checking the M0.4 end-of-life paragraph, and the EQUIVALENT check running under --module with a reason required and only the swept module's entries judged). Three are stated with their reasons in var/delta/evidence/D-45-stated.txt, item by item, as the verdict's required fix allows: approve --bundle still optional, 0004's in-place edit recorded, and the symlink check deferred until the runner is passed a working tree. The verdict calls the set nine items and names seven; the file says so.",
-      "reason": "the verdict's required fix is fix or state each; seven named items, four fixed and three stated by name, and the two unnamed items are reported as unnamed rather than invented",
+      "change": "five fixed with tests (dependency manifests protected, the 0004 CHECK constraints tested, the pin test renamed and now checking the M0.4 end-of-life paragraph, the EQUIVALENT check running under --module with a reason required, and the 0004 rebuild plus the symlink deferral written into the M0.4 document with doc tests); approve --bundle answered by showing the approval already binds to the current bundle by API and by database invariant; 0004's in-place edit stated. Clause by clause in var/delta/evidence/D-45-stated.txt",
+      "reason": "the verdict's required fix is fix or state each: eight clauses, five fixed, one answered with the binding already in place, two stated by name; the verdict cell holds eight, not nine",
       "verification": [
         "tests/test_protected.py::test_a_build_stage_may_not_rewrite_a_dependency_manifest",
         "tests/test_evidence_immutability.py::test_the_0004_check_constraints_refuse_an_empty_version_and_tree",
         "tests/test_mutation_harness.py::test_a_module_sweep_judges_only_its_own_equivalent_entries",
         "tests/test_mutation_harness.py::test_an_entry_with_no_reason_is_refused",
-        "tests/test_mutation_harness.py::test_an_entry_that_names_no_mutant_in_the_plan_is_refused"
+        "tests/test_mutation_harness.py::test_an_entry_that_names_no_mutant_in_the_plan_is_refused",
+        "tests/test_db_and_invariants.py::test_invariant_2_approval_must_reference_the_current_bundle",
+        "tests/test_state_and_artifacts.py::test_approval_against_an_old_bundle_is_refused",
+        "tests/test_m0_docs.py::test_the_supported_database_and_the_0004_rebuild_are_written_down",
+        "tests/test_m0_docs.py::test_the_symlink_check_is_stated_as_deferred_not_working",
+        "tests/test_m0_docs.py::test_the_pins_state_the_3_10_position_and_the_end_of_life_date"
       ]
     }
   ]

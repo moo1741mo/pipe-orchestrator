@@ -56,3 +56,26 @@ interpreter, so the move off 3.10 needs a date before any confidential project r
 not merely before the next milestone. Until that date is set and the battery has run on the
 new interpreter, this repository stays `synthetic` and `public` only, which is what rule 5 of
 the data classification policy already requires until the pilot.
+
+## Supported databases, and the 0004 rebuild
+
+A database this project supports is one built from the migration files as they are in the
+tree. `migrate.py` records the sha256 of every file it applied and refuses to run against a
+database that applied a different version of one. 0004 was edited in place in an earlier
+batch, before that rule was written down here, so a database created before that edit holds
+the older 0004 and will be refused: the recovery is to rebuild it from the current files
+(drop the database, then `pipe db up`), never to edit the recorded hash or the file. In M1 a
+rebuild costs a run, not data: every project in the database is `synthetic`, and every run
+can be reproduced from the tree. From 0005 on, a rule change goes in a new migration file;
+an applied file is not edited again, and a down file refuses with a message rather than
+failing on this project's own rows.
+
+## The symlink check is deferred, not working
+
+`protected.check_project` refuses a target that is a symlink pointing outside the project,
+and the tests exercise that with a real tree. The pipeline's own calls (`runner._author` and
+`runner._repair`) do not pass a root today, because in M1 an agent's output is text in the
+artifact store and there is no filesystem path to resolve. So inside the pipeline the check
+is a boundary held by the tests and by the rule, not a working protection, and nothing in
+this milestone claims otherwise. It becomes a working protection when M2 gives the runner a
+working tree and passes that root, which is the condition recorded in D-45.

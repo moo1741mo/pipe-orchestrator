@@ -124,3 +124,20 @@ def test_row_two_needs_a_processor_and_row_23_names_m9():
     assert rows[2]["outcome"] == "accept_flagged"
     assert "processor" in rows[2]["what"]
     assert "M9" in rows[23]["what"]
+
+
+def test_the_supported_database_and_the_0004_rebuild_are_written_down():
+    """D-45: a database that applied the old 0004 is refused, and the recovery is a rebuild."""
+    layout = flat("04-repo-and-versions.md")
+    assert "a database this project supports is one built from the migration files" in layout
+    assert "will be refused: the recovery is to rebuild it from the current files" in layout
+    assert "from 0005 on, a rule change goes in a new migration file" in layout
+    assert "a rebuild costs a run, not data" in layout
+
+
+def test_the_symlink_check_is_stated_as_deferred_not_working():
+    """D-45: the deferral is a documented boundary, not a protection the document claims."""
+    layout = flat("04-repo-and-versions.md")
+    assert "the symlink check is deferred, not working" in layout
+    assert "not a working protection" in layout
+    assert "when m2 gives the runner a working tree" in layout
