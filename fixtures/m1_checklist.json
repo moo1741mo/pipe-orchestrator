@@ -10,7 +10,7 @@
     "id": "M1-02",
     "text": "every gate run through the project's configured command",
     "status": "done",
-    "evidence": "312 tests pass under the configured command",
+    "evidence": "343 tests ran, 0 failed, 0 errored, from the JUnit report of the battery run",
     "reason": ""
   },
   {
@@ -52,14 +52,14 @@
     "id": "M1-08",
     "text": "state and invalidation line coverage at 90% or more, enforced by a gate",
     "status": "done",
-    "evidence": "state.py 95% and invalidation.py 100% line coverage, enforced by a gate",
+    "evidence": "state.py 96% and invalidation.py 100% line coverage, measured by the battery run",
     "reason": ""
   },
   {
     "id": "M1-09",
     "text": "automated mutation score over state, invalidation and runner",
     "status": "open",
-    "evidence": "state.py 29 of 29 mutants killed, invalidation.py 8 of 8, runner.py 38 of 39 with 1 documented equivalent mutant; the M1-MUTATION-* gates",
+    "evidence": "state.py 30 of 30 mutants killed, invalidation.py 8 of 8, from the battery run's per-mutant records; runner.py is not mutated in this run, so its score is not quoted here",
     "reason": ""
   },
   {
