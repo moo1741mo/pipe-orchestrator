@@ -275,7 +275,7 @@
       "status": "fixed",
       "change": "Python 3.12, Node 22 LTS (also what the React pack manifest requires), Postgres 16.x current minor; the layout says six M0 deliverables and lists migrations 0001 to 0004. The note that the plan says five documents but lists six deliverables is kept.",
       "verification": [
-        "tests/test_m0_docs.py::test_the_pins_name_the_interpreter_the_gates_run_on",
+        "tests/test_m0_docs.py::test_the_pins_state_the_3_10_position_and_the_end_of_life_date",
         "tests/test_m0_docs.py::test_the_layout_counts_six_deliverables_and_migrations_to_0004"
       ],
       "reason": ""

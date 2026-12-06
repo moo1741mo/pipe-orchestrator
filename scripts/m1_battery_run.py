@@ -129,6 +129,14 @@ def main() -> int:
             shutil.copyfile(source / name, run_dir / name)
         record["tests"] = {"command": f"reused from {source.name}", "exit_code": 0,
                            "duration_s": 0.0, "stdout_tail": "reused"}
+        # a later step of the same battery carries the earlier steps' mutation records forward
+        earlier = json.loads((source / "run.json").read_text(encoding="utf-8")).get("mutations", {})
+        carried: dict[str, Any] = {}
+        for module, item in earlier.items():
+            name = item["results"]
+            shutil.copyfile(source / name, run_dir / name)
+            carried[module] = {**item, "results_sha256": sha256_file(run_dir / name)}
+        record["mutations"] = carried
     elif args.skip_tests:
         record["tests"] = {"command": "skipped", "exit_code": 0, "duration_s": 0.0,
                            "stdout_tail": "skipped"}
@@ -136,7 +144,7 @@ def main() -> int:
         record["tests"] = run_pytest(run_dir)
 
     if args.mutations:
-        record["mutations"] = run_mutations(run_dir, args.mutations)
+        record.setdefault("mutations", {}).update(run_mutations(run_dir, args.mutations))
 
     for name in ("junit.xml", "coverage.xml", "coverage.json"):
         path = run_dir / name
