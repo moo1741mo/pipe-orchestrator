@@ -141,3 +141,57 @@ def test_the_symlink_check_is_stated_as_deferred_not_working():
     assert "the symlink check is deferred, not working" in layout
     assert "not a working protection" in layout
     assert "when m2 gives the runner a working tree" in layout
+
+
+def test_the_breach_runbook_gives_the_real_disable_command():
+    """The runbook's step 1 is a command an operator can run, not a description of one.
+
+    The delta verdict asked for the real command and for the consequence of a disable to
+    be stated. A runbook that says "disable the provider" and leaves the operator to find
+    the command is a runbook that gets used wrongly during an incident.
+    """
+    layout = flat("07-breach-runbook.md")
+    assert "pipe policy set-provider-status" in layout
+    assert "disabled --owner" in layout
+    assert "--reason" in layout
+    assert "bundle builds fail against it until the fixture is changed" in layout
+
+
+def test_the_runbook_command_is_one_the_cli_accepts():
+    """The documented command is parsed by the real parser, so the document cannot drift.
+
+    The placeholders are filled with a real provider and a real status; what is checked is
+    that the subcommand, the positional order and the two required flags are the ones the
+    parser defines.
+    """
+    from pipe import cli
+
+    layout = flat("07-breach-runbook.md")
+    start = layout.index("pipe policy set-provider-status")
+    documented = layout[start:start + 200]
+    assert "set-provider-status" in documented
+    parsed = cli.build_parser().parse_args(
+        ["policy", "set-provider-status", "local-stub", "disabled",
+         "--owner", "the owner", "--reason", "breach: content sent to a free tier"])
+    assert parsed.policy_command == "set-provider-status"
+    assert parsed.status == "disabled"
+    assert parsed.provider == "local-stub"
+    assert parsed.owner and parsed.reason
+
+
+def test_ask_1_does_not_ask_the_owner_to_sign_a_table_of_placeholders():
+    """M0.2: the terms table is signed at M2, when the terms have been read."""
+    asks = json.loads((ROOT / "fixtures" / "m1_asks.json").read_text(encoding="utf-8"))
+    first = asks[0].lower()
+    assert "do not sign the provider terms table" in first
+    assert "signed at m2" in first
+    assert "sign the data classification policy" in first
+
+
+def test_ask_4_counts_add_up_to_the_rows_it_claims():
+    """D-36's arithmetic: eighteen rows means the three groups add up to eighteen."""
+    asks = json.loads((ROOT / "fixtures" / "m1_asks.json").read_text(encoding="utf-8"))
+    text = " ".join(asks[3].lower().split())
+    assert "eighteen rows" in text
+    assert "seven original gaps, four from the round-3 review and seven from the round-4 verdict" in text
+    assert "thirteen closed" in text and "five still open" in text

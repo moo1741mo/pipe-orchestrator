@@ -7,8 +7,21 @@ A breach here means confidential content reached something that is not cleared f
 it: a free-tier provider, a hosted tool on a free plan, a public paste, or a
 channel outside the one the owner named.
 
-1. **Stop.** Disable the provider row (`status = 'disabled'`), stop the pipeline,
-   and do not re-run the stage. A re-run sends the content again.
+1. **Stop.** Disable the provider row with the owner command, stop the pipeline,
+   and do not re-run the stage. A re-run sends the content again:
+
+   ```
+   pipe policy set-provider-status <provider id> disabled --owner "<your name>" --reason "breach: <what was sent, to where>"
+   ```
+
+   That is the same command the owner uses for any other policy change: it
+   records who asked and why, and leaves an audit event. Nothing else switches a
+   provider off, and editing the row by hand leaves no record of the decision.
+
+   After a disable, the seed refuses to re-certify the provider and bundle builds
+   fail against it until the fixture is changed to match, which is deliberate: the
+   pipeline does not quietly go back to a provider that was switched off during an
+   incident. Re-enabling it is a separate owner decision with its own reason.
 2. **Contain.** Revoke the key or token that was used, remove the paste, and turn
    off any integration that could send more.
 3. **Record.** Write the incident down before anything else: project, class, what
