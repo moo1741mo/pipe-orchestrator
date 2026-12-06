@@ -125,18 +125,21 @@ CONTRACT_PROTECTED_PATHS = [
 ]
 CONTRACT_OWNER_STAGE = "contract_schema"
 
-# Dependency and test-configuration changes are a step of their own: a normal build
-# stage may not add a dependency or switch a checker off, and the dependency stage may
-# (D-38: the blanket list stopped normal work such as adding a dependency).
+# Adding a dependency is a step of its own, not something a build stage does (D-38: the
+# blanket list stopped normal work such as adding a dependency). The carve-out below lifts
+# the dependency manifests for that step and nothing else: test configuration and the
+# checker settings stay protected in every stage, because a dependency step that could
+# edit conftest.py or pytest.ini could switch a test off while adding a package.
+#
+# The stage name is not in the catalog yet, so in release 1 no stage can reach the
+# carve-out at all; the test that says so fails the day the stage is added, which is when
+# the carve-out has to be reviewed rather than inherited.
 DEPENDENCY_OWNER_STAGE = "dependency_update"
 DEPENDENCY_PROTECTED_PATHS = [
     "pyproject.toml",
     "requirements*.txt",
     "requirements*.in",
     "Pipfile",
-    "setup.cfg",
-    "pytest.ini",
-    "conftest.py",
     "package.json",
     "package-lock.json",
     "yarn.lock",
