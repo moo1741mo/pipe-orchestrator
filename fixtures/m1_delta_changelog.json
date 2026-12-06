@@ -122,6 +122,25 @@
         "tests/test_m0_docs.py::test_the_symlink_check_is_stated_as_deferred_not_working",
         "tests/test_m0_docs.py::test_the_pins_state_the_3_10_position_and_the_end_of_life_date"
       ]
+    },
+    {
+      "id": "D-37",
+      "severity": "minor",
+      "location": "bundles.check_evidence, gates, review",
+      "description": "check_evidence compares gate ids only; version and blocking differences are reported but do not refuse a bundle. gate_result, finding, defect and review rows are mutable. review is not unique per (stage, round). The evidence-status derivation has no direct test.",
+      "required_fix": "Make results immutable once attached to a bundle. Refuse on version or blocking mismatch. Add a unique constraint. Tests for each.",
+      "status": "fixed",
+      "change": "check_evidence refuses a gate result whose definition version or blocking flag differs from the expected set (a bundle does not mix gate versions); gate_result, finding, defect and review rows are immutable once attached to a bundle, enforced in 0005 and 0006 and by the ON DELETE RESTRICT key; review carries review_stage_round_unique UNIQUE (stage_id, outer_round) in 0005_evidence_immutability.up.sql; the four things a result must carry (exit code, start time, tool version, source-tree hash) and the status-derivation rule are asked for directly",
+      "reason": "each of the verdict's four clauses is refused by the code and pinned by a test, and the version and blocking comparison had no test before this one",
+      "verification": [
+        "tests/test_d37.py::test_a_gate_result_that_differs_from_the_expected_definition_refuses_the_bundle",
+        "tests/test_d37.py::test_a_gate_result_without_its_run_is_refused",
+        "tests/test_gate_set.py::test_a_gate_omitted_from_the_evidence_refuses_the_bundle",
+        "tests/test_gate_set.py::test_a_gate_result_attached_to_a_bundle_cannot_be_deleted",
+        "tests/test_evidence_immutability.py::test_an_attached_bundles_hash_and_versions_cannot_change",
+        "tests/test_evidence_immutability.py::test_inserting_a_finding_into_an_attached_result_is_refused",
+        "tests/test_evidence_immutability.py::test_detaching_a_result_from_its_bundle_is_refused"
+      ]
     }
   ]
 }
