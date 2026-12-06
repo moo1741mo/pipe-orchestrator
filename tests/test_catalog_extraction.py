@@ -42,7 +42,7 @@ def test_the_catalog_is_what_the_plan_extracts_to():
     for key in ("gates", "known_mistakes"):
         assert committed[key] == extracted[key], f"{key} differs from what the plan extracts to"
     added_later = set(committed["checklists"]) - set(extracted["checklists"])
-    assert added_later <= {"M1"}, added_later
+    assert added_later <= {"m1_gate"}, added_later
     for stage, items in extracted["checklists"].items():
         assert committed["checklists"][stage] == items, f"{stage} differs from the plan"
     assert [stage["key"] for stage in committed["stages"]] == [s[0] for s in module.STAGES]
