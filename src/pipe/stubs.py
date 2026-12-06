@@ -55,13 +55,17 @@ class StubAgents:
                 }
                 for defect in defects
             }
+        # D-43: REPAIR_ROLE specifies a list of entries, each carrying its own id. The
+        # stub used to answer with a map keyed by id, which no agent following the prompt
+        # would produce, so the runner's parsing was never exercised against the shape.
+        entries = [{"id": defect_id, **entry} for defect_id, entry in change_log.items()]
         return {
             "files": files,
             "checklist": spec.get("repair_checklist", spec.get("checklist", [])),
             "assumptions": spec.get("assumptions", []),
             "asks": spec.get("asks", []),
             "contract_issues": [],
-            "change_log": change_log,
+            "change_log": entries,
         }
 
     def review_script(self, stage_key: str) -> list[dict[str, Any]]:

@@ -190,6 +190,21 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
     return attempt
 
 
+def _change_log_entries(change_log: Any) -> list[dict[str, Any]]:
+    """The repair change log as a list of entries, which is the shape REPAIR_ROLE asks for.
+
+    D-43: the runner read a map keyed by defect id, so an agent that followed the prompt
+    and returned a list was silently ignored. A map is still accepted, because a stub or
+    an older fixture may send one, but a list is the contract.
+    """
+    if not change_log:
+        return []
+    if isinstance(change_log, dict):
+        return [{"id": key, **(value if isinstance(value, dict) else {"change": str(value)})}
+                for key, value in change_log.items()]
+    return [entry for entry in change_log if isinstance(entry, dict)]
+
+
 def _repair(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, Any],
             stage: dict[str, Any], stubs: StubAgents, catalog: dict[str, Any]) -> dict[str, Any]:
     from . import repair as repair_mod
@@ -222,7 +237,14 @@ def _repair(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
             )
         version_ids = _store_output(conn, store, project=project, stage=stage, attempt=attempt, output=output)
         _link_edges(conn, upstream, version_ids)
-        for defect_id, entry in (output.get("change_log") or {}).items() if brief.get("review_id") else []:
+        for entry in _change_log_entries(output.get("change_log")):
+            if not brief.get("review_id"):
+                break
+            defect_id = entry.get("id")
+            if not defect_id:
+                raise RunRefused(
+                    f"{stage['stage_key']}: a repair change_log entry has no id; REPAIR_ROLE "
+                    "asks for one entry per defect, each carrying its own id")
             db.x(
                 conn,
                 """
@@ -230,7 +252,8 @@ def _repair(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
                  WHERE local_id = %s AND review_id = (
                      SELECT id FROM review WHERE stage_id = %s ORDER BY created_at DESC LIMIT 1)
                 """,
-                (json.dumps(entry, sort_keys=True), defect_id, stage["id"]),
+                (json.dumps({key: value for key, value in entry.items() if key != "id"}, sort_keys=True),
+                 defect_id, stage["id"]),
             )
         attempt = attempts.finish(conn, attempt["id"], status="ok", output_version_ids=version_ids,
                                   tokens_in=len(prompt_text) // 4, tokens_out=400)

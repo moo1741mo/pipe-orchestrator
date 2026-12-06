@@ -10,7 +10,7 @@ from typing import Any
 
 import psycopg
 
-from . import artifacts, bundles, db, paths
+from . import artifacts, bundles, db, paths, protected
 from .store import ArtifactStore
 
 CONSTRAINTS = [
@@ -79,9 +79,13 @@ def build_repair_brief(
         raise ValueError(f"{stage['stage_key']}: nothing to repair (no failing review and no failing gate)")
 
     versions = _rejected_versions(conn, stage)
-    protected = protected_paths or [".github/**", "eslint.config.*", "tsconfig*.json", "vitest.config.*",
-                                    "lighthouserc.*", "pack.yaml", "package-lock.json",
-                                    "coverage.thresholds.json"]
+    # D-43: the brief listed eight hard-coded patterns while the check enforces about
+    # sixty. The author read one list and was failed by another, so the brief now carries
+    # the list the check actually uses, for this project's packs.
+    if protected_paths is None:
+        project = db.q1(conn, "SELECT * FROM project WHERE id = %s", (stage["project_id"],))
+        protected_paths = protected.protected_paths_for(conn, project) if project else []
+    patterns = list(protected_paths)
     lines = [
         "ROLE",
         "You are repairing a rejected submission. Fix only what is listed.",
@@ -92,6 +96,13 @@ def build_repair_brief(
     for version in versions:
         lines.append(f"- {version['logical_name']} v{version['version_no']} ({version['content_hash'][:12]})")
     lines.append("")
+    # D-43: 4.5 says the brief carries the previous version, not only its name. An author
+    # that has to guess what it wrote is repairing from memory.
+    for version in versions:
+        lines.append(f"--- previous content: {version['logical_name']} v{version['version_no']} ---")
+        lines.append(store.get(version["storage_ref"]).rstrip("\n"))
+        lines.append(f"--- end {version['logical_name']} v{version['version_no']} ---")
+        lines.append("")
     lines.append("defect list:")
     if defects:
         for defect in defects:
@@ -113,7 +124,7 @@ def build_repair_brief(
     lines.append("")
     lines.append("RULES")
     for index, rule in enumerate(CONSTRAINTS, start=1):
-        lines.append(f"{index}. " + rule.format(protected_paths=", ".join(protected)))
+        lines.append(f"{index}. " + rule.format(protected_paths=", ".join(patterns)))
     lines.append("")
     lines.append("OUTPUT (JSON only)")
     lines.append("{ files: [{path, content}],")

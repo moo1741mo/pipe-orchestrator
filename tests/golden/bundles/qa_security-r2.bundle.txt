@@ -5,7 +5,7 @@ project_name: golden-synthetic
 data_class: synthetic
 stage: qa_security
 outer_round: 2 of 3
-bundle_hash: bb2a09e9e89381a68ac20e3e42b9330ab3ecf5adf0a143d55fbb4d8271677871
+bundle_hash: 464d5ab9db8748c91e092b11d002c1a54ae3b09f37b556dc1c69361c9b798457
 hash_rule: bundle_hash = sha256 over the candidate's sorted artifact versions (logical_name, version_no, content_hash), per plan 2.6/2.7; render_hash = sha256 of this rendered text and is stored on the bundle row, so timing text never moves bundle_hash
 source_commit: <none recorded>
 source_tree: <none recorded>
@@ -15,7 +15,7 @@ inner_repairs_used: 0 of 3
 rounds_so_far: 2 of 3
 round_source: outer_round is derived from the review rows for this stage (one row per review, highest round + 1 for the next bundle), not from a counter
 attempts:
-- id=9824278b-4076-513a-bd3b-ac78661017d3 kind=repair round=2 inner=0 tier=T3 provider=local-stub model=stub-author-v1 family=stub-author status=ok deviation=no prompt_hash=ee7c3d6de089 input_bundle_hash=87f247bfa435
+- id=8942783d-e417-50f6-8d11-14ecd78d513c kind=repair round=2 inner=0 tier=T3 provider=local-stub model=stub-author-v1 family=stub-author status=ok deviation=no prompt_hash=3fb1a986df9e input_bundle_hash=fc7f9f6fd85c
 2. GATE SUMMARY TABLE
 gate_id | blocking | status | blocker | major | minor | duration_ms | gate_def_version
 G7-01 | yes | pass | 0 | 0 | 0 | 40 | 1
@@ -32,7 +32,7 @@ G7-11 | yes | pass | 0 | 0 | 0 | 40 | 1
 G7-12 | yes | pass | 0 | 0 | 0 | 40 | 1
 G7-13 | yes | pass | 0 | 0 | 0 | 40 | 1
 gate set: 13 rendered, 13 expected from the catalog; missing none, unexpected none, version changed none
-gate set diff vs previous (bundle 784d0771-51ac-5b5f-b210-12a8a9ba21d9): added none, removed none, version bumped none
+gate set diff vs previous (bundle b99a366a-2d6d-5798-a4a0-ca600f603cfa): added none, removed none, version bumped none
 3. WAIVERS IN EFFECT
 fingerprint | reason | approver | expires
 <none>
@@ -69,7 +69,7 @@ review b679b267-d03e-512e-966b-04bb88ed89e4 round 1 verdict fail
 D1 | blocker | qa_security/asvs-checklist.json | defect: C7-03 evidence points at a unit test that does not exercise a request | required fix: attach the authorization runner output for the cross-tenant case | change: fixed: C7-03 evidence now points at the authorization runner log | verification: G7-02 and G7-03 re-run; runner log attached
 D2 | major | qa_security/asvs-checklist.json | defect: a Trivy finding is dropped with no waiver row | required fix: add a waiver with a reason and an expiry, or fix the finding | change: fixed: waiver W1 added with a reason and an expiry date | verification: G7-04 re-run with the waiver table
 7. ARTIFACTS, upstream first
---- requirements/agent_output.json | v2 | kind=doc | status=submitted | sha256=c05ecb248b77 | unchanged since round 1 ---
+--- requirements/agent_output.json | v2 | kind=doc | status=submitted | sha256=6558189333b6 | unchanged since round 1 ---
 --- requirements/feasibility.json | v2 | kind=doc | status=submitted | sha256=fbdad85c9a14 | unchanged since round 1 ---
 --- requirements/prd.json | v2 | kind=doc | status=submitted | sha256=98f6cb4c1692 | unchanged since round 1 ---
 --- design/agent_output.json | v1 | kind=doc | status=submitted | sha256=af7ee95b38a1 | unchanged since round 1 ---
@@ -86,22 +86,24 @@ D2 | major | qa_security/asvs-checklist.json | defect: a Trivy finding is droppe
 --- integration/agent_output.json | v1 | kind=doc | status=submitted | sha256=a7dd92df956c | unchanged since round 1 ---
 --- integration/e2e/orders.spec.ts | v1 | kind=code | status=submitted | sha256=1620ec0fba0c | unchanged since round 1 ---
 --- integration/traceability.json | v1 | kind=doc | status=submitted | sha256=e5b21e3e41ca | unchanged since round 1 ---
---- qa_security/agent_output.json | v2 | kind=doc | status=submitted | sha256=259d153ac0df | mode=full ---
+--- qa_security/agent_output.json | v2 | kind=doc | status=submitted | sha256=dee3be3762a2 | mode=full ---
 {
   "asks": [],
   "assumptions": [],
-  "change_log": {
-    "D1": {
+  "change_log": [
+    {
       "change": "C7-03 evidence now points at the authorization runner log",
+      "id": "D1",
       "status": "fixed",
       "verification": "G7-02 and G7-03 re-run; runner log attached"
     },
-    "D2": {
+    {
       "change": "waiver W1 added with a reason and an expiry date",
+      "id": "D2",
       "status": "fixed",
       "verification": "G7-04 re-run with the waiver table"
     }
-  },
+  ],
   "checklist": [
     {
       "evidence": "qa_security/asvs-checklist.json#L1",

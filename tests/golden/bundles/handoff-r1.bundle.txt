@@ -5,7 +5,7 @@ project_name: golden-synthetic
 data_class: synthetic
 stage: handoff
 outer_round: 1 of 3
-bundle_hash: 18ba3fcebcb81f82671755aad15cd3e432c3d7fde0f2e93771e3933ee011ceb4
+bundle_hash: 867c744b8c142fc82c6acb619559bd4712e1c8f9c40301c90787b68d196b2032
 hash_rule: bundle_hash = sha256 over the candidate's sorted artifact versions (logical_name, version_no, content_hash), per plan 2.6/2.7; render_hash = sha256 of this rendered text and is stored on the bundle row, so timing text never moves bundle_hash
 source_commit: <none recorded>
 source_tree: <none recorded>
@@ -15,7 +15,7 @@ inner_repairs_used: 0 of 3
 rounds_so_far: 1 of 3
 round_source: outer_round is derived from the review rows for this stage (one row per review, highest round + 1 for the next bundle), not from a counter
 attempts:
-- id=a35e92d6-217b-5c6d-8ba4-1ed1d016050f kind=author round=1 inner=0 tier=T3 provider=local-stub model=stub-author-v1 family=stub-author status=ok deviation=no prompt_hash=32d65d270923 input_bundle_hash=6a942a6784a9
+- id=be86b36e-3e7c-51a0-b677-fffa614cef4c kind=author round=1 inner=0 tier=T3 provider=local-stub model=stub-author-v1 family=stub-author status=ok deviation=no prompt_hash=3d3e21fa6a32 input_bundle_hash=b2ba73b59c82
 2. GATE SUMMARY TABLE
 gate_id | blocking | status | blocker | major | minor | duration_ms | gate_def_version
 G9-01 | yes | pass | 0 | 0 | 0 | 40 | 1
@@ -44,17 +44,18 @@ C9-04 | done | evidence: handoff/README.md#L1 | reason: -
 6. PRIOR ROUND
 <none: round 1>
 7. ARTIFACTS, upstream first
---- requirements/agent_output.json | v2 | kind=doc | status=submitted | sha256=c05ecb248b77 | mode=full ---
+--- requirements/agent_output.json | v2 | kind=doc | status=submitted | sha256=6558189333b6 | mode=full ---
 {
   "asks": [],
   "assumptions": [],
-  "change_log": {
-    "bc6801c6f48e6e954a899a41dede723a": {
+  "change_log": [
+    {
       "change": "stub: artifact regenerated for the repair round",
+      "id": "bc6801c6f48e6e954a899a41dede723a",
       "status": "fixed",
       "verification": "gates re-run on the new version"
     }
-  },
+  ],
   "checklist": [
     {
       "evidence": "requirements/prd.json#L1",
@@ -988,22 +989,24 @@ test('operator cannot open another tenant order', async ({ page }) => {
   ]
 }
 --- end integration/traceability.json ---
---- qa_security/agent_output.json | v2 | kind=doc | status=submitted | sha256=259d153ac0df | mode=full ---
+--- qa_security/agent_output.json | v2 | kind=doc | status=submitted | sha256=dee3be3762a2 | mode=full ---
 {
   "asks": [],
   "assumptions": [],
-  "change_log": {
-    "D1": {
+  "change_log": [
+    {
       "change": "C7-03 evidence now points at the authorization runner log",
+      "id": "D1",
       "status": "fixed",
       "verification": "G7-02 and G7-03 re-run; runner log attached"
     },
-    "D2": {
+    {
       "change": "waiver W1 added with a reason and an expiry date",
+      "id": "D2",
       "status": "fixed",
       "verification": "G7-04 re-run with the waiver table"
     }
-  },
+  ],
   "checklist": [
     {
       "evidence": "qa_security/asvs-checklist.json#L1",

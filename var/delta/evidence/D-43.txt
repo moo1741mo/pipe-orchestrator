@@ -1,0 +1,88 @@
+D-43: failing-then-passing evidence
+old tree: /tmp/pre-d43 (commit 655161b (the delta tree the verdict reviewed), no fix for this defect applied)
+new tree: /tmp/work/pipe-orchestrator
+test ids: tests/test_d43.py
+verdict: FAILED on the old code, PASSED on the fix
+
+===== OLD CODE: python -m pytest tests/test_d43.py =====
+exit code: 1
+FF                                                                       [100%]
+=================================== FAILURES ===================================
+_ test_the_repair_brief_carries_the_previous_version_and_the_real_protected_list _
+
+conn = <psycopg.Connection [IDLE] (user=postgres database=pipe_t_937e81fec2) at 0x7f323857e5f0>
+store = <pipe.store.ArtifactStore object at 0x7f323857f850>
+project = {'id': '8183c0f8-5a17-57a8-9deb-3f1f9d83e91c', 'name': 'golden-synthetic', 'data_class': 'synthetic', 'frontend_pack_id': 'frontend-react', ...}
+tmp_path = PosixPath('/tmp/pytest-of-sandbox/pytest-404/test_the_repair_brief_carries_0')
+
+    def test_the_repair_brief_carries_the_previous_version_and_the_real_protected_list(conn, store, project,
+                                                                                       tmp_path):
+        """D-43: the brief named versions and hashes only, and listed eight of ~60 patterns."""
+        runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+        stage = projects.stage_row(conn, project["id"], "requirements")
+        review.record_review(conn, store, stage, verdict="fail",
+                             defects=[{"id": "D1", "severity": "major", "location": "prd.json:3",
+                                       "description": "missing role", "required_fix": "add the support role"}])
+        brief = repair.build_repair_brief(conn, store, projects.stage_row(conn, project["id"], "requirements"))
+        text = brief["text"]
+        row = db.q1(
+            conn,
+            "SELECT v.storage_ref FROM artifact_version v JOIN artifact a ON a.id = v.artifact_id "
+            "WHERE a.logical_name = 'requirements/prd.json' ORDER BY v.version_no DESC LIMIT 1",
+        )
+        assert row is not None
+        first_line = store.get(row["storage_ref"]).strip().splitlines()[0]
+        assert first_line in text, "the brief must carry the previous version, not only its hash"
+        patterns = protected.protected_paths_for(conn, project)
+        assert len(patterns) > 40, len(patterns)
+        for pattern in ("conftest.py", "pyproject.toml", "package-lock.json"):
+>           assert pattern in text, pattern
+E           AssertionError: conftest.py
+E           assert 'conftest.py' in 'ROLE\nYou are repairing a rejected submission. Fix only what is listed.\n\nINPUTS\nprevious artifact versions:\n- req...{ files: [{path, content}],\n  change_log: [{id, status: fixed|cannot_fix|disagree, change, verification, reason}] }\n'
+
+tests/test_d43.py:30: AssertionError
+________________ test_a_repair_change_log_is_a_list_of_entries _________________
+
+conn = <psycopg.Connection [IDLE] (user=postgres database=pipe_t_539c693cb3) at 0x7f323856b1f0>
+store = <pipe.store.ArtifactStore object at 0x7f323855c9a0>
+project = {'id': '8183c0f8-5a17-57a8-9deb-3f1f9d83e91c', 'name': 'golden-synthetic', 'data_class': 'synthetic', 'frontend_pack_id': 'frontend-react', ...}
+tmp_path = PosixPath('/tmp/pytest-of-sandbox/pytest-404/test_a_repair_change_log_is_a_0')
+
+    def test_a_repair_change_log_is_a_list_of_entries(conn, store, project, tmp_path):
+        """D-43: REPAIR_ROLE asks for a list; the stub and the runner used a map keyed by id."""
+        runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+        row = db.q1(
+            conn,
+            "SELECT v.storage_ref FROM artifact_version v JOIN artifact a ON a.id = v.artifact_id "
+            "WHERE a.logical_name = 'requirements/agent_output.json' ORDER BY v.version_no DESC LIMIT 1",
+        )
+        assert row is not None
+        summary = json.loads(store.get(row["storage_ref"]))
+>       assert isinstance(summary["change_log"], list), summary["change_log"]
+E       AssertionError: {'bc6801c6f48e6e954a899a41dede723a': {'change': 'stub: artifact regenerated for the repair round', 'status': 'fixed', 'verification': 'gates re-run on the new version'}}
+E       assert False
+E        +  where False = isinstance({'bc6801c6f48e6e954a899a41dede723a': {'change': 'stub: artifact regenerated for the repair round', 'status': 'fixed', 'verification': 'gates re-run on the new version'}}, list)
+
+tests/test_d43.py:43: AssertionError
+=============================== warnings summary ===============================
+tests/test_d43.py::test_the_repair_brief_carries_the_previous_version_and_the_real_protected_list
+  /usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+    return Path(self.user_runtime_dir)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_d43.py::test_the_repair_brief_carries_the_previous_version_and_the_real_protected_list
+FAILED tests/test_d43.py::test_a_repair_change_log_is_a_list_of_entries - Ass...
+2 failed, 1 warning in 1.43s
+
+===== FIXED CODE: python -m pytest tests/test_d43.py =====
+exit code: 0
+..                                                                       [100%]
+=============================== warnings summary ===============================
+tests/test_d43.py::test_the_repair_brief_carries_the_previous_version_and_the_real_protected_list
+  /usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+    return Path(self.user_runtime_dir)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+2 passed, 1 warning in 1.11s
+

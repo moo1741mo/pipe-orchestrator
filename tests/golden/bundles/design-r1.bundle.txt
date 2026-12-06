@@ -5,7 +5,7 @@ project_name: golden-synthetic
 data_class: synthetic
 stage: design
 outer_round: 1 of 3
-bundle_hash: 079ab16b80a6082762217574f99b60522c97e1093010a47558263c2451528901
+bundle_hash: 1d38667c0cc65c65a3d6bdd122b6a3f72eece1676b744fe6a609f1bf4d79130b
 hash_rule: bundle_hash = sha256 over the candidate's sorted artifact versions (logical_name, version_no, content_hash), per plan 2.6/2.7; render_hash = sha256 of this rendered text and is stored on the bundle row, so timing text never moves bundle_hash
 source_commit: <none recorded>
 source_tree: <none recorded>
@@ -15,7 +15,7 @@ inner_repairs_used: 0 of 3
 rounds_so_far: 1 of 3
 round_source: outer_round is derived from the review rows for this stage (one row per review, highest round + 1 for the next bundle), not from a counter
 attempts:
-- id=c728d96b-5c8e-545d-afb1-6808dbac3ee0 kind=author round=1 inner=0 tier=T2 provider=local-stub model=stub-author-v1 family=stub-author status=ok deviation=no prompt_hash=e5c14af7b222 input_bundle_hash=cef8900e90a0
+- id=75e008ca-092f-5510-ad30-3d31d1dbee24 kind=author round=1 inner=0 tier=T2 provider=local-stub model=stub-author-v1 family=stub-author status=ok deviation=no prompt_hash=bdcd6a9b69f8 input_bundle_hash=18bb71294503
 2. GATE SUMMARY TABLE
 gate_id | blocking | status | blocker | major | minor | duration_ms | gate_def_version
 G2-01 | yes | pass | 0 | 0 | 0 | 40 | 1
@@ -57,17 +57,18 @@ C2-11 | done | evidence: design/sitemap.json#L1 | reason: -
 6. PRIOR ROUND
 <none: round 1>
 7. ARTIFACTS, upstream first
---- requirements/agent_output.json | v2 | kind=doc | status=submitted | sha256=c05ecb248b77 | mode=full ---
+--- requirements/agent_output.json | v2 | kind=doc | status=submitted | sha256=6558189333b6 | mode=full ---
 {
   "asks": [],
   "assumptions": [],
-  "change_log": {
-    "bc6801c6f48e6e954a899a41dede723a": {
+  "change_log": [
+    {
       "change": "stub: artifact regenerated for the repair round",
+      "id": "bc6801c6f48e6e954a899a41dede723a",
       "status": "fixed",
       "verification": "gates re-run on the new version"
     }
-  },
+  ],
   "checklist": [
     {
       "evidence": "requirements/prd.json#L1",
