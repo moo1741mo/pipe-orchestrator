@@ -248,3 +248,26 @@ def test_walking_the_history_twice_records_no_second_row(conn, store, tmp_path, 
         conn, projects.stage_row(conn, project["id"], "m1_gate"), changelog)
     assert again["state"] == "escalated"
     assert db.scalar(conn, "SELECT count(*) FROM review") == 4
+
+
+def test_the_checklist_evidence_matches_the_artifacts():
+    """D-36: the checklist's numbers are the ones the artifacts hold, not older prose."""
+    checklist = {item["id"]: item for item in
+                 json.loads((ROOT / "fixtures" / "m1_checklist.json").read_text())}
+    catalog = json.loads((ROOT / "fixtures" / "catalog.json").read_text())
+    gaps = catalog["gate_gaps"]
+    closed = sum(1 for gap in gaps if gap.get("status") == "closed")
+    open_gaps = [gap["id"] for gap in gaps if gap.get("status") != "closed"]
+    evidence = checklist["M1-12"]["evidence"]
+    assert f"{len(gaps)} gate gaps, {closed} closed, {len(open_gaps)} open" in evidence, evidence
+    for gap_id in open_gaps:
+        assert gap_id in evidence, gap_id
+    rounds = sorted(path.name.split("_")[0] for path in (ROOT / "migrations").glob("*.up.sql"))
+    assert f"migrations {rounds[0]} to {rounds[-1]}" in checklist["M1-03"]["evidence"]
+    records = [json.loads(line) for path in sorted((ROOT / "var" / "mut").glob("s[1-9].jsonl"))
+               for line in path.read_text().splitlines() if line.strip()]
+    if not records:
+        pytest.skip("no per-mutant records in var/mut; run the shard sweep first")
+    killed = sum(1 for record in records if record["status"] == "killed")
+    assert f"runner.py {killed} of {len(records)}" in checklist["M1-09"]["evidence"], (
+        checklist["M1-09"]["evidence"])

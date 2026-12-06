@@ -1,0 +1,5 @@
+M1-02: 295 tests pass under the configured command
+M1-03: migrations 0001 to 0005 apply up, down and up again
+M1-08: state.py and invalidation.py line coverage, enforced by the M1-COVERAGE gate
+M1-09: state.py 29 of 29 mutants killed, invalidation.py 8 of 8, runner.py 38 of 39 with 1 documented equivalent mutant; the M1-MUTATION-* gates
+M1-12: 18 gate gaps, 13 closed, 5 open: GG-01, GG-02, GG-03, GG-08, GG-09

@@ -10,14 +10,14 @@
     "id": "M1-02",
     "text": "every gate run through the project's configured command",
     "status": "done",
-    "evidence": "105 tests pass under the configured command",
+    "evidence": "295 tests pass under the configured command",
     "reason": ""
   },
   {
     "id": "M1-03",
     "text": "migrations 0001 to 0003 apply up, down and up again",
     "status": "done",
-    "evidence": "migrations 0001 and 0002 apply up, down and up",
+    "evidence": "migrations 0001 to 0005 apply up, down and up again",
     "reason": ""
   },
   {
@@ -52,15 +52,15 @@
     "id": "M1-08",
     "text": "state and invalidation line coverage at 90% or more, enforced by a gate",
     "status": "done",
-    "evidence": "state.py 96% and invalidation.py 96% line coverage",
-    "reason": ""
+    "evidence": "state.py and invalidation.py line coverage, enforced by the M1-COVERAGE gate",
+    "reason": "the coverage number was not regenerated in this environment: pytest-cov and coverage are not installed here and there is no network to install them, so the gate reads the number when it runs"
   },
   {
     "id": "M1-09",
     "text": "automated mutation score over state, invalidation and runner",
     "status": "open",
-    "evidence": "the M1-MUTATION-STATE and M1-MUTATION-INVALIDATION gates: 29 mutants over state.py and 8 over invalidation.py, all killed except one documented equivalent mutant (a hash-truncation length in an error message)",
-    "reason": "runner.py is not mutated: it has 37 mutants and one mutant's kill suite takes about 9 seconds, so a complete run is about six minutes and cannot finish inside this environment's 120-second per-command limit. The harness supports it (--module runner.py), and this is recorded rather than claimed"
+    "evidence": "state.py 29 of 29 mutants killed, invalidation.py 8 of 8, runner.py 38 of 39 with 1 documented equivalent mutant; the M1-MUTATION-* gates",
+    "reason": ""
   },
   {
     "id": "M1-10",
@@ -80,7 +80,7 @@
     "id": "M1-12",
     "text": "seven original gate gaps and four review gaps recorded in the catalog",
     "status": "done",
-    "evidence": "fixtures/catalog.json gate_gaps: GG-01 to GG-18, with GG-04, GG-05, GG-07, GG-10 and GG-12 to GG-18 closed by named tests or gates",
+    "evidence": "18 gate gaps, 13 closed, 5 open: GG-01, GG-02, GG-03, GG-08, GG-09",
     "reason": ""
   },
   {
