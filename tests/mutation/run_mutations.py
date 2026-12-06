@@ -40,7 +40,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 TARGETS = {
-    "state.py": ("tests/test_state_guards.py", "tests/test_rounds.py"),
+    "state.py": ("tests/test_state_guards.py", "tests/test_rounds.py",
+                 "tests/test_takeover.py"),
     "invalidation.py": ("tests/test_state_guards.py",),
     # runner.py is exercised by the paper run too, but that suite takes longer than one
     # command's limit for a single mutant, so the kill tests here are the two cheaper
