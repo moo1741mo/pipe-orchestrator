@@ -133,3 +133,20 @@ def test_the_full_sweep_judges_every_entry():
     problems = harness.equivalent_problems({"state.py:integer:L10:C3"}, None,
                                            sharded=False, equivalent=table)
     assert problems and "runner.py:constant:L233:C45" in problems[0]
+
+
+def _record(status: str) -> dict:
+    return {"name": "state.py:comparison:L1:C1", "file": "state.py", "label": "comparison",
+            "start": 0, "old": "a", "new": "b", "status": status}
+
+
+def test_a_truncated_run_is_not_a_result():
+    """D-33, and the last piece of D-02: round 4 counted only the mutants it ran, so a run
+    stopped by --limit or --max-seconds exited 0 and read as a clean sweep."""
+    assert harness.report([_record("killed")], generated=30) != 0
+    assert harness.report([_record("killed")], generated=1) == 0
+
+
+def test_a_survivor_is_not_a_pass():
+    assert harness.report([_record("killed"), _record("survived")], generated=2) != 0
+    assert harness.report([_record("killed"), _record("killed")], generated=2) == 0
