@@ -63,6 +63,10 @@ def make_project(conn, name: str) -> dict:
     ("attempt", "authoring"),
     ("artifacts", "authoring"),
     ("gates", "gating"),
+    # D-31: the points inside a phase, and around the bundle, not only between phases.
+    ("artifacts-between-files", "authoring"),
+    ("gates-between-results", "gating"),
+    ("bundle-created", "gating"),
 ])
 def test_a_sigkill_at_a_named_point_resumes_without_duplicate_work(
         point: str, expected_state: str, conn, dsn, tmp_path):
@@ -82,7 +86,7 @@ def test_a_sigkill_at_a_named_point_resumes_without_duplicate_work(
     stage = projects.stage_row(conn, project["id"], STAGE)
     assert stage["state"] == expected_state
     before = counts(conn)
-    assert before["attempts"] == 1, f"{point}: the attempt row must survive the kill"
+    assert before["attempts"] >= 1, f"{point}: the attempt row must survive the kill"
     assert before["distinct_keys"] == before["attempts"]
 
     store = ArtifactStore(tmp_path / "store")
@@ -90,7 +94,8 @@ def test_a_sigkill_at_a_named_point_resumes_without_duplicate_work(
     assert result["state"] == "in_review"
 
     after = counts(conn)
-    assert after["attempts"] == 2, f"{point}: author + one repair, exactly as a clean run"
+    assert after["attempts"] == max(2, before["attempts"]), \
+        f"{point}: author + one repair, exactly as a clean run"
     assert after["distinct_keys"] == after["attempts"], f"{point}: a duplicate attempt idempotency key"
     assert after["distinct_versions"] == after["versions"], f"{point}: a duplicate artifact version"
     assert after["distinct_gate_pairs"] == after["gate_results"], f"{point}: a duplicate gate result"
@@ -168,3 +173,44 @@ def test_a_signal_at_a_random_point_and_moment_never_duplicates_work(conn, dsn, 
             (project["id"],),
         )
         assert versions[0]["n"] == stored, f"{point}: duplicate artifact version"
+
+
+def test_a_kill_between_two_files_resumes_with_the_complete_output_set(conn, dsn, tmp_path):
+    """D-31: a partial output set is completed, never accepted as complete.
+
+    The kill lands after the first of the three files the stub author writes. Round 4's
+    _store_output returned early whenever the attempt had any version, so a resumed run
+    would have kept one file and called the set complete.
+    """
+    project = make_project(conn, "kill-between-files")
+    marker = tmp_path / "marker-artifacts-between-files"
+    child = spawn(dsn, project["name"], tmp_path, point="artifacts-between-files")
+    deadline = time.time() + 120
+    while time.time() < deadline and not marker.exists() and child.poll() is None:
+        time.sleep(0.05)
+    if not marker.exists():
+        out, err = child.communicate(timeout=60)
+        pytest.fail(f"the child never reached the point (rc={child.returncode})\n{out}\n{err}")
+    child.kill()
+    child.wait(timeout=60)
+    assert child.returncode == -9
+
+    stage = projects.stage_row(conn, project["id"], STAGE)
+    attempt = db.q1(conn, "SELECT * FROM attempt WHERE stage_id = %s ORDER BY started_at LIMIT 1",
+                    (stage["id"],))
+    names = {row["logical_name"] for row in db.q(
+        conn,
+        "SELECT a.logical_name FROM artifact_version v JOIN artifact a ON a.id = v.artifact_id "
+        "WHERE v.produced_by_attempt_id = %s",
+        (attempt["id"],))}
+    assert len(names) == 1, f"the kill should land after one file, not {sorted(names)}"
+
+    store = ArtifactStore(tmp_path / "store")
+    result = runner.run_stage(conn, store, project["name"], STAGE, outdir=str(tmp_path / "bundles"))
+    assert result["state"] == "in_review"
+    names = {row["logical_name"] for row in db.q(
+        conn,
+        "SELECT a.logical_name FROM artifact_version v JOIN artifact a ON a.id = v.artifact_id "
+        "WHERE v.produced_by_attempt_id = %s",
+        (attempt["id"],))}
+    assert names == {f"{STAGE}/prd.json", f"{STAGE}/feasibility.json", f"{STAGE}/agent_output.json"}

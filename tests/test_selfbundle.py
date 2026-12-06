@@ -194,3 +194,19 @@ def test_the_header_commit_changes_when_a_source_byte_changes(tmp_path):
     two = selfbundle.source_tree(probe)
     assert one["tree_sha256"] != two["tree_sha256"]
     assert one["commit"].startswith("tree-") or len(one["commit"]) == 40
+
+
+def test_a_stage_that_failed_can_still_be_authored(conn, store, tmp_path, tree):
+    """D-30: selfbundle walked failed -> repairing -> authoring, an edge the machine does not
+    have, so a build after a failed review raised instead of writing the next round."""
+    from pipe import state
+
+    first = build(conn, store, tmp_path, tree, changelog={**CHANGELOG, "round": 1})
+    assert first["round"] == 2
+    project = projects.require_project(conn, first["project"])
+    stage = projects.stage_row(conn, project["id"], "m1_gate")
+    state.transition(conn, stage, "failed", actor="operator", reason="round 2 failed in review")
+
+    written = build(conn, store, tmp_path, tree, changelog={**CHANGELOG, "round": 2})
+    assert written["round"] == 3
+    assert projects.stage_row(conn, project["id"], "m1_gate")["state"] == "in_review"

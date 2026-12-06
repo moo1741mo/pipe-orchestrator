@@ -108,3 +108,34 @@ def test_the_expected_set_comes_from_the_fixture_not_the_caller(conn, project):
     assert bundles.expected_gate_set(conn, "m1_gate"), "the M1 gate stage has its own expected set"
     fixture = json.loads((paths.fixtures_dir() / "m1_gate_set.json").read_text())
     assert set(bundles.expected_gate_set(conn, "m1_gate")) == {row["id"] for row in fixture["gates"]}
+
+
+def test_a_second_review_of_the_same_round_is_refused_by_the_database(conn, store, project, tmp_path):
+    """D-37: review is unique per (stage, round); history is not overwritten or duplicated."""
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    db.x(conn, """
+        INSERT INTO review (id, stage_id, outer_round, reviewer, bundle_id, verdict, evidence_ref)
+        VALUES (%s, %s, 1, 'claude', %s, 'fail', 'verdict.txt')
+        """, (stable_id("review", stage["id"], 1), stage["id"],
+              bundles.current_bundle(conn, stage["id"])["id"]))
+    with pytest.raises(psycopg.errors.UniqueViolation):
+        db.x(conn, """
+            INSERT INTO review (id, stage_id, outer_round, reviewer, bundle_id, verdict, evidence_ref)
+            VALUES (%s, %s, 1, 'claude', %s, 'escalate', 'verdict.txt')
+            """, (stable_id("review-dup", stage["id"]), stage["id"],
+                  bundles.current_bundle(conn, stage["id"])["id"]))
+
+
+def test_a_bundle_refuses_a_result_from_another_gate_version(conn, store, project, tmp_path,
+                                                             monkeypatch):
+    """D-37: comparing gate ids is not enough; a version or blocking change is a refusal."""
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    expected = bundles.expected_gate_set(conn, "requirements")
+    bumped = {gate_id: dict(value) for gate_id, value in expected.items()}
+    first = sorted(bumped)[0]
+    bumped[first]["version"] = bumped[first]["version"] + 1
+    monkeypatch.setattr(bundles, "expected_gate_set", lambda conn_, stage_key: bumped)
+    with pytest.raises(bundles.BundleError, match="does not mix gate versions"):
+        bundles.create_bundle(conn, stage, store)

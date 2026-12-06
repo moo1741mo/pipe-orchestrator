@@ -301,11 +301,15 @@ def _run_stage(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
             _repair(conn, store, project, stage, stubs, catalog)
             stage = state.transition(conn, stage, "gating", actor="orchestrator", reason="repair finished")
             continue
-        stage = state.transition(conn, stage, "in_review", actor="orchestrator",
-                                 reason="gates passed" if not failures else "inner repair budget spent")
+        # The stage moves to in_review only once its bundle exists on disk (D-31): a crash
+        # between creating the bundle row and writing the text would otherwise leave a
+        # stage that is in review with nothing for the reviewer to read, and the resume
+        # path refuses to run a stage that is in review.
         bundle = bundles.create_bundle(conn, stage, store)
         _fault_point("bundle-created")
         written = bundles.write_bundle(conn, store, bundle["id"], outdir=outdir)
+        stage = state.transition(conn, stage, "in_review", actor="orchestrator",
+                                 reason="gates passed" if not failures else "inner repair budget spent")
         events.log_event(conn, "orchestrator", "bundle.written",
                          {"stage": stage_key, "bundle_hash": bundle["bundle_hash"], "path": written["path"]},
                          project_id=project["id"], stage_id=stage["id"])
