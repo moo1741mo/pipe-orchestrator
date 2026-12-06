@@ -108,6 +108,13 @@ def main() -> int:
     args = parser.parse_args()
 
     tree = source_tree(ROOT)
+    if args.reuse:
+        earlier = json.loads((Path(args.reuse) / "run.json").read_text(encoding="utf-8"))
+        if earlier.get("tree_sha256") != tree["tree_sha256"]:
+            print(f"REFUSED: {Path(args.reuse).name} ran its tests on tree "
+                  f"{earlier.get('tree_sha256')}, and this tree is {tree['tree_sha256']}; "
+                  "run the tests again rather than adopting another tree's report")
+            return 2
     run_dir = run_dir_for(args.label, tree["tree_sha256"])
     run_dir.mkdir(parents=True, exist_ok=False)
 
@@ -127,8 +134,8 @@ def main() -> int:
         source = Path(args.reuse)
         for name in ("junit.xml", "coverage.xml", "coverage.json"):
             shutil.copyfile(source / name, run_dir / name)
-        record["tests"] = {"command": f"reused from {source.name}", "exit_code": 0,
-                           "duration_s": 0.0, "stdout_tail": "reused"}
+        record["tests"] = {"command": f"reused from {source.name} on the same tree",
+                           "exit_code": 0, "duration_s": 0.0, "stdout_tail": "reused"}
         # a later step of the same battery carries the earlier steps' mutation records forward
         earlier = json.loads((source / "run.json").read_text(encoding="utf-8")).get("mutations", {})
         carried: dict[str, Any] = {}
