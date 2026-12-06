@@ -1,0 +1,114 @@
+{
+  "source": "the delta's own change log: the defects the round-4 and delta verdicts raised, and the tests that prove each one. Round 3's log stays in m1_changelog.json as history.",
+  "round": null,
+  "reviewer": "claude",
+  "verdict": "delta",
+  "evidence_ref": "file:verdict-delta-2026-12-06-4f6fd95b.txt",
+  "note": "every entry's verification ids are collected in this tree; the M1-CLAIMS gate fails when one is absent or did not pass",
+  "defects": [
+    {
+      "id": "D-39",
+      "severity": "major",
+      "location": "src/pipe/protected.py, tests/test_protected.py",
+      "description": "Two regressions from the D-27 fix: suppression markers were checked only in test files, the lookbehind hid test.describe.skip(, and allow-listed paths skipped the marker and symlink checks",
+      "required_fix": "Split skip markers from suppression markers, fix the lookbehind, apply marker checks to allow-listed paths, add the marker corpus",
+      "status": "fixed",
+      "change": "SKIP_MARKERS apply in test files; SUPPRESSION_MARKERS (# noqa, @ts-ignore, @ts-expect-error, @ts-nocheck, // eslint-disable, # type: ignore) apply in every code file; the lookbehind is (?<!\\w) with a trailing boundary where the marker ends in a word; an allow-listed path skips only the path check",
+      "verification": [
+        "tests/test_protected.py::test_a_suppression_marker_is_refused_in_product_code",
+        "tests/test_protected.py::test_playwrights_standard_skip_form_is_refused",
+        "tests/test_protected.py::test_the_marker_corpus_the_verdict_asked_for",
+        "tests/test_protected.py::test_an_allow_listed_path_is_still_checked_for_markers_and_symlinks"
+      ]
+    },
+    {
+      "id": "D-40",
+      "severity": "major",
+      "location": "src/pipe/registry.py, src/pipe/policy.py, src/pipe/cli.py",
+      "description": "D-29 was half done: no pipe policy entry point, the seed still upserted the policy and registry tables, nothing defined the seed-after-change procedure, PACK_STATUSES held a value the enum does not have",
+      "required_fix": "Add the CLI, make the seed insert-only for those tables, define and test the seed-after-change procedure, use the real enum, test all four commands",
+      "status": "fixed",
+      "change": "pipe policy with four owner commands; seed insert-only then verified for stage_def, pack_pair, model_registry and stage_model_pin; the seed-after-change procedure tested; PACK_STATUSES is the enum's five values",
+      "verification": [
+        "tests/test_policy.py::test_the_policy_cli_exists_for_all_four_owner_commands",
+        "tests/test_policy.py::test_a_policy_command_without_an_owner_or_a_reason_is_refused",
+        "tests/test_policy.py::test_the_pack_statuses_are_the_enum_values",
+        "tests/test_policy.py::test_set_pack_certification_records_the_run_and_the_audit_event",
+        "tests/test_policy.py::test_set_stage_limits_changes_the_budgets_and_refuses_a_bad_role",
+        "tests/test_policy.py::test_a_seed_after_a_policy_change_is_refused_and_the_fixture_is_the_fix",
+        "tests/test_policy.py::test_a_fixture_that_reparents_a_model_is_refused"
+      ]
+    },
+    {
+      "id": "D-41",
+      "severity": "major",
+      "location": "migrations/0005_evidence_immutability.up.sql, migrations/0006_evidence_bypasses.up.sql",
+      "description": "The immutability trigger could be bypassed: NEW.bundle_id <> OLD.bundle_id is NULL when the column is set to NULL, the foreign key detached on a bundle delete, findings could be inserted into an attached result, and defect.location was not in the identity check",
+      "required_fix": "Use IS DISTINCT FROM, add bundle immutability or ON DELETE RESTRICT, block finding inserts, add location",
+      "status": "fixed",
+      "change": "0006 replaces the functions: every compared column uses IS DISTINCT FROM, the bundle key is ON DELETE RESTRICT, a bundle's hash and versions are frozen once a result points at it, INSERT on finding is covered, and location is part of the defect's identity",
+      "verification": [
+        "tests/test_evidence_immutability.py::test_detaching_a_result_from_its_bundle_is_refused",
+        "tests/test_evidence_immutability.py::test_deleting_the_bundle_is_refused_and_the_key_restricts",
+        "tests/test_evidence_immutability.py::test_inserting_a_finding_into_an_attached_result_is_refused",
+        "tests/test_evidence_immutability.py::test_an_attached_bundles_hash_and_versions_cannot_change",
+        "tests/test_evidence_immutability.py::test_a_defect_location_is_immutable"
+      ]
+    },
+    {
+      "id": "D-42",
+      "severity": "major",
+      "location": "the delta bundle",
+      "description": "The delta's claims were not under the D-18 gate and its numbers were not from a run: a stale changelog, no failing-then-passing pair, no battery on a named tree, an evidence script reading files of unknown origin, and gate fixtures missing from the diff",
+      "required_fix": "A delta changelog with ids, a battery run where coverage is installed, an evidence script that reads this run's reports, gate fixtures in the diff, and delta_proof.py requiring an AssertionError",
+      "status": "partly_fixed",
+      "change": "delta_proof.py now refuses a failure that is not an assertion and names the old tree by commit; the gate-defining fixtures are in the source diff; this changelog is the delta changelog with ids. The battery run on the final tree hash and the evidence script rewrite are still open.",
+      "reason": "the battery run on a single named tree hash, and m1_checklist_evidence.py reading this run's JUnit and coverage XML, are the two remaining pieces of D-42 and are not claimed",
+      "verification": [
+        "tests/test_claims_gate.py::test_a_bogus_verification_id_fails_the_gate"
+      ]
+    },
+    {
+      "id": "D-43",
+      "severity": "minor",
+      "location": "src/pipe/repair.py, src/pipe/prompt.py, runner._repair",
+      "description": "The repair seam breaks for the first real agent: the brief carried version names and hashes but no content, it listed eight hard-coded protected patterns instead of the enforced ones, and _repair read change_log as a map while REPAIR_ROLE specifies a list",
+      "required_fix": "Fix all three before M2",
+      "status": "fixed",
+      "change": "the brief carries each rejected version's content and the protected list the check enforces; the stub and the runner use the list REPAIR_ROLE specifies, and an entry with no id is refused",
+      "verification": [
+        "tests/test_d43.py::test_the_repair_brief_carries_the_previous_version_and_the_real_protected_list",
+        "tests/test_d43.py::test_a_repair_change_log_is_a_list_of_entries"
+      ]
+    },
+    {
+      "id": "D-44",
+      "severity": "minor",
+      "location": "src/pipe/state.py, src/pipe/review.py, src/pipe/invalidation.py",
+      "description": "Four weak points: any free-text reason satisfied the invalidation guard, review.py wrote outer_round itself, any non-blank evidence_ref counted as an escalation reason, and the cascade skipped a stage mid-run",
+      "required_fix": "Tighten each",
+      "status": "fixed",
+      "change": "invalidation needs the upstream change (stale versions or the artifact that moved); review.py calls state.begin_round and a test asserts one writer; an escalation naming only the bundle's own hash is refused; the cascade reaches authoring, gating and repairing stages",
+      "verification": [
+        "tests/test_d44.py::test_a_free_text_reason_does_not_satisfy_the_invalidation_guard",
+        "tests/test_d44.py::test_the_round_column_has_one_writer",
+        "tests/test_d44.py::test_an_escalation_needs_the_reviewers_reference_not_the_bundles_hash",
+        "tests/test_d44.py::test_a_stage_mid_run_is_invalidated_when_its_input_changes"
+      ]
+    },
+    {
+      "id": "D-45",
+      "severity": "minor",
+      "location": "various",
+      "description": "Nine small items: approve --bundle optional, the 0004 CHECK constraints untested, 0004 edited in place, package.json and requirements files unprotected, a test named the opposite of what it checks, the EQUIVALENT check skipped under --module, and the symlink check dead in the pipeline",
+      "required_fix": "Fix or state each",
+      "status": "partly_fixed",
+      "change": "fixed: dependency manifests protected, the EQUIVALENT check runs under --module, the pin test renamed, the 0004 CHECK constraints tested. Stated with reasons in var/delta/evidence/D-45-stated.txt: approve --bundle still optional, 0004's in-place edit recorded, and the symlink check deferred until the runner has a working tree",
+      "reason": "three of the nine items are stated rather than fixed, each with its reason in D-45-stated.txt; none of them is claimed as fixed",
+      "verification": [
+        "tests/test_protected.py::test_a_build_stage_may_not_rewrite_a_dependency_manifest",
+        "tests/test_evidence_immutability.py::test_the_0004_check_constraints_refuse_an_empty_version_and_tree"
+      ]
+    }
+  ]
+}
