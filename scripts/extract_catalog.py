@@ -131,18 +131,26 @@ def extract_checklists(lines: list[str]) -> dict[str, list[dict]]:
     end = next(i for i, line in enumerate(lines) if line.startswith("Appendix D."))
     out: dict[str, list[dict]] = {}
     stage_by_index = {str(i): s[0] for i, s in enumerate(STAGES, start=1)}
-    for line in lines[start:end]:
-        m = re.match(r"^(C[1-9])-(\d\d) (.+)$", line.strip())
+    region = lines[start:end]
+    index = 0
+    while index < len(region):
+        m = re.match(r"^(C[1-9])-(\d\d) (.+)$", region[index].strip())
         if not m:
+            index += 1
             continue
         # A wrapped item continues on the lines that follow it, up to the next item or
-        # stage heading (D-36: C3-03 and C5-10 were truncated at the wrap).
+        # stage heading (D-36: C3-03 and C5-10 were truncated at the wrap). The walk uses
+        # the region's own index: the earlier version offset from ``start`` and then again
+        # from the line's first occurrence in the whole file, which cut those two items
+        # short and would have cut any item whose text repeated.
         parts = [m.group(3)]
-        for follower in lines[start + lines.index(line) + 1:end]:
-            text = follower.strip()
+        index += 1
+        while index < len(region):
+            text = region[index].strip()
             if not text or re.match(r"^C[1-9](-\d\d)?[ .]", text):
                 break
-            parts.append(follower)
+            parts.append(region[index])
+            index += 1
         stage_key = stage_by_index[m.group(1)[1:]]
         out.setdefault(stage_key, []).append(
             {"id": f"{m.group(1)}-{m.group(2)}", "text": join_wrapped(parts)})
