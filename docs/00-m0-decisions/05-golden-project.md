@@ -65,7 +65,7 @@ Every gate id in Appendix B, and the element of the golden project that exercise
 | G1-08 | REQ-STACK | stack request is React + Node, both available packs, so REQ-STACK records no waitlist |
 | G1-09 | Feasibility decisions | feasibility decisions: invoice numbering is in scope, multi-currency is scoped down to one currency per tenant |
 | G1-10 | Standard requirements | standard requirements present: auth, authz, audit log, soft delete, upload limits (PDF/PNG, 5 MB, one per payment) |
-| G1-11 | Critic pass | critic pass on the PRD, with the rounding rule (half-up to 2 dp) quoted from the requirement |
+| G1-11 | Critic pass | critic pass on the PRD, with the rounding rule quoted from the requirement: half-up to the currency's own exponent, which is 2 for the golden project's single currency |
 | G2-01 | Accessibility scan | axe scan over the invoice list and invoice detail screens |
 | G2-02 | Token lint | design tokens only: no raw hex in the component library; the money colour comes from the token set |
 | G2-03 | Contrast | contrast of the paid/overdue status chips at 4.5:1 |

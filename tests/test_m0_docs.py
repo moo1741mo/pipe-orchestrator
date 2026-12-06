@@ -195,3 +195,16 @@ def test_ask_4_counts_add_up_to_the_rows_it_claims():
     assert "eighteen rows" in text
     assert "seven original gaps, four from the round-3 review and seven from the round-4 verdict" in text
     assert "thirteen closed" in text and "five still open" in text
+
+
+def test_the_rounding_rule_is_the_currency_exponent_not_a_fixed_two_places():
+    """M0.5: G1-11 and the money rule said different things, and the verdict could not tell.
+
+    The golden project keeps money as basis points, half-up to the currency's own exponent
+    from the currency table. G1-11 quoted "half-up to 2 dp", which is only the same thing
+    while the project has one currency and reads as a separate rule otherwise.
+    """
+    layout = flat("05-golden-project.md")
+    assert "half-up to the currency's own exponent" in layout
+    assert "half-up to 2 dp" not in layout
+    assert "2 for the golden project's single currency" in layout
