@@ -1,0 +1,86 @@
+D-39: failing-then-passing evidence
+old tree: /tmp/base (commit 1ee594d (round-4 baseline, 128 files), no fix for this defect applied)
+new tree: /tmp/work/pipe-orchestrator
+test ids: tests/test_protected.py::test_a_suppression_marker_is_refused_in_product_code, tests/test_protected.py::test_playwrights_standard_skip_form_is_refused, tests/test_protected.py::test_the_marker_corpus_the_verdict_asked_for
+verdict: FAILED on the old code, PASSED on the fix
+
+===== OLD CODE: python -m pytest tests/test_protected.py::test_a_suppression_marker_is_refused_in_product_code tests/test_protected.py::test_playwrights_standard_skip_form_is_refused tests/test_protected.py::test_the_marker_corpus_the_verdict_asked_for =====
+exit code: 1
+.....FF...F                                                              [100%]
+=================================== FAILURES ===================================
+______ test_a_suppression_marker_is_refused_in_product_code[@ts-nocheck] _______
+
+marker = '@ts-nocheck'
+
+    @pytest.mark.parametrize("marker", ["# noqa", "@ts-ignore", "@ts-expect-error",
+                                        "// eslint-disable", "/* eslint-disable", "@ts-nocheck",
+                                        "# type: ignore"])
+    def test_a_suppression_marker_is_refused_in_product_code(marker: str) -> None:
+        """D-39a: a build agent may not switch off lint or type rules in the product."""
+        found = protected.check_files([{"path": "src/api/invoices.ts", "content": f"x\n{marker}\n"}],
+                                      protected.DEFAULT_PROTECTED_PATHS)
+>       assert [v.rule for v in found] == ["TEST-SKIP-MARKER"], marker
+E       AssertionError: @ts-nocheck
+E       assert [] == ['TEST-SKIP-MARKER']
+E         
+E         Right contains one more item: 'TEST-SKIP-MARKER'
+E         Use -v to get more diff
+
+tests/test_protected.py:238: AssertionError
+_____ test_a_suppression_marker_is_refused_in_product_code[# type: ignore] _____
+
+marker = '# type: ignore'
+
+    @pytest.mark.parametrize("marker", ["# noqa", "@ts-ignore", "@ts-expect-error",
+                                        "// eslint-disable", "/* eslint-disable", "@ts-nocheck",
+                                        "# type: ignore"])
+    def test_a_suppression_marker_is_refused_in_product_code(marker: str) -> None:
+        """D-39a: a build agent may not switch off lint or type rules in the product."""
+        found = protected.check_files([{"path": "src/api/invoices.ts", "content": f"x\n{marker}\n"}],
+                                      protected.DEFAULT_PROTECTED_PATHS)
+>       assert [v.rule for v in found] == ["TEST-SKIP-MARKER"], marker
+E       AssertionError: # type: ignore
+E       assert [] == ['TEST-SKIP-MARKER']
+E         
+E         Right contains one more item: 'TEST-SKIP-MARKER'
+E         Use -v to get more diff
+
+tests/test_protected.py:238: AssertionError
+_________________ test_the_marker_corpus_the_verdict_asked_for _________________
+
+    def test_the_marker_corpus_the_verdict_asked_for() -> None:
+        """D-39: one corpus, the three cases the verdict names, checked together."""
+        corpus = [
+            ({"path": "src/orders.ts", "content": "export const total = 1; // eslint-disable-next-line\n"},
+             ["TEST-SKIP-MARKER"]),
+            ({"path": "src/orders.ts", "content": "// @ts-ignore\nexport const total = 1;\n"},
+             ["TEST-SKIP-MARKER"]),
+            ({"path": "src/orders.py", "content": "total = 1  # noqa\n"}, ["TEST-SKIP-MARKER"]),
+            ({"path": "tests/e2e/orders.spec.ts", "content": 'test.describe.skip("orders", () => {});\n'},
+             ["TEST-SKIP-MARKER"]),
+            ({"path": "scripts/seed.ts", "content": "if (!ok) { process.exit(1); }\n"}, []),
+            ({"path": "src/orders.ts", "content": "const note = 'test.skip(';\n"}, []),
+            ({"path": "docs/adr/0007.md", "content": "Never add `# noqa` to the product.\n"}, []),
+        ]
+        for file, rules in corpus:
+>           assert [v.rule for v in protected.check_files([file], protected.DEFAULT_PROTECTED_PATHS)] \
+                == rules, file
+E           AssertionError: {'path': 'scripts/seed.ts', 'content': 'if (!ok) { process.exit(1); }
+E             '}
+E           assert ['TEST-SKIP-MARKER'] == []
+E             
+E             Left contains one more item: 'TEST-SKIP-MARKER'
+E             Use -v to get more diff
+
+tests/test_protected.py:271: AssertionError
+=========================== short test summary info ============================
+FAILED tests/test_protected.py::test_a_suppression_marker_is_refused_in_product_code[@ts-nocheck]
+FAILED tests/test_protected.py::test_a_suppression_marker_is_refused_in_product_code[# type: ignore]
+FAILED tests/test_protected.py::test_the_marker_corpus_the_verdict_asked_for
+3 failed, 8 passed in 0.07s
+
+===== FIXED CODE: python -m pytest tests/test_protected.py::test_a_suppression_marker_is_refused_in_product_code tests/test_protected.py::test_playwrights_standard_skip_form_is_refused tests/test_protected.py::test_the_marker_corpus_the_verdict_asked_for =====
+exit code: 0
+...........                                                              [100%]
+11 passed in 0.03s
+

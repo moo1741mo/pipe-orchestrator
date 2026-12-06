@@ -11,6 +11,7 @@ import json
 import subprocess
 import sys
 from pathlib import Path
+from xml.sax.saxutils import quoteattr
 
 ROOT = Path(__file__).resolve().parents[1]
 # the reviewer's own example path: a protected file nested inside a pack
@@ -20,12 +21,18 @@ SCRIPT = ROOT / "scripts" / "verify_claims.py"
 
 
 def junit(path: Path, cases: list[tuple[str, str, str]]) -> Path:
-    """cases: (classname, name, passed|failed|skipped)."""
+    """cases: (classname, name, passed|failed|skipped).
+
+    Attribute values are quoted with ``quoteattr``: a parametrised id may contain a
+    quote or a newline (``test.describe.skip("x")`` is a real parameter), and a report
+    that cannot be parsed is a report no gate can read.
+    """
     body = []
     for classname, name, outcome in cases:
         inner = {"passed": "", "failed": "<failure message='assert'>x</failure>",
                  "skipped": "<skipped/>"}[outcome]
-        body.append(f'<testcase classname="{classname}" name="{name}" time="0.1">{inner}</testcase>')
+        body.append(f"<testcase classname={quoteattr(classname)} name={quoteattr(name)} "
+                    f"time=\"0.1\">{inner}</testcase>")
     path.write_text('<?xml version="1.0"?><testsuites><testsuite name="pytest">'
                     + "".join(body) + "</testsuite></testsuites>\n")
     return path

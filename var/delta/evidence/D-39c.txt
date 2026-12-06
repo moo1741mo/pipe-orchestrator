@@ -1,0 +1,54 @@
+D-39c: failing-then-passing evidence
+old tree: /tmp/pre-d39 (commit 655161b (the delta tree the verdict reviewed), no fix for this defect applied)
+new tree: /tmp/work/pipe-orchestrator
+test ids: tests/test_protected.py::test_an_allow_listed_path_is_still_checked_for_markers_and_symlinks
+verdict: FAILED on the old code, PASSED on the fix
+
+===== OLD CODE: python -m pytest tests/test_protected.py::test_an_allow_listed_path_is_still_checked_for_markers_and_symlinks =====
+exit code: 1
+F                                                                        [100%]
+=================================== FAILURES ===================================
+_____ test_an_allow_listed_path_is_still_checked_for_markers_and_symlinks ______
+
+conn = <psycopg.Connection [IDLE] (user=postgres database=pipe_t_f004910e6f) at 0x7ff6dcb06ef0>
+project = {'id': '8183c0f8-5a17-57a8-9deb-3f1f9d83e91c', 'name': 'golden-synthetic', 'data_class': 'synthetic', 'frontend_pack_id': 'frontend-react', ...}
+tmp_path = PosixPath('/tmp/pytest-of-sandbox/pytest-335/test_an_allow_listed_path_is_s0')
+
+    def test_an_allow_listed_path_is_still_checked_for_markers_and_symlinks(conn, project, tmp_path):
+        """D-39c: allow-listing a path says it may be written, not that anything may be in it."""
+        from pipe import db
+    
+        db.x(conn, "UPDATE pack SET manifest_json = jsonb_set(manifest_json, '{protected_path_allow}', "
+                   "'[\"tests/fixtures/gates/**\"]'::jsonb) WHERE id = 'backend-node'")
+        assert protected.check_project(conn, project, [{"path": "tests/fixtures/gates/g4.yaml",
+                                                        "content": "id: g4\n"}], "backend") == []
+        marked = [{"path": "tests/fixtures/gates/g4.py", "content": "x = 1  # noqa\n"}]
+>       assert [v.rule for v in protected.check_project(conn, project, marked, "backend")] \
+            == ["TEST-SKIP-MARKER"]
+E       AssertionError: assert [] == ['TEST-SKIP-MARKER']
+E         
+E         Right contains one more item: 'TEST-SKIP-MARKER'
+E         Use -v to get more diff
+
+tests/test_protected.py:284: AssertionError
+=============================== warnings summary ===============================
+tests/test_protected.py::test_an_allow_listed_path_is_still_checked_for_markers_and_symlinks
+  /usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+    return Path(self.user_runtime_dir)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_protected.py::test_an_allow_listed_path_is_still_checked_for_markers_and_symlinks
+1 failed, 1 warning in 0.73s
+
+===== FIXED CODE: python -m pytest tests/test_protected.py::test_an_allow_listed_path_is_still_checked_for_markers_and_symlinks =====
+exit code: 0
+.                                                                        [100%]
+=============================== warnings summary ===============================
+tests/test_protected.py::test_an_allow_listed_path_is_still_checked_for_markers_and_symlinks
+  /usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+    return Path(self.user_runtime_dir)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1 passed, 1 warning in 0.69s
+

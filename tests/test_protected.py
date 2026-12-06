@@ -224,3 +224,68 @@ def test_the_dependency_stage_may_change_dependencies(conn, project) -> None:
         assert {v.rule for v in protected.check_project(conn, project, files, stage_key)} \
             == {"PROTECTED-PATH"}
     assert protected.check_project(conn, project, files, protected.DEPENDENCY_OWNER_STAGE) == []
+
+
+# --- D-39: suppression markers everywhere, skip markers in tests, boundaries ---------
+
+@pytest.mark.parametrize("marker", ["# noqa", "@ts-ignore", "@ts-expect-error",
+                                    "// eslint-disable", "/* eslint-disable", "@ts-nocheck",
+                                    "# type: ignore"])
+def test_a_suppression_marker_is_refused_in_product_code(marker: str) -> None:
+    """D-39a: a build agent may not switch off lint or type rules in the product."""
+    found = protected.check_files([{"path": "src/api/invoices.ts", "content": f"x\n{marker}\n"}],
+                                  protected.DEFAULT_PROTECTED_PATHS)
+    assert [v.rule for v in found] == ["TEST-SKIP-MARKER"], marker
+    found = protected.check_files([{"path": "src/pipe/cli.py", "content": f"x = 1  {marker}\n"}],
+                                  protected.DEFAULT_PROTECTED_PATHS)
+    assert [v.rule for v in found] == ["TEST-SKIP-MARKER"], marker
+
+
+@pytest.mark.parametrize("content", [
+    'test.describe.skip("orders", () => {});\n',
+    'test("orders", async () => { test.skip(); });\n',
+    "test.describe.skip(\n",
+])
+def test_playwrights_standard_skip_form_is_refused(content: str) -> None:
+    """D-39b: the lookbehind that kept `exit(` clean also hid `test.describe.skip(`."""
+    found = protected.check_files([{"path": "tests/e2e/orders.spec.ts", "content": content}],
+                                  protected.DEFAULT_PROTECTED_PATHS)
+    assert [v.rule for v in found] == ["TEST-SKIP-MARKER"], content
+
+
+def test_the_marker_corpus_the_verdict_asked_for() -> None:
+    """D-39: one corpus, the three cases the verdict names, checked together."""
+    corpus = [
+        ({"path": "src/orders.ts", "content": "export const total = 1; // eslint-disable-next-line\n"},
+         ["TEST-SKIP-MARKER"]),
+        ({"path": "src/orders.ts", "content": "// @ts-ignore\nexport const total = 1;\n"},
+         ["TEST-SKIP-MARKER"]),
+        ({"path": "src/orders.py", "content": "total = 1  # noqa\n"}, ["TEST-SKIP-MARKER"]),
+        ({"path": "tests/e2e/orders.spec.ts", "content": 'test.describe.skip("orders", () => {});\n'},
+         ["TEST-SKIP-MARKER"]),
+        ({"path": "scripts/seed.ts", "content": "if (!ok) { process.exit(1); }\n"}, []),
+        ({"path": "src/orders.ts", "content": "const note = 'test.skip(';\n"}, []),
+        ({"path": "docs/adr/0007.md", "content": "Never add `# noqa` to the product.\n"}, []),
+    ]
+    for file, rules in corpus:
+        assert [v.rule for v in protected.check_files([file], protected.DEFAULT_PROTECTED_PATHS)] \
+            == rules, file
+
+
+def test_an_allow_listed_path_is_still_checked_for_markers_and_symlinks(conn, project, tmp_path):
+    """D-39c: allow-listing a path says it may be written, not that anything may be in it."""
+    from pipe import db
+
+    db.x(conn, "UPDATE pack SET manifest_json = jsonb_set(manifest_json, '{protected_path_allow}', "
+               "'[\"tests/fixtures/gates/**\"]'::jsonb) WHERE id = 'backend-node'")
+    assert protected.check_project(conn, project, [{"path": "tests/fixtures/gates/g4.yaml",
+                                                    "content": "id: g4\n"}], "backend") == []
+    marked = [{"path": "tests/fixtures/gates/g4.py", "content": "x = 1  # noqa\n"}]
+    assert [v.rule for v in protected.check_project(conn, project, marked, "backend")] \
+        == ["TEST-SKIP-MARKER"]
+    (tmp_path / "real").mkdir()
+    (tmp_path / "tests" / "fixtures" / "gates").mkdir(parents=True)
+    (tmp_path / "tests" / "fixtures" / "gates" / "link").symlink_to(tmp_path / "real")
+    symlinked = [{"path": "tests/fixtures/gates/link/g4.yaml", "content": "id: g4\n"}]
+    assert [v.rule for v in protected.check_project(conn, project, symlinked, "backend",
+                                                    root=tmp_path)] == ["SYMLINK-TARGET"]

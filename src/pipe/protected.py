@@ -14,9 +14,14 @@ Matching rules:
   ``a/../pyproject.toml`` are the same file as ``pyproject.toml``;
 * an absolute path, or one that still climbs out of the root (``../x``), is a
   violation in its own right: the check refuses to guess which file it means;
-* skip and suppression markers are matched on word boundaries and only in test files
-  (M1 review D-27): ``process.exit(1)``, ``sys.exit(0)`` and ``os._exit(`` are ordinary
-  code, and a marker quoted in a document is not a disabled test;
+* two classes of marker, because they mean different things (M1 review D-39). A skip
+  marker disables a test, so it is only meaningful in a test file: ``process.exit(1)``,
+  ``sys.exit(0)`` and ``os._exit(`` are ordinary code, and a marker quoted in a document
+  is a quotation. A suppression marker (``# noqa``, ``@ts-ignore``, ``@ts-expect-error``,
+  ``// eslint-disable``) silences a checker in whatever file it appears in, so it is
+  refused in every code file, test or not;
+* a marker is matched on a word boundary at each end that is a word, so ``exit(`` is not
+  ``xit(`` and ``test.describe.skip(`` is still a skipped test (D-39);
 * matching is case-insensitive, because a case-insensitive filesystem opens
   ``PYPROJECT.TOML`` when the pattern says ``pyproject.toml`` (D-38);
 * a target that is a symlink is refused rather than followed, and a pack may publish
@@ -138,7 +143,11 @@ DEPENDENCY_PROTECTED_PATHS = [
     "uv.lock",
 ]
 
-TEST_SKIP_MARKERS = [
+# D-39: two classes of marker, because they mean different things.
+#
+# A skip marker disables a test, so it only means anything in a test file: ``test.skip(``
+# in product code is a string, and a marker quoted in a document is a quotation.
+SKIP_MARKERS = [
     "it.skip(",
     "describe.skip(",
     "test.skip(",
@@ -148,21 +157,52 @@ TEST_SKIP_MARKERS = [
     "pytest.mark.xfail",
     "pytest.skip(",
     "unittest.skip",
-    "@ts-ignore",
-    "@ts-expect-error",
-    "// eslint-disable",
-    "/* eslint-disable",
-    "# noqa",
+    "unittest.skipIf",
+    "unittest.skipUnless",
 ]
 
-# D-27: the literal list above is what a reader checks against the plan. The check
-# matches it with a word boundary in front, so `xit(` is found where a person would
-# call it a marker and not where it is the tail of `exit(`.
-TEST_SKIP_PATTERNS = [re.compile(r"(?<![\w.])" + re.escape(marker)) for marker in TEST_SKIP_MARKERS]
+# A suppression marker silences a checker in whatever file it appears in, so it is
+# refused everywhere: product code that switches off lint or type rules is what Appendix
+# G.2 and the D4 list forbid. Round 3 checked these only in test files, so a build agent
+# could have written a lint-suppression comment in the product and passed (D-39a).
+SUPPRESSION_MARKERS = [
+    "@ts-ignore",
+    "@ts-expect-error",
+    "@ts-nocheck",
+    "// eslint-disable",
+    "/* eslint-disable",
+    # spelled in two pieces so ruff does not read this line as a directive on this file
+    "# " + "noqa",
+    "# type: ignore",
+]
 
-# D-27: a marker disables a test, so it only means anything in a test file. A marker in
-# src/ is a string in the product; a marker in a document is a quotation.
+
+def _marker_pattern(marker: str) -> re.Pattern[str]:
+    """A marker on a word boundary at each end that is a word.
+
+    D-27 kept ``xit(`` out of ``exit(``, but its lookbehind also excluded a dot, so
+    ``test.describe.skip(``, Playwright's standard form, stopped being seen (D-39b). The
+    boundary that matters is a word character in front, not a dot.
+    """
+    tail = "" if marker.endswith("(") else r"(?!\w)"
+    return re.compile(r"(?<!\w)" + re.escape(marker) + tail)
+
+
+SKIP_PATTERNS = [_marker_pattern(marker) for marker in SKIP_MARKERS]
+SUPPRESSION_PATTERNS = [_marker_pattern(marker) for marker in SUPPRESSION_MARKERS]
+
+# The names earlier rounds and their docs use, kept so a reader's grep still works.
+TEST_SKIP_MARKERS = SKIP_MARKERS
+TEST_SKIP_PATTERNS = SKIP_PATTERNS
+
 TEST_DIR_PARTS = {"tests", "test", "__tests__", "spec", "specs", "e2e"}
+
+# Extensions whose content is code: a suppression marker in one of these switches off a
+# checker. The same text in a document is prose (D-39).
+CODE_SUFFIXES = {
+    ".py", ".pyi", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".vue", ".svelte",
+    ".go", ".rs", ".rb", ".java", ".kt", ".cs", ".php", ".sh", ".bash", ".sql",
+}
 
 _DRIVE = re.compile(r"^[A-Za-z]:")
 
@@ -276,6 +316,33 @@ def is_test_file(path: str) -> bool:
             or ".test." in name or ".spec." in name)
 
 
+def is_code_file(path: str) -> bool:
+    """True when ``path`` is code, where a suppression marker silences a checker."""
+    return Path(path).suffix.casefold() in CODE_SUFFIXES
+
+
+def marker_hit(path: str, content: str, skip_markers: list[str] | None = None) -> str | None:
+    """The first marker ``content`` carries for ``path``, or ``None``.
+
+    Skip markers count in test files only; suppression markers count in every code file,
+    because that is where they do their damage (D-39).
+    """
+    if is_test_file(path):
+        if skip_markers is None:
+            found = next((item for item in SKIP_PATTERNS if item.search(content)), None)
+            if found is not None:
+                return found.pattern
+        else:
+            hit = next((marker for marker in skip_markers if marker in content), None)
+            if hit is not None:
+                return hit
+    if is_code_file(path):
+        found = next((item for item in SUPPRESSION_PATTERNS if item.search(content)), None)
+        if found is not None:
+            return found.pattern
+    return None
+
+
 def _symlinked(root: Path, normal: str) -> bool:
     """True when the target, or any directory on the way to it, is a symlink."""
     current = root
@@ -308,27 +375,24 @@ def check_files(files: Iterable[dict[str, str]], patterns: list[str],
         if problem == "empty":
             violations.append(Violation(path, "PATH-EMPTY", "empty path in a diff"))
             continue
-        if any(matches(normal, pattern) for pattern in allow):
-            continue
+        allowed = any(matches(normal, pattern) for pattern in allow)
+        # D-39c: an allow-list entry says "this path may be written", not "anything goes
+        # here". A symlinked target and a suppression marker are refused either way.
         if root is not None and _symlinked(Path(root), normal):
             violations.append(Violation(
                 normal, "SYMLINK-TARGET",
                 "the target is a symlink; a diff may not redirect a write outside the project"))
             continue
-        for pattern in patterns:
-            if matches(normal, pattern):
-                violations.append(Violation(normal, "PROTECTED-PATH", f"matches protected pattern {pattern!r}"))
-                break
-        if is_test_file(normal):
-            hit: str | None = None
-            if skip_markers is None:
-                found = next((item for item in TEST_SKIP_PATTERNS if item.search(content)), None)
-                hit = found.pattern if found is not None else None
-            else:
-                hit = next((marker for marker in skip_markers if marker in content), None)
-            if hit is not None:
-                violations.append(Violation(normal, "TEST-SKIP-MARKER",
-                                            f"contains the skip or suppression marker {hit!r}"))
+        if not allowed:
+            for pattern in patterns:
+                if matches(normal, pattern):
+                    violations.append(Violation(normal, "PROTECTED-PATH",
+                                                f"matches protected pattern {pattern!r}"))
+                    break
+        hit = marker_hit(normal, content, skip_markers)
+        if hit is not None:
+            violations.append(Violation(normal, "TEST-SKIP-MARKER",
+                                        f"contains the skip or suppression marker {hit!r}"))
     return violations
 
 

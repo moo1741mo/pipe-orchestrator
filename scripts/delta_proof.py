@@ -23,6 +23,31 @@ ROOT = Path(__file__).resolve().parents[1]
 PYTHON = sys.executable
 
 
+# D-42f: a failure that is not an assertion is not a proof. An ImportError or a
+# TypeError on the old code only says the test used something that did not exist yet; it
+# says nothing about the behaviour the defect describes.
+ASSERTION_MARKERS = ("AssertionError", "E   assert", "E       assert", "Failed: ", "DID NOT RAISE")
+NOT_A_PROOF = ("ImportError", "ModuleNotFoundError", "AttributeError", "TypeError",
+               "NameError", "SyntaxError")
+
+
+def assertion_failure(output: str) -> bool:
+    """True when the failing run failed on an assertion rather than on a missing name."""
+    return any(marker in output for marker in ASSERTION_MARKERS)
+
+
+def tree_commit(tree: Path) -> str:
+    proc = subprocess.run(["git", "-C", str(tree), "rev-parse", "--short", "HEAD"],
+                          capture_output=True, text=True, check=False)
+    if proc.stdout.strip():
+        return proc.stdout.strip()
+    # An exported tree has no .git; the export writes the commit it came from next to it.
+    marker = tree / ".delta-tree-commit"
+    if marker.exists():
+        return marker.read_text(encoding="utf-8").strip()
+    return "unknown (no git and no .delta-tree-commit)"
+
+
 def run(tree: Path, tests: list[str]) -> tuple[int, str]:
     env = dict(os.environ)
     env["PYTHONPATH"] = str(tree / "src")
@@ -62,9 +87,16 @@ def main() -> int:
         verdict = "WARNING: the old code passed too; this test does not prove the fix"
     if new_code != 0:
         verdict = "WARNING: the test does not pass on the fix"
+    if old_code != 0 and not assertion_failure(old_out):
+        verdict = ("REFUSED: the old code failed without an assertion, so this run is not "
+                   "a proof of the fix")
+    if old_code != 0 and assertion_failure(old_out) and any(
+            name in old_out for name in NOT_A_PROOF) and "AssertionError" not in old_out:
+        verdict = ("REFUSED: the old run failed on a missing name, not on the behaviour "
+                   "the defect describes")
     text = (
         f"{options.defect}: failing-then-passing evidence\n"
-        f"old tree: {old_tree} (round-4 baseline, tree 188985aa688e, no fixes applied)\n"
+        f"old tree: {old_tree} (commit {tree_commit(old_tree)}, no fix for this defect applied)\n"
         f"new tree: {ROOT}\n"
         f"test ids: {', '.join(options.tests)}\n"
         f"verdict: {verdict}\n"
@@ -77,7 +109,8 @@ def main() -> int:
     out.parent.mkdir(parents=True, exist_ok=True)
     out.write_text(text, encoding="utf-8")
     print(f"{options.defect}: old exit {old_code}, new exit {new_code} -> {out}")
-    return 0 if (new_code == 0 and (old_code != 0 or options.allow_old_pass)) else 1
+    proved = (old_code != 0 and assertion_failure(old_out)) or options.allow_old_pass
+    return 0 if (new_code == 0 and proved) else 1
 
 
 if __name__ == "__main__":
