@@ -1,0 +1,223 @@
+=== REVIEW BUNDLE ===
+1. HEADER
+project_id: 8183c0f8-5a17-57a8-9deb-3f1f9d83e91c
+project_name: golden-synthetic
+data_class: synthetic
+stage: qa_security
+outer_round: 2 of 3
+bundle_hash: bb2a09e9e89381a68ac20e3e42b9330ab3ecf5adf0a143d55fbb4d8271677871
+hash_rule: bundle_hash = sha256 over the candidate's sorted artifact versions (logical_name, version_no, content_hash), per plan 2.6/2.7; render_hash = sha256 of this rendered text and is stored on the bundle row, so timing text never moves bundle_hash
+source_commit: <none recorded>
+source_tree: <none recorded>
+pack_pair: frontend-react@1.0.0 + backend-node@1.0.0 (certified 2026-12-05T00:00:00Z; FIXTURE cert_run_id=cert-golden-react-node-1: no certification run has happened, certification is M6 work)
+pipeline_version: 0.1.0
+inner_repairs_used: 0 of 3
+rounds_so_far: 2 of 3
+round_source: outer_round is derived from the review rows for this stage (one row per review, highest round + 1 for the next bundle), not from a counter
+attempts:
+- id=9824278b-4076-513a-bd3b-ac78661017d3 kind=repair round=2 inner=0 tier=T3 provider=local-stub model=stub-author-v1 family=stub-author status=ok deviation=no prompt_hash=ee7c3d6de089 input_bundle_hash=87f247bfa435
+2. GATE SUMMARY TABLE
+gate_id | blocking | status | blocker | major | minor | duration_ms | gate_def_version
+G7-01 | yes | pass | 0 | 0 | 0 | 40 | 1
+G7-02 | yes | pass | 0 | 0 | 0 | 40 | 1
+G7-03 | yes | pass | 0 | 0 | 0 | 40 | 1
+G7-04 | yes | pass | 0 | 0 | 0 | 40 | 1
+G7-05 | yes | pass | 0 | 0 | 0 | 40 | 1
+G7-06 | yes | pass | 0 | 0 | 0 | 40 | 1
+G7-07 | yes | pass | 0 | 0 | 0 | 40 | 1
+G7-08 | yes | pass | 0 | 0 | 0 | 40 | 1
+G7-09 | yes | pass | 0 | 0 | 0 | 40 | 1
+G7-10 | yes | pass | 0 | 0 | 0 | 40 | 1
+G7-11 | yes | pass | 0 | 0 | 0 | 40 | 1
+G7-12 | yes | pass | 0 | 0 | 0 | 40 | 1
+G7-13 | yes | pass | 0 | 0 | 0 | 40 | 1
+gate set: 13 rendered, 13 expected from the catalog; missing none, unexpected none, version changed none
+gate set diff vs previous (bundle 784d0771-51ac-5b5f-b210-12a8a9ba21d9): added none, removed none, version bumped none
+3. WAIVERS IN EFFECT
+fingerprint | reason | approver | expires
+<none>
+4. RAW GATE OUTPUT
+[1] G7-01 | pass | blocking=yes | findings: 0 | duration 40ms
+[2] G7-02 | pass | blocking=yes | findings: 0 | duration 40ms
+[3] G7-03 | pass | blocking=yes | findings: 0 | duration 40ms
+[4] G7-04 | pass | blocking=yes | findings: 0 | duration 40ms
+[5] G7-05 | pass | blocking=yes | findings: 0 | duration 40ms
+[6] G7-06 | pass | blocking=yes | findings: 0 | duration 40ms
+[7] G7-07 | pass | blocking=yes | findings: 0 | duration 40ms
+[8] G7-08 | pass | blocking=yes | findings: 0 | duration 40ms
+[9] G7-09 | pass | blocking=yes | score 100 >= threshold 100 | duration 40ms
+[10] G7-10 | pass | blocking=yes | score 92 >= threshold 70 | duration 40ms
+[11] G7-11 | pass | blocking=yes | findings: 0 | duration 40ms
+[12] G7-12 | pass | blocking=yes | findings: 0 | duration 40ms
+[13] G7-13 | pass | blocking=yes | findings: 0 | duration 40ms
+5. CHECKLIST
+C7-01 | done | evidence: qa_security/asvs-checklist.json#L1 | reason: -
+C7-02 | done | evidence: qa_security/asvs-checklist.json#L1 | reason: -
+C7-03 | done | evidence: qa_security/asvs-checklist.json#L1 | reason: -
+C7-04 | done | evidence: qa_security/asvs-checklist.json#L1 | reason: -
+C7-05 | done | evidence: qa_security/asvs-checklist.json#L1 | reason: -
+C7-06 | done | evidence: qa_security/asvs-checklist.json#L1 | reason: -
+C7-07 | done | evidence: qa_security/asvs-checklist.json#L1 | reason: -
+C7-08 | done | evidence: qa_security/asvs-checklist.json#L1 | reason: -
+C7-09 | done | evidence: qa_security/asvs-checklist.json#L1 | reason: -
+C7-10 | done | evidence: qa_security/asvs-checklist.json#L1 | reason: -
+C7-11 | done | evidence: qa_security/asvs-checklist.json#L1 | reason: -
+C7-12 | done | evidence: qa_security/asvs-checklist.json#L1 | reason: -
+C7-13 | done | evidence: qa_security/asvs-checklist.json#L1 | reason: -
+6. PRIOR ROUND
+review b679b267-d03e-512e-966b-04bb88ed89e4 round 1 verdict fail
+D1 | blocker | qa_security/asvs-checklist.json | defect: C7-03 evidence points at a unit test that does not exercise a request | required fix: attach the authorization runner output for the cross-tenant case | change: fixed: C7-03 evidence now points at the authorization runner log | verification: G7-02 and G7-03 re-run; runner log attached
+D2 | major | qa_security/asvs-checklist.json | defect: a Trivy finding is dropped with no waiver row | required fix: add a waiver with a reason and an expiry, or fix the finding | change: fixed: waiver W1 added with a reason and an expiry date | verification: G7-04 re-run with the waiver table
+7. ARTIFACTS, upstream first
+--- requirements/agent_output.json | v2 | kind=doc | status=submitted | sha256=c05ecb248b77 | unchanged since round 1 ---
+--- requirements/feasibility.json | v2 | kind=doc | status=submitted | sha256=fbdad85c9a14 | unchanged since round 1 ---
+--- requirements/prd.json | v2 | kind=doc | status=submitted | sha256=98f6cb4c1692 | unchanged since round 1 ---
+--- design/agent_output.json | v1 | kind=doc | status=submitted | sha256=af7ee95b38a1 | unchanged since round 1 ---
+--- design/sitemap.json | v1 | kind=doc | status=submitted | sha256=b02cfad32d10 | unchanged since round 1 ---
+--- contract_schema/agent_output.json | v1 | kind=doc | status=submitted | sha256=c8bc8a43e68b | unchanged since round 1 ---
+--- contract_schema/authz-matrix.json | v1 | kind=doc | status=submitted | sha256=3d73b5d4cdf3 | unchanged since round 1 ---
+--- contract_schema/migrations/0001_init.sql | v1 | kind=code | status=submitted | sha256=d7f8d043fef1 | unchanged since round 1 ---
+--- contract_schema/openapi.yaml | v1 | kind=doc | status=submitted | sha256=ed536ae1c2db | unchanged since round 1 ---
+--- backend/agent_output.json | v1 | kind=doc | status=submitted | sha256=1c7ea27a9805 | unchanged since round 1 ---
+--- backend/src/orders/orders.service.ts | v1 | kind=code | status=submitted | sha256=97a4eff16e8b | unchanged since round 1 ---
+--- backend/src/orders/orders.test.ts | v1 | kind=code | status=submitted | sha256=143ff7075e0d | unchanged since round 1 ---
+--- frontend/agent_output.json | v1 | kind=doc | status=submitted | sha256=0ad07a868075 | unchanged since round 1 ---
+--- frontend/src/screens/OrderList.tsx | v1 | kind=code | status=submitted | sha256=d0e0057d9f2f | unchanged since round 1 ---
+--- integration/agent_output.json | v1 | kind=doc | status=submitted | sha256=a7dd92df956c | unchanged since round 1 ---
+--- integration/e2e/orders.spec.ts | v1 | kind=code | status=submitted | sha256=1620ec0fba0c | unchanged since round 1 ---
+--- integration/traceability.json | v1 | kind=doc | status=submitted | sha256=e5b21e3e41ca | unchanged since round 1 ---
+--- qa_security/agent_output.json | v2 | kind=doc | status=submitted | sha256=259d153ac0df | mode=full ---
+{
+  "asks": [],
+  "assumptions": [],
+  "change_log": {
+    "D1": {
+      "change": "C7-03 evidence now points at the authorization runner log",
+      "status": "fixed",
+      "verification": "G7-02 and G7-03 re-run; runner log attached"
+    },
+    "D2": {
+      "change": "waiver W1 added with a reason and an expiry date",
+      "status": "fixed",
+      "verification": "G7-04 re-run with the waiver table"
+    }
+  },
+  "checklist": [
+    {
+      "evidence": "qa_security/asvs-checklist.json#L1",
+      "id": "C7-01",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "qa_security/asvs-checklist.json#L1",
+      "id": "C7-02",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "qa_security/asvs-checklist.json#L1",
+      "id": "C7-03",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "qa_security/asvs-checklist.json#L1",
+      "id": "C7-04",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "qa_security/asvs-checklist.json#L1",
+      "id": "C7-05",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "qa_security/asvs-checklist.json#L1",
+      "id": "C7-06",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "qa_security/asvs-checklist.json#L1",
+      "id": "C7-07",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "qa_security/asvs-checklist.json#L1",
+      "id": "C7-08",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "qa_security/asvs-checklist.json#L1",
+      "id": "C7-09",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "qa_security/asvs-checklist.json#L1",
+      "id": "C7-10",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "qa_security/asvs-checklist.json#L1",
+      "id": "C7-11",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "qa_security/asvs-checklist.json#L1",
+      "id": "C7-12",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "qa_security/asvs-checklist.json#L1",
+      "id": "C7-13",
+      "reason": "",
+      "status": "done"
+    }
+  ],
+  "contract_issues": [],
+  "files": [
+    "asvs-checklist.json"
+  ]
+}
+--- end qa_security/agent_output.json ---
+--- qa_security/asvs-checklist.json | v2 | kind=doc | status=submitted | sha256=a129267feb75 | mode=full (defect location) ---
+{
+  "level": "ASVS 5.0 Level 1",
+  "items": [
+    {
+      "id": "C7-01",
+      "evidence": "auth.test.ts::rejects a token signed with the wrong key"
+    },
+    {
+      "id": "C7-03",
+      "evidence": "authz-runner.log::cross-tenant case operator/order -> 404"
+    },
+    {
+      "id": "C7-05",
+      "evidence": "secrets-scan.log (gitleaks, full history)"
+    },
+    {
+      "id": "C7-13",
+      "evidence": "sbom.json + licence-list.md"
+    }
+  ],
+  "waivers": [
+    {
+      "id": "W1",
+      "reason": "Trivy finding on a build-only dependency, not shipped",
+      "expires": "2027-01-31"
+    }
+  ]
+}
+--- end qa_security/asvs-checklist.json ---
+8. ASKS
+<none>
+=== END BUNDLE ===

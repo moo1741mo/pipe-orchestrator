@@ -1,0 +1,196 @@
+"""The self-bundle module: the thing that produced the M1 bundle.
+
+Round 3's defects that live here: the round was a hard-coded UPDATE (D-22), the
+attempt was attributed to the stub author (D-22), the gate count compared the gates
+passed in with the gates rendered (D-21), and evidence was accepted from anywhere
+(D-20). Each of those has a test below.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import pytest
+
+from pipe import db, projects, selfbundle
+
+ROOT = Path(__file__).resolve().parents[1]
+
+CHANGELOG = {
+    "round": 3,
+    "reviewer": "claude",
+    "verdict": "fail",
+    "evidence_ref": "docs/reference/verdict-round3.txt",
+    "defects": [{
+        "id": "D-19", "severity": "blocker", "location": "src/pipe/protected.py",
+        "description": "nested config files are not protected",
+        "required_fix": "match at any depth and normalise the path",
+        "status": "fixed", "change": "rewrote the matcher",
+        "verification": ["tests/test_protected.py::test_the_plans_own_nested_layout_is_covered"],
+    }],
+}
+
+
+@pytest.fixture()
+def tree(tmp_path):
+    root = tmp_path / "tree"
+    (root / "src" / "pipe").mkdir(parents=True)
+    (root / "src" / "pipe" / "state.py").write_text("x = 1\n")
+    (root / "Makefile").write_text("test:\n\tpython3 -m pytest\n")
+    return root
+
+
+def evidence_for(tree_hash: str, gates: list[dict] | None = None) -> list[dict]:
+    fixture = json.loads((ROOT / "fixtures" / "m1_gate_set.json").read_text())
+    rows = []
+    for gate in fixture["gates"]:
+        rows.append({
+            "id": gate["id"], "name": gate["name"], "command": f"run {gate['id']}",
+            "status": "pass", "exit_code": 0, "started_at": "2026-12-06T00:00:00+00:00",
+            "tool_version": "test/1", "source_tree_hash": tree_hash,
+            "blocking": gate["blocking"], "version": gate["version"], "version_reason": "",
+            "raw_output": f"output of {gate['id']}\n", "duration_ms": 5,
+        })
+    return rows if gates is None else gates
+
+
+def build(conn, store, tmp_path, tree, *, changelog=None, evidence=None):
+    tree_hash = selfbundle.source_tree(tree)["tree_sha256"]
+    return selfbundle.build(
+        conn, store,
+        evidence=evidence if evidence is not None else evidence_for(tree_hash),
+        changelog=changelog or CHANGELOG,
+        checklist=[{"id": "M1-01", "status": "done", "evidence": "the archive", "reason": ""}],
+        asks=["one ask"],
+        documents={"note.md": "# note\n"},
+        outdir=str(tmp_path / "bundles"),
+        root=tree,
+    )
+
+
+def test_every_gate_reaches_the_rendered_bundle(conn, store, tmp_path, tree):
+    written = build(conn, store, tmp_path, tree)
+    text = (tmp_path / "bundles" / "m1_gate-r4.bundle.txt").read_text()
+    fixture = json.loads((ROOT / "fixtures" / "m1_gate_set.json").read_text())
+    assert written["gate_count"] == len(fixture["gates"])
+    for gate in fixture["gates"]:
+        assert gate["id"] in text, gate["id"]
+        assert f"output of {gate['id']}" in text
+    assert written["round"] == 4
+
+
+def test_the_round_is_derived_from_the_review_rows(conn, store, tmp_path, tree):
+    written = build(conn, store, tmp_path, tree)
+    text = (tmp_path / "bundles" / "m1_gate-r4.bundle.txt").read_text()
+    assert written["round"] == 4
+    assert "outer_round: 4 (escalation round beyond the 3-round limit, plan 4.4 level 1)" in text
+    rows = db.q(conn, "SELECT outer_round, reviewer, verdict FROM review ORDER BY outer_round")
+    assert [(row["outer_round"], row["reviewer"], row["verdict"]) for row in rows] == [(3, "claude", "fail")]
+
+
+def test_the_attempt_is_attributed_to_the_escalation_author(conn, store, tmp_path, tree):
+    build(conn, store, tmp_path, tree)
+    attempt = db.q1(conn, "SELECT provider_id, model_id, outer_round FROM attempt")
+    assert (attempt["provider_id"], attempt["model_id"]) == ("local-escalation-author", "escalation-author-r4")
+    assert attempt["outer_round"] == 4
+
+
+def test_a_gate_with_no_output_is_refused(conn, store, tmp_path, tree):
+    tree_hash = selfbundle.source_tree(tree)["tree_sha256"]
+    evidence = evidence_for(tree_hash)
+    evidence[1]["raw_output"] = "   \n"
+    with pytest.raises(selfbundle.BundleError, match="no raw output"):
+        build(conn, store, tmp_path, tree, evidence=evidence)
+
+
+def test_evidence_from_another_tree_is_refused(conn, store, tmp_path, tree):
+    evidence = evidence_for("0" * 64)
+    with pytest.raises(selfbundle.BundleError, match="not from this tree"):
+        build(conn, store, tmp_path, tree, evidence=evidence)
+
+
+def test_evidence_without_its_run_is_refused(conn, store, tmp_path, tree):
+    tree_hash = selfbundle.source_tree(tree)["tree_sha256"]
+    evidence = evidence_for(tree_hash)
+    del evidence[0]["exit_code"]
+    with pytest.raises(selfbundle.BundleError, match="no exit_code"):
+        build(conn, store, tmp_path, tree, evidence=evidence)
+
+
+def test_a_gate_missing_from_the_evidence_refuses_the_bundle(conn, store, tmp_path, tree):
+    tree_hash = selfbundle.source_tree(tree)["tree_sha256"]
+    evidence = evidence_for(tree_hash)[:-1]
+    with pytest.raises(Exception, match="gate set does not match the expected set"):
+        build(conn, store, tmp_path, tree, evidence=evidence)
+
+
+def test_a_second_build_in_the_same_round_is_refused(conn, store, tmp_path, tree):
+    build(conn, store, tmp_path, tree)
+    with pytest.raises(selfbundle.BundleError, match="in_review"):
+        build(conn, store, tmp_path, tree)
+
+
+def test_a_rebuild_keeps_unchanged_versions(conn, store, tmp_path, tree):
+    """A rebuild stores nothing new for bytes that did not change (D-22).
+
+    A fail verdict on round 4 escalates the stage, so there is no round 5 to build
+    here; the reuse rule is the writer's, and this drives it directly with the bytes
+    the first build stored.
+    """
+    build(conn, store, tmp_path, tree)
+    stage = projects.stage_row(conn, projects.get_project(conn, selfbundle.PROJECT_NAME)["id"],
+                               selfbundle.STAGE_KEY)
+    row = db.q1(
+        conn,
+        """
+        SELECT a.logical_name, v.id, v.version_no, v.storage_ref
+          FROM artifact_version v JOIN artifact a ON a.id = v.artifact_id
+         WHERE a.logical_name = 'm1_gate/source_tree.json'
+        """,
+    )
+    content = store.get(row["storage_ref"])
+    attempt = db.q1(conn, "SELECT id FROM attempt WHERE stage_id = %s LIMIT 1", (stage["id"],))
+    again = selfbundle._version(conn, store, project_id=stage["project_id"],
+                                logical_name=row["logical_name"], content=content,
+                                attempt_id=attempt["id"])
+    assert again["id"] == row["id"], "the same bytes reused the same version"
+    assert again["version_no"] == row["version_no"] == 1
+
+    changed = selfbundle._version(conn, store, project_id=stage["project_id"],
+                                  logical_name=row["logical_name"], content=content + "\n",
+                                  attempt_id=attempt["id"])
+    assert changed["version_no"] == 2, "changed bytes do get a new version"
+
+    versions = db.q(
+        conn,
+        "SELECT a.logical_name, max(v.version_no) AS v FROM artifact_version v "
+        "JOIN artifact a ON a.id = v.artifact_id GROUP BY a.logical_name ORDER BY a.logical_name",
+    )
+    assert [r for r in versions if r["logical_name"] != row["logical_name"] and r["v"] != 1] == [], versions
+
+
+def test_the_source_tree_artifact_covers_code_and_moves_with_it(conn, store, tmp_path, tree):
+    written = build(conn, store, tmp_path, tree)
+    text = (tmp_path / "bundles" / "m1_gate-r4.bundle.txt").read_text()
+    assert f"source_commit: {written['source_commit']}" in text
+    assert "source_tree:" in text
+    row = db.q1(
+        conn,
+        "SELECT v.storage_ref FROM artifact_version v JOIN artifact a ON a.id = v.artifact_id "
+        "WHERE a.logical_name = 'm1_gate/source_tree.json'",
+    )
+    stored = json.loads(store.get(row["storage_ref"]))
+    paths = [entry[0] for entry in stored["files"]]
+    assert "src/pipe/state.py" in paths
+    assert all("__pycache__" not in path for path in paths)
+
+
+def test_the_header_commit_changes_when_a_source_byte_changes(tmp_path):
+    probe = tmp_path / "probe"
+    (probe / "src").mkdir(parents=True)
+    (probe / "src" / "a.py").write_text("x = 1\n")
+    one = selfbundle.source_tree(probe)
+    (probe / "src" / "a.py").write_text("x = 2\n")
+    two = selfbundle.source_tree(probe)
+    assert one["tree_sha256"] != two["tree_sha256"]
+    assert one["commit"].startswith("tree-") or len(one["commit"]) == 40

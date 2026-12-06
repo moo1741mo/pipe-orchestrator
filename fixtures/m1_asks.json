@@ -1,0 +1,6 @@
+[
+  "ASK 1 (owner): sign the data classification policy (docs/00-m0-decisions/01-data-classification.md) and the provider terms table (02-provider-terms.md).",
+  "ASK 2 (owner): choose the funding route for production models (docs/00-m0-decisions/03-funding-decision.md).",
+  "ASK 3 (reviewer): verdict on this bundle in the 4.3 format.",
+  "ASK 4 (reviewer): confirm the seven gate gaps recorded in fixtures/catalog.json are the right set for M2, or name more."
+]

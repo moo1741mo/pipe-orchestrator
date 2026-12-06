@@ -1,0 +1,76 @@
+{
+  "files": [
+    "sitemap.json"
+  ],
+  "checklist": [
+    {
+      "id": "C2-01",
+      "status": "done",
+      "evidence": "design/sitemap.json#L1",
+      "reason": ""
+    },
+    {
+      "id": "C2-02",
+      "status": "done",
+      "evidence": "design/sitemap.json#L1",
+      "reason": ""
+    },
+    {
+      "id": "C2-03",
+      "status": "done",
+      "evidence": "design/sitemap.json#L1",
+      "reason": ""
+    },
+    {
+      "id": "C2-04",
+      "status": "done",
+      "evidence": "design/sitemap.json#L1",
+      "reason": ""
+    },
+    {
+      "id": "C2-05",
+      "status": "done",
+      "evidence": "design/sitemap.json#L1",
+      "reason": ""
+    },
+    {
+      "id": "C2-06",
+      "status": "done",
+      "evidence": "design/sitemap.json#L1",
+      "reason": ""
+    },
+    {
+      "id": "C2-07",
+      "status": "done",
+      "evidence": "design/sitemap.json#L1",
+      "reason": ""
+    },
+    {
+      "id": "C2-08",
+      "status": "done",
+      "evidence": "design/sitemap.json#L1",
+      "reason": ""
+    },
+    {
+      "id": "C2-09",
+      "status": "done",
+      "evidence": "design/sitemap.json#L1",
+      "reason": ""
+    },
+    {
+      "id": "C2-10",
+      "status": "done",
+      "evidence": "design/sitemap.json#L1",
+      "reason": ""
+    },
+    {
+      "id": "C2-11",
+      "status": "done",
+      "evidence": "design/sitemap.json#L1",
+      "reason": ""
+    }
+  ],
+  "assumptions": [],
+  "asks": [],
+  "contract_issues": []
+}

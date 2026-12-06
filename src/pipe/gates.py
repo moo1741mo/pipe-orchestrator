@@ -1,0 +1,211 @@
+"""Gate results, findings and waivers (plan section 2.6).
+
+The sandboxed gate runner is M3. This module records what a runner reports: raw
+output kept in the artifact store, parsed findings with a stable fingerprint, the
+gate definition version that ran, exit status and duration. A gate that errors is
+recorded as ``error`` and blocks; it is never recorded as a pass.
+"""
+from __future__ import annotations
+
+from collections.abc import Iterable
+from datetime import datetime
+from typing import Any
+
+import psycopg
+
+from . import db
+from .hashing import finding_fingerprint
+from .ids import stable_id
+from .store import ArtifactStore
+
+SEVERITY_RANK = {"blocker": 0, "major": 1, "minor": 2, "info": 3}
+
+
+class GateEvidenceError(RuntimeError):
+    """A gate result that does not carry the run that produced it."""
+
+
+def record_gate_result(
+    conn: psycopg.Connection,
+    store: ArtifactStore,
+    *,
+    attempt_id: str,
+    gate_def: dict[str, Any],
+    raw_output: str,
+    exit_code: int,
+    started_at: datetime,
+    tool_version: str,
+    source_tree_hash: str,
+    status: str | None = None,
+    findings: Iterable[dict[str, Any]] = (),
+    score: float | None = None,
+    duration_ms: int = 0,
+    bundle_id: str | None = None,
+) -> dict[str, Any]:
+    """Record one gate run.
+
+    The run is the evidence: exit code, start time, tool version and the hash of the
+    tree the command ran against are required, and the status is derived from the exit
+    code rather than taken from the caller (M1 review D-20). ``status`` may only
+    downgrade a non-zero exit to ``error`` (a crash, a timeout), never upgrade it.
+    """
+    if exit_code is None:
+        raise GateEvidenceError(f"gate {gate_def['id']}: no exit code; a result without a run is not evidence")
+    if not isinstance(started_at, datetime):
+        raise GateEvidenceError(f"gate {gate_def['id']}: no start time")
+    if not tool_version.strip():
+        raise GateEvidenceError(f"gate {gate_def['id']}: no tool version")
+    if not source_tree_hash.strip():
+        raise GateEvidenceError(f"gate {gate_def['id']}: no source-tree hash; the result is not tied to a tree")
+    if exit_code == 0:
+        if status not in (None, "pass"):
+            raise GateEvidenceError(
+                f"gate {gate_def['id']}: exit code 0 cannot be recorded as {status!r}")
+        status = "pass"
+    else:
+        if status not in (None, "fail", "error"):
+            raise GateEvidenceError(
+                f"gate {gate_def['id']}: exit code {exit_code} cannot be recorded as {status!r}")
+        status = status or "fail"
+    result_id = stable_id("gate_result", attempt_id, gate_def["id"], gate_def["version"])
+    _, raw_ref = store.put(raw_output)
+    db.x(
+        conn,
+        """
+        INSERT INTO gate_result (id, attempt_id, bundle_id, gate_def_id, gate_def_version, status,
+                                 raw_output_ref, score, duration_ms, exit_code, started_at,
+                                 tool_version, source_tree_hash)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        ON CONFLICT (id) DO UPDATE SET
+            bundle_id = EXCLUDED.bundle_id, status = EXCLUDED.status,
+            raw_output_ref = EXCLUDED.raw_output_ref, score = EXCLUDED.score,
+            duration_ms = EXCLUDED.duration_ms, exit_code = EXCLUDED.exit_code,
+            started_at = EXCLUDED.started_at, tool_version = EXCLUDED.tool_version,
+            source_tree_hash = EXCLUDED.source_tree_hash
+        """,
+        (result_id, attempt_id, bundle_id, gate_def["id"], gate_def["version"], status,
+         raw_ref, score, duration_ms, exit_code, started_at, tool_version, source_tree_hash),
+    )
+    db.x(conn, "DELETE FROM finding WHERE gate_result_id = %s", (result_id,))
+    for index, finding in enumerate(findings):
+        fingerprint = finding_fingerprint(
+            finding.get("rule_id", gate_def["id"]), finding.get("location", ""), finding.get("message", "")
+        )
+        db.x(
+            conn,
+            """
+            INSERT INTO finding (id, gate_result_id, severity, rule_id, location, message, fingerprint)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            """,
+            (stable_id("finding", result_id, index), result_id, finding.get("severity", "major"),
+             finding.get("rule_id", gate_def["id"]), finding.get("location", ""),
+             finding.get("message", ""), fingerprint),
+        )
+    row = db.q1(conn, "SELECT * FROM gate_result WHERE id = %s", (result_id,))
+    assert row is not None
+    return row
+
+
+def attach_results_to_bundle(conn: psycopg.Connection, bundle_id: str, attempt_ids: Iterable[str]) -> None:
+    db.x(
+        conn,
+        "UPDATE gate_result SET bundle_id = %s WHERE attempt_id = ANY(%s)",
+        (bundle_id, list(attempt_ids)),
+    )
+
+
+def findings_for(conn: psycopg.Connection, gate_result_id: str) -> list[dict[str, Any]]:
+    return db.q(
+        conn,
+        "SELECT * FROM finding WHERE gate_result_id = %s ORDER BY severity, rule_id, location",
+        (gate_result_id,),
+    )
+
+
+def results_for_attempt(conn: psycopg.Connection, attempt_id: str) -> list[dict[str, Any]]:
+    return db.q(
+        conn,
+        """
+        SELECT g.*, d.name AS gate_name, d.blocking, d.command, d.thresholds_json
+          FROM gate_result g JOIN gate_def d ON d.id = g.gate_def_id AND d.version = g.gate_def_version
+         WHERE g.attempt_id = %s ORDER BY g.gate_def_id
+        """,
+        (attempt_id,),
+    )
+
+
+def results_for_bundle(conn: psycopg.Connection, bundle_id: str) -> list[dict[str, Any]]:
+    return db.q(
+        conn,
+        """
+        SELECT g.*, d.name AS gate_name, d.blocking, d.command, d.thresholds_json
+          FROM gate_result g JOIN gate_def d ON d.id = g.gate_def_id AND d.version = g.gate_def_version
+         WHERE g.bundle_id = %s ORDER BY g.gate_def_id
+        """,
+        (bundle_id,),
+    )
+
+
+def counts(conn: psycopg.Connection, gate_result_id: str) -> dict[str, int]:
+    rows = db.q(
+        conn,
+        "SELECT severity, count(*) AS n FROM finding WHERE gate_result_id = %s GROUP BY severity",
+        (gate_result_id,),
+    )
+    out = {"blocker": 0, "major": 0, "minor": 0, "info": 0}
+    for row in rows:
+        out[row["severity"]] = row["n"]
+    return out
+
+
+def blocking_failures(conn: psycopg.Connection, attempt_id: str) -> list[dict[str, Any]]:
+    return [
+        row
+        for row in results_for_attempt(conn, attempt_id)
+        if row["blocking"] and row["status"] in ("fail", "error")
+    ]
+
+
+def add_waiver(conn: psycopg.Connection, *, project_id: str, fingerprint: str, reason: str,
+               approver: str, expires_at: datetime) -> dict[str, Any]:
+    if not reason.strip():
+        raise ValueError("a waiver needs a written reason")
+    waiver_id = stable_id("waiver", project_id, fingerprint)
+    db.x(
+        conn,
+        """
+        INSERT INTO waiver (id, project_id, finding_fingerprint, reason, approver, expires_at)
+        VALUES (%s, %s, %s, %s, %s, %s)
+        ON CONFLICT (id) DO UPDATE SET reason = EXCLUDED.reason, approver = EXCLUDED.approver,
+            expires_at = EXCLUDED.expires_at
+        """,
+        (waiver_id, project_id, fingerprint, reason, approver, expires_at),
+    )
+    row = db.q1(conn, "SELECT * FROM waiver WHERE id = %s", (waiver_id,))
+    assert row is not None
+    return row
+
+
+def active_waivers(conn: psycopg.Connection, project_id: str) -> list[dict[str, Any]]:
+    return db.q(
+        conn,
+        "SELECT * FROM waiver WHERE project_id = %s AND expires_at > now() "
+        "ORDER BY finding_fingerprint",
+        (project_id,),
+    )
+
+def evidence_hashes(conn: psycopg.Connection, attempt_id: str) -> set[str]:
+    """The distinct source-tree hashes behind one attempt's gate results."""
+    rows = db.q(conn, "SELECT DISTINCT source_tree_hash FROM gate_result WHERE attempt_id = %s",
+                (attempt_id,))
+    return {row["source_tree_hash"] for row in rows}
+
+
+def stale_evidence(conn: psycopg.Connection, bundle_id: str, expected_tree_hash: str) -> list[dict[str, Any]]:
+    """Gate results attached to a bundle that ran against a different tree."""
+    return db.q(
+        conn,
+        "SELECT gate_def_id, source_tree_hash FROM gate_result "
+        "WHERE bundle_id = %s AND source_tree_hash <> %s ORDER BY gate_def_id",
+        (bundle_id, expected_tree_hash),
+    )

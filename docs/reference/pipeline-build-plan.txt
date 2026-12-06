@@ -1,0 +1,4050 @@
+Pipeline Build Plan
+
+Stack packs, orchestrator, router, review protocol, and the milestones to build them in. This consolidates the stage order, per-stage gates and checklists from the earlier rounds. Nothing from those is dropped; the gate lists and checklists live in the appendices so you can paste them into prompts.
+
+0. Read this first
+
+Three things the rest of the plan depends on, stated plainly.
+
+1. The production pipeline cannot run on free tiers. Real client requirements, designs, schemas and code are client data. Your rule is that none of it reaches a free tier, so every stage that touches real client material (stages 1 to 9) needs a paid model under no-training / zero-retention terms, or a self-hosted model. Free tiers are for building and testing the machine, not for running it on real jobs. Section 3.4 draws the exact line. If you cannot fund a paid or self-hosted model, the product cannot take real clients yet. This plan still gets you a complete, tested pipeline on synthetic projects, and going live later is a change of entries in the model registry, not a redesign.
+
+2. Tiers are pinned here; model IDs are not. Free-tier lineups, quotas and data terms change often. The plan pins each stage to a capability tier (T1 strongest, T2 mid, T3 cheap). In milestone M2 you map tiers to current model IDs and record the date you checked each provider’s terms and limits.
+
+3. My role in the review protocol has limits. I judge what you paste. I don’t run gates and I can’t see what you leave out. Also check that pasting real client artifacts into this chat is covered by your client agreements; if it isn’t, I review synthetic and redacted projects only, and real-client review needs a channel your agreements cover, or a human reviewer. The two human review points (section 4.5) are decisions only a person on your side can make. I prepare and pre-screen them; I don’t replace them.
+
+Two scope decisions are folded in:
+
+Postgres only in release 1. The client picks frontend and backend stacks, not the database.
+
+The schema is stack-neutral. Plain SQL up/down migrations are owned by the contract stage, so a backend pack consumes the schema instead of defining it. This is what keeps packs pluggable.
+
+1. Stack packs
+1.1 What a pack is
+
+A pack is a versioned directory. The orchestrator knows nothing about any ecosystem except what the manifest tells it.
+
+auto
+packs/<kind>-<name>/
+  pack.yaml                 manifest (below)
+  skeleton/                 pre-built project, copied into each new build
+  gates/                    gate definitions: command, parser, thresholds
+  prompts/
+    author-notes.md         conventions the author agent must follow
+    critic-checklist.md     evidence-required checklist for the critic
+    known-mistakes.md       LLM failure modes for this ecosystem
+  fixtures/
+    golden-project/         synthetic sample project for dry runs
+    defects/                one planted defect per known mistake
+  certify/                  scripts that run the certification below
+
+Manifest fields (pack.yaml): id, kind (frontend | backend | mobile), name, version, status, runtime (language and runtime versions), commands (install, build, test, run), gates (id, command, parser, blocking, thresholds), contract (client codegen command, server stub command, drift-check command), protected_paths (files the agent may never edit: gate config, CI workflow, lint config, coverage thresholds), compat (OpenAPI 3.1, SQL migrations, Postgres version), critic_checklist, known_mistakes, author_notes.
+
+Every skeleton ships these, already wired and passing:
+
+Backend: auth (short-lived tokens or sessions, refresh, password hashing with a modern KDF), environment config validated at boot with no defaults for secrets, structured logging with request IDs and PII redaction, one central error handler emitting RFC 9457 problem+json, pooled DB layer with the migration runner, health and readiness endpoints, security headers and CORS allowlist, rate limiting, 
+a Dockerfile, a test harness with real Postgres in a container, CI running every gate, and one complete example module with its tests as the pattern to copy.
+
+Frontend: routing with auth guard, wiring for the generated API client (the only way to make network calls), error boundary, design tokens, accessible base components, loading / empty / error / forbidden state pattern, unit and e2e harness, CI running every gate.
+
+1.2 Pack lifecycle and certification
+
+States: coming_soon (registry stub, no code) → draft → certified → available → deprecated.
+
+A pack becomes available only when all of these pass:
+
+The skeleton installs, builds and boots in a clean container.
+
+Every blocking gate passes on the untouched skeleton.
+
+Seeded-defect test. The pack ships one planted defect per entry in its known-mistakes list (object-level authorization missing, float money, string-built SQL, missing pagination, vacuous test, hallucinated import, token in localStorage, and so on). Run the gates against each planted defect. Each must fail with the expected rule ID. A gate that cannot catch its own planted defect is not a gate. This is also how you regression-test gates after upgrading a tool.
+
+The golden synthetic project builds end to end through a scripted dry run (agents replaced by recorded outputs).
+
+All tool versions are pinned with lockfiles.
+
+Pair certification. Frontend and backend packs are certified as pairs: the golden project, built from one contract, passes the integration gate (S6) with both packs. A pair appears in the pack_pair table only after that run. Only certified pairs are selectable.
+
+1.3 How “coming soon” is enforced
+
+Three independent layers, so a prompt slip cannot offer an unavailable stack:
+
+The prompt builder injects the allowed stacks at run time from the registry (available packs and certified pairs only). The requirements prompt contains no static list of stacks.
+
+The requirements schema is generated from the registry. The stack.frontend and stack.backend fields are enums built from available packs, and the pair must exist in pack_pair. An artifact naming anything else fails validation.
+
+The client-facing intake form lists every pack in the registry, with coming_soon ones rendered disabled and unselectable. A client who wants one is recorded as a waitlist_request (stack, project, date). That gives you demand data for choosing the next pack, and the project can continue with an available stack or wait.
+
+Gate REQ-STACK re-checks the chosen pair at the end of stage 1 and again at the start of stage 3, in case a pack was deprecated in between.
+
+1.4 First release: three packs
+
+Pack
+
+	
+
+Default tool choices
+
+	
+
+Why it ships first
+
+
+
+
+frontend-react
+
+	
+
+React 19, TypeScript strict, Vite, React Router, Vitest + Testing Library, Playwright, axe, openapi-typescript client
+
+	
+
+Largest ecosystem and the strongest model competence, so it fails least on free and cheap tiers. Most likely client request.
+
+
+
+
+backend-node
+
+	
+
+Node 22 LTS, TypeScript strict, Fastify, Kysely with generated types from the DB, Ajv validation from the spec, Vitest, Testcontainers
+
+	
+
+Shares the TypeScript toolchain with the React pack (tsc, eslint, openapi-typescript, Playwright, Stryker), so roughly half the gate work is written once.
+
+
+
+
+backend-python
+
+	
+
+Python 3.12, FastAPI, Pydantic v2, SQLAlchemy 2, pytest, Testcontainers, mutmut, Hypothesis
+
+	
+
+The second backend proves the pack abstraction is not TypeScript-shaped. Richest security and fuzzing tooling (Schemathesis, Bandit, pip-audit). Strong second-place demand.
+
+These give two certified full-stack pairs: React + Node and React + Python.
+
+If you can only afford two, ship React + Node. The abstraction is then untested against a second language; do the Python pack immediately after.
+
+Contract-first on FastAPI. FastAPI is code-first by default. The pack inverts it: server models are generated from the OpenAPI contract (datamodel-code-generator), and the drift gate exports the running app’s openap
+i.json and requires oasdiff to report no difference from the contract. The same drift gate exists in every backend pack.
+
+What you give up. Clients who insist on Vue, Angular or PHP see “coming soon” in release 1. Vue is deliberately later because a second frontend pack is a repeat of the React pattern and should wait until the pattern is proven. Angular brings its own test runner and conventions and is a large pack. PHP (Laravel) needs a decision about consuming SQL migrations because its native migrations are PHP. Stubs for all three are in Appendix F.
+
+The default tools above are suggestions. Decide once per pack, write them into the manifest, and pin versions.
+
+2. The orchestrator
+2.1 What release 1 must do
+
+Hold the project registry and each project’s chosen pack pair and data class.
+
+Hold the stage state machine per project and refuse to start a stage whose predecessors are not approved.
+
+Assemble each agent prompt from stored artifacts, never from a provider conversation. Prompts are rebuilt from versioned inputs every time, which is what lets the router fail over without losing context.
+
+Call the router with a tier and data class, never a model name.
+
+Run gates in a sandbox (container, no network except package mirrors, resource limits) and store raw output plus parsed findings.
+
+Run the inner repair loop (agent ↔ gates) automatically within its budget.
+
+Produce the review bundle in the fixed format of section 4, and record the reviewer’s verdict and any human approval against a hash of the exact artifacts reviewed.
+
+Version artifacts immutably and mark downstream work stale when an upstream artifact changes.
+
+Enforce protected paths: any agent diff touching gate config, CI, lint config, thresholds or test-skip markers fails automatically.
+
+Keep an append-only event log so any decision can be reconstructed.
+
+2.2 What it deliberately does not do yet
+
+No parallel backend and frontend builds. Release 1 builds backend, then frontend against the real API. Mock-server parallelism comes later.
+
+No mobile stage.
+
+No autonomous scheduling or auto-advance. A person triggers each stage.
+
+No client portal. You relay client confirmations and record them with evidence.
+
+No web UI beyond a CLI and the generated review bundle files.
+
+No multi-tenant billing or multiple operators with permissions.
+
+No deployment to client infrastructure. Staging is one target you control.
+
+No automatic change-request handling. A change request is recorded and you decide loop-back versus new request.
+
+No prompt self-improvement and no cost optimizer.
+
+No database other than Postgres.
+
+No fallback across data classes, ever.
+
+2.3 Stages
+
+Key
+
+	
+
+Stage
+
+	
+
+Tier
+
+	
+
+Gate set
+
+	
+
+Approval needed
+
+
+
+
+requirements
+
+	
+
+Intake, feasibility pass, scoped requirements
+
+	
+
+T1
+
+	
+
+G1
+
+	
+
+Client confirms scoped requirements
+
+
+
+
+design
+
+	
+
+Interactive HTML mockups from design system
+
+	
+
+T2
+
+	
+
+G2
+
+	
+
+Client approves design
+
+
+
+
+contract_schema
+
+	
+
+Architecture, OpenAPI, SQL schema, authz matrix, threat model
+
+	
+
+T1
+
+	
+
+G3
+
+	
+
+Human review HR1
+
+
+
+
+backend
+
+	
+
+Backend build in the chosen pack
+
+	
+
+T2
+
+	
+
+G4 (pack)
+
+	
+
+none
+
+
+
+
+frontend
+
+	
+
+Frontend build in the chosen pack
+
+	
+
+T2
+
+	
+
+G5 (pack)
+
+	
+
+none
+
+
+
+
+integration
+
+	
+
+Both composed, e2e on acceptance criteria
+
+	
+
+T2
+
+	
+
+G6
+
+	
+
+none
+
+
+
+
+qa_security
+
+	
+
+Full scans, ASVS evidence, traceability
+
+	
+
+T1 critic
+
+	
+
+G7
+
+	
+
+Human review HR2
+
+
+
+
+staging_acceptance
+
+	
+
+Staging deploy, client acceptance
+
+	
+
+T3
+
+	
+
+G8
+
+	
+
+Client accepts
+
+
+
+
+handoff
+
+	
+
+README, runbook, source transfer
+
+	
+
+T3
+
+	
+
+G9
+
+	
+
+Owner signs off
+
+The feasibility pass is the second step inside requirements: draft → feasibility flags → scoped → client confirms. It is not a separate stage, so the client never confirms something you later have to walk back.
+
+2.4 Stage state machine
+auto
+pending → ready → authoring → gating ─┬─ (gates fail, inner budget left) → repairing → gating
+                                      ├─ (gates fail, budget spent)      → in_review 
+(as FAIL bundle)
+                                      └─ (gates pass)                    → in_review
+in_review → passed → awaiting_approval (if the stage needs one) → approved
+in_review → failed → repairing (outer round) → gating
+in_review → escalated (after round limit) → human_takeover | rerun_on_higher_tier
+any → waiting_capacity (router has no allowed provider right now; auto-retries)
+any → invalidated (upstream artifact changed after this stage was approved)
+
+Two loops exist, and they are separate. The inner loop is agent ↔ gates, automatic, at most 3 repair attempts per round. The outer loop is agent ↔ reviewer, at most 3 rounds per stage (section 4.4). The reviewer only sees a candidate once gates pass, or once the inner budget is spent.
+
+2.5 How a stage run is triggered
+
+Release 1 is operator-driven from a CLI.
+
+auto
+pipe project create --name X --class synthetic|public|confidential --fe frontend-react --be backend-node
+pipe run <project> <stage>          # preconditions checked, then authoring starts
+pipe status <project>
+pipe bundle <project> <stage>       # writes the review bundle to paste
+pipe review record <project> <stage> --verdict pass|fail|escalate --defects defects.json
+pipe approve <project> <stage> --by <name> --role client|owner|human-reviewer --evidence <ref>
+pipe change-request add <project> --origin <stage> --text ...
+
+pipe run preconditions: all predecessor stages approved, no stale input artifacts, the chosen pair is still certified, and the router has at least one provider allowed for the project’s data class. Each run carries an idempotency key (project, stage, round, input bundle hash) so a retry after a crash cannot create a duplicate attempt.
+
+2.6 Recording gate results, approvals and versions
+
+Gate results. The runner executes each gate definition in the sandbox against specific artifact versions and stores the raw output file, parsed findings (severity, rule ID, location, fingerprint), exit status, duration, and the gate definition’s own version. A gate that errors (tool crashed) is recorded as error, never as pass, and blocks.
+
+Findings have a fingerprint (rule + location + normalized message), so round-over-round you can see which are fixed, which persist, and which are new.
+
+Waivers. A blocking finding can be waived only by a recorded waiver: fingerprint, written reason, approver, expiry date. Waivers appear in the HR2 bundle.
+
+Reviews and approvals reference the bundle hash of the exact artifact versions reviewed. If any artifact changes afterward, the approval no longer matches and the stage must be re-approved.
+
+Artifacts are content-addressed and immutable. Each logical artifact (for example openapi.yaml) has numbered versions, each pointing to its parent version and to the attempt that produced it. A bundle is a set of version IDs plus its hash.
+
+Invalidation. Artifacts record derived_from edges. When a new version of an upstream artifact is created after a downstream stage was approved, downstream versions become stale and the stage moves to invalidated. Nothing downstream proceeds until it is re-run or the owner explicitly records that the change does not affect it.
+
+Change requests are rows tied to an origin stage with an impact list (which stale artifacts the change would cause) and a decision: loop back to that stage, or reject as a new project.
+
+2.7 The orchestrator’s data model
+
+Pseudo-DDL at the level you can build from. Types are indicative; use Postgres. ENUM values are the complete sets for release 1.
+
+auto
+-- Registry
+pack(id PK, kind ENUM(frontend,backend,mobile), name, version,
+     status ENUM(coming_soon,draft,certified,available,deprecated),
+     manifest_hash, certified_at)
+pack_pair(frontend_pack_id, backend_pack_id, certified_at, cert_run_id)   PK(frontend_pack_id, backend_pack_id)
+waitlist_request(id PK, project_id, kind, requested_stack, created_at)
+
+-- Projects and stages
+project(id PK, name,
+        data_class ENUM(synthetic,public,confidential)  IMMUTABLE afte
+r create,
+        frontend_pack_id, backend_pack_id, mobile_pack_id NULL,
+        pipeline_version, state, created_at)
+stage_def(key PK, ord, tier, gate_set, needs_approval, approval_role,
+          max_inner_repairs DEFAULT 3, max_outer_rounds DEFAULT 3)        -- versioned config
+stage(id PK, project_id, stage_key, state, outer_round, inner_repairs_used,
+      escalation_level, opened_at, closed_at)                              UNIQUE(project_id, stage_key)
+attempt(id PK, stage_id, outer_round, inner_index,
+        kind ENUM(author,repair,critic), tier, provider_id, model_id,
+        prompt_hash, input_bundle_hash, output_version_ids[],
+        tokens_in, tokens_out,
+        status ENUM(ok,invalid_output,provider_error,parked), error_class,
+        deviation BOOL,            -- served by something other than the pinned primary
+        idempotency_key UNIQUE, started_at, finished_at)
+
+-- Artifacts
+artifact(id PK, project_id, logical_name, kind)                            UNIQUE(project_id, logical_name)
+artifact_version(id PK, artifact_id, version_no, content_hash, storage_ref,
+                 parent_version_id, produced_by_attempt_id,
+                 status ENUM(draft,submitted,approved,superseded,stale,rejected),
+                 created_at)                                               IMMUTABLE content
+artifact_edge(from_version_id, to_version_id)                              -- derived_from
+bundle(id PK, stage_id, version_ids[], bundle_hash, created_at)
+
+-- Gates and findings
+gate_def(id, version, stage_key, pack_id NULL, name, command, parser,
+         blocking BOOL, thresholds_json)                                   PK(id, version)
+gate_result(id PK, attempt_id, bundle_id, gate_def_id, gate_def_version,
+            status ENUM(pass,fail,error,skipped), raw_output_ref,
+            duration_ms, run_at)
+finding(id PK, gate_result_id, severity ENUM(blocker,major,minor,info),
+        rule_id, location, message, fingerprint,
+        state ENUM(open,fixed,waived))
+waiver(id PK, project_id, finding_fingerprint, reason, approver, expires_at)
+
+-- Review and approval
+review(id PK, stage_id, outer_round,
+       reviewer ENUM(critic,claude,human), bundle_id,
+       verdict ENUM(pass,fail,escalate), created_at)
+defect(id PK, review_id, local_id, severity, location, description,
+       required_fix, state ENUM(open,claimed_fixed,verified,disputed))
+approval(id PK, stage_id, bundle_id, approver,
+         role ENUM(client,owner,human_reviewer),
+         decision ENUM(approve,reject,changes), evidence_ref, comment, signed_at)
+change_request(id PK, project_id, origin_stage_key, description, impact_json,
+               decision ENUM(open,loop_back,new_project,rejected), decided_by, decided_at)
+
+-- Models and routing
+provider(id PK, name, allowed_data_classes[], terms_url, terms_checked_on, status)
+model_registry(id PK, tier, provider_id, model_id, family, context_tokens,
+               supports_json_schema, enabled, checked_on)
+stage_model_pin(stage_key, role ENUM(author,critic), tier,
+                primary_model_id, fallback_model_ids[])
+quota_state(provider_id, model_id, window ENUM(minute,day), used, limit, resets_at,
+            circuit ENUM(closed,open,half_open), circuit_opened_at)
+
+-- Audit
+event_log(id PK, ts, project_id, stage_id, actor, type, payload_json)      APPEND-ONLY
+
+Invariants to enforce in code and, where possible, in the database:
+
+An attempt may only use a model whose provider’s allowed_data_classes contains the project’s data_class. Enforced in the router and by a database trigger as a second line.
+
+An approval’s bundle_id must equal the stage’s current bundle when the stage advances.
+
+For one stage and round, the critic’s model family must differ from the author’s.
+
+A gate result always records the gate definition version it ran.
+
+artifact_version content never changes. A fix is a new version with a parent_version_id.
+
+Protected paths are checked on every diff an agent produces; a hit fails the attempt before ga
+tes run.
+
+A project.data_class never changes after creation. To change class, create a new project.
+
+3. Execution model
+3.1 Tiers and what runs on each
+
+The tier is a stage-level pin. The registry maps tiers to current model IDs, and fallbacks are same-tier models from other providers.
+
+Stage
+
+	
+
+Author
+
+	
+
+Critic (different family)
+
+	
+
+Why
+
+
+
+
+requirements
+
+	
+
+T1
+
+	
+
+T1
+
+	
+
+A wrong or vague requirement multiplies through every later stage. Cheapest place to buy quality.
+
+
+
+
+design
+
+	
+
+T2
+
+	
+
+T2
+
+	
+
+Composition from fixed tokens and components is constrained; gates do most of the policing.
+
+
+
+
+contract_schema
+
+	
+
+T1
+
+	
+
+T1
+
+	
+
+Low volume, highest leverage. Spend the strongest model here. Followed by human review HR1.
+
+
+
+
+backend
+
+	
+
+T2 per task; T1 on escalation
+
+	
+
+T2; T1 for auth, authorization, money and data-deletion modules
+
+	
+
+High volume of small tasks. Escalate the hard modules, not the whole build.
+
+
+
+
+frontend
+
+	
+
+T2
+
+	
+
+T2
+
+	
+
+Generated client, tokens and components constrain the work.
+
+
+
+
+integration
+
+	
+
+T2 (repairs only)
+
+	
+
+T2
+
+	
+
+Mostly deterministic e2e; the model only repairs failures.
+
+
+
+
+qa_security
+
+	
+
+T3 for report formatting
+
+	
+
+T1
+
+	
+
+Scans are deterministic. The T1 critic checks the ASVS evidence and reads risky code. Followed by human review HR2.
+
+
+
+
+staging_acceptance
+
+	
+
+T3
+
+	
+
+none
+
+	
+
+Following a checklist and deploy script.
+
+
+
+
+handoff
+
+	
+
+T3 draft; T2 on failure
+
+	
+
+T2
+
+	
+
+The fresh-clone test is the real gate.
+
+Cheap-tier (T3) work everywhere: converting raw gate output into repair briefs, extracting traceability links, summarizing diffs for the review bundle, formatting, README drafting, commit messages, log triage.
+
+Never on a cheap tier: authorization logic, authentication, money handling, migrations, the contract, the threat model, the critic for those.
+
+3.2 Router design
+
+The router exposes one call: route(project_id, stage, role, tier, data_class, prompt, output_schema, idempotency_key). The caller never names a model.
+
+Core rule: the router holds no conversation state. Every prompt is rebuilt by the orchestrator from stored artifact versions, the task description, and the previous defect list. There are no provider-side threads, sessions or reliance on provider caching. A provider can vanish mid-stage and the next provider receives exactly the same complete prompt.
+
+Candidate selection (in order):
+
+Hard filter. Keep models that: are enabled; belong to a provider whose allowed_data_classes contains the project’s class; have circuit closed or half_open; have quota for the estimated tokens; and, for a critic call, are not the author’s family.
+
+Order. The pinned primary first, then same-tier fallbacks in the pinned order, then higher-tier models only if the stage permits upgrade. Never lower than the stage’s tier. A T1 stage never silently drops to a weaker model.
+
+Context fit. If the prompt exceeds 80% of a candidate’s context window, run the context packer for that candidate. The prompt sections are ranked: P0 task, output schema and constraints; P1 the contract and schema slices this task touches; P2 the previous defect list; P3 pattern examples from the skeleton; P4 background. Drop from P4 upward. P0 and P1 are never truncated. If P0 + P1 do not fit, skip that candidate.
+
+Failure handling:
+
+Condition
+
+	
+
+Behavior
+
+
+
+
+Rate limit (429) with short Retry-After
+
+	
+
+Wait with jitter and retry the same model once, then next candidate
+
+
+
+
+Quota exhausted for the day
+
+	
+
+Mark quota_state exhausted until resets_at; next candidate immediately
+
+
+
+
+5xx or timeout
+
+	
+
+Retry once with backoff. Three failures in five minutes open the circuit for five minutes, then one probe request (half_open)
+
+
+
+
+Provider outage
+
+	
+
+Circuit opens; next candidate
+
+
+
+
+Output fails schema or does not parse
+
+	
+
+One repair call to the same model with the parse error and schema; if still invalid, count it as a failed attempt and try the next candidate
+
+
+
+
+Safety refusal or content filter
+
+	
+
+No retry on the same model; next 
+candidate; logged
+
+
+
+
+Context-length error
+
+	
+
+Repack smaller, then next candidate
+
+
+
+
+No allowed candidate remains
+
+	
+
+Attempt is parked, the stage becomes waiting_capacity, and a retry is scheduled for the earliest resets_at. Never downgrade the tier or the data class to make progress
+
+Checkpointing. The unit of work is one task: one endpoint, one screen, one migration, one module. Each finished task is committed as an artifact version before the next starts. A failure loses at most one call, and pipe run on a parked stage resumes at the first incomplete task.
+
+Deviation record. If the model that served a call is not the pinned primary, the attempt is flagged deviation and the review bundle header lists it. The gates are identical; the reviewer simply knows which model produced what.
+
+Provider adapters. Each adapter normalizes JSON-schema output, system prompts and usage reporting. Capability flags live in the registry. Adapters are tested against recorded fixtures. Prefer providers and models that support schema-constrained output for T1 and T2 stages.
+
+Quota accounting. Estimate tokens before a call and reconcile with the usage the provider returns. Keep counters per provider and model per minute and per day. For synthetic and public projects, reserve part of the daily allowance for T1 calls so that T3 chatter cannot starve them.
+
+Be realistic about free-tier capacity. A full pipeline run on a small sample app may need more calls than one day of free quota allows, and the pipeline will park and resume across days. In M2, run the golden project and record tokens per stage. That measurement tells you whether free tiers can carry a sample project per day, and it later becomes your cost model for paid tiers.
+
+Determinism. Low temperature for build stages, fixed seeds where the provider supports them, and every call’s parameters recorded in the attempt.
+
+3.3 Router chaos tests (part of M2’s definition of done)
+
+Inject each fault against the golden synthetic project and assert the result:
+
+Rate limit mid-task, daily quota exhaustion mid-stage, 5xx burst, timeout, malformed JSON, context overflow, and a full provider outage mid-stage.
+
+Assertions: no task lost or duplicated; the final artifacts are structurally valid; the deviation flag is set when expected; the stage parks rather than downgrading when only a lower tier remains; resuming continues from the first incomplete task.
+
+Boundary canary: a confidential project with only free providers enabled must end in waiting_capacity with zero outbound calls to any provider. Run this canary in CI on every release of the router.
+
+3.4 The data boundary, exactly
+
+project.data_class is set at creation and never changes. Each provider’s allowed_data_classes is set by you, by hand, after reading its current terms (record the URL and the date in terms_checked_on). Free-tier providers get [synthetic, public] only. That is the whole mechanism, and the router, the database trigger and the network layer all enforce it.
+
+May run on free tiers (synthetic or public)
+
+	
+
+Must wait for a paid no-training model or a self-hosted model (confidential)
+
+
+
+
+Writing and testing packs: skeletons, gate definitions, planted-defect fixtures, checklists (all public template content)
+
+	
+
+The client intake conversation and the requirements they produce
+
+
+
+
+The gates themselves (deterministic tools, no model, run locally)
+
+	
+
+The feasibility analysis of their requirements
+
+
+
+
+Dry runs and golden sample projects with invented requirements
+
+	
+
+Designs and mockups derived from their requirements
+
+
+
+
+The 10 to 20 sample requests you write for pipeline regression
+
+	
+
+Their OpenAPI contract, schema, ADRs, threat model, authorization matrix
+
+
+
+
+Public and open-source code used to benchmark packs
+
+	
+
+Their production code, tests, seed data, and any code in a repair brief
+
+
+
+
+Prompt development and model comparison on synthetic input
+
+	
+
+Gate output and logs that contain their code, and the review bundles
+
+
+
+
+Router chaos 
+tests
+
+	
+
+Any summary, extract or traceability matrix derived from the above
+
+Redaction is not a loophole. Requirements, schema and contract reveal the client’s business even with names removed, so redacted client content stays confidential. The same rule applies to any hosted tool that would see client code or text, such as hosted CI or error tracking on free plans.
+
+Defense in depth. Run confidential workers in a separate process pool with an egress allowlist that contains only the hosts of providers cleared for confidential. A routing bug then fails closed at the network instead of leaking.
+
+Stated plainly: every stage of the pipeline for a real client job runs only on a paid or self-hosted model. Your options:
+
+Paid API under no-training terms. Read the data processing terms and prefer zero or minimal retention. Use it for all stages, with T1 paid for the stages in section 3.1.
+
+Self-hosted open-weights model on rented or owned GPUs. Reasonable for T2 and T3 stages. Test hard before trusting it for T1 stages (contract, schema, authorization), where the quality gap matters most.
+
+Hybrid, which is the likely sweet spot: self-hosted for T2 and T3 volume, paid for T1.
+
+One consequence you must plan for. Free-tier models are not the production models. Pack certification, gate calibration and the prompt regression suite run on free tiers during development, so before going live (M10) you must re-run all of them on the production models and re-tune. Behaviors differ, and a prompt that passes on one model can fail on another.
+
+4. Review protocol
+4.1 Who reviews what
+
+Build agent (author) produces artifacts. Critic agent (a different model family, adversarial prompt, structured output) reviews them automatically before anything reaches me.
+
+Me (quality reviewer). I see a candidate only when its blocking gates pass, or when the inner repair budget is spent and the candidate goes to me as a FAIL bundle.
+
+Human reviewer (you, or a named senior person) holds the two human review points, HR1 and HR2.
+
+Client gives three approvals: requirements, design, acceptance.
+
+Rules that never bend:
+
+A failing blocking gate is a FAIL, whatever I think of the rest.
+
+My PASS never overrides a gate, and a gate pass never replaces my review.
+
+I need raw gate output, not summaries. If the raw output is missing, the verdict is INCOMPLETE, which is a paste problem and does not consume a round.
+
+No evidence, no pass: every checklist item needs a file and line, test name or rule ID.
+
+For confidential projects, only paste what your client agreements allow (section 0, point 3).
+
+4.2 What you paste: the review bundle
+
+pipe bundle <project> <stage> writes this in a fixed order. Paste it as one message, or as numbered parts (1/N) if it exceeds roughly 25,000 tokens, in this order.
+
+auto
+=== REVIEW BUNDLE ===
+1. HEADER
+   project id, data_class, stage, outer round, bundle hash,
+   pack pair and versions, pipeline_version,
+   models used per attempt (deviations flagged),
+   inner repairs used, rounds so far
+2. GATE SUMMARY TABLE
+   gate id | blocking | status | blocker/major/minor counts | duration | gate def version
+3. WAIVERS IN EFFECT
+   fingerprint | reason | approver | expires
+4. RAW GATE OUTPUT
+   failing and error gates first, sorted blocker → minor,
+   each in a fenced block with the exact command line.
+   Passing gates: one line, except gates with scores (mutation, coverage,
+   Lighthouse, k6), which show score and threshold.
+   Cap 40 findings per gate; state how many were omitted.
+5. CHECKLIST
+   the stage checklist (appendix C), filled by the author, each item with evidence
+6. PRIOR ROUND
+   my previous defect list with the author's change log (defect id → change → verification)
+7. ARTIFACTS, upstream first
+   round 1: full text of small artifacts, diffs plus key files for code
+   later rounds: diff since last bundle + full text of every file a defect points at
+8. ASKS
+   up to 5 specific questions from the author
+
+If I need a file that isn’t in the bu
+ndle, I’ll name it and the verdict waits for it.
+
+4.3 What I answer
+auto
+VERDICT: PASS | FAIL | ESCALATE | INCOMPLETE
+BASIS: why, which blocking gates I relied on, what I could not verify
+DEFECTS:
+  ID | severity | location | defect | required fix | how the fix will be verified
+CARRIED OVER: open defect IDs from last round; which claimed fixes I accept or dispute
+GATE GAPS: defects I found that no gate caught, each with a proposed rule or planted-defect fixture
+FOR HUMAN: items that need human judgment (always filled at HR1 and HR2)
+
+Severity definitions
+
+Blocker. Exploitable security flaw; data loss or corruption risk; behavior that contradicts an acceptance criterion; contract violation; secret in code; hallucinated or typosquatted dependency; any edit to a protected path.
+
+Major. Missing object-level authorization case or its test; missing error, empty, loading or forbidden state; WCAG A or AA failure; missed performance budget on a key path; schema integrity flaw (missing FK, index, NOT NULL, tenant key); a test that cannot fail; an unhandled failure path.
+
+Minor. Maintainability, naming, duplication, documentation gaps, advisory accessibility notes.
+
+Nit. Style. Never blocks, and listed in round 1 only.
+
+PASS means all of: every blocking gate passes with no waiver outside the waiver table; zero open Blockers or Majors in my list; checklist fully evidenced. Unfixed Minors are logged and carried into the handoff’s known-limitations list.
+
+4.4 Rounds and escalation
+
+Inner loop: the build agent gets up to 3 automatic repair attempts per round against gate output. I am not involved.
+
+Outer loop: up to 3 review rounds per stage. The first candidate is round 1.
+
+After round 3 FAIL, escalate in this order:
+
+Level 1. Re-run only the failing tasks, not the whole stage, on the next tier up (T3 → T2, T2 → T1). For T1 stages, switch to a different T1 family with the full defect history. This is one extra round (round 4).
+
+Level 2. If round 4 fails, the stage goes to human takeover. You choose one of: fix it by hand; split the task and re-run; loop back and change an upstream artifact (this triggers invalidation); or defer the item through a change request with the client’s agreement. There is no round 5 on the same approach.
+
+Early escalation, without waiting for round 3:
+
+The same blocker fingerprint survives two rounds in a row.
+
+The defect count rises from one round to the next (the repair is causing regressions).
+
+An agent diff touches a protected path twice.
+
+Any suspected breach of the data boundary. Halt the project and treat it as an incident.
+
+4.5 What “fail” means for the build agent
+
+On FAIL the orchestrator rejects the bundle’s artifact versions and creates a repair brief for the author from my defect list and the gate findings. The brief contains the previous artifact version, the defect list (ID, severity, location, required fix), and these constraints:
+
+Fix only the listed defects. No unrelated refactors. Files changed outside defect locations are flagged.
+
+Never touch protected paths: gate configuration, CI workflow, lint config, coverage thresholds, test-skip markers. A diff touching them fails automatically before gates run.
+
+For a behavioral bug, write the failing test first, then the fix.
+
+Add no dependency without listing it with a justification; the dependency gate re-runs.
+
+Return a change log keyed by defect ID: {id, status: fixed | cannot_fix | disagree, change, verification, reason}. disagree is allowed with a reason. It comes back to me as a disputed defect and I answer it.
+
+Run all gates before resubmitting. The inner loop does this automatically.
+
+The stage returns to repairing. Nothing downstream starts. The resubmission is a new artifact version whose parent is the rejected one.
+
+4.6 Per stage: what you paste, what I check
+
+Every stage uses the bundle format in 4.2. This lists what goes in sections 4 and 7 and what I look for.
+
+1. requirements
+
+Paste: G1 raw output (schema validation, vague-word lint, nu
+meric-NFR check, REQ-STACK, critic report); then the PRD (stories with Given/When/Then, roles and permissions matrix, data inventory with PII classes, NFRs, non-goals, assumptions, open questions, feasibility flags and decisions, risk list).
+
+I check: contradictions; missing roles; acceptance criteria that cannot be tested; requirements people forget (authentication, audit trail, export, deletion, notifications, admin tooling); data sensitivity versus compliance triggers; whether feasibility flags are honest; whether the chosen stack pair is offered.
+
+After PASS: client confirmation (4.8).
+
+2. design
+
+Paste: G2 raw output (axe violations, token lint, overflow check at three viewports, keyboard test, state-manifest check, traceability); sitemap; flows; the screen manifest with states; screenshots of the key screens at three viewports (image paste works); the copy deck; HTML only for screens a defect points at.
+
+I check: flows complete including error and forbidden paths; consistency across screens; real copy; hierarchy; accessibility beyond what axe catches (focus order, labels, contrast in every state); screens that need data the requirements don’t provide.
+
+After PASS: client design approval.
+
+3. contract_schema
+
+Paste: G3 raw output (Spectral, oasdiff against the previous version, squawk, migration up and down log, schema lint, coverage checks); then OpenAPI in full, SQL migrations, ERD, ADRs, authorization matrix, threat model, requirement → screen → endpoint matrix.
+
+I check: everything in HR1’s list (4.7), as a pre-screen.
+
+After PASS: HR1.
+
+4. backend (per module or batch of modules)
+
+Paste: G4 raw output, including mutation score by file, Schemathesis summary, generated authorization-test results with the cross-tenant cases, Semgrep, gitleaks, osv-scanner, query-count and EXPLAIN output, k6 result; diffs of changed files; full text of auth, authorization, money and deletion modules; the module notes.
+
+I check: object-level authorization; input validation; transaction boundaries; idempotency; error handling; PII in logs; N+1 queries; consistency with the migrations; whether tests would actually fail on a bug (I look at surviving mutants); dependency sanity.
+
+5. frontend
+
+Paste: G5 raw output (axe on every route and state, visual regression against mockups, Lighthouse CI, bundle size, no-bypass-of-client rule, Semgrep); diffs; component tests; e2e tests derived from criteria.
+
+I check: every state exists and is reachable; keyboard and screen-reader behavior; token storage; XSS surfaces; whether the UI matches the approved mockups and the contract.
+
+6. integration
+
+Paste: e2e results per acceptance criterion; the traceability matrix with test names; failure traces.
+
+I check: that each test asserts the criterion and not just that a page loads; coverage of negative paths.
+
+7. qa_security
+
+Paste: G7 raw output (ZAP baseline, Trivy, IaC scan, SBOM, backup and restore, migration against production-sized data, load sanity); the ASVS L1 checklist with evidence per item; every waiver.
+
+I check: whether each ASVS item’s evidence is real; every ZAP finding is addressed or justified; the waiver list.
+
+After PASS: HR2.
+
+8. staging_acceptance
+
+Paste: health-check and rollback test output; the acceptance checklist mapped to requirements; client sign-off evidence.
+
+9. handoff
+
+Paste: fresh-clone test log; environment-variable documentation check; dependency and licence list; README, runbook, known-limitations list.
+
+I check: that the README worked literally, and that known limitations match the carried-over Minors.
+
+4.7 The two human review points
+
+For both, I produce a brief from the bundle: my verdict, the ten places most worth the human’s time, and what I could not verify. The human then decides. Their decision is recorded as an approval with role human_reviewer against the bundle hash. If any artifact changes afterward, the approval lapses.
+
+HR1: Contract and schema (after stage 3, about 45 minutes)
+
+What you are looking at, and the 
+question to ask of each:
+
+Authorization matrix. Take the ten riskiest endpoints (writes, deletes, exports, admin, anything with money or personal data). For each endpoint and role: is it allowed, and what is the ownership or tenant rule? Question: can a user in tenant A read or change tenant B’s row through any listed endpoint? Check the matrix against the roles in the confirmed requirements.
+
+Schema. Tenant key on every tenant-owned table; money as integer minor units or fixed-precision numeric; deletion strategy (soft or hard, retention, erasure obligations); unique constraints that encode business rules; foreign keys and their ON DELETE behavior; indexes for the list and filter queries the design needs; an audit trail wherever requirements imply one.
+
+API contract. Consistent resource naming; pagination on every list; idempotency keys wherever a client may retry a create or payment; the error model; versioning; auth scheme; how file uploads and long-running operations work.
+
+ADRs. Was an alternative really considered in each? Which decisions lock in cost or scale (queue, cache, search, file storage)? Does any ADR contradict a numeric NFR?
+
+Threat model. Does each threat map to a control that actually exists in the contract or schema? Are the assets right (what is the worst data in this system)? Look for missing abuse cases: enumeration, scraping, mass assignment, SSRF through user-supplied URLs.
+
+Traceability. Every story has endpoints. Any endpoint with no story is scope creep; any story with no endpoint was dropped.
+
+Design versus contract. Pick three screens and confirm by hand that every field they show is served by an endpoint.
+
+Decision: approve, changes (with a list), or reject. After approval the contract and schema are frozen; any change goes through a change request and invalidates downstream stages.
+
+HR2: Pre-staging sign-off (after stage 7, about 90 minutes)
+
+Gate dashboard. Every blocking gate green. Read each waiver. Reject any waiver touching authorization, injection or secrets.
+
+Traceability. Every acceptance criterion maps to an e2e test that passes. Read five of those tests and confirm they assert the criterion rather than merely load a page.
+
+Read the code for the three riskiest modules (authentication or session, permission checks, and money or deletion). A full read, not a skim. Gates can’t replace this.
+
+Mutation results. Scores per core module, and what survived in the critical modules.
+
+Security evidence. ZAP findings; open five random ASVS items and verify the evidence is real; the licence list (any copyleft problem?); the secrets scan.
+
+Operations. Backup and restore evidence; migration time on production-sized data; the rollback plan; a sample of logs with no personal data in them.
+
+Business-logic spot check. Take three acceptance criteria involving calculations or state changes and test them by hand with edge cases on the composed environment.
+
+Known limitations. The list you will tell the client up front.
+
+Decision: approve or changes. No approval, no staging.
+
+4.8 Client approvals
+
+Three approvals, each recorded with an evidence_ref (email or ticket link), the approver’s name, and the bundle hash.
+
+Requirements confirmation after stage 1 passes. The client sees a plain-language render of the scoped requirements, including what is out of scope and any feasibility trade-offs.
+
+Design approval after stage 2 passes.
+
+Acceptance at stage 8, against the checklist derived from the confirmed requirements.
+
+Changes after any approval go through a change request. You decide: loop back to the origin stage (which invalidates downstream work) or treat it as a new project.
+
+4.9 The gate-gap loop
+
+Every defect I find that no gate caught goes into the bundle’s GATE GAPS section. In the next milestone it becomes either a new gate rule or a planted-defect fixture in the affected pack, and an entry in that stack’s known-mistakes list. This is how the pipeline gets better with use, and how my review load falls ove
+r time.
+
+5. Build plan: milestones in order
+
+Build in this order. Each milestone lists what it delivers, its definition of done (DoD), and the gates that must pass before you start the next one. Effort is relative: S is days, M is one to two weeks, L is several weeks of focused work for one builder. Treat these as ratios, not promises.
+
+Two rules that apply from M4 onward:
+
+Regression rule. After any change to a prompt, model pin, gate, pack or skeleton, re-run (a) the synthetic sample-request suite and (b) the seeded-defect suite. Nothing is accepted if either regresses.
+
+Boundary rule. Until M10 is done, every project in the system is synthetic or public. The confidential class exists in the schema and is exercised only by the canary test.
+
+M0. Decisions and policy (S)
+
+Delivers: the written decisions everything else reads.
+
+Data classification policy (the table in 3.4, adopted as policy).
+
+Provider table: for each provider, terms_url, terms_checked_on, allowed_data_classes. Free tiers get [synthetic, public].
+
+A funding decision for production models: paid API, self-hosted, or hybrid (you can choose the option now and buy it at M10).
+
+Repository layout and pinned versions for Node, Python, Postgres, Docker.
+
+The golden project spec: a small synthetic product with 3 entities, 2 roles, a tenant boundary, one money field, one file upload, and one list screen needing pagination. It must exercise every gate.
+
+20 synthetic sample requests with expected outcomes, including at least 3 that feasibility must reject or scope down, 2 that ask for a coming_soon stack, and 2 that are deliberately vague.
+
+DoD: all five documents exist and you have signed the policy. Gates: none automated; your sign-off.
+
+M1. Orchestrator core with stub agents (L)
+
+Delivers: the data model of 2.7, the state machine of 2.4, the CLI of 2.5, the content-addressed artifact store, bundles, versioning and invalidation, the append-only event log, protected-path enforcement, the repair-brief generator and the review-bundle writer. Agents are stubs returning canned artifacts.
+
+DoD:
+
+All seven invariants from 2.7 have tests that try to violate them and fail.
+
+A paper run of the golden project through all nine stages with stub agents and recorded gate results produces a correctly formatted bundle for every stage.
+
+Killing the process mid-stage and restarting resumes without duplicate attempts (idempotency test).
+
+Changing an approved upstream artifact marks the right downstream versions stale and moves the right stages to invalidated.
+
+An approval against an old bundle hash is refused.
+
+Gates: typecheck and lint clean; unit and integration tests on real Postgres pass; migrations apply up and down; state machine and invalidation logic at 90% or more line coverage and mutation-tested; the bundle writer’s output matches the 4.2 format byte for byte against golden files.
+
+M2. Router, adapters, registry (L)
+
+Delivers: adapters for Gemini, Groq and OpenRouter, the model registry and stage pins, quota accounting, circuit breakers, the context packer, the deviation flag, the waiting_capacity parking behavior, and the confidential worker pool with its egress allowlist. Runs on synthetic input only.
+
+DoD:
+
+Every chaos test in 3.3 passes.
+
+The boundary canary passes: a confidential project with only free providers ends in waiting_capacity with zero outbound calls (verified at the network layer, not just in logs).
+
+Context packer tests show P0 and P1 are never truncated.
+
+Token estimates reconcile with provider-reported usage within a tolerance you set (record it).
+
+Model bake-off: run the golden-project tasks across candidate models and assign T1, T2 and T3 labels from measured gate pass rates. Record the date and the model IDs in the registry.
+
+Capacity measurement: tokens per stage for the golden project, recorded as your first cost model.
+
+Gates: chaos suite; canary; adapter fixture tests; egress allowlist test; the same code-quality gates as M1.
+
+M3. Gate runner, pack inter
+face, certification harness (M)
+
+Delivers: the sandboxed gate runner (container, no network except package mirrors, CPU and memory limits, wall-clock timeout); parsers that normalize SARIF, JUnit XML and JSON tool output into findings with severity and fingerprint; gate definition versioning; gate_result persistence; the pack manifest schema; and the certification harness including the seeded-defect runner.
+
+DoD:
+
+A toy pack, with a deliberately tiny skeleton and three planted defects, certifies; removing one gate makes certification fail.
+
+A gate whose tool crashes records error and blocks; it never records pass.
+
+The sandbox cannot reach the network (test).
+
+Finding fingerprints are stable across runs and let you diff round against round.
+
+Gates: the M1 code-quality gates, plus the toy-pack certification.
+
+M4. Stages 1 and 2: requirements, feasibility, design (M)
+
+Delivers: author and critic prompts built from Appendix A; the PRD JSON schema with its registry-generated stack enum; gates G1 and G2; the design system (token scale with pre-checked contrast pairs) and the accessible component set; the client-facing intake form with coming_soon packs disabled and waitlist_request capture.
+
+DoD:
+
+The 20 sample requests run through stage 1. Target to start with: at least 80% produce a candidate that passes G1 within the inner repair budget; every one that doesn’t has a written failure analysis. Tune the target as you learn.
+
+Every planted bad PRD (vague NFR, missing role, contradictory stories, unresolved open question, unavailable stack) fails the expected G1 rule.
+
+Every planted bad mockup (hard-coded color, contrast failure, missing error state, keyboard trap, overflow at 360px) fails the expected G2 rule.
+
+The two coming_soon requests are routed to the waitlist and never reach the PRD.
+
+Protocol rehearsal: paste your first three real bundles to me. Adjust the bundle format until I can reach a verdict from the bundle alone.
+
+Gates: G1 and G2 on the golden project; the regression rule.
+
+M5. Stage 3: contract and schema, and HR1 rehearsal (L)
+
+Delivers: gates G3 including the custom Spectral ruleset, oasdiff, squawk and the schema lint; the coverage checks (screen data needs, endpoint-to-story, authorization matrix); the threat-model and ADR templates; the stack-neutral authorization test generator, which emits authz-cases.json (role, endpoint, resource ownership, expected status) and a single HTTP-based runner that fires those cases at any running backend, so no pack has to write authorization tests itself; the mock server (Prism) smoke check.
+
+DoD:
+
+Each planted bad contract fails the expected rule: operation without security, unpaginated list, float money column, missing tenant key, authorization-matrix gap, ADR with one alternative, example that violates its schema.
+
+The authorization runner, pointed at a deliberately broken reference backend, reports the planted cross-tenant hole.
+
+HR1 rehearsal: you complete the HR1 checklist (4.7) on the golden project in about 45 minutes and find the planted authorization-matrix error without being told where it is.
+
+Gates: G3 on the golden project; seeded-defect suite; the regression rule.
+
+M6. Pack: backend-node, and stage 4 (L)
+
+Delivers: the Node pack in full (skeleton, gates, drift gate, critic checklist, known-mistakes list, planted-defect fixtures, certification), and the stage 4 author and critic prompts.
+
+DoD:
+
+The pack is available: skeleton boots, every blocking gate is green on it, every planted defect is caught by its expected rule.
+
+The golden backend is built through the stage with the inner loop and passes G4.
+
+Mutation thresholds and coverage thresholds are calibrated on the skeleton and written into the manifest.
+
+Contract drift gate proven both ways: editing the contract without regenerating fails; editing a route without updating the contract fails.
+
+Gates: pack certification; G4 on the golden backend; the regression rule.
+
+M7. Pack: frontend-react, stage 5, and stage 6
+ integration (L)
+
+Delivers: the React pack in full; stage 5 prompts; the Gherkin-to-Playwright compiler and the traceability matrix builder; gates G5 and G6; the composed environment (docker compose).
+
+DoD:
+
+React pack certified as above.
+
+Pair certification of React + Node: the golden project, built from one contract, passes G6.
+
+The visual comparison against mockups is calibrated (see Appendix B, G5-04) and every planted frontend defect (token in localStorage, dangerouslySetInnerHTML, missing error state, raw fetch outside the generated client, axe violation in an empty state) is caught.
+
+Flake check: the e2e suite passes three consecutive runs.
+
+Gates: pack certification; pair certification; G5 and G6; the regression rule.
+
+M8. Stages 7, 8 and 9, and HR2 rehearsal (M)
+
+Delivers: gates G7 (ZAP baseline, ASVS evidence checklist with the T1 critic, Trivy, SBOM, backup and restore, migration on production-sized data, load sanity); staging deploy to one target you control with health checks and rollback; the acceptance checklist generator; the handoff package generator and the fresh-clone test.
+
+DoD:
+
+The golden project passes G7 to G9 end to end.
+
+A planted ASVS item with fabricated evidence is caught.
+
+A README with one wrong command fails the fresh-clone test.
+
+HR2 rehearsal: you complete the HR2 checklist (4.7) on the golden project in about 90 minutes and find the planted weak test and the planted waiver that should be rejected.
+
+Gates: G7, G8, G9 on the golden project; the regression rule.
+
+M9. Pack: backend-python and the second pair (M)
+
+Delivers: the FastAPI pack in full; React + Python pair certification.
+
+DoD: same as M6, plus pair certification. The abstraction test: this milestone must require no change to the orchestrator, the gate runner or the stage definitions. If it does, fix the pack interface, then re-certify the Node and React packs before moving on.
+
+Gates: pack and pair certification; the regression rule.
+
+M10. Production readiness: paid or self-hosted models, first real client (M)
+
+Delivers: provider(s) cleared for confidential (paid API under no-training terms, self-hosted, or both), allowed_data_classes set for them, and the confidential worker pool pointed at them. Cost model from the M2 token measurements, priced on the production models. An incident runbook for a suspected boundary breach. Client-facing terms describing how AI is used in the build. Orchestrator database backup and restore.
+
+DoD:
+
+Everything is re-run on the production models: pack certification, gate calibration, the 20-request suite, the seeded-defect suite, and one full golden-project run. Fix whatever drifted.
+
+The boundary canary passes against the production configuration.
+
+You have timed HR1 and HR2 on a real-sized synthetic project and know your human review cost per project.
+
+The pilot: one real client project, confidential, with all human points on, review bundles through the protocol, and a written retrospective feeding the gate-gap loop (4.9).
+
+Gates: certification and regression on production models; canary; your sign-off on the incident runbook.
+
+After release 1 (not in scope above)
+
+Roughly in this order, driven by waitlist demand and what the pilot teaches you: parallel backend and frontend builds against the Prism mock server; the Vue pack; the PHP pack; the Angular pack; a client portal for approvals; mobile packs (client picks) reusing the same contract and the same pack mechanism; automatic stage advance; multiple operators; additional databases.
+
+Appendix A. Prompt skeletons (copy into the orchestrator’s prompt builder)
+
+The role line is deliberately short. The quality comes from the constraints, the checklist with evidence, the known-mistakes list and the output schema. Braces are filled at run time from stored artifacts and the pack registry.
+
+A.1 Author prompt
+auto (bash)
+ROLE
+You are the {stage} author for a {frontend pack} + {backend pack} project.
+Your output is checked by automated gates and by an adversari
+al reviewer.
+Passing gates is necessary, not sufficient.
+
+TASK
+{exactly one unit of work: one endpoint, one screen, one migration, one module}
+
+INPUTS (authoritative; do not contradict them)
+{P0: task, output schema, constraints}
+{P1: only the contract, schema and design slices this task touches}
+{P3: the skeleton's example module, as the pattern to follow}
+
+CONSTRAINTS
+- Use only the libraries and patterns already in the skeleton. Do not add dependencies.
+  If you believe one is needed, write it under ASKS and do not use it.
+- Do not edit protected paths: {protected_paths}.
+- Follow the contract exactly. If it looks wrong, write it under CONTRACT_ISSUES
+  and do not work around it.
+- If a requirement is ambiguous or missing, write it under ASSUMPTIONS or ASKS.
+  Never invent behavior silently.
+- Never write a test that cannot fail. Every test asserts a specific outcome
+  from a stated acceptance criterion.
+- Do not write code that calls a function, flag or package you are not certain exists.
+  Use only APIs visible in the skeleton or the installed lockfile.
+
+KNOWN MISTAKES (check your work against each one)
+{Appendix D list for this stage + the pack's list}
+
+CHECKLIST (fill every item)
+{Appendix C list for this stage}
+For each item give: status (done | not_applicable | not_done), and evidence
+(file:line, test name or rule id). not_applicable and not_done need a reason.
+Never leave an item blank.
+
+OUTPUT (JSON only, matching the schema)
+{ files: [{path, content}],
+  checklist: [{id, status, evidence, reason}],
+  assumptions: [], asks: [], contract_issues: [] }
+A.2 Critic prompt (different model family from the author)
+auto
+ROLE
+You are an adversarial reviewer. Your job is to find defects, not to summarize
+or praise. You did not write this. Assume it is wrong until evidence shows otherwise.
+
+INPUTS
+artifacts, gate output, the contract, the checklist with the author's evidence.
+
+PROCEDURE
+1. For every checklist item, verify the evidence exists and supports the claim.
+   Evidence you cannot verify is a defect.
+2. For every item in KNOWN MISTAKES, search the artifacts for that specific mistake.
+3. Look for what is absent: missing authorization checks, missing states, missing
+   tests for failure paths, missing error handling, missing indexes.
+4. Check consistency across artifacts: requirements, design, contract, schema, code, tests.
+5. Do not report style preferences. Do not repeat gate findings unless gate output is wrong.
+
+KNOWN MISTAKES
+{Appendix D list for this stage + the pack's list}
+
+OUTPUT (JSON only)
+{ defects: [{id, severity: blocker|major|minor, location, defect,
+             why_it_matters, required_fix, verification}],
+  unverifiable_items: [],
+  gate_gap_suggestions: [] }
+If you find no defects, return an empty list plus one line naming the checks you ran.
+A.3 Repair brief
+auto
+ROLE
+You are repairing a rejected submission. Fix only what is listed.
+
+INPUTS
+previous artifact version; defect list (id, severity, location, required_fix);
+gate findings with fingerprints.
+
+RULES
+1. Fix only the listed defects. No unrelated refactors.
+2. Never touch protected paths ({protected_paths}). Doing so fails the attempt.
+3. For a behavioral bug, write the failing test first, then the fix.
+4. Add no dependency without listing it with a justification.
+5. Run all gates before resubmitting.
+6. Return a change log for every defect id.
+
+OUTPUT (JSON only)
+{ files: [{path, content}],
+  change_log: [{id, status: fixed|cannot_fix|disagree, change, verification, reason}] }
+A.4 Requirements intake questionnaire (structured; the agent asks, the client answers)
+
+Who are the users? Which roles exist, and what may each one do?
+
+What are the main things the system stores (entities), and who owns each one?
+
+What data is sensitive? Personal data, health, payment, children’s data? Which regulations apply (GDPR, HIPAA, PCI DSS, others)?
+
+Scale: users, concurrent users, requests per day, data volume, growth in 12 months.
+
+Sign-in: email and password, so
+cial login, single sign-on, multi-factor?
+
+Integrations: which external systems, and for what?
+
+Payments, notifications (email, SMS, push), file uploads, reporting and export.
+
+Admin needs: user management, audit trail, content moderation.
+
+Devices, browsers, languages, accessibility requirements.
+
+Availability and recovery targets (uptime, how much data loss is tolerable, how long an outage is tolerable).
+
+Deadlines and constraints.
+
+Stack choice, offered from the registry’s available certified pairs only, with coming_soon packs shown disabled.
+
+Explicit non-goals: what this product will not do.
+
+How will you decide the result is accepted?
+
+Appendix B. Per-stage gate lists
+
+IDs are stable so review bundles, waivers and findings can refer to them. Blocking means a failure is a FAIL and the stage cannot advance. Numeric thresholds are starting values to calibrate in the milestone named next to them. Pack-specific tools for G4 and G5 are in Appendix E; the IDs below are the generic definitions every pack must implement.
+
+G1. Requirements
+
+ID
+
+	
+
+Gate
+
+	
+
+Tool and rule
+
+	
+
+Blocking
+
+
+
+
+G1-01
+
+	
+
+PRD schema
+
+	
+
+JSON-schema validation of the PRD
+
+	
+
+Yes
+
+
+
+
+G1-02
+
+	
+
+Testable criteria
+
+	
+
+Every story has at least one Given/When/Then criterion
+
+	
+
+Yes
+
+
+
+
+G1-03
+
+	
+
+Vague-word lint
+
+	
+
+Flags unquantified “fast”, “user-friendly”, “intuitive”, “scalable”, “robust”, “seamless”, “modern”, “secure”, “etc.”, “and/or”, “as needed”, “appropriate”, “TBD”
+
+	
+
+Yes
+
+
+
+
+G1-04
+
+	
+
+Numeric NFRs
+
+	
+
+p95 latency, availability, RPO and RTO, peak concurrent users, data retention, and WCAG 2.2 AA must each have a number or a named standard
+
+	
+
+Yes
+
+
+
+
+G1-05
+
+	
+
+Open questions closed
+
+	
+
+No unresolved question; every assumption has an owner and a confirm-by date
+
+	
+
+Yes
+
+
+
+
+G1-06
+
+	
+
+Role coverage
+
+	
+
+Every story names a role from the matrix; every role has a story; the matrix gives each role’s permission per entity
+
+	
+
+Yes
+
+
+
+
+G1-07
+
+	
+
+Data inventory
+
+	
+
+Every entity has a PII class and a retention rule
+
+	
+
+Yes
+
+
+
+
+G1-08
+
+	
+
+REQ-STACK
+
+	
+
+The chosen pair exists in pack_pair and both packs are available
+
+	
+
+Yes
+
+
+
+
+G1-09
+
+	
+
+Feasibility decisions
+
+	
+
+Every feasibility flag has a decision: accept, scope out, or reject
+
+	
+
+Yes
+
+
+
+
+G1-10
+
+	
+
+Standard requirements
+
+	
+
+Authentication, audit trail, deletion and export, error handling, notifications each present as a story or an explicit non-goal
+
+	
+
+Yes
+
+
+
+
+G1-11
+
+	
+
+Critic pass
+
+	
+
+Structured critic report; any blocker-severity item blocks
+
+	
+
+Yes (blockers)
+
+G2. Design
+
+ID
+
+	
+
+Gate
+
+	
+
+Tool and rule
+
+	
+
+Blocking
+
+
+
+
+G2-01
+
+	
+
+Accessibility scan
+
+	
+
+axe-core on every mockup in every state; serious and critical block, moderate is reported
+
+	
+
+Yes
+
+
+
+
+G2-02
+
+	
+
+Token lint
+
+	
+
+No hard-coded color, font size or spacing outside the design tokens
+
+	
+
+Yes
+
+
+
+
+G2-03
+
+	
+
+Contrast
+
+	
+
+Every text and background token pair meets WCAG AA (precomputed table)
+
+	
+
+Yes
+
+
+
+
+G2-04
+
+	
+
+Responsive
+
+	
+
+Playwright screenshots at 360, 768 and 1280 px; no horizontal overflow, no clipped text
+
+	
+
+Yes
+
+
+
+
+G2-05
+
+	
+
+Keyboard
+
+	
+
+Scripted tab-through reaches every interactive element, visible focus, no trap
+
+	
+
+Yes
+
+
+
+
+G2-06
+
+	
+
+Touch targets
+
+	
+
+Interactive targets meet the WCAG 2.2 minimum target size
+
+	
+
+Yes
+
+
+
+
+G2-07
+
+	
+
+State manifest
+
+	
+
+Every screen declares and renders empty, loading, error, success and forbidden where applicable
+
+	
+
+Yes
+
+
+
+
+G2-08
+
+	
+
+Traceability
+
+	
+
+Every requirement maps to at least one screen and every screen to at least one requirement
+
+	
+
+Yes
+
+
+
+
+G2-09
+
+	
+
+HTML hygiene
+
+	
+
+html-validate passes; no external network requests; no placeholder text such as lorem ipsum
+
+	
+
+Yes
+
+G3. Architecture, contract and schema
+
+ID
+
+	
+
+Gate
+
+	
+
+Tool and rule
+
+	
+
+Blocking
+
+
+
+
+G3-01
+
+	
+
+Spec validity
+
+	
+
+OpenAPI 3.1 validates (Redocly CLI or equivalent)
+
+	
+
+Yes
+
+
+
+
+G3-02
+
+	
+
+Spectral ruleset
+
+	
+
+Custom rules: every operation has operationId, security (or an explicit public marker), 4xx and 5xx responses using application/probl
+em+json, request and response examples, descriptions; every list is paginated; consistent naming; version in path or header; Idempotency-Key on configured create and payment operations; rate-limit headers documented
+
+	
+
+Yes
+
+
+
+
+G3-03
+
+	
+
+Breaking changes
+
+	
+
+oasdiff against the last approved contract; breaking changes block unless a change request authorizes them
+
+	
+
+Yes
+
+
+
+
+G3-04
+
+	
+
+Migrations round trip
+
+	
+
+Apply up, down, up on a clean Postgres
+
+	
+
+Yes
+
+
+
+
+G3-05
+
+	
+
+Migration safety
+
+	
+
+squawk: no unsafe locks, non-concurrent index creation on existing tables, or unsafe type changes
+
+	
+
+Yes
+
+
+
+
+G3-06
+
+	
+
+Schema lint
+
+	
+
+Primary key on every table; every foreign key present and indexed; NOT NULL by default; created and updated timestamps; tenant key on every tenant-owned table; no float, real or double for money; naming convention
+
+	
+
+Yes
+
+
+
+
+G3-07
+
+	
+
+Coverage
+
+	
+
+Every screen’s data needs are served by an endpoint; every endpoint traces to a story; every response field maps to a column or a declared computed field
+
+	
+
+Yes
+
+
+
+
+G3-08
+
+	
+
+Authorization matrix
+
+	
+
+Every endpoint and role has a decision and an ownership rule; every tenant-owned resource has a rule
+
+	
+
+Yes
+
+
+
+
+G3-09
+
+	
+
+Threat model
+
+	
+
+Each STRIDE threat maps to a control that exists in the contract or schema
+
+	
+
+Yes
+
+
+
+
+G3-10
+
+	
+
+ADR completeness
+
+	
+
+Template fields filled; at least two real alternatives per ADR
+
+	
+
+Yes
+
+
+
+
+G3-11
+
+	
+
+Examples valid
+
+	
+
+Prism serves the spec; every example validates against its schema
+
+	
+
+Yes
+
+G4. Backend (generic definitions; each pack supplies the commands)
+
+ID
+
+	
+
+Gate
+
+	
+
+Rule
+
+	
+
+Blocking
+
+
+
+
+G4-01
+
+	
+
+Lint and complexity
+
+	
+
+Linter clean; cyclomatic complexity at most 10 (warn) and 15 (block); function length limit
+
+	
+
+Yes
+
+
+
+
+G4-02
+
+	
+
+Strict typing
+
+	
+
+Strict typecheck passes with no ignore comments added
+
+	
+
+Yes
+
+
+
+
+G4-03
+
+	
+
+Tests
+
+	
+
+Unit and integration tests pass against real Postgres (container), not mocks
+
+	
+
+Yes
+
+
+
+
+G4-04
+
+	
+
+Coverage
+
+	
+
+At least 80% line and 70% branch overall; at least 90% on auth, authorization and money modules
+
+	
+
+Yes
+
+
+
+
+G4-05
+
+	
+
+Mutation testing
+
+	
+
+At least 70% overall on core logic; at least 80% on auth, authorization and money (calibrate in M6)
+
+	
+
+Yes
+
+
+
+
+G4-06
+
+	
+
+Contract drift
+
+	
+
+Generated server types are current; the running app’s exported spec has zero oasdiff differences from the contract
+
+	
+
+Yes
+
+
+
+
+G4-07
+
+	
+
+Contract fuzzing
+
+	
+
+Schemathesis against the running server: no 5xx, no schema violations
+
+	
+
+Yes
+
+
+
+
+G4-08
+
+	
+
+Authorization tests
+
+	
+
+Stack-neutral runner executes authz-cases.json including cross-tenant ID attempts; 100% must pass
+
+	
+
+Yes
+
+
+
+
+G4-09
+
+	
+
+SAST
+
+	
+
+Semgrep OWASP and security-audit rule sets plus pack rules; high and error findings block
+
+	
+
+Yes
+
+
+
+
+G4-10
+
+	
+
+Secrets
+
+	
+
+gitleaks on the working tree and history
+
+	
+
+Yes
+
+
+
+
+G4-11
+
+	
+
+Vulnerable dependencies
+
+	
+
+osv-scanner or the ecosystem audit; high and critical with a fix available block
+
+	
+
+Yes
+
+
+
+
+G4-12
+
+	
+
+Dependency integrity
+
+	
+
+Every dependency exists in the registry, is pinned, matches the lockfile and passes the licence allowlist; flags new and look-alike package names
+
+	
+
+Yes
+
+
+
+
+G4-13
+
+	
+
+Query budget
+
+	
+
+Query-count assertions on list and detail endpoints (N+1); EXPLAIN on key queries over seeded data shows no sequential scan on large tables
+
+	
+
+Yes
+
+
+
+
+G4-14
+
+	
+
+Performance smoke
+
+	
+
+k6 at a defined small load; p95 within the NFR budget
+
+	
+
+Yes
+
+
+
+
+G4-15
+
+	
+
+Log hygiene
+
+	
+
+Tests inject sentinel PII values; none may appear in logs
+
+	
+
+Yes
+
+
+
+
+G4-16
+
+	
+
+Error format
+
+	
+
+Every error response is valid problem+json
+
+	
+
+Yes
+
+
+
+
+G4-17
+
+	
+
+Schema consistency
+
+	
+
+Database after migrations matches the types the code expects (codegen produces no diff)
+
+	
+
+Yes
+
+
+
+
+G4-18
+
+	
+
+Test quality
+
+	
+
+No skipped tests, no tests without assertions, no snapshot-only tests of logic
+
+	
+
+Yes
+
+
+
+
+G4-19
+
+	
+
+Protected paths
+
+	
+
+No agent diff touches protected paths
+
+	
+
+Yes
+
+G5. Frontend (generic definitions)
+
+ID
+
+	
+
+G
+ate
+
+	
+
+Rule
+
+	
+
+Blocking
+
+
+
+
+G5-01
+
+	
+
+Types and lint
+
+	
+
+Strict typecheck; linter with accessibility rules clean
+
+	
+
+Yes
+
+
+
+
+G5-02
+
+	
+
+Tests
+
+	
+
+Unit and component tests pass; at least 80% coverage on logic
+
+	
+
+Yes
+
+
+
+
+G5-03
+
+	
+
+Accessibility
+
+	
+
+axe inside Playwright on every route and every state; serious and critical block
+
+	
+
+Yes
+
+
+
+
+G5-04
+
+	
+
+Layout fidelity
+
+	
+
+First pass compares rendered screens with the approved mockups using landmarks, text presence and a loose pixel tolerance; once approved, lock screenshot baselines with a tight tolerance. Pixel diffs against a hand-made mockup are noisy, so treat the first pass as an alarm and calibrate it in M7
+
+	
+
+Yes
+
+
+
+
+G5-05
+
+	
+
+Web performance
+
+	
+
+Lighthouse CI: LCP at most 2.5 s, CLS at most 0.1, TBT at most 200 ms, accessibility score at least 95
+
+	
+
+Yes
+
+
+
+
+G5-06
+
+	
+
+Bundle size
+
+	
+
+Initial JavaScript within the budget set in the manifest (start near 170 KB gzipped)
+
+	
+
+Yes
+
+
+
+
+G5-07
+
+	
+
+Generated client only
+
+	
+
+Lint rule bans direct network calls outside the generated client
+
+	
+
+Yes
+
+
+
+
+G5-08
+
+	
+
+Frontend SAST
+
+	
+
+Semgrep: raw HTML injection (dangerouslySetInnerHTML, v-html, innerHTML), tokens in local or session storage, eval, unsafe target=_blank
+
+	
+
+Yes
+
+
+
+
+G5-09
+
+	
+
+State coverage
+
+	
+
+Each data-driven screen has tests for loading, empty, error and forbidden
+
+	
+
+Yes
+
+
+
+
+G5-10
+
+	
+
+Acceptance e2e
+
+	
+
+Playwright tests derived from the acceptance criteria all pass
+
+	
+
+Yes
+
+
+
+
+G5-11
+
+	
+
+Contract drift
+
+	
+
+Generated client is current against the contract
+
+	
+
+Yes
+
+
+
+
+G5-12
+
+	
+
+Secrets, dependencies, licences
+
+	
+
+Same as G4-10, G4-11, G4-12
+
+	
+
+Yes
+
+
+
+
+G5-13
+
+	
+
+Protected paths
+
+	
+
+As G4-19
+
+	
+
+Yes
+
+G6. Integration
+
+ID
+
+	
+
+Gate
+
+	
+
+Rule
+
+	
+
+Blocking
+
+
+
+
+G6-01
+
+	
+
+Clean boot
+
+	
+
+The composed environment starts from clean with one command
+
+	
+
+Yes
+
+
+
+
+G6-02
+
+	
+
+Acceptance suite
+
+	
+
+Every Gherkin acceptance criterion compiled to Playwright passes against the composed system
+
+	
+
+Yes
+
+
+
+
+G6-03
+
+	
+
+Traceability
+
+	
+
+Requirement → screen → endpoint → test matrix has no gaps
+
+	
+
+Yes
+
+
+
+
+G6-04
+
+	
+
+Role paths
+
+	
+
+End-to-end tests per role show the forbidden state wherever the matrix says deny
+
+	
+
+Yes
+
+
+
+
+G6-05
+
+	
+
+Negative paths
+
+	
+
+An e2e test for each documented error state
+
+	
+
+Yes
+
+
+
+
+G6-06
+
+	
+
+Contract in situ
+
+	
+
+Schemathesis against the composed backend
+
+	
+
+Yes
+
+
+
+
+G6-07
+
+	
+
+Flake check
+
+	
+
+Three consecutive full runs; any inconsistent test fails
+
+	
+
+Yes
+
+G7. QA and security
+
+ID
+
+	
+
+Gate
+
+	
+
+Rule
+
+	
+
+Blocking
+
+
+
+
+G7-01
+
+	
+
+Dynamic scan
+
+	
+
+OWASP ZAP baseline against the staging-like environment; no unresolved medium or higher
+
+	
+
+Yes
+
+
+
+
+G7-02
+
+	
+
+ASVS Level 1
+
+	
+
+Checklist with cited evidence per item; an uncited item fails
+
+	
+
+Yes
+
+
+
+
+G7-03
+
+	
+
+Evidence review
+
+	
+
+T1 critic verifies the evidence is real and relevant; blockers block
+
+	
+
+Yes
+
+
+
+
+G7-04
+
+	
+
+Container scan
+
+	
+
+Trivy image scan; no fixable high or critical
+
+	
+
+Yes
+
+
+
+
+G7-05
+
+	
+
+IaC and Dockerfile scan
+
+	
+
+Trivy config or checkov, plus hadolint; high blocks
+
+	
+
+Yes
+
+
+
+
+G7-06
+
+	
+
+SBOM and licences
+
+	
+
+CycloneDX SBOM generated; licence allowlist passes
+
+	
+
+Yes
+
+
+
+
+G7-07
+
+	
+
+Backup and restore
+
+	
+
+Restore into an empty database; smoke test passes
+
+	
+
+Yes
+
+
+
+
+G7-08
+
+	
+
+Migration at scale
+
+	
+
+Migrations on production-sized synthetic data stay within time and lock limits
+
+	
+
+Yes
+
+
+
+
+G7-09
+
+	
+
+Load sanity
+
+	
+
+k6 at expected peak meets the NFRs
+
+	
+
+Yes
+
+
+
+
+G7-10
+
+	
+
+Full mutation run
+
+	
+
+Critical modules meet the G4-05 thresholds
+
+	
+
+Yes
+
+
+
+
+G7-11
+
+	
+
+Headers and TLS
+
+	
+
+Security headers and TLS configuration check
+
+	
+
+Yes
+
+
+
+
+G7-12
+
+	
+
+Full-history scans
+
+	
+
+Secrets scan of full history; full dependency audit
+
+	
+
+Yes
+
+
+
+
+G7-13
+
+	
+
+Log hygiene on e2e
+
+	
+
+PII scan of logs from a full e2e run
+
+	
+
+Yes
+
+G8. Staging and acceptance
+
+ID
+
+	
+
+Gate
+
+	
+
+Rule
+
+	
+
+Blocking
+
+
+
+
+G8-01
+
+	
+
+Reproducible deploy
+
+	
+
+Deploy from versioned artifacts only
+
+	
+
+Yes
+
+
+
+
+G8-02
+
+	
+
+Health
+
+	
+
+Health and readiness checks pass; smoke suite passes on sta
+ging
+
+	
+
+Yes
+
+
+
+
+G8-03
+
+	
+
+Rollback
+
+	
+
+Deploy the previous version, restore data, health passes
+
+	
+
+Yes
+
+
+
+
+G8-04
+
+	
+
+Config hygiene
+
+	
+
+Staging contains no production secrets
+
+	
+
+Yes
+
+
+
+
+G8-05
+
+	
+
+Acceptance checklist
+
+	
+
+Every confirmed requirement has a checklist line
+
+	
+
+Yes
+
+
+
+
+G8-06
+
+	
+
+Client acceptance
+
+	
+
+Approval recorded with evidence
+
+	
+
+Yes
+
+G9. Handoff
+
+ID
+
+	
+
+Gate
+
+	
+
+Rule
+
+	
+
+Blocking
+
+
+
+
+G9-01
+
+	
+
+Fresh clone
+
+	
+
+A clean environment follows the README literally; the app comes up and its tests pass
+
+	
+
+Yes
+
+
+
+
+G9-02
+
+	
+
+Command check
+
+	
+
+Every command in the README exits 0 in the fresh clone
+
+	
+
+Yes
+
+
+
+
+G9-03
+
+	
+
+Environment parity
+
+	
+
+Every environment variable the code reads appears in the docs, and the reverse
+
+	
+
+Yes
+
+
+
+
+G9-04
+
+	
+
+Deliverables present
+
+	
+
+README, runbook, architecture overview, ADRs, API documentation, known limitations, dependency and licence list, SBOM
+
+	
+
+Yes
+
+
+
+
+G9-05
+
+	
+
+Known limitations
+
+	
+
+Matches the carried-over Minor defects and every waiver
+
+	
+
+Yes
+
+
+
+
+G9-06
+
+	
+
+Clean history
+
+	
+
+Repository history contains no secrets
+
+	
+
+Yes
+
+Appendix C. Per-stage checklists (evidence required for every item)
+
+The author fills each item with evidence: a file and line, a test name, or a rule ID. The critic verifies the evidence. An item without evidence is a defect, and the gate fails if any item is blank.
+
+C1. Requirements
+
+C1-01 Every user role is listed with what it can and cannot do (roles matrix row).
+
+C1-02 Every entity has an owner, a PII class, a retention rule and a deletion rule.
+
+C1-03 Every story has at least one Given/When/Then criterion, and at least one negative case where relevant.
+
+C1-04 Every NFR has a number: p95 latency, availability, RPO and RTO, peak concurrency, data volume, retention, accessibility standard.
+
+C1-05 Authentication decided: sign-in method, session lifetime, password reset, MFA decision.
+
+C1-06 Authorization stated: who can see and change what, and how tenants are isolated.
+
+C1-07 Audit trail, data export, data deletion and notifications each decided (story or explicit non-goal).
+
+C1-08 Every integration states what the product does when the third party is down or slow.
+
+C1-09 Compliance triggers identified, or excluded with a reason.
+
+C1-10 At least three explicit non-goals.
+
+C1-11 Feasibility flags raised for scale, third-party limits, regulation and stack fit, each with a decision.
+
+C1-12 Stack pair chosen from the offered list; consequences for the requirements noted.
+
+C1-13 Every open question is answered or recorded as an assumption with an owner.
+
+C1-14 Each acceptance criterion is specific enough to derive a test without asking anything further.
+
+C2. Design
+
+C2-01 Sitemap covers every story; a flow exists per role, including error and forbidden paths.
+
+C2-02 Every screen renders every applicable state: empty, loading, error, success, forbidden.
+
+C2-03 Only design tokens and library components; any custom control comes with an accessibility spec.
+
+C2-04 Forms: visible labels, field-level error text, validation timing stated, required fields marked, no placeholder used as a label.
+
+C2-05 Copy is final: no placeholders; error messages say what happened and what to do next.
+
+C2-06 Focus order is defined, and focus handling for modals and page changes is specified.
+
+C2-07 Layout rules exist for 360, 768 and 1280 px; content survives 200% zoom.
+
+C2-08 Status is never conveyed by color alone; motion respects reduced-motion preference.
+
+C2-09 Destructive actions have confirmation or undo.
+
+C2-10 Long lists specify pagination, sorting and filtering behavior.
+
+C2-11 Each screen lists its data needs (fields and source entity). This feeds the contract stage.
+
+C3. Contract, schema, architecture
+
+C3-01 Every operation has security, error responses, examples, and pagination if it returns a list; idempotency is defined wherever a client may retry a create or payment.
+
+C3-02 One error format (RFC 9457) with a catalog of error codes.
+
+C3-03 Auth model: token or sessi
+on type, lifetime, refresh, revocation, scope-to-role mapping.
+
+C3-04 Authorization matrix covers every endpoint and role with an ownership rule; object-level checks are specified.
+
+C3-05 Request and response schemas are separate (no mass assignment); input constraints (length, format, enum) are explicit.
+
+C3-06 Versioning and deprecation approach written down.
+
+C3-07 Rate limits and abuse protections per endpoint class.
+
+C3-08 Schema: tenant key on every tenant-owned table; primary and foreign keys with deliberate ON DELETE behavior; an index for every list, filter and sort the design needs; money as integer minor units or fixed-precision numeric; timestamps in UTC with time zone; uniqueness and check constraints encoding business rules.
+
+C3-09 Deletion strategy (soft or hard) and its effect on uniqueness and reporting.
+
+C3-10 Migrations are reversible and safe on large tables; any backfill is a separate, stated step.
+
+C3-11 File uploads: type and size limits, storage location, malware scanning decision, signed URLs.
+
+C3-12 Long-running operations use an asynchronous pattern with status polling or callbacks.
+
+C3-13 PII fields are flagged in the schema and never appear in URLs or logs.
+
+C3-14 Threat model: assets, actors, trust boundaries, STRIDE table, each threat mapped to a control that exists.
+
+C3-15 ADRs for every non-obvious decision, each with at least two real alternatives and consequences.
+
+C3-16 Traceability: every story maps to endpoints, and every endpoint to a story.
+
+C4. Backend
+
+C4-01 Authentication uses the skeleton’s mechanism; no custom cryptography.
+
+C4-02 Every handler performs authentication, an object-level authorization check through the shared policy function, schema-based input validation, and serializes output through an explicit response type (no entity leaks).
+
+C4-03 Multi-write operations are transactional; locking or isolation is chosen where concurrent updates matter; idempotency is implemented for the operations the contract marks.
+
+C4-04 All errors map to problem+json; no stack traces or internal messages reach clients; failures are logged with the request ID.
+
+C4-05 Only parameterized queries.
+
+C4-06 Pagination enforced with a maximum page size.
+
+C4-07 No N+1 patterns; key queries use indexes (EXPLAIN evidence).
+
+C4-08 Secrets come from validated configuration; none in code, tests or logs.
+
+C4-09 Logs contain no PII and carry correlation IDs.
+
+C4-10 Every outbound call has a timeout and bounded retries with backoff.
+
+C4-11 Money is never a float; times are UTC.
+
+C4-12 Double-submit and race conditions considered, with a test for the main ones.
+
+C4-13 Every acceptance criterion has a test; negative paths and authorization cases are tested; tests assert outcomes; surviving mutants in critical modules reviewed.
+
+C4-14 Deletion and retention behavior implemented as required.
+
+C4-15 No dependency added outside the manifest without a justification.
+
+C4-16 Rate limiting applied per the contract.
+
+C4-17 Code matches the approved migrations; no schema drift.
+
+C5. Frontend
+
+C5-01 All network access goes through the generated client; types come from the contract.
+
+C5-02 Each data-driven screen has loading, empty, error and forbidden states, each tested.
+
+C5-03 Forms: labels, errors associated with fields, double-submit prevented, input preserved after an error.
+
+C5-04 Everything operable by keyboard; focus managed on navigation and in dialogs; skip link present.
+
+C5-05 Tokens are not in local or session storage; logout clears state; route guards are treated as UX only because the server enforces access.
+
+C5-06 No raw HTML injection; user content escaped; redirect targets validated; external links use safe attributes.
+
+C5-07 Routes are code-split; images sized to avoid layout shift; long lists handled.
+
+C5-08 Matches the approved mockups; only design tokens used.
+
+C5-09 Error messages are helpful and never expose server internals.
+
+C5-10 Every acceptance criterion has an e2e test; no console errors during
+ e2e.
+
+C5-11 Layout verified at 360, 768 and 1280 px.
+
+C6. Integration
+
+C6-01 Every acceptance criterion maps to an e2e test that asserts the outcome, not just that a page loaded.
+
+C6-02 Deny paths verified end to end for each role in the authorization matrix.
+
+C6-03 Data created in one flow is correct in the next; at least one concurrency scenario is tested.
+
+C6-04 Error states reproduced by fault injection (backend down, 500, 403, 404).
+
+C6-05 Clean boot with seed data; a time-zone or locale scenario is covered.
+
+C6-06 Three consecutive runs pass with no flaky test.
+
+C7. QA and security (ASVS Level 1; pin the ASVS version in the pack manifest and check owasp.org for the current one, because chapter numbering changed between 4.x and 5.0)
+
+Every item needs evidence of the form file:line, test name or scan output.
+
+C7-01 Authentication: credential storage, reset flow, lockout and rate limiting, MFA where required.
+
+C7-02 Sessions and tokens: lifetime, rotation, revocation, secure transport and storage.
+
+C7-03 Access control: enforced server-side on every request, deny by default, object-level checks, tenant isolation.
+
+C7-04 Input handling: validation, output encoding, injection defenses.
+
+C7-05 Cryptography and secrets: approved algorithms, key management, no secrets in the repository.
+
+C7-06 Error handling and logging: no sensitive data in errors or logs; security events logged.
+
+C7-07 Data protection: PII minimization, encryption at rest where required, retention honored.
+
+C7-08 Transport: TLS configuration, HSTS, secure cookies.
+
+C7-09 Business logic: abuse cases, limits, sequence enforcement.
+
+C7-10 Files: upload validation, storage outside the web root, safe download.
+
+C7-11 API: schema enforcement, rate limits, no excessive data exposure.
+
+C7-12 Configuration: security headers, CORS allowlist, debug off, no default credentials.
+
+C7-13 Supply chain: pinned dependencies, SBOM, licence review, no known high vulnerabilities.
+
+C8. Staging and acceptance
+
+C8-01 Every acceptance line maps to a requirement ID, states how it was verified, who verified it, and the result.
+
+C8-02 Rollback tested and timed.
+
+C8-03 The client’s sign-off is recorded with evidence.
+
+C9. Handoff
+
+C9-01 README covers purpose, prerequisites, setup, run, test, environment variables, deploy, rollback, architecture, troubleshooting.
+
+C9-02 Runbook covers monitoring, backup and restore, secret rotation, dependency upgrades, incident steps.
+
+C9-03 ADRs, API documentation, SBOM and licence list included.
+
+C9-04 Known-limitations list includes carried-over Minor defects and every waiver.
+
+Appendix D. Known-mistakes lists (stack-neutral; pack-specific ones are in Appendix E)
+
+Paste the relevant list into both the author and critic prompts.
+
+D1. Requirements
+
+Vague NFRs; roles missing (admin, support, anonymous); no deletion or export story; integrations assumed always up; hidden compliance triggers; contradictory stories; “the user” without a role; acceptance criteria that merely restate the story; specifying technology instead of behavior; nice-to-haves slipped in without a scope decision; assuming single tenancy.
+
+D2. Design
+
+Happy-path-only screens; status shown by color alone; low contrast on disabled and placeholder text; invisible focus; dialogs without focus trap or focus return; clickable divs instead of buttons; inputs without labels; placeholder used as label; generic errors (“Something went wrong”); endless lists with no pagination; fixed heights that clip at 200% zoom; icon-only buttons without accessible names; autoplaying carousels; destructive actions without confirmation.
+
+D3. Contract and schema
+
+List endpoints without pagination; an operation marked public that shouldn’t be; one schema reused for request and response (mass assignment, data leaks); guessable IDs with no ownership check; float money; timestamps without time zone; missing tenant key; foreign keys without indexes; ON DELETE CASCADE where data must be retained; soft delete that break
+s uniqueness; unbounded strings; verbs in paths; inconsistent error shapes; breaking change without a version bump; long operations modeled as synchronous; no idempotency on payments; PII in URLs or query strings; overly broad CORS; no rate limits; migrations that lock large tables.
+
+D4. Backend (any ecosystem)
+
+Missing object-level authorization (IDOR); authorization performed only in the UI; trusting a role or tenant ID sent by the client; string-built SQL; returning database entities directly (leaking password hashes and internal fields); swallowed exceptions and catch-alls that return success; float money; local-time storage; unbounded page size; N+1 queries; missing transactions; race conditions on double submit; retries that duplicate side effects; hallucinated packages, functions or flags; wrong-version or deprecated API usage; weak token handling (no expiry, no algorithm pinning, secret in code); weak password hashing; secrets or PII in logs; verbose error messages; permissive CORS; SSRF through user-supplied URLs; path traversal in uploads; unsafe deserialization; catastrophic regular expressions; missing timeouts on outbound calls; tests that mock the unit under test; tests that assert only the status code; tests that still pass with the code deleted; TODO stubs returning fake data; hard-coded credentials in tests; disabling lint or type rules; editing gate configuration.
+
+D5. Frontend (any framework)
+
+Tokens in local storage; raw HTML injection; network calls that bypass the generated client; missing loading, empty or error states; swallowed errors; fetch race conditions with no cancellation; array index used as a list key; derived state stored separately; authorization enforced only in the client; unvalidated post-login redirect; external links without safe attributes; hard-coded colors; non-semantic clickable elements; focus lost on navigation; double-submit on forms; importing whole libraries; images without dimensions; dates formatted without locale or time zone; untyped API responses; ignoring server validation errors; logging data to the console.
+
+D6. Integration
+
+Fixed sleeps instead of waiting on conditions; tests that only check a page loads; shared test data between tests; no cleanup; happy path only; assertions tied to copy that will change; roles skipped.
+
+D7. QA and security
+
+A scan pointed at an unauthenticated landing page so it passes trivially; ASVS evidence that points at unrelated code; waivers with no reason; “not applicable” used to skip items; scans that exclude directories; secrets scan of the working tree only; stale SBOM.
+
+D8 and D9. Staging and handoff
+
+README commands that depend on undisclosed local state; undocumented environment variables; works only on the author’s machine; assumes cached images; outdated screenshots; “see the code” in place of documentation.
+
+Appendix E. Release 1 packs: concrete gate definitions, critic additions, known mistakes
+
+These map the generic gate IDs of Appendix B to tools. Versions and thresholds are written into each pack’s manifest at certification and pinned. Tool names reflect common current choices; confirm each is still maintained when you build the pack.
+
+E.1 frontend-react
+
+Gate
+
+	
+
+Implementation
+
+
+
+
+G5-01
+
+	
+
+tsc --noEmit with strict options and noUncheckedIndexedAccess; ESLint with typescript-eslint strict type-checked rules, react-hooks, and jsx-a11y strict; no-restricted-imports and no-restricted-globals forbidding fetch, axios and XMLHttpRequest outside src/api
+
+
+
+
+G5-02
+
+	
+
+Vitest, React Testing Library and MSW serving the contract’s examples; V8 coverage thresholds in the protected config
+
+
+
+
+G5-03
+
+	
+
+@axe-core/playwright run on every route and every state in the screen manifest
+
+
+
+
+G5-04
+
+	
+
+Playwright toHaveScreenshot at 360, 768, 1280 px, plus landmark and text presence checks against the mockup
+
+
+
+
+G5-05
+
+	
+
+Lighthouse CI assertions from the manifest
+
+
+
+
+G5-06
+
+	
+
+size-limit
+
+
+
+
+G5-07
+
+	
+
+The ESLint restriction above
+
+
+
+
+G5-08
+
+	
+
+Semg
+rep (React and JavaScript rule sets plus custom rules): dangerouslySetInnerHTML, javascript: URLs, token-like keys written to localStorage or sessionStorage, eval
+
+
+
+
+G5-09
+
+	
+
+Custom script compares test tags (loading, empty, error, forbidden) against the screen manifest
+
+
+
+
+G5-10
+
+	
+
+Playwright suite compiled from Gherkin criteria
+
+
+
+
+G5-11
+
+	
+
+openapi-typescript regenerates the client types; git diff --exit-code must be clean
+
+
+
+
+G5-12
+
+	
+
+gitleaks; osv-scanner and npm audit --omit=dev; licence checker against the allowlist
+
+
+
+
+Mutation
+
+	
+
+Stryker on pure-logic modules (blocking), advisory on view code
+
+Critic additions: every route has an error element; every form control has a label; effects that fetch have cleanup; lists have stable keys; auth state never persisted in web storage; no component reads window at module scope.
+
+Known mistakes: data fetching in effects with no cancellation; index keys on dynamic lists; state derived inside effects instead of during render; stale closures; context causing broad re-renders; missing error boundaries or Suspense fallbacks; routing loaders that don’t handle errors; uncontrolled and controlled input mixing.
+
+E.2 backend-node (TypeScript, Fastify, Postgres)
+
+Gate
+
+	
+
+Implementation
+
+
+
+
+G4-01
+
+	
+
+ESLint (typescript-eslint strict type-checked, no-floating-promises, complexity and max-lines-per-function), Prettier check
+
+
+
+
+G4-02
+
+	
+
+tsc strict with noUncheckedIndexedAccess and exactOptionalPropertyTypes; lint bans any, @ts-ignore and @ts-expect-error without a reason
+
+
+
+
+G4-03
+
+	
+
+Vitest and Testcontainers (Postgres); Fastify inject for HTTP tests
+
+
+
+
+G4-04
+
+	
+
+V8 coverage thresholds in the protected config, per-path thresholds for auth, authz and money
+
+
+
+
+G4-05
+
+	
+
+Stryker Mutator with the Vitest runner, scoped to core, auth, authz and money modules
+
+
+
+
+G4-06
+
+	
+
+openapi-typescript for types; the app exports its spec; oasdiff against the contract must be empty; git diff --exit-code on generated types
+
+
+
+
+G4-07
+
+	
+
+Schemathesis container pointed at the running server
+
+
+
+
+G4-08
+
+	
+
+The stack-neutral authorization runner
+
+
+
+
+G4-09
+
+	
+
+Semgrep (Node, TypeScript and OWASP rule sets plus custom)
+
+
+
+
+G4-10, G4-11
+
+	
+
+gitleaks; osv-scanner and npm audit --omit=dev
+
+
+
+
+G4-12
+
+	
+
+Custom script: each dependency exists in the registry, is older than your minimum age, is not a near-match of a popular package name, matches the lockfile (npm ci), has no install script unless allowlisted, and passes the licence allowlist
+
+
+
+
+G4-13
+
+	
+
+Query-count plugin in tests (Kysely log hook); EXPLAIN helper on seeded data
+
+
+
+
+G4-14
+
+	
+
+k6
+
+
+
+
+G4-15
+
+	
+
+Test logger sink searched for sentinel PII values
+
+
+
+
+G4-16
+
+	
+
+Ajv validates every error body against the problem+json schema in test hooks
+
+
+
+
+G4-17
+
+	
+
+kysely-codegen against the migrated database must produce no diff
+
+
+
+
+G4-18
+
+	
+
+eslint-plugin-vitest (no-disabled-tests, expect-expect) plus a custom no-snapshot-for-logic rule
+
+Critic additions: every route registers the shared authorization hook; every handler declares request and response schemas; configuration is read in one validated module only; no handler returns a database row directly.
+
+Known mistakes: unhandled promise rejections; async errors swallowed in handlers; JSON.parse without handling; prototype pollution when merging request bodies; ReDoS in regular expressions; trusting X-Forwarded-For; Math.random for tokens; JWT verification without pinned algorithms; low-cost password hashing; blocking the event loop with synchronous crypto or file calls; unbounded Promise.all fan-out; scattered process.env reads; mixing ES modules and CommonJS; DB pool not closed in tests; committed .env.
+
+E.3 backend-python (FastAPI, Pydantic v2, SQLAlchemy 2, Postgres)
+
+Gate
+
+	
+
+Implementation
+
+
+
+
+G4-01
+
+	
+
+Ruff (rule families for errors, bugbear, security, mccabe complexity, pytest style, async, simplify, imports) and ruff format --check
+
+
+
+
+G4-02
+
+	
+
+mypy --strict (or pyright strict); type: ignore requires an erro
+r code and a reason
+
+
+
+
+G4-03
+
+	
+
+pytest, pytest-asyncio, Testcontainers for Postgres
+
+
+
+
+G4-04
+
+	
+
+coverage.py with branch coverage and --fail-under, per-path thresholds in the protected config
+
+
+
+
+G4-05
+
+	
+
+mutmut scoped to core, auth, authz and money modules; Hypothesis property tests for money and validation logic (recommended)
+
+
+
+
+G4-06
+
+	
+
+datamodel-code-generator regenerates models from the contract; git diff --exit-code; the app’s openapi() export compared with the contract by oasdiff
+
+
+
+
+G4-07
+
+	
+
+Schemathesis (native)
+
+
+
+
+G4-08
+
+	
+
+The stack-neutral authorization runner
+
+
+
+
+G4-09
+
+	
+
+Semgrep (Python and OWASP rule sets plus custom) and Bandit
+
+
+
+
+G4-10, G4-11
+
+	
+
+gitleaks; pip-audit and osv-scanner
+
+
+
+
+G4-12
+
+	
+
+Custom check against the package index (exists, minimum age, look-alike names), installs with --require-hashes, licence allowlist
+
+
+
+
+G4-13
+
+	
+
+SQLAlchemy event listener counts queries per request in tests; EXPLAIN helper
+
+
+
+
+G4-14
+
+	
+
+k6
+
+
+
+
+G4-15
+
+	
+
+caplog assertions with sentinel PII values
+
+
+
+
+G4-16
+
+	
+
+jsonschema validation of every error body
+
+
+
+
+G4-17
+
+	
+
+Custom script reflects the migrated database and compares it with declared models
+
+
+
+
+G4-18
+
+	
+
+Ruff pytest-style rules; no skip or xfail without a ticket reference; custom AST check that each test contains an assertion or pytest.raises
+
+Critic additions: every router declares the authorization dependency; every endpoint sets response_model; request and response models are distinct classes; no sync database calls inside async def handlers.
+
+Known mistakes: one Pydantic model used for both input and output; missing response_model leaking fields; blocking calls in async handlers; missing await; mutable default arguments; yaml.load, pickle or eval on input; f-strings inside SQL text; assert used for validation (removed under optimization); naive datetime.now(); float for money instead of Decimal; bare except; requests without a timeout; CORS wildcard with credentials; random or plain hashlib for secrets and passwords; global mutable state across requests; Pydantic v1 and v2 API confusion; leaked SQLAlchemy sessions; hallucinated package names.
+
+Appendix F. “Coming soon” pack stubs
+
+Each appears in the registry as coming_soon: visible on the intake form, disabled, with a waitlist button. Nothing in the pipeline references them until they are certified.
+
+frontend-vue. Vue 3, TypeScript, Vite, Pinia, vue-tsc, ESLint with eslint-plugin-vue and vuejs-accessibility, Vitest with Vue Test Utils or Testing Library, Playwright, openapi-typescript. Roughly 70% of the React gate mapping carries over unchanged. Known mistakes: losing reactivity by destructuring props or store state, v-html, missing or unstable v-for keys, watchers without cleanup, mutating props. Build it after the React pack has run on a real project.
+
+frontend-angular. Current Angular with strict mode and standalone components, angular-eslint including its template accessibility rules, the test runner the current Angular CLI defaults to (verify when you build the pack), Playwright, a generated OpenAPI client. Known mistakes: unsubscribed observables, untyped HttpClient calls, misuse of bypassSecurityTrust*, heavy template expressions, default change detection on large trees. Largest of the three because it has its own conventions and test tooling.
+
+backend-php (Laravel). PHP 8.3 or later, current Laravel, PHPStan at max level with Larastan, Pint, Pest or PHPUnit against real Postgres, Infection for mutation testing, composer audit, Semgrep PHP rules, Schemathesis. Design decision required first: consume the stack-neutral SQL migrations (through dbmate or raw SQL migrations) instead of Eloquent migrations, and generate request and response types from the contract. Known mistakes: mass assignment through $fillable and $guarded, Eloquent N+1, DB::raw with interpolation, missing policies or gates, validation outside form requests, env() used outside config files, debug mode left on, loose comparison, 
+unserialize on input, upload path traversal, CSRF exemptions, queue jobs that are not idempotent.
+
+Appendix G. Configuration and quick-reference cards
+G.1 Router policy (illustrative)
+auto (yaml)
+providers:
+  gemini_free:      { allowed_data_classes: [synthetic, public], terms_checked_on: YYYY-MM-DD }
+  groq_free:        { allowed_data_classes: [synthetic, public], terms_checked_on: YYYY-MM-DD }
+  openrouter_free:  { allowed_data_classes: [synthetic, public], terms_checked_on: YYYY-MM-DD }
+  paid_primary:     { allowed_data_classes: [synthetic, public, confidential], terms_checked_on: YYYY-MM-DD }
+  selfhosted:       { allowed_data_classes: [synthetic, public, confidential], terms_checked_on: YYYY-MM-DD }
+
+tiers:                      # filled in M2 from the bake-off; IDs recorded with the date
+  T1: [ ... ]
+  T2: [ ... ]
+  T3: [ ... ]
+
+stage_pins:
+  requirements:     { author: T1, critic: T1, critic_family_differs: true, may_upgrade: false }
+  design:           { author: T2, critic: T2, critic_family_differs: true, may_upgrade: true  }
+  contract_schema:  { author: T1, critic: T1, critic_family_differs: true, may_upgrade: false }
+  backend:          { author: T2, critic: T2, critic_family_differs: true, may_upgrade: true  }
+  frontend:         { author: T2, critic: T2, critic_family_differs: true, may_upgrade: true  }
+  integration:      { author: T2, critic: T2, critic_family_differs: true, may_upgrade: true  }
+  qa_security:      { author: T3, critic: T1, critic_family_differs: true, may_upgrade: false }
+  staging_acceptance: { author: T3, may_upgrade: true }
+  handoff:          { author: T3, critic: T2, may_upgrade: true }
+
+limits:
+  inner_repairs_per_round: 3
+  outer_rounds: 3
+  retry_after_wait_max_seconds: 60
+  circuit: { failures: 3, window_minutes: 5, open_minutes: 5 }
+  context_pack_threshold: 0.8
+  never_downgrade_tier: true
+  data_class_fallback: forbidden
+G.2 Protected paths (defaults; each pack adds its own)
+
+Gate definitions and thresholds; CI workflow files; linter, formatter and type-checker configuration; coverage and mutation thresholds; test setup that disables checks; the contract and schema files in build stages (they belong to stage 3); pack.yaml; lockfiles (changed only by the dependency step, never by hand-written agent output).
+
+G.3 Pack manifest example (React)
+auto (yaml)
+id: frontend-react
+kind: frontend
+version: 1.0.0
+status: available
+runtime: { node: 22.x, package_manager: npm }
+commands:
+  install: npm ci --ignore-scripts
+  build:   npm run build
+  test:    npm test
+  run:     npm run dev
+contract:
+  client_codegen: npx openapi-typescript contract/openapi.yaml -o src/api/schema.d.ts
+  drift_check:    git diff --exit-code src/api/schema.d.ts
+protected_paths: [ .github/**, eslint.config.*, tsconfig*.json, vitest.config.*, lighthouserc.*, .size-limit.*, pack.yaml, package-lock.json ]
+gates:
+  - { id: G5-01, command: npm run lint && npm run typecheck, parser: junit,  blocking: true }
+  - { id: G5-03, command: npm run e2e:a11y,                  parser: json,   blocking: true }
+  - { id: G5-05, command: npx lhci autorun,                  parser: json,   blocking: true, thresholds: { lcp_ms: 2500, cls: 0.1, tbt_ms: 200, a11y: 95 } }
+critic_checklist: prompts/critic-checklist.md
+known_mistakes: prompts/known-mistakes.md
+G.4 Review session card
+
+Run pipe bundle <project> <stage>. Check the header: right project, stage, round, no unexpected deviations.
+
+Paste the bundle in the 4.2 order. If it is long, paste in numbered parts and say how many parts there are.
+
+I answer in the 4.3 format. If the verdict is INCOMPLETE, send what I asked for; no round is used.
+
+Record the verdict: pipe review record <project> <stage> --verdict ... --defects defects.json.
+
+On FAIL, the orchestrator builds the repair brief and the inner loop runs. On PASS, either advance or go to the stage’s approval (client, HR1 or HR2).
+
+Anything I list under GATE GAPS becomes a task for the next milestone.
+
+G.5 What to do first
+
+Start M0 th
+is week with the two items that carry the most risk: the provider terms table with allowed_data_classes filled in, and the funding decision for production models. Everything else in the plan can be built and tested on free tiers, but nothing can go live until the second one is made.

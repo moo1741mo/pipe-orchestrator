@@ -1,0 +1,3 @@
+- No multi-currency support in release 1 (non-goal).
+- Order deletion is a status change; hard deletion is a later change request.
+- Lighthouse score measured on a local build only.

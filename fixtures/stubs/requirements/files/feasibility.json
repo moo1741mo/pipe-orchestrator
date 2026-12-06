@@ -1,0 +1,25 @@
+{
+  "flags": [
+    {
+      "id": "F1",
+      "topic": "file upload",
+      "flag": "10 MB uploads need object storage and a scanning decision",
+      "decision": "accept",
+      "note": "single bucket, size limit enforced at the edge"
+    },
+    {
+      "id": "F2",
+      "topic": "reporting",
+      "flag": "cross-tenant reporting was requested in the intake call",
+      "decision": "scope out",
+      "note": "not in the confirmed requirements"
+    },
+    {
+      "id": "F3",
+      "topic": "stack",
+      "flag": "the client asked for a coming_soon mobile pack",
+      "decision": "reject",
+      "note": "recorded as a waitlist request; web pair offered"
+    }
+  ]
+}

@@ -1,0 +1,84 @@
+{
+  "source": "docs/M1-review-bundle-round3.txt, section 2 (the table the round-3 reviewer saw)",
+  "note": "extracted by script from the pasted bundle; the reviewer's own count of 13 rows",
+  "gates": [
+    {
+      "id": "M1-BUNDLE-GOLDEN",
+      "blocking": true,
+      "status": "pass",
+      "version": 1
+    },
+    {
+      "id": "M1-COVERAGE",
+      "blocking": true,
+      "status": "pass",
+      "version": 1
+    },
+    {
+      "id": "M1-COVERAGE-INVALIDATION",
+      "blocking": true,
+      "status": "pass",
+      "version": 1
+    },
+    {
+      "id": "M1-COVERAGE-STATE",
+      "blocking": true,
+      "status": "pass",
+      "version": 1
+    },
+    {
+      "id": "M1-INVARIANTS",
+      "blocking": true,
+      "status": "pass",
+      "version": 1
+    },
+    {
+      "id": "M1-LINT",
+      "blocking": true,
+      "status": "pass",
+      "version": 1
+    },
+    {
+      "id": "M1-MIGRATIONS",
+      "blocking": true,
+      "status": "pass",
+      "version": 1
+    },
+    {
+      "id": "M1-MUTATION",
+      "blocking": true,
+      "status": "pass",
+      "version": 1
+    },
+    {
+      "id": "M1-PROTECTED-PATHS",
+      "blocking": true,
+      "status": "pass",
+      "version": 1
+    },
+    {
+      "id": "M1-RESUME",
+      "blocking": true,
+      "status": "pass",
+      "version": 2
+    },
+    {
+      "id": "M1-SELFBUNDLE",
+      "blocking": true,
+      "status": "pass",
+      "version": 1
+    },
+    {
+      "id": "M1-TESTS",
+      "blocking": true,
+      "status": "pass",
+      "version": 2
+    },
+    {
+      "id": "M1-TYPECHECK",
+      "blocking": true,
+      "status": "pass",
+      "version": 1
+    }
+  ]
+}

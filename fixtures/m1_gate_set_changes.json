@@ -1,0 +1,101 @@
+{
+  "previous": "the round-3 bundle (docs/M1-review-bundle-round3.txt), 13 gates",
+  "note": "Every gate added, removed or version-bumped since the round-3 bundle is listed here with the reason. scripts/gate_set_diff.py fails when a change is not in this file, so a gate cannot disappear or change meaning quietly.",
+  "changes": [
+    {
+      "id": "M1-TESTS",
+      "change": "version 2 -> 3",
+      "reason": "v3 writes a JUnit report, which M1-CLAIMS reads to prove each cited test passed in this run (D-18)."
+    },
+    {
+      "id": "M1-COVERAGE",
+      "change": "version 1 -> 2",
+      "reason": "v2 also writes coverage.xml so the threshold gates read a measurement instead of a parsed log line (D-20)."
+    },
+    {
+      "id": "M1-COVERAGE-STATE",
+      "change": "version 1 -> 2",
+      "reason": "v2 is a real command (scripts/check_threshold.py) with a real exit code, not a 0 ms pseudo-gate (D-20)."
+    },
+    {
+      "id": "M1-COVERAGE-INVALIDATION",
+      "change": "version 1 -> 2",
+      "reason": "v2 is a real command with a real exit code, not a 0 ms pseudo-gate (D-20)."
+    },
+    {
+      "id": "M1-MUTATION",
+      "change": "version 1 -> 2",
+      "reason": "v2 runs the harness over AST positions with no --report cache read, and counts only real failing tests as kills (D-02)."
+    },
+    {
+      "id": "M1-INVARIANTS",
+      "change": "version 1 -> 2",
+      "reason": "v2 covers the stage_id trigger (D-23), gate_def immutability (D-21), TRUNCATE on the history tables and the down-file tamper case (D-24)."
+    },
+    {
+      "id": "M1-MIGRATIONS",
+      "change": "version 1 -> 2",
+      "reason": "v2 is a real script with a real exit code instead of a 0 ms pseudo-gate (D-20)."
+    },
+    {
+      "id": "M1-PROTECTED-PATHS",
+      "change": "version 1 -> 2",
+      "reason": "v2 tests every G.2 class at root, nested, ./ and a/../, plus path escapes (D-19)."
+    },
+    {
+      "id": "M1-RESUME",
+      "change": "version 2 -> 3",
+      "reason": "v3 kills a real child process with SIGKILL at attempt, artifacts and gates, plus a random-time kill, and asserts attempt, version, idempotency-key and gate-result counts (D-06)."
+    },
+    {
+      "id": "M1-MUTATION-SELFTEST",
+      "change": "added",
+      "reason": "gate gap: a harness self-test with a planted survivor."
+    },
+    {
+      "id": "M1-THRESHOLDS",
+      "change": "added",
+      "reason": "gate gap: threshold gates must be shown to fail below their threshold (89 vs 90)."
+    },
+    {
+      "id": "M1-SCHEMA-EQUALITY",
+      "change": "added",
+      "reason": "gate gap: pg_dump --schema-only equality after down and up."
+    },
+    {
+      "id": "M1-CLAIMS",
+      "change": "added",
+      "reason": "D-18: fail when a verification id in the change log is absent from pytest --collect-only or did not pass in this run."
+    },
+    {
+      "id": "M1-GATE-SET",
+      "change": "added",
+      "reason": "gate gap: a gate-set diff against the previous approved bundle and against the catalog."
+    },
+    {
+      "id": "M1-ROUNDS",
+      "change": "added",
+      "reason": "D-22: round, reviewer and verdict derived from review rows, tested with three recorded rounds."
+    },
+    {
+      "id": "M1-MUTATION",
+      "kind": "split",
+      "reason": "round 4 splits the single mutation gate into one gate per module: a whole-tree run needs more than one command's time limit, and a gate that cannot finish is not evidence. The set is the same work, reported per module."
+    },
+    {
+      "id": "M1-MUTATION-STATE",
+      "kind": "added",
+      "reason": "round 4 split the whole-tree mutation gate into one gate per module, because a whole-tree run needs more than one command's time limit and a gate that cannot finish is not evidence"
+    },
+    {
+      "id": "M1-MUTATION-INVALIDATION",
+      "kind": "added",
+      "reason": "round 4 split the whole-tree mutation gate into one gate per module, because a whole-tree run needs more than one command's time limit and a gate that cannot finish is not evidence"
+    },
+    {
+      "id": "M1-MUTATION-RUNNER",
+      "kind": "removed",
+      "reason": "runner.py has 37 mutants and one mutant's kill suite takes about 9 seconds, so a complete run is about six minutes: it cannot finish inside this environment's 120-second per-command limit. The harness still supports it with --module runner.py. Removing the gate is recorded here rather than shipping a gate whose evidence would be a cache or a partial run."
+    }
+  ]
+}

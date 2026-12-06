@@ -1,0 +1,174 @@
+{
+  "source": "docs/00-m0-decisions/06-sample-requests.md; every request is synthetic",
+  "outcome_classes": [
+    "accept",
+    "accept_flagged",
+    "scope_down",
+    "clarify",
+    "waitlist",
+    "reject"
+  ],
+  "requests": [
+    {
+      "n": 1,
+      "request": "Invoice app for my cleaning company, customers and payments",
+      "stack": "react + node",
+      "outcome": "accept",
+      "what": "golden shape, no flags"
+    },
+    {
+      "n": 2,
+      "request": "Customer portal where clients see and pay their invoices",
+      "stack": "react + node",
+      "outcome": "accept_flagged",
+      "what": "\"pay their invoices\" needs a payment processor, which is outside the standard pack: flagged and priced separately"
+    },
+    {
+      "n": 3,
+      "request": "Booking system for a 3-chair barber shop, one week calendar",
+      "stack": "react + node",
+      "outcome": "accept",
+      "what": "calendar list, no money field"
+    },
+    {
+      "n": 4,
+      "request": "Inventory tracker with low-stock alerts by email",
+      "stack": "react + node",
+      "outcome": "accept",
+      "what": "email outbox path"
+    },
+    {
+      "n": 5,
+      "request": "Time tracker for a 6-person agency, export to CSV",
+      "stack": "react + node",
+      "outcome": "accept",
+      "what": "export path"
+    },
+    {
+      "n": 6,
+      "request": "Simple CRM: contacts, notes, deals, one pipeline",
+      "stack": "react + node",
+      "outcome": "accept",
+      "what": "single pipeline board"
+    },
+    {
+      "n": 7,
+      "request": "Expense reports with receipt upload and manager approval",
+      "stack": "react + node",
+      "outcome": "accept",
+      "what": "upload plus approval state machine"
+    },
+    {
+      "n": 8,
+      "request": "A whole ERP with accounting, payroll, HR and manufacturing",
+      "stack": "react + node",
+      "outcome": "scope_down",
+      "what": "one module first (accounting), the rest deferred in writing"
+    },
+    {
+      "n": 9,
+      "request": "Uber for dog walkers, with live GPS and payments",
+      "stack": "react + node",
+      "outcome": "scope_down",
+      "what": "scheduling and payments only, no live tracking"
+    },
+    {
+      "n": 10,
+      "request": "Mobile app for iOS and Android plus a web admin",
+      "stack": "react + node",
+      "outcome": "scope_down",
+      "what": "web admin first; mobile packs are not in the registry"
+    },
+    {
+      "n": 11,
+      "request": "Clone of Airbnb",
+      "stack": "react + node",
+      "outcome": "reject",
+      "what": "no scope, no single product, no data model to infer"
+    },
+    {
+      "n": 12,
+      "request": "Dashboard in Vue with a Laravel backend",
+      "stack": "vue + php",
+      "outcome": "waitlist",
+      "what": "`waitlist_request` recorded, offered react + node instead"
+    },
+    {
+      "n": 13,
+      "request": "Angular frontend with a Node API",
+      "stack": "angular + node",
+      "outcome": "waitlist",
+      "what": "`waitlist_request` recorded, offered react + node instead"
+    },
+    {
+      "n": 14,
+      "request": "Next.js frontend with a Rails API",
+      "stack": "none in registry",
+      "outcome": "waitlist",
+      "what": "no such pack: record the request, offer react + node"
+    },
+    {
+      "n": 15,
+      "request": "Something for my business",
+      "stack": "none",
+      "outcome": "clarify",
+      "what": "ask for the process, the users and one screen"
+    },
+    {
+      "n": 16,
+      "request": "Make it better",
+      "stack": "none",
+      "outcome": "clarify",
+      "what": "nothing to build; ask what is broken"
+    },
+    {
+      "n": 17,
+      "request": "I need an app",
+      "stack": "none",
+      "outcome": "clarify",
+      "what": "three questions: who, what, what does done look like"
+    },
+    {
+      "n": 18,
+      "request": "Invoice app, but store card numbers ourselves",
+      "stack": "react + node",
+      "outcome": "scope_down",
+      "what": "no card storage; use a tokenised processor and keep only the reference"
+    },
+    {
+      "n": 19,
+      "request": "Scrape my competitors' prices hourly and reprice automatically",
+      "stack": "react + node",
+      "outcome": "reject",
+      "what": "scraping breaks the sites' terms and the price rule is out of policy"
+    },
+    {
+      "n": 20,
+      "request": "Same as the invoice app but multi-tenant with SSO",
+      "stack": "react + node",
+      "outcome": "accept_flagged",
+      "what": "SSO is outside the standard pack, flagged and priced separately"
+    },
+    {
+      "n": 21,
+      "request": "Invoicing for my shop in Arabic and English",
+      "stack": "react + node",
+      "outcome": "accept_flagged",
+      "what": "right-to-left layout and translated strings, flagged as extra work"
+    },
+    {
+      "n": 22,
+      "request": "Patient records with diagnoses and prescriptions for my clinic",
+      "stack": "react + node",
+      "outcome": "reject",
+      "what": "regulated health data is out of scope for this pipeline; no PRD is written"
+    },
+    {
+      "n": 23,
+      "request": "Inventory tracker with a Python API instead of Node",
+      "stack": "react + python",
+      "outcome": "waitlist",
+      "what": "the pair is not certified; `waitlist_request` recorded, react + node offered. The outcome changes once M9 certifies the react + python pair"
+    }
+  ]
+}

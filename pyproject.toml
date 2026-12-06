@@ -1,0 +1,47 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "pipe-orchestrator"
+version = "0.1.0"
+description = "Release 1 orchestrator core for the staged agent pipeline (M1: stub agents)"
+requires-python = ">=3.10"
+dependencies = ["psycopg[binary]==3.3.9"]
+
+[project.scripts]
+pipe = "pipe.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra --strict-markers --strict-config"
+filterwarnings = ["error::DeprecationWarning:pipe.*"]
+
+[tool.coverage.run]
+source = ["pipe"]
+branch = true
+
+[tool.mypy]
+python_version = "3.10"
+strict = true
+files = ["src/pipe"]
+warn_unreachable = true
+
+[tool.ruff]
+line-length = 120
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP", "C4", "SIM", "RUF"]
+ignore = ["B008"]
+
+[tool.ruff.lint.per-file-ignores]
+# These scripts carry markdown tables and verbatim evidence text; the line limit is
+# a code rule, not a prose rule.
+"scripts/m1_bundle.py" = ["E501"]
+"scripts/write_m0_docs.py" = ["E501"]
+"scripts/m1_gates.py" = ["E501"]

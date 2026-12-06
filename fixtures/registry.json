@@ -1,0 +1,462 @@
+{
+  "packs": [
+    {
+      "id": "frontend-react",
+      "kind": "frontend",
+      "name": "react",
+      "version": "1.0.0",
+      "status": "available",
+      "certified_at": "2026-12-05T00:00:00+00:00",
+      "manifest": {
+        "id": "frontend-react",
+        "kind": "frontend",
+        "runtime": {
+          "node": "22.x",
+          "package_manager": "npm"
+        },
+        "commands": {
+          "install": "npm ci --ignore-scripts",
+          "build": "npm run build",
+          "test": "npm test"
+        },
+        "protected_paths": [
+          ".github/**",
+          "eslint.config.*",
+          "tsconfig*.json",
+          "vitest.config.*",
+          "lighthouserc.*",
+          ".size-limit.*",
+          "pack.yaml",
+          "package-lock.json"
+        ],
+        "gates": [
+          "G5-01",
+          "G5-02",
+          "G5-03",
+          "G5-04",
+          "G5-05",
+          "G5-06",
+          "G5-07",
+          "G5-08",
+          "G5-09",
+          "G5-10",
+          "G5-11",
+          "G5-12",
+          "G5-13"
+        ],
+        "contract": {
+          "client_codegen": "npx openapi-typescript contract/openapi.yaml -o src/api/schema.d.ts"
+        },
+        "compat": {
+          "openapi": "3.1"
+        },
+        "status": "available"
+      },
+      "fixture": true,
+      "fixture_note": "fixture row: recorded so the pipeline can be built and tested with no accounts; no certification run has happened (certification is M6 work)",
+      "certified_at_note": "fixture timestamp: the pack has not been through the 1.2 certification; the timestamp exists because pack_pair needs one"
+    },
+    {
+      "id": "backend-node",
+      "kind": "backend",
+      "name": "node",
+      "version": "1.0.0",
+      "status": "available",
+      "certified_at": "2026-12-05T00:00:00+00:00",
+      "manifest": {
+        "id": "backend-node",
+        "kind": "backend",
+        "runtime": {
+          "node": "22.x",
+          "package_manager": "npm"
+        },
+        "commands": {
+          "install": "npm ci --ignore-scripts",
+          "build": "npm run build",
+          "test": "npm test"
+        },
+        "protected_paths": [
+          ".github/**",
+          "eslint.config.*",
+          "tsconfig*.json",
+          "vitest.config.*",
+          "pack.yaml",
+          "package-lock.json",
+          "coverage.thresholds.json"
+        ],
+        "gates": [
+          "G4-01",
+          "G4-02",
+          "G4-03",
+          "G4-04",
+          "G4-05",
+          "G4-06",
+          "G4-07",
+          "G4-08",
+          "G4-09",
+          "G4-10",
+          "G4-11",
+          "G4-12",
+          "G4-13",
+          "G4-14",
+          "G4-15",
+          "G4-16",
+          "G4-17",
+          "G4-18",
+          "G4-19"
+        ],
+        "contract": {
+          "server_stub": "npm run contract:stub",
+          "drift_check": "npm run contract:check"
+        },
+        "compat": {
+          "openapi": "3.1",
+          "postgres": "16"
+        },
+        "status": "available"
+      },
+      "fixture": true,
+      "fixture_note": "fixture row: recorded so the pipeline can be built and tested with no accounts; no certification run has happened (certification is M6 work)",
+      "certified_at_note": "fixture timestamp: the pack has not been through the 1.2 certification; the timestamp exists because pack_pair needs one"
+    },
+    {
+      "id": "backend-python",
+      "kind": "backend",
+      "name": "python",
+      "version": "1.0.0",
+      "status": "coming_soon",
+      "certified_at": null,
+      "manifest": {
+        "id": "backend-python",
+        "kind": "backend",
+        "runtime": {
+          "python": "3.12"
+        },
+        "protected_paths": [
+          ".github/**",
+          "pyproject.toml",
+          "ruff.toml",
+          "pack.yaml",
+          "uv.lock"
+        ],
+        "gates": [],
+        "status": "coming_soon"
+      },
+      "fixture": true,
+      "fixture_note": "fixture row: recorded so the pipeline can be built and tested with no accounts; no certification run has happened (certification is M6 work)"
+    },
+    {
+      "id": "frontend-vue",
+      "kind": "frontend",
+      "name": "vue",
+      "version": "1.0.0",
+      "status": "coming_soon",
+      "certified_at": null,
+      "manifest": {
+        "id": "frontend-vue",
+        "kind": "frontend",
+        "runtime": {
+          "node": "22.x"
+        },
+        "protected_paths": [
+          ".github/**",
+          "eslint.config.*",
+          "pack.yaml"
+        ],
+        "gates": [],
+        "status": "coming_soon"
+      },
+      "fixture": true,
+      "fixture_note": "fixture row: recorded so the pipeline can be built and tested with no accounts; no certification run has happened (certification is M6 work)"
+    },
+    {
+      "id": "frontend-angular",
+      "kind": "frontend",
+      "name": "Angular",
+      "version": "0.1.0",
+      "status": "coming_soon",
+      "manifest": {
+        "id": "frontend-angular",
+        "kind": "frontend",
+        "runtime": {
+          "node": "22.x"
+        },
+        "commands": {},
+        "gates": [],
+        "protected_paths": [
+          ".github/**",
+          "pack.yaml"
+        ],
+        "status": "coming_soon"
+      },
+      "fixture": true,
+      "fixture_note": "fixture row: recorded so the pipeline can be built and tested with no accounts; no certification run has happened (certification is M6 work)"
+    },
+    {
+      "id": "backend-php",
+      "kind": "backend",
+      "name": "PHP (Laravel)",
+      "version": "0.1.0",
+      "status": "coming_soon",
+      "manifest": {
+        "id": "backend-php",
+        "kind": "backend",
+        "runtime": {
+          "php": "8.3"
+        },
+        "commands": {},
+        "gates": [],
+        "protected_paths": [
+          ".github/**",
+          "pack.yaml"
+        ],
+        "status": "coming_soon"
+      },
+      "fixture": true,
+      "fixture_note": "fixture row: recorded so the pipeline can be built and tested with no accounts; no certification run has happened (certification is M6 work)"
+    }
+  ],
+  "pairs": [
+    {
+      "frontend": "frontend-react",
+      "backend": "backend-node",
+      "certified_at": "2026-12-05T00:00:00+00:00",
+      "cert_run_id": "cert-golden-react-node-1",
+      "fixture": true,
+      "cert_run_id_note": "fixture id: cert-golden-react-node-1 names no run that happened. The bundle header prints it with a FIXTURE marker so no reader mistakes it for evidence."
+    }
+  ],
+  "providers": [
+    {
+      "id": "local-stub",
+      "name": "Local stub author (no network, synthetic and public only)",
+      "allowed_data_classes": [
+        "synthetic",
+        "public"
+      ],
+      "terms_url": "local://stub/no-terms",
+      "terms_checked_on": "2026-12-05",
+      "status": "active",
+      "fixture": true,
+      "fixture_note": "fixture row: recorded so the pipeline can be built and tested with no accounts; no certification run has happened (certification is M6 work)"
+    },
+    {
+      "id": "local-stub-critic",
+      "name": "Local stub critic (no network, synthetic and public only)",
+      "allowed_data_classes": [
+        "synthetic",
+        "public"
+      ],
+      "terms_url": "local://stub/no-terms",
+      "terms_checked_on": "2026-12-05",
+      "status": "active",
+      "fixture": true,
+      "fixture_note": "fixture row: recorded so the pipeline can be built and tested with no accounts; no certification run has happened (certification is M6 work)"
+    },
+    {
+      "id": "local-escalation-author",
+      "name": "Escalation author, round 4 (plan 4.4 level 1: a different model family; no network)",
+      "allowed_data_classes": [
+        "synthetic",
+        "public"
+      ],
+      "terms_url": "local://escalation-author/no-terms",
+      "terms_checked_on": "2026-12-06",
+      "status": "active",
+      "fixture": true,
+      "fixture_note": "local author slot, not a provider API: no account, no key, no network call"
+    }
+  ],
+  "models": [
+    {
+      "id": "stub-author-v1",
+      "tier": "T1",
+      "provider_id": "local-stub",
+      "model_id": "stub-author-v1",
+      "family": "stub-author",
+      "context_tokens": 32000,
+      "supports_json_schema": true,
+      "enabled": true,
+      "checked_on": "2026-12-05",
+      "fixture": true,
+      "fixture_note": "fixture row: recorded so the pipeline can be built and tested with no accounts; no certification run has happened (certification is M6 work)"
+    },
+    {
+      "id": "stub-critic-v1",
+      "tier": "T1",
+      "provider_id": "local-stub-critic",
+      "model_id": "stub-critic-v1",
+      "family": "stub-critic",
+      "context_tokens": 32000,
+      "supports_json_schema": true,
+      "enabled": true,
+      "checked_on": "2026-12-05",
+      "fixture": true,
+      "fixture_note": "fixture row: recorded so the pipeline can be built and tested with no accounts; no certification run has happened (certification is M6 work)"
+    },
+    {
+      "id": "escalation-author-r4",
+      "tier": "T1",
+      "provider_id": "local-escalation-author",
+      "model_id": "escalation-author-r4",
+      "family": "escalation-author-r4",
+      "context_tokens": 200000,
+      "supports_json_schema": true,
+      "enabled": true,
+      "checked_on": "2026-12-06",
+      "fixture": true,
+      "fixture_note": "the round-4 author is the escalation agent, not the stub author that wrote rounds 1 to 3. The family id is a slot name, because plan 4.4 requires a different family, not a vendor name; no vendor id is claimed here."
+    }
+  ],
+  "stage_pins": {
+    "requirements": {
+      "author": {
+        "tier": "T1",
+        "model_id": "stub-author-v1"
+      },
+      "critic": {
+        "tier": "T1",
+        "model_id": "stub-critic-v1"
+      }
+    },
+    "design": {
+      "author": {
+        "tier": "T2",
+        "model_id": "stub-author-v1"
+      },
+      "critic": {
+        "tier": "T2",
+        "model_id": "stub-critic-v1"
+      }
+    },
+    "contract_schema": {
+      "author": {
+        "tier": "T1",
+        "model_id": "stub-author-v1"
+      },
+      "critic": {
+        "tier": "T1",
+        "model_id": "stub-critic-v1"
+      }
+    },
+    "backend": {
+      "author": {
+        "tier": "T2",
+        "model_id": "stub-author-v1"
+      },
+      "critic": {
+        "tier": "T2",
+        "model_id": "stub-critic-v1"
+      }
+    },
+    "frontend": {
+      "author": {
+        "tier": "T2",
+        "model_id": "stub-author-v1"
+      },
+      "critic": {
+        "tier": "T2",
+        "model_id": "stub-critic-v1"
+      }
+    },
+    "integration": {
+      "author": {
+        "tier": "T2",
+        "model_id": "stub-author-v1"
+      },
+      "critic": {
+        "tier": "T2",
+        "model_id": "stub-critic-v1"
+      }
+    },
+    "qa_security": {
+      "author": {
+        "tier": "T3",
+        "model_id": "stub-author-v1"
+      },
+      "critic": {
+        "tier": "T1",
+        "model_id": "stub-critic-v1"
+      }
+    },
+    "staging_acceptance": {
+      "author": {
+        "tier": "T3",
+        "model_id": "stub-author-v1"
+      }
+    },
+    "handoff": {
+      "author": {
+        "tier": "T3",
+        "model_id": "stub-author-v1"
+      },
+      "critic": {
+        "tier": "T2",
+        "model_id": "stub-critic-v1"
+      }
+    }
+  },
+  "gate_thresholds": {
+    "G2-04": {
+      "min_score": 100,
+      "source": "fixture: the design gate's responsive check is pass/fail in the plan; 100 means every breakpoint in Appendix B must pass, and the number is recorded here rather than implied"
+    },
+    "G4-04": {
+      "line_min": 80,
+      "branch_min": 70,
+      "critical_paths_min": 90,
+      "source": "plan Appendix B, G4-04: at least 80% line and 70% branch overall; at least 90% on auth, authorization and money modules"
+    },
+    "G4-05": {
+      "min_score": 70,
+      "critical_paths_min": 80,
+      "source": "plan Appendix B, G4-05: at least 70% overall on core logic; at least 80% on auth, authorization and money (calibrate in M6)"
+    },
+    "G4-14": {
+      "p95_ms": 300,
+      "source": "the golden project's NFR budget (plan 2.3 and M0.5): p95 300 ms. Round 3 used 400 ms with no recorded reason"
+    },
+    "G5-05": {
+      "lcp_ms": 2500,
+      "cls": 0.1,
+      "tbt_ms": 200,
+      "a11y": 95,
+      "source": "plan Appendix G.3, the React pack manifest example"
+    },
+    "G5-06": {
+      "min_score": 100,
+      "source": "plan Appendix B, G5-06: every axe violation at A or AA fails the gate"
+    },
+    "G6-07": {
+      "min_score": 100,
+      "source": "plan Appendix B, G6-07: the traceability matrix must be complete"
+    },
+    "G7-09": {
+      "min_score": 100,
+      "source": "plan Appendix B, G7-09: the ASVS evidence checklist must be complete"
+    },
+    "G7-10": {
+      "min_score": 70,
+      "critical_paths_min": 80,
+      "source": "plan Appendix B, G7-10: the full mutation run must meet the G4-05 thresholds, which are 70 overall and 80 on critical modules"
+    }
+  },
+  "escalation_pins": {
+    "stage_key": "m1_gate",
+    "fixture_note": "fixture slots for the machine's own gate stage: the escalation author that wrote round 4 (a local slot name, never a vendor model id) and the critic slot the reviewer's verdict is recorded against",
+    "pins": [
+      {
+        "role": "author",
+        "tier": "T1",
+        "primary_model_id": "escalation-author-r4",
+        "fallback_model_ids": []
+      },
+      {
+        "role": "critic",
+        "tier": "T1",
+        "primary_model_id": "stub-critic-v1",
+        "fallback_model_ids": []
+      }
+    ]
+  }
+}

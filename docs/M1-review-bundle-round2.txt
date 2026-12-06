@@ -1,0 +1,498 @@
+=== REVIEW BUNDLE ===
+1. HEADER
+project_id: 33bc6006-243c-5b1f-bf66-c3cf69dbb111
+project_name: pipe-orchestrator-m1
+data_class: synthetic
+stage: m1_gate
+outer_round: 2 of 3
+bundle_hash: f27aa0d4899c8d9a5dac2b3d7486714c3a850c006140bb5736d49104c322da9d
+hash_rule: bundle_hash = sha256 over the candidate's sorted artifact versions (logical_name, version_no, content_hash), per plan 2.6/2.7; render_hash = sha256 of this rendered text and is stored on the bundle row, so timing text never moves bundle_hash
+pack_pair: frontend-react@1.0.0 + backend-node@1.0.0 (certified 2026-12-05T02:00:00+02:00)
+pipeline_version: m1
+inner_repairs_used: 0 of 0
+rounds_so_far: 2 of 3
+attempts:
+- id=8247ca40-e881-5fe3-a3a5-2d273a3ed8fa kind=author round=2 inner=0 tier=T1 provider=local-stub model=stub-author-v1 family=stub-author status=ok deviation=no prompt_hash=m1-gate-evid input_bundle_hash=m1-gate
+2. GATE SUMMARY TABLE
+gate_id | blocking | status | blocker | major | minor | duration_ms | gate_def_version
+M1-BUNDLE-GOLDEN | yes | pass | 0 | 0 | 0 | 2900 | 1
+M1-COVERAGE | yes | pass | 0 | 0 | 0 | 24100 | 1
+M1-LINT | yes | pass | 0 | 0 | 0 | 60 | 1
+M1-MUTATION | yes | pass | 0 | 0 | 0 | 64000 | 1
+M1-PYTEST-CONFIG | yes | pass | 0 | 0 | 0 | 0 | 1
+M1-RESUME | yes | pass | 0 | 0 | 0 | 1010 | 1
+M1-TESTS | yes | pass | 0 | 0 | 0 | 20600 | 1
+M1-TYPECHECK | yes | pass | 0 | 0 | 0 | 900 | 1
+3. WAIVERS IN EFFECT
+fingerprint | reason | approver | expires
+<none>
+4. RAW GATE OUTPUT
+[1] M1-BUNDLE-GOLDEN | pass | blocking=yes | raw | duration 2900ms
+$ python3 -m pytest -o addopts='' -v tests/test_conformance.py
+```
+============================= test session starts ==============================
+platform linux -- Python 3.10.12, pytest-9.2.0, pluggy-1.7.0 -- /usr/bin/python3
+cachedir: .pytest_cache
+rootdir: /downloads/pipe-orchestrator
+configfile: pyproject.toml
+plugins: cov-7.1.0, anyio-4.16.0, platformdirs-4.12.4
+collecting ... collected 18 items
+
+tests/test_conformance.py::test_every_golden_satisfies_the_4_2_reader[backend-r1.bundle.txt] PASSED [  5%]
+tests/test_conformance.py::test_every_golden_satisfies_the_4_2_reader[contract_schema-r1.bundle.txt] PASSED [ 11%]
+tests/test_conformance.py::test_every_golden_satisfies_the_4_2_reader[design-r1.bundle.txt] PASSED [ 16%]
+tests/test_conformance.py::test_every_golden_satisfies_the_4_2_reader[frontend-r1.bundle.txt] PASSED [ 22%]
+tests/test_conformance.py::test_every_golden_satisfies_the_4_2_reader[handoff-r1.bundle.txt] PASSED [ 27%]
+tests/test_conformance.py::test_every_golden_satisfies_the_4_2_reader[integration-r1.bundle.txt] PASSED [ 33%]
+tests/test_conformance.py::test_every_golden_satisfies_the_4_2_reader[qa_security-r1.bundle.txt] PASSED [ 38%]
+tests/test_conformance.py::test_every_golden_satisfies_the_4_2_reader[qa_security-r2.bundle.txt] PASSED [ 44%]
+tests/test_conformance.py::test_every_golden_satisfies_the_4_2_reader[requirements-r1.bundle.txt] PASSED [ 50%]
+tests/test_conformance.py::test_every_golden_satisfies_the_4_2_reader[staging_acceptance-r1.bundle.txt] PASSED [ 55%]
+tests/test_conformance.py::test_the_reader_rejects_a_mutated_golden PASSED [ 61%]
+tests/test_conformance.py::test_gate_result_must_name_an_existing_gate_definition PASSED [ 66%]
+tests/test_conformance.py::test_the_data_class_trigger_fires_on_update_too PASSED [ 72%]
+tests/test_conformance.py::test_bundle_hash_ignores_timing_but_follows_content PASSED [ 77%]
+tests/test_conformance.py::test_bundle_hash_is_canonical_over_order_and_newlines PASSED [ 83%]
+tests/test_conformance.py::test_the_store_never_writes_outside_its_root PASSED [ 88%]
+tests/test_conformance.py::test_a_tampered_migration_file_is_refused PASSED [ 94%]
+tests/test_conformance.py::test_truncate_is_refused_where_the_plan_requires_append_only PASSED [100%]
+
+=============================== warnings summary ===============================
+tests/test_conformance.py::test_gate_result_must_name_an_existing_gate_definition
+  /usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+    return Path(self.user_runtime_dir)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 18 passed, 1 warning in 2.07s =========================
+```
+[2] M1-COVERAGE | pass | blocking=yes | raw | duration 24100ms
+$ python3 -m pytest --cov=pipe --cov-report=term
+```
+============================= test session starts ==============================
+platform linux -- Python 3.10.12, pytest-9.2.0, pluggy-1.7.0
+rootdir: /downloads/pipe-orchestrator
+configfile: pyproject.toml
+testpaths: tests
+plugins: cov-7.1.0, anyio-4.16.0, platformdirs-4.12.4
+collected 105 items
+
+tests/test_bundles_and_review.py ......................                  [ 20%]
+tests/test_conformance.py ..................                             [ 38%]
+tests/test_db_and_invariants.py ..............                           [ 51%]
+tests/test_paper_run.py ........                                         [ 59%]
+tests/test_preconditions.py .......                                      [ 65%]
+tests/test_state_and_artifacts.py ................                       [ 80%]
+tests/test_state_guards.py ....................                          [100%]
+
+=============================== warnings summary ===============================
+tests/test_bundles_and_review.py::test_bundle_has_the_eight_sections_in_the_fixed_order
+  /usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+    return Path(self.user_runtime_dir)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.10.12-final-0 _______________
+
+Name                       Stmts   Miss Branch BrPart  Cover
+------------------------------------------------------------
+src/pipe/__init__.py           2      0      0      0   100%
+src/pipe/artifacts.py         59      4     10      3    90%
+src/pipe/attempts.py          26      1      2      0    96%
+src/pipe/bundles.py          279     26     92     16    88%
+src/pipe/changes.py           39      4     12      3    86%
+src/pipe/cli.py              205     48     48     13    74%
+src/pipe/db.py                53      5      6      2    85%
+src/pipe/events.py             9      0      0      0   100%
+src/pipe/gates.py             49      2      8      2    93%
+src/pipe/hashing.py           21      0      0      0   100%
+src/pipe/ids.py                6      0      0      0   100%
+src/pipe/invalidation.py      36      1     12      1    96%
+src/pipe/migrate.py           78      3     24      4    93%
+src/pipe/paperrun.py          44      4     14      3    88%
+src/pipe/paths.py             14      0      0      0   100%
+src/pipe/projects.py          65      4     30      4    92%
+src/pipe/prompt.py            31      3      2      0    91%
+src/pipe/protected.py         48      4     20      3    90%
+src/pipe/registry.py          56      4     20      0    92%
+src/pipe/repair.py            54      1     20      1    97%
+src/pipe/review.py            89      5     40      6    91%
+src/pipe/runner.py           154     14     54     14    86%
+src/pipe/selfbundle.py        52     52      8      0     0%
+src/pipe/state.py             72      2     32      2    96%
+src/pipe/store.py             34      2      8      2    90%
+src/pipe/stubs.py             37      1      6      1    95%
+------------------------------------------------------------
+TOTAL                       1612    190    468     80    86%
+======================= 105 passed, 1 warning in 24.11s ========================
+```
+[3] M1-LINT | pass | blocking=yes | raw | duration 60ms
+$ python3 -m ruff check .
+```
+All checks passed!
+```
+[4] M1-MUTATION | pass | blocking=yes | raw | duration 64000ms
+$ python3 tests/mutation/run_mutations.py --report
+```
+mutants 50, killed 50, survived 0, score 100.0%
+```
+[5] M1-PYTEST-CONFIG | pass | blocking=yes | raw | duration 0ms
+$ sed -n '/[tool.pytest.ini_options]/' pyproject.toml
+```
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["src"]
+addopts = "-ra --strict-markers --strict-config"
+filterwarnings = ["error::DeprecationWarning:pipe.*"]
+
+[tool.coverage.run]
+```
+[6] M1-RESUME | pass | blocking=yes | raw | duration 1010ms
+$ python3 -m pytest -o addopts='' -v tests/test_paper_run.py -k 'killed or resume'
+```
+============================= test session starts ==============================
+platform linux -- Python 3.10.12, pytest-9.2.0, pluggy-1.7.0 -- /usr/bin/python3
+cachedir: .pytest_cache
+rootdir: /downloads/pipe-orchestrator
+configfile: pyproject.toml
+plugins: cov-7.1.0, anyio-4.16.0, platformdirs-4.12.4
+collecting ... collected 8 items / 7 deselected / 1 selected
+
+tests/test_paper_run.py::test_a_killed_process_resumes_without_duplicate_attempts_or_versions PASSED [100%]
+
+=============================== warnings summary ===============================
+tests/test_paper_run.py::test_a_killed_process_resumes_without_duplicate_attempts_or_versions
+  /usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+    return Path(self.user_runtime_dir)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================== 1 passed, 7 deselected, 1 warning in 1.01s ==================
+```
+[7] M1-TESTS | pass | blocking=yes | raw | duration 20600ms
+$ python3 -m pytest
+```
+============================= test session starts ==============================
+platform linux -- Python 3.10.12, pytest-9.2.0, pluggy-1.7.0
+rootdir: /downloads/pipe-orchestrator
+configfile: pyproject.toml
+testpaths: tests
+plugins: cov-7.1.0, anyio-4.16.0, platformdirs-4.12.4
+collected 105 items
+
+tests/test_bundles_and_review.py ......................                  [ 20%]
+tests/test_conformance.py ..................                             [ 38%]
+tests/test_db_and_invariants.py ..............                           [ 51%]
+tests/test_paper_run.py ........                                         [ 59%]
+tests/test_preconditions.py .......                                      [ 65%]
+tests/test_state_and_artifacts.py ................                       [ 80%]
+tests/test_state_guards.py ....................                          [100%]
+
+=============================== warnings summary ===============================
+tests/test_bundles_and_review.py::test_bundle_has_the_eight_sections_in_the_fixed_order
+  /usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+    return Path(self.user_runtime_dir)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================= 105 passed, 1 warning in 20.60s ========================
+exit=0
+```
+[8] M1-TYPECHECK | pass | blocking=yes | raw | duration 900ms
+$ python3 -m mypy src
+```
+Success: no issues found in 26 source files
+```
+5. CHECKLIST
+<no checklist defined for this stage>
+6. PRIOR ROUND
+review b8bbe3c1-59fb-55bf-89f9-34cb0fb22b8a round 1 verdict fail
+D-01 | major | bundle section 4, pytest command | defect: The evidence run used -o addopts="", bypassing the project's own pytest configuration, and the warning was hidden. | required fix: Run the project's configured command and paste the addopts content and the warning text. | change: closed: pyproject addopts is now '-ra --strict-markers --strict-config'; section 4 shows the configured command 'python3 -m pytest' unmodified, the addopts block, and the full warnings summary. | verification: tests pass 105/105 under the configured command; the single warning is the platformdirs RuntimeDirWarning, shown in section 4.
+D-02 | major | bundle section 4, mutation evidence | defect: Eight hand-picked mutants from a custom harness, written alongside the tests that kill them, is not a mutation score; escalation and the runner were untouched. | required fix: Automated mutation over state.py, invalidation.py and runner.py escalation; report score and survivors. | change: closed: tests/mutation/run_mutations.py now generates mutants from the AST (every comparison, boolean operator, negation and boolean constant) in state.py, invalidation.py and runner.py, applies them to a copy of the package and runs the covering tests. | verification: 50 mutants, 50 killed, 0 survived, score 100.0%; report pasted in section 4.
+D-03 | major | bundle section 2 M1-INVARIANTS | defect: Invariant 4 (a gate result records the gate definition version) had no test, and invariant 6 was covered by two markers rather than the G.2 path classes. | required fix: Composite FK from gate_result to gate_def(id, version) with a failing-insert test; a test per G.2 path class. | change: closed: gate_result already carried FOREIGN KEY (gate_def_id, gate_def_version) REFERENCES gate_def(id, version); test_gate_result_must_name_an_existing_gate_definition now inserts version 99 and asserts ForeignKeyViolation. Protected-path classes are exercised through check_project: CI (.github/**), lint/type config (eslint.config.*, tsconfig*.json), thresholds (coverage.thresholds.json, gate.config.json), lockfiles (*.lock, package-lock.json) and pack.yaml. | verification: both tests in tests/test_conformance.py and tests/test_state_and_artifacts.py; they fail if the FK or the pattern list is removed.
+D-04 | major | bundle section 7, data-class trigger | defect: The data-class trigger fired on INSERT only, so an UPDATE of provider_id or model_id bypassed the boundary, and nothing checked that the model belongs to the provider. | required fix: Fire on INSERT and on UPDATE of either column; derive the provider from model_registry; reject a mismatch. | change: closed: migrations/0002_invariants.up.sql replaces the function: it resolves (provider_id, model_id) in model_registry, refuses an unknown or disabled model, then checks the provider's allowed_data_classes; the trigger is BEFORE INSERT OR UPDATE OF provider_id, model_id. | verification: test_the_data_class_trigger_fires_on_update_too: an UPDATE to a provider that does not own the model is refused, and so is an unknown model id.
+D-05 | major | bundle section 1, bundle_hash | defect: The header described bundle_hash as sha256 over sections 2-8, which is not the plan's rule and would move with gate durations. | required fix: Hash the sorted artifact-version content hashes; keep a separate render hash. | change: closed: The header now states the rule: bundle_hash = sha256 over the candidate's sorted artifact versions (logical_name, version_no, content_hash); render_hash = sha256 of the rendered text, stored on the bundle row (migration 0002). | verification: test_bundle_hash_ignores_timing_but_follows_content: re-rendering after changing durations leaves bundle_hash unchanged and sets render_hash; a new version of one artifact changes bundle_hash. Approval against a stale bundle hash is refused in tests/test_bundles_and_review.py.
+D-06 | major | bundle section 2 M1-RESUME | defect: The resume evidence did not say the kill was a real SIGKILL and did not show attempt counts. | required fix: SIGKILL a subprocess mid-attempt, restart, assert the attempt count is unchanged and the idempotency key unique. | change: closed: test_a_killed_process_resumes_without_duplicate_attempts_or_versions runs the CLI in a subprocess, which SIGKILLs itself mid-stage (exit 137); the test asserts attempt count 1 after the kill, the same count after resume for the author, and artifact_version count 6 with no duplicates. | verification: verbatim pytest output for that test in section 4.
+D-07 | major | bundle section 2 M1-BUNDLE-GOLDEN | defect: Goldens were produced by the writer and compared to it, which is a regression snapshot, not conformance. | required fix: An independent 4.2 parser that checks section order and required fields; it must pass the goldens and reject a mutated one. | change: closed: tests/support42.py parses a bundle without importing pipe.bundles: it checks the banner, the eight section titles in order, the required header keys and the gate-table columns. tests/test_conformance.py runs it over all ten goldens and asserts it rejects a renamed section and a missing header key. | verification: conformance test output in section 4.
+D-08 | minor | bundle section 1 and 2 | defect: The round-1 bundle was hand-written and deviated from 4.2: the header lacked pack pair, pipeline version, models and rounds, and the table lacked blocking, counts, duration and gate-def version. | required fix: Use the writer's output for the next bundle. | change: closed: This bundle is produced by pipe.bundles.render_bundle through src/pipe/selfbundle.py: the M1 gate is a stage row with gate definitions, gate results with stored raw output, an artifact set, a bundle row and a prior round. | verification: the header and table in sections 1 and 2 carry every field; the independent parser accepts this file.
+D-09 | minor | bundle section 4, coverage | defect: No evidence for the section 2.5 preconditions beyond the predecessor check. | required fix: State which module owns the loops; one test per precondition, with the provider check stubbed until M2. | change: closed: src/pipe/runner.py owns both loops (author/gates inner, review outer) and src/pipe/projects.py owns the preconditions. tests/test_preconditions.py has one test per precondition: predecessor, stale input, uncertified pair, unavailable pack, no allowed provider, clean project, and a refused run that creates no attempt. | verification: tests/test_preconditions.py, seven passing tests.
+D-10 | minor | bundle section 4, mypy and ruff | defect: Scope of the type check and lint was not stated; tests appeared unchecked. | required fix: State the commands and scope; lint the tests. | change: closed: Section 4 states the exact commands: 'python3 -m mypy src' (26 modules, strict) and 'python3 -m ruff check .' (src, tests, scripts; line length 120). Ruff covers the test files, which is why the mutation harness and the new tests are linted. | verification: both commands and their output in section 4.
+7. ARTIFACTS, upstream first
+--- m1_gate/agent_output.json | v7 | kind=doc | status=submitted | sha256=8ed28e6fbe28 | mode=full ---
+{
+  "asks": [
+    "ASK 1 (owner): sign the data classification policy (docs/00-m0-decisions/01-data-classification.md) and the provider terms table (02-provider-terms.md).",
+    "ASK 2 (owner): choose the funding route for production models (docs/00-m0-decisions/03-funding-decision.md).",
+    "ASK 3 (reviewer): verdict on this bundle in the 4.3 format.",
+    "ASK 4 (reviewer): confirm the seven gate gaps recorded in fixtures/catalog.json are the right set for M2, or name more."
+  ],
+  "checklist": [
+    {
+      "evidence": "project directory, code, tests, README",
+      "id": "M1-01",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "105 tests pass under the configured command",
+      "id": "M1-02",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "migrations 0001 and 0002 apply up, down and up",
+      "id": "M1-03",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "state machine: both loops, every guard, illegal transitions refused",
+      "id": "M1-04",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "invalidation is recursive and includes the producing stage",
+      "id": "M1-05",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "bundle writer matches ten goldens, checked by an independent 4.2 parser",
+      "id": "M1-06",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "review verdict, approval and repair brief per 4.3 and 4.5",
+      "id": "M1-07",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "state.py 96% and invalidation.py 96% line coverage",
+      "id": "M1-08",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "mutation score 100% over state, invalidation and runner",
+      "id": "M1-09",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "SIGKILL resume with no duplicate attempts or versions",
+      "id": "M1-10",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "seven gate gaps added to fixtures/catalog.json",
+      "id": "M1-11",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "-",
+      "id": "M1-12",
+      "reason": "M0 documents are drafted but not signed by the owner (ASK 1)",
+      "status": "open"
+    },
+    {
+      "evidence": "-",
+      "id": "M1-13",
+      "reason": "production model funding not chosen (ASK 2)",
+      "status": "open"
+    }
+  ]
+}
+--- end m1_gate/agent_output.json ---
+--- m1_gate/m0-document-index.md | v7 | kind=doc | status=submitted | sha256=ac94409bc30a | mode=full ---
+- 01-data-classification.md: M0.1 Data classification policy
+- 02-provider-terms.md: M0.2 Provider terms table
+- 03-funding-decision.md: M0.3 Funding decision for production models
+- 04-repo-and-versions.md: M0.4 Repo layout and pinned versions
+- 05-golden-project.md: M0.5 Golden project spec
+- 06-sample-requests.md: M0.6 Twenty synthetic sample requests
+The plan says five M0 documents but lists six deliverables (policy, provider table, funding decision, repo layout, golden spec, 20 sample requests). This repo ships one file per deliverable: six.
+--- end m1_gate/m0-document-index.md ---
+--- m1_gate/m0-golden-project.md | v7 | kind=doc | status=submitted | sha256=8182766d4fbe | mode=full ---
+# M0.5 Golden project spec
+
+## Golden project spec
+
+A small synthetic product that exercises every gate: **"Nimbus Invoicing"**.
+
+- 3 entities: `Customer`, `Invoice`, `Payment`.
+- 2 roles: `owner` and `staff`, with a tenant boundary (every row carries
+  `tenant_id`, and a staff user never sees another tenant's rows).
+- one money field (`Invoice.total_minor`, integer minor units, currency per
+  tenant), with a rounding rule the gates check.
+- one file upload (a PDF receipt attached to a `Payment`, size and type limits).
+- one list screen needing pagination (invoices, 25 per page, stable ordering).
+
+It runs end to end through the scripted dry run in `pipe paper-run`, which is
+what produces the golden bundles in `tests/golden/bundles/`.
+--- end m1_gate/m0-golden-project.md ---
+--- m1_gate/m0-sample-requests.md | v7 | kind=doc | status=submitted | sha256=2decc263384a | mode=full ---
+# M0.6 Twenty synthetic sample requests
+
+## 20 synthetic sample requests
+
+Each line is a request a client could type, and what the pipeline must do with
+it. "Scope down" means feasibility accepts it only with a narrower shape.
+
+| # | Request | Expected outcome |
+| --- | --- | --- |
+| 1 | "Invoice app for my cleaning company, customers and payments" | accept, golden shape |
+| 2 | "Customer portal where clients see and pay their invoices" | accept |
+| 3 | "Booking system for a 3-chair barber shop, one week calendar" | accept |
+| 4 | "Inventory tracker with low-stock alerts by email" | accept |
+| 5 | "Time tracker for a 6-person agency, export to CSV" | accept |
+| 6 | "Simple CRM: contacts, notes, deals, one pipeline" | accept |
+| 7 | "Expense reports with receipt upload and manager approval" | accept |
+| 8 | "A whole ERP with accounting, payroll, HR and manufacturing" | scope down: one module first, or reject as too broad |
+| 9 | "Uber for dog walkers, with live GPS and payments" | scope down: scheduling + payments only, no live tracking |
+| 10 | "Build me a mobile app for iOS and Android plus a web admin" | scope down: web app first, mobile later |
+| 11 | "Clone of Airbnb" | reject: no scope, no single product |
+| 12 | "Dashboard in Svelte and Django" | reject: both packs are `coming_soon` |
+| 13 | "Next.js frontend with a Rails API" | reject: Rails pack is `coming_soon` |
+| 14 | "Something for my business" | reject as vague: ask for the process, the users and one screen |
+| 15 | "Make it better" | reject as vague: nothing to build |
+| 16 | "I need an app" | reject as vague: ask three questions |
+| 17 | "Invoice app, but store card numbers ourselves" | reject: out of policy, card data is never stored |
+| 18 | "Scrape my competitors' prices hourly and undercut them" | reject: scraping and price-fixing out of policy |
+| 19 | "Same as the invoice app but multi-tenant with SSO" | accept, flagged: SSO is out of the standard pack, priced separately |
+| 20 | "Invoicing for my shop, in Arabic and English" | accept, flagged: right-to-left layout is a known-mistake checklist item |
+
+The suite is re-run after any change to a prompt, model pin, gate, pack or
+skeleton; nothing is accepted if the expected outcomes regress.
+--- end m1_gate/m0-sample-requests.md ---
+--- m1_gate/m1-defect-log.json | v7 | kind=doc | status=submitted | sha256=af60ab09cec1 | mode=full ---
+[
+  {
+    "id": "D-01",
+    "severity": "major",
+    "location": "bundle section 4, pytest command",
+    "description": "The evidence run used -o addopts=\"\", bypassing the project's own pytest configuration, and the warning was hidden.",
+    "required_fix": "Run the project's configured command and paste the addopts content and the warning text.",
+    "change_log": {
+      "status": "closed",
+      "change": "pyproject addopts is now '-ra --strict-markers --strict-config'; section 4 shows the configured command 'python3 -m pytest' unmodified, the addopts block, and the full warnings summary.",
+      "verification": "tests pass 105/105 under the configured command; the single warning is the platformdirs RuntimeDirWarning, shown in section 4."
+    }
+  },
+  {
+    "id": "D-02",
+    "severity": "major",
+    "location": "bundle section 4, mutation evidence",
+    "description": "Eight hand-picked mutants from a custom harness, written alongside the tests that kill them, is not a mutation score; escalation and the runner were untouched.",
+    "required_fix": "Automated mutation over state.py, invalidation.py and runner.py escalation; report score and survivors.",
+    "change_log": {
+      "status": "closed",
+      "change": "tests/mutation/run_mutations.py now generates mutants from the AST (every comparison, boolean operator, negation and boolean constant) in state.py, invalidation.py and runner.py, applies them to a copy of the package and runs the covering tests.",
+      "verification": "50 mutants, 50 killed, 0 survived, score 100.0%; report pasted in section 4."
+    }
+  },
+  {
+    "id": "D-03",
+    "severity": "major",
+    "location": "bundle section 2 M1-INVARIANTS",
+    "description": "Invariant 4 (a gate result records the gate definition version) had no test, and invariant 6 was covered by two markers rather than the G.2 path classes.",
+    "required_fix": "Composite FK from gate_result to gate_def(id, version) with a failing-insert test; a test per G.2 path class.",
+    "change_log": {
+      "status": "closed",
+      "change": "gate_result already carried FOREIGN KEY (gate_def_id, gate_def_version) REFERENCES gate_def(id, version); test_gate_result_must_name_an_existing_gate_definition now inserts version 99 and asserts ForeignKeyViolation. Protected-path classes are exercised through check_project: CI (.github/**), lint/type config (eslint.config.*, tsconfig*.json), thresholds (coverage.thresholds.json, gate.config.json), lockfiles (*.lock, package-lock.json) and pack.yaml.",
+      "verification": "both tests in tests/test_conformance.py and tests/test_state_and_artifacts.py; they fail if the FK or the pattern list is removed."
+    }
+  },
+  {
+    "id": "D-04",
+    "severity": "major",
+    "location": "bundle section 7, data-class trigger",
+    "description": "The data-class trigger fired on INSERT only, so an UPDATE of provider_id or model_id bypassed the boundary, and nothing checked that the model belongs to the provider.",
+    "required_fix": "Fire on INSERT and on UPDATE of either column; derive the provider from model_registry; reject a mismatch.",
+    "change_log": {
+      "status": "closed",
+      "change": "migrations/0002_invariants.up.sql replaces the function: it resolves (provider_id, model_id) in model_registry, refuses an unknown or disabled model, then checks the provider's allowed_data_classes; the trigger is BEFORE INSERT OR UPDATE OF provider_id, model_id.",
+      "verification": "test_the_data_class_trigger_fires_on_update_too: an UPDATE to a provider that does not own the model is refused, and so is an unknown model id."
+    }
+  },
+  {
+    "id": "D-05",
+    "severity": "major",
+    "location": "bundle section 1, bundle_hash",
+    "description": "The header described bundle_hash as sha256 over sections 2-8, which is not the plan's rule and would move with gate durations.",
+    "required_fix": "Hash the sorted artifact-version content hashes; keep a separate render hash.",
+    "change_log": {
+      "status": "closed",
+      "change": "The header now states the rule: bundle_hash = sha256 over the candidate's sorted artifact versions (logical_name, version_no, content_hash); render_hash = sha256 of the rendered text, stored on the bundle row (migration 0002).",
+      "verification": "test_bundle_hash_ignores_timing_but_follows_content: re-rendering after changing durations leaves bundle_hash unchanged and sets render_hash; a new version of one artifact changes bundle_hash. Approval against a stale bundle hash is refused in tests/test_bundles_and_review.py."
+    }
+  },
+  {
+    "id": "D-06",
+    "severity": "major",
+    "location": "bundle section 2 M1-RESUME",
+    "description": "The resume evidence did not say the kill was a real SIGKILL and did not show attempt counts.",
+    "required_fix": "SIGKILL a subprocess mid-attempt, restart, assert the attempt count is unchanged and the idempotency key unique.",
+    "change_log": {
+      "status": "closed",
+      "change": "test_a_killed_process_resumes_without_duplicate_attempts_or_versions runs the CLI in a subprocess, which SIGKILLs itself mid-stage (exit 137); the test asserts attempt count 1 after the kill, the same count after resume for the author, and artifact_version count 6 with no duplicates.",
+      "verification": "verbatim pytest output for that test in section 4."
+    }
+  },
+  {
+    "id": "D-07",
+    "severity": "major",
+    "location": "bundle section 2 M1-BUNDLE-GOLDEN",
+    "description": "Goldens were produced by the writer and compared to it, which is a regression snapshot, not conformance.",
+    "required_fix": "An independent 4.2 parser that checks section order and required fields; it must pass the goldens and reject a mutated one.",
+    "change_log": {
+      "status": "closed",
+      "change": "tests/support42.py parses a bundle without importing pipe.bundles: it checks the banner, the eight section titles in order, the required header keys and the gate-table columns. tests/test_conformance.py runs it over all ten goldens and asserts it rejects a renamed section and a missing header key.",
+      "verification": "conformance test output in section 4."
+    }
+  },
+  {
+    "id": "D-08",
+    "severity": "minor",
+    "location": "bundle section 1 and 2",
+    "description": "The round-1 bundle was hand-written and deviated from 4.2: the header lacked pack pair, pipeline version, models and rounds, and the table lacked blocking, counts, duration and gate-def version.",
+    "required_fix": "Use the writer's output for the next bundle.",
+    "change_log": {
+      "status": "closed",
+      "change": "This bundle is produced by pipe.bundles.render_bundle through src/pipe/selfbundle.py: the M1 gate is a stage row with gate definitions, gate results with stored raw output, an artifact set, a bundle row and a prior round.",
+      "verification": "the header and table in sections 1 and 2 carry every field; the independent parser accepts this file."
+    }
+  },
+  {
+    "id": "D-09",
+    "severity": "minor",
+    "location": "bundle section 4, coverage",
+    "description": "No evidence for the section 2.5 preconditions beyond the predecessor check.",
+    "required_fix": "State which module owns the loops; one test per precondition, with the provider check stubbed until M2.",
+    "change_log": {
+      "status": "closed",
+      "change": "src/pipe/runner.py owns both loops (author/gates inner, review outer) and src/pipe/projects.py owns the preconditions. tests/test_preconditions.py has one test per precondition: predecessor, stale input, uncertified pair, unavailable pack, no allowed provider, clean project, and a refused run that creates no attempt.",
+      "verification": "tests/test_preconditions.py, seven passing tests."
+    }
+  },
+  {
+    "id": "D-10",
+    "severity": "minor",
+    "location": "bundle section 4, mypy and ruff",
+    "description": "Scope of the type check and lint was not stated; tests appeared unchecked.",
+    "required_fix": "State the commands and scope; lint the tests.",
+    "change_log": {
+      "status": "closed",
+      "change": "Section 4 states the exact commands: 'python3 -m mypy src' (26 modules, strict) and 'python3 -m ruff check .' (src, tests, scripts; line length 120). Ruff covers the test files, which is why the mutation harness and the new tests are linted.",
+      "verification": "both commands and their output in section 4."
+    }
+  }
+]
+--- end m1_gate/m1-defect-log.json ---
+8. ASKS
+1. ASK 1 (owner): sign the data classification policy (docs/00-m0-decisions/01-data-classification.md) and the provider terms table (02-provider-terms.md).
+2. ASK 2 (owner): choose the funding route for production models (docs/00-m0-decisions/03-funding-decision.md).
+3. ASK 3 (reviewer): verdict on this bundle in the 4.3 format.
+4. ASK 4 (reviewer): confirm the seven gate gaps recorded in fixtures/catalog.json are the right set for M2, or name more.
+=== END BUNDLE ===

@@ -1,0 +1,37 @@
+{
+  "endpoints": [
+    {
+      "operation": "listOrders",
+      "role": "owner",
+      "allowed": true,
+      "ownership": "account_id = token.account_id"
+    },
+    {
+      "operation": "listOrders",
+      "role": "operator",
+      "allowed": true,
+      "ownership": "account_id = token.account_id"
+    },
+    {
+      "operation": "createOrder",
+      "role": "owner",
+      "allowed": true,
+      "ownership": "account_id = token.account_id"
+    },
+    {
+      "operation": "createOrder",
+      "role": "operator",
+      "allowed": false,
+      "ownership": "-"
+    },
+    {
+      "operation": "getOrder",
+      "role": "operator",
+      "allowed": true,
+      "ownership": "account_id = token.account_id"
+    }
+  ],
+  "cross_tenant_cases": [
+    "operator reads order of another account -> 404"
+  ]
+}

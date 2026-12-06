@@ -1,0 +1,37 @@
+{
+  "screens": [
+    {
+      "id": "order-list",
+      "route": "/orders",
+      "story": "S2",
+      "states": [
+        "loading",
+        "empty",
+        "error",
+        "forbidden",
+        "success"
+      ],
+      "pagination": "cursor, 20 per page"
+    },
+    {
+      "id": "order-create",
+      "route": "/orders/new",
+      "story": "S1",
+      "states": [
+        "loading",
+        "error",
+        "success"
+      ],
+      "upload": "single attachment, 10 MB limit"
+    }
+  ],
+  "flows": {
+    "owner": [
+      "order-list",
+      "order-create"
+    ],
+    "operator": [
+      "order-list"
+    ]
+  }
+}

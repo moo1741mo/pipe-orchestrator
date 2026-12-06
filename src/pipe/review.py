@@ -1,0 +1,210 @@
+"""Review verdicts and approvals (plan sections 4.3, 4.5, 4.8).
+
+A review is recorded against a bundle. An approval references the bundle hash of
+the exact artifact versions reviewed; if any artifact changes afterwards the
+approval no longer matches and the stage cannot advance.
+"""
+from __future__ import annotations
+
+from typing import Any
+
+import psycopg
+
+from . import attempts, bundles, db, events, projects, registry, state
+from .hashing import canonical_hash
+from .ids import stable_id
+from .store import ArtifactStore
+
+
+class ReviewError(RuntimeError):
+    pass
+
+
+class ApprovalRefused(ReviewError):
+    pass
+
+
+def _activate_next(conn: psycopg.Connection, project_id: str, current_ord: int) -> str | None:
+    rows = [s for s in projects.stages(conn, project_id) if s["ord"] == current_ord + 1]
+    if not rows:
+        return None
+    nxt = rows[0]
+    if nxt["state"] == "pending":
+        state.transition(conn, nxt, "ready", actor="orchestrator", reason="predecessor approved")
+        return str(nxt["stage_key"])
+    return None
+
+
+def record_review(
+    conn: psycopg.Connection,
+    store: ArtifactStore,
+    stage: dict[str, Any],
+    *,
+    verdict: str,
+    defects: list[dict[str, Any]],
+    reviewer: str = "critic",
+    actor: str = "critic",
+    prompt_hash: str | None = None,
+    evidence_ref: str = "",
+) -> dict[str, Any]:
+    if verdict not in ("pass", "fail", "escalate"):
+        raise ReviewError(f"unknown verdict {verdict!r}")
+    if stage["state"] != "in_review":
+        raise ReviewError(f"{stage['stage_key']} is {stage['state']}, not in_review")
+
+    bundle = bundles.current_bundle(conn, stage["id"])
+    if bundle is None:
+        raise ReviewError(f"{stage['stage_key']} has no bundle to review")
+
+    pin = registry.model_pin(conn, stage["stage_key"], "critic")
+    if pin is None:
+        # staging_acceptance has no critic: the gates are the only automated check and
+        # the client approval follows. The review row records who confirmed it.
+        if verdict != "pass":
+            raise ReviewError(f"{stage['stage_key']} has no critic; only a gate pass can advance it")
+        reviewer = "human"
+        events.log_event(conn, actor, "review.no_critic",
+                         {"stage": stage["stage_key"], "bundle_hash": bundle["bundle_hash"]},
+                         project_id=stage["project_id"], stage_id=stage["id"])
+    else:
+        attempt, _ = attempts.get_or_create(
+            conn,
+            stage=stage,
+            kind="critic",
+            inner_index=0,
+            pin=pin,
+            prompt_hash=prompt_hash or canonical_hash({"critic": stage["stage_key"],
+                                                               "bundle": bundle["bundle_hash"]}),
+            input_bundle_hash=bundle["bundle_hash"],
+            input_version_ids=list(bundle["version_ids"]),
+        )
+        attempts.finish(conn, attempt["id"], status="ok")
+
+    round_no = state.derive_round(conn, stage["id"], stage["outer_round"])
+    review_id = stable_id("review", stage["id"], round_no, verdict)
+    db.x(
+        conn,
+        """
+        INSERT INTO review (id, stage_id, outer_round, reviewer, bundle_id, verdict, evidence_ref)
+        VALUES (%s, %s, %s, %s, %s, %s, %s)
+        ON CONFLICT (id) DO UPDATE SET verdict = EXCLUDED.verdict, bundle_id = EXCLUDED.bundle_id,
+            reviewer = EXCLUDED.reviewer, evidence_ref = EXCLUDED.evidence_ref
+        """,
+        (review_id, stage["id"], round_no, reviewer, bundle["id"], verdict,
+         evidence_ref or f"bundle:{bundle['bundle_hash']}"),
+    )
+    db.x(conn, "DELETE FROM defect WHERE review_id = %s", (review_id,))
+    for index, defect in enumerate(defects, start=1):
+        local_id = defect.get("id") or f"D{index}"
+        db.x(
+            conn,
+            """
+            INSERT INTO defect (id, review_id, local_id, severity, location, description, required_fix)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            """,
+            (stable_id("defect", review_id, local_id), review_id, local_id,
+             defect.get("severity", "major"), defect.get("location", ""),
+             defect.get("description", ""), defect.get("required_fix", "")),
+        )
+    events.log_event(conn, actor, "review.recorded",
+                     {"stage": stage["stage_key"], "verdict": verdict, "defects": len(defects),
+                      "bundle_hash": bundle["bundle_hash"]},
+                     project_id=stage["project_id"], stage_id=stage["id"])
+
+    if verdict == "pass":
+        stage = state.transition(conn, stage, "passed", actor=actor, reason="review passed")
+        if stage["needs_approval"]:
+            stage = state.transition(conn, stage, "awaiting_approval", actor=actor,
+                                     reason=f"{stage['approval_role']} approval required")
+            outcome = "awaiting_approval"
+        else:
+            stage = state.transition(conn, stage, "approved", actor=actor, reason="no approval needed")
+            _activate_next(conn, stage["project_id"], stage["ord"])
+            outcome = "approved"
+        return {"review_id": review_id, "state": outcome, "bundle_hash": bundle["bundle_hash"]}
+
+    if verdict == "escalate":
+        stage = state.transition(conn, stage, "escalated", actor=actor, reason="reviewer escalated")
+        return {"review_id": review_id, "state": stage["state"], "bundle_hash": bundle["bundle_hash"]}
+
+    # verdict == fail
+    if stage["outer_round"] >= stage["max_outer_rounds"]:
+        stage = state.transition(conn, stage, "escalated", actor=actor,
+                                 reason=f"round {stage['outer_round']} failed and the round limit is reached")
+        events.log_event(conn, actor, "stage.escalated",
+                         {"stage": stage["stage_key"], "outer_round": stage["outer_round"]},
+                         project_id=stage["project_id"], stage_id=stage["id"])
+        return {"review_id": review_id, "state": stage["state"], "bundle_hash": bundle["bundle_hash"]}
+
+    stage = state.transition(conn, stage, "failed", actor=actor, reason="review failed")
+    stage = state.begin_round(conn, stage, actor=actor, reason="review failed; next round")
+    stage = state.transition(conn, stage, "repairing", actor=actor,
+                             reason=f"outer round {stage['outer_round']} repair")
+    return {"review_id": review_id, "state": stage["state"], "bundle_hash": bundle["bundle_hash"]}
+
+
+def record_approval(
+    conn: psycopg.Connection,
+    stage: dict[str, Any],
+    *,
+    approver: str,
+    role: str,
+    decision: str = "approve",
+    evidence_ref: str,
+    comment: str = "",
+    bundle_hash: str | None = None,
+    actor: str = "operator",
+) -> dict[str, Any]:
+    if decision not in ("approve", "reject", "changes"):
+        raise ReviewError(f"unknown decision {decision!r}")
+    if not evidence_ref.strip():
+        raise ReviewError("an approval needs an evidence reference")
+    # Always judge the current row: the caller may hold a snapshot from before a change.
+    stage = projects.stage_row(conn, stage["project_id"], stage["stage_key"])
+    bundle = bundles.current_bundle(conn, stage["id"])
+    if bundle is None:
+        raise ReviewError(f"{stage['stage_key']} has no bundle")
+    if stage["state"] != "awaiting_approval":
+        raise ApprovalRefused(
+            f"{stage['stage_key']} is {stage['state']}; only a stage awaiting approval can be approved"
+        )
+    stale = db.q(
+        conn,
+        "SELECT a.logical_name FROM artifact_version v JOIN artifact a ON a.id = v.artifact_id "
+        "WHERE v.id = ANY(%s) AND v.status = 'stale' ORDER BY a.logical_name",
+        (list(bundle["version_ids"]),),
+    )
+    if stale:
+        raise ApprovalRefused(
+            "approval refused: the bundle contains stale versions ("
+            + ", ".join(row["logical_name"] for row in stale) + ")"
+        )
+    if bundle_hash is not None and bundle_hash != bundle["bundle_hash"]:
+        raise ApprovalRefused(
+            f"approval refused: bundle {bundle_hash[:12]} is not the current bundle "
+            f"{bundle['bundle_hash'][:12]}"
+        )
+    if stage["needs_approval"] and role != stage["approval_role"]:
+        raise ApprovalRefused(
+            f"{stage['stage_key']} needs a {stage['approval_role']} approval, not {role}"
+        )
+    approval_id = stable_id("approval", stage["id"], bundle["id"], approver, decision)
+    db.x(
+        conn,
+        """
+        INSERT INTO approval (id, stage_id, bundle_id, approver, role, decision, evidence_ref, comment)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+        ON CONFLICT (id) DO UPDATE SET decision = EXCLUDED.decision,
+            evidence_ref = EXCLUDED.evidence_ref, comment = EXCLUDED.comment
+        """,
+        (approval_id, stage["id"], bundle["id"], approver, role, decision, evidence_ref, comment),
+    )
+    events.log_event(conn, actor, "approval.recorded",
+                     {"stage": stage["stage_key"], "role": role, "decision": decision,
+                      "bundle_hash": bundle["bundle_hash"], "evidence_ref": evidence_ref},
+                     project_id=stage["project_id"], stage_id=stage["id"])
+    if decision == "approve" and stage["state"] == "awaiting_approval":
+        stage = state.transition(conn, stage, "approved", actor=actor,
+                                 reason=f"{role} approval recorded")
+        _activate_next(conn, stage["project_id"], stage["ord"])
+    return {"approval_id": approval_id, "state": stage["state"], "bundle_hash": bundle["bundle_hash"]}

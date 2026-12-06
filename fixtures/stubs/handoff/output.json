@@ -1,0 +1,35 @@
+{
+  "files": [
+    "README.md",
+    "known-limitations.md"
+  ],
+  "checklist": [
+    {
+      "id": "C9-01",
+      "status": "done",
+      "evidence": "handoff/README.md#L1",
+      "reason": ""
+    },
+    {
+      "id": "C9-02",
+      "status": "done",
+      "evidence": "handoff/README.md#L1",
+      "reason": ""
+    },
+    {
+      "id": "C9-03",
+      "status": "done",
+      "evidence": "handoff/README.md#L1",
+      "reason": ""
+    },
+    {
+      "id": "C9-04",
+      "status": "done",
+      "evidence": "handoff/README.md#L1",
+      "reason": ""
+    }
+  ],
+  "assumptions": [],
+  "asks": [],
+  "contract_issues": []
+}

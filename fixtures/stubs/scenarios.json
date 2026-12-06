@@ -1,0 +1,153 @@
+{
+  "stages": {
+    "requirements": {
+      "gate_scenarios": [
+        {
+          "failures": {
+            "G1-03": {
+              "status": "fail",
+              "duration_ms": 55,
+              "raw": "$ pipe-gate G1-03 --stage requirements\nprd.json:42: vague term \"user-friendly\" is not quantified\n",
+              "findings": [
+                {
+                  "severity": "blocker",
+                  "rule_id": "G1-03",
+                  "location": "prd.json:42",
+                  "message": "vague term \"user-friendly\" is not quantified"
+                }
+              ]
+            }
+          }
+        },
+        {}
+      ],
+      "reviews": [
+        {
+          "verdict": "pass"
+        }
+      ]
+    },
+    "backend": {
+      "gate_scenarios": [
+        {
+          "scores": {
+            "G4-04": 84.0,
+            "G4-05": 91.5
+          }
+        }
+      ],
+      "reviews": [
+        {
+          "verdict": "pass"
+        }
+      ]
+    },
+    "frontend": {
+      "gate_scenarios": [
+        {
+          "scores": {
+            "G5-05": 96.0,
+            "G5-06": 100.0
+          }
+        }
+      ],
+      "reviews": [
+        {
+          "verdict": "pass"
+        }
+      ]
+    },
+    "qa_security": {
+      "gate_scenarios": [
+        {
+          "scores": {
+            "G7-09": 100.0,
+            "G7-10": 92.0
+          }
+        }
+      ],
+      "reviews": [
+        {
+          "verdict": "fail",
+          "defects": [
+            {
+              "id": "D1",
+              "severity": "blocker",
+              "location": "qa_security/asvs-checklist.json",
+              "description": "C7-03 evidence points at a unit test that does not exercise a request",
+              "required_fix": "attach the authorization runner output for the cross-tenant case"
+            },
+            {
+              "id": "D2",
+              "severity": "major",
+              "location": "qa_security/asvs-checklist.json",
+              "description": "a Trivy finding is dropped with no waiver row",
+              "required_fix": "add a waiver with a reason and an expiry, or fix the finding"
+            }
+          ]
+        },
+        {
+          "verdict": "pass"
+        }
+      ]
+    },
+    "integration": {
+      "gate_scenarios": [
+        {
+          "scores": {
+            "G6-07": 100.0
+          }
+        }
+      ],
+      "reviews": [
+        {
+          "verdict": "pass"
+        }
+      ]
+    },
+    "contract_schema": {
+      "gate_scenarios": [
+        {}
+      ],
+      "reviews": [
+        {
+          "verdict": "pass"
+        }
+      ]
+    },
+    "design": {
+      "gate_scenarios": [
+        {
+          "scores": {
+            "G2-04": 100.0
+          }
+        }
+      ],
+      "reviews": [
+        {
+          "verdict": "pass"
+        }
+      ]
+    },
+    "staging_acceptance": {
+      "gate_scenarios": [
+        {}
+      ],
+      "reviews": [
+        {
+          "verdict": "pass"
+        }
+      ]
+    },
+    "handoff": {
+      "gate_scenarios": [
+        {}
+      ],
+      "reviews": [
+        {
+          "verdict": "pass"
+        }
+      ]
+    }
+  }
+}

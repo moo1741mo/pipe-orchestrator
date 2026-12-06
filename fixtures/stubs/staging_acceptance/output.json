@@ -1,0 +1,28 @@
+{
+  "files": [
+    "acceptance.json"
+  ],
+  "checklist": [
+    {
+      "id": "C8-01",
+      "status": "done",
+      "evidence": "staging_acceptance/acceptance.json#L1",
+      "reason": ""
+    },
+    {
+      "id": "C8-02",
+      "status": "done",
+      "evidence": "staging_acceptance/acceptance.json#L1",
+      "reason": ""
+    },
+    {
+      "id": "C8-03",
+      "status": "done",
+      "evidence": "staging_acceptance/acceptance.json#L1",
+      "reason": ""
+    }
+  ],
+  "assumptions": [],
+  "asks": [],
+  "contract_issues": []
+}

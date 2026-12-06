@@ -1,0 +1,76 @@
+{
+  "files": [
+    "src/screens/OrderList.tsx"
+  ],
+  "checklist": [
+    {
+      "id": "C5-01",
+      "status": "done",
+      "evidence": "frontend/src/screens/OrderList.tsx#L1",
+      "reason": ""
+    },
+    {
+      "id": "C5-02",
+      "status": "done",
+      "evidence": "frontend/src/screens/OrderList.tsx#L1",
+      "reason": ""
+    },
+    {
+      "id": "C5-03",
+      "status": "done",
+      "evidence": "frontend/src/screens/OrderList.tsx#L1",
+      "reason": ""
+    },
+    {
+      "id": "C5-04",
+      "status": "done",
+      "evidence": "frontend/src/screens/OrderList.tsx#L1",
+      "reason": ""
+    },
+    {
+      "id": "C5-05",
+      "status": "done",
+      "evidence": "frontend/src/screens/OrderList.tsx#L1",
+      "reason": ""
+    },
+    {
+      "id": "C5-06",
+      "status": "done",
+      "evidence": "frontend/src/screens/OrderList.tsx#L1",
+      "reason": ""
+    },
+    {
+      "id": "C5-07",
+      "status": "done",
+      "evidence": "frontend/src/screens/OrderList.tsx#L1",
+      "reason": ""
+    },
+    {
+      "id": "C5-08",
+      "status": "done",
+      "evidence": "frontend/src/screens/OrderList.tsx#L1",
+      "reason": ""
+    },
+    {
+      "id": "C5-09",
+      "status": "done",
+      "evidence": "frontend/src/screens/OrderList.tsx#L1",
+      "reason": ""
+    },
+    {
+      "id": "C5-10",
+      "status": "done",
+      "evidence": "frontend/src/screens/OrderList.tsx#L1",
+      "reason": ""
+    },
+    {
+      "id": "C5-11",
+      "status": "done",
+      "evidence": "frontend/src/screens/OrderList.tsx#L1",
+      "reason": ""
+    }
+  ],
+  "assumptions": [],
+  "asks": [],
+  "contract_issues": []
+}

@@ -1,0 +1,10 @@
+{
+  "S1": [
+    "orders.spec.ts::owner creates an order",
+    "orders.spec.ts::zero total is rejected"
+  ],
+  "S2": [
+    "orders.spec.ts::operator lists the first page of their own orders",
+    "orders.spec.ts::operator cannot open another tenant order"
+  ]
+}

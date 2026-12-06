@@ -1,0 +1,1620 @@
+{
+  "plan_version": "Pipeline Build Plan (delivered 2026-12-05)",
+  "stages": [
+    {
+      "key": "requirements",
+      "ord": 1,
+      "tier": "T1",
+      "gate_set": "G1",
+      "needs_approval": true,
+      "approval_role": "client",
+      "title": "Intake, feasibility pass, scoped requirements",
+      "max_inner_repairs": 3,
+      "max_outer_rounds": 3
+    },
+    {
+      "key": "design",
+      "ord": 2,
+      "tier": "T2",
+      "gate_set": "G2",
+      "needs_approval": true,
+      "approval_role": "client",
+      "title": "Interactive HTML mockups from design system",
+      "max_inner_repairs": 3,
+      "max_outer_rounds": 3
+    },
+    {
+      "key": "contract_schema",
+      "ord": 3,
+      "tier": "T1",
+      "gate_set": "G3",
+      "needs_approval": true,
+      "approval_role": "human_reviewer",
+      "title": "Architecture, OpenAPI, SQL schema, authz matrix, threat model",
+      "max_inner_repairs": 3,
+      "max_outer_rounds": 3
+    },
+    {
+      "key": "backend",
+      "ord": 4,
+      "tier": "T2",
+      "gate_set": "G4",
+      "needs_approval": false,
+      "approval_role": null,
+      "title": "Backend build in the chosen pack",
+      "max_inner_repairs": 3,
+      "max_outer_rounds": 3
+    },
+    {
+      "key": "frontend",
+      "ord": 5,
+      "tier": "T2",
+      "gate_set": "G5",
+      "needs_approval": false,
+      "approval_role": null,
+      "title": "Frontend build in the chosen pack",
+      "max_inner_repairs": 3,
+      "max_outer_rounds": 3
+    },
+    {
+      "key": "integration",
+      "ord": 6,
+      "tier": "T2",
+      "gate_set": "G6",
+      "needs_approval": false,
+      "approval_role": null,
+      "title": "Both composed, e2e on acceptance criteria",
+      "max_inner_repairs": 3,
+      "max_outer_rounds": 3
+    },
+    {
+      "key": "qa_security",
+      "ord": 7,
+      "tier": "T3",
+      "gate_set": "G7",
+      "needs_approval": true,
+      "approval_role": "human_reviewer",
+      "title": "Full scans, ASVS evidence, traceability",
+      "max_inner_repairs": 3,
+      "max_outer_rounds": 3
+    },
+    {
+      "key": "staging_acceptance",
+      "ord": 8,
+      "tier": "T3",
+      "gate_set": "G8",
+      "needs_approval": true,
+      "approval_role": "client",
+      "title": "Staging deploy, client acceptance",
+      "max_inner_repairs": 3,
+      "max_outer_rounds": 3
+    },
+    {
+      "key": "handoff",
+      "ord": 9,
+      "tier": "T3",
+      "gate_set": "G9",
+      "needs_approval": true,
+      "approval_role": "owner",
+      "title": "README, runbook, source transfer",
+      "max_inner_repairs": 3,
+      "max_outer_rounds": 3
+    }
+  ],
+  "gates": [
+    {
+      "id": "G1-01",
+      "stage_key": "requirements",
+      "name": "PRD schema",
+      "rule": "JSON-schema validation of the PRD",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G1-02",
+      "stage_key": "requirements",
+      "name": "Testable criteria",
+      "rule": "Every story has at least one Given/When/Then criterion",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G1-03",
+      "stage_key": "requirements",
+      "name": "Vague-word lint",
+      "rule": "Flags unquantified \u201cfast\u201d, \u201cuser-friendly\u201d, \u201cintuitive\u201d, \u201cscalable\u201d, \u201crobust\u201d, \u201cseamless\u201d, \u201cmodern\u201d, \u201csecure\u201d, \u201cetc.\u201d, \u201cand/or\u201d, \u201cas needed\u201d, \u201cappropriate\u201d, \u201cTBD\u201d",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G1-04",
+      "stage_key": "requirements",
+      "name": "Numeric NFRs",
+      "rule": "p95 latency, availability, RPO and RTO, peak concurrent users, data retention, and WCAG 2.2 AA must each have a number or a named standard",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G1-05",
+      "stage_key": "requirements",
+      "name": "Open questions closed",
+      "rule": "No unresolved question; every assumption has an owner and a confirm-by date",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G1-06",
+      "stage_key": "requirements",
+      "name": "Role coverage",
+      "rule": "Every story names a role from the matrix; every role has a story; the matrix gives each role\u2019s permission per entity",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G1-07",
+      "stage_key": "requirements",
+      "name": "Data inventory",
+      "rule": "Every entity has a PII class and a retention rule",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G1-08",
+      "stage_key": "requirements",
+      "name": "REQ-STACK",
+      "rule": "The chosen pair exists in pack_pair and both packs are available",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G1-09",
+      "stage_key": "requirements",
+      "name": "Feasibility decisions",
+      "rule": "Every feasibility flag has a decision: accept, scope out, or reject",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G1-10",
+      "stage_key": "requirements",
+      "name": "Standard requirements",
+      "rule": "Authentication, audit trail, deletion and export, error handling, notifications each present as a story or an explicit non-goal",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G1-11",
+      "stage_key": "requirements",
+      "name": "Critic pass",
+      "rule": "Structured critic report; any blocker-severity item blocks",
+      "blocking": true,
+      "blocking_raw": "Yes (blockers)",
+      "version": 1
+    },
+    {
+      "id": "G2-01",
+      "stage_key": "design",
+      "name": "Accessibility scan",
+      "rule": "axe-core on every mockup in every state; serious and critical block, moderate is reported",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G2-02",
+      "stage_key": "design",
+      "name": "Token lint",
+      "rule": "No hard-coded color, font size or spacing outside the design tokens",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G2-03",
+      "stage_key": "design",
+      "name": "Contrast",
+      "rule": "Every text and background token pair meets WCAG AA (precomputed table)",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G2-04",
+      "stage_key": "design",
+      "name": "Responsive",
+      "rule": "Playwright screenshots at 360, 768 and 1280 px; no horizontal overflow, no clipped text",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G2-05",
+      "stage_key": "design",
+      "name": "Keyboard",
+      "rule": "Scripted tab-through reaches every interactive element, visible focus, no trap",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G2-06",
+      "stage_key": "design",
+      "name": "Touch targets",
+      "rule": "Interactive targets meet the WCAG 2.2 minimum target size",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G2-07",
+      "stage_key": "design",
+      "name": "State manifest",
+      "rule": "Every screen declares and renders empty, loading, error, success and forbidden where applicable",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G2-08",
+      "stage_key": "design",
+      "name": "Traceability",
+      "rule": "Every requirement maps to at least one screen and every screen to at least one requirement",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G2-09",
+      "stage_key": "design",
+      "name": "HTML hygiene",
+      "rule": "html-validate passes; no external network requests; no placeholder text such as lorem ipsum",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G3-01",
+      "stage_key": "contract_schema",
+      "name": "Spec validity",
+      "rule": "OpenAPI 3.1 validates (Redocly CLI or equivalent)",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G3-02",
+      "stage_key": "contract_schema",
+      "name": "Spectral ruleset",
+      "rule": "Custom rules: every operation has operationId, security (or an explicit public marker), 4xx and 5xx responses using application/probl em+json, request and response examples, descriptions; every list is paginated; consistent naming; version in path or header; Idempotency-Key on configured create and payment operations; rate-limit headers documented",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G3-03",
+      "stage_key": "contract_schema",
+      "name": "Breaking changes",
+      "rule": "oasdiff against the last approved contract; breaking changes block unless a change request authorizes them",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G3-04",
+      "stage_key": "contract_schema",
+      "name": "Migrations round trip",
+      "rule": "Apply up, down, up on a clean Postgres",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G3-05",
+      "stage_key": "contract_schema",
+      "name": "Migration safety",
+      "rule": "squawk: no unsafe locks, non-concurrent index creation on existing tables, or unsafe type changes",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G3-06",
+      "stage_key": "contract_schema",
+      "name": "Schema lint",
+      "rule": "Primary key on every table; every foreign key present and indexed; NOT NULL by default; created and updated timestamps; tenant key on every tenant-owned table; no float, real or double for money; naming convention",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G3-07",
+      "stage_key": "contract_schema",
+      "name": "Coverage",
+      "rule": "Every screen\u2019s data needs are served by an endpoint; every endpoint traces to a story; every response field maps to a column or a declared computed field",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G3-08",
+      "stage_key": "contract_schema",
+      "name": "Authorization matrix",
+      "rule": "Every endpoint and role has a decision and an ownership rule; every tenant-owned resource has a rule",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G3-09",
+      "stage_key": "contract_schema",
+      "name": "Threat model",
+      "rule": "Each STRIDE threat maps to a control that exists in the contract or schema",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G3-10",
+      "stage_key": "contract_schema",
+      "name": "ADR completeness",
+      "rule": "Template fields filled; at least two real alternatives per ADR",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G3-11",
+      "stage_key": "contract_schema",
+      "name": "Examples valid",
+      "rule": "Prism serves the spec; every example validates against its schema",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G4-01",
+      "stage_key": "backend",
+      "name": "Lint and complexity",
+      "rule": "Linter clean; cyclomatic complexity at most 10 (warn) and 15 (block); function length limit",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G4-02",
+      "stage_key": "backend",
+      "name": "Strict typing",
+      "rule": "Strict typecheck passes with no ignore comments added",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G4-03",
+      "stage_key": "backend",
+      "name": "Tests",
+      "rule": "Unit and integration tests pass against real Postgres (container), not mocks",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G4-04",
+      "stage_key": "backend",
+      "name": "Coverage",
+      "rule": "At least 80% line and 70% branch overall; at least 90% on auth, authorization and money modules",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G4-05",
+      "stage_key": "backend",
+      "name": "Mutation testing",
+      "rule": "At least 70% overall on core logic; at least 80% on auth, authorization and money (calibrate in M6)",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G4-06",
+      "stage_key": "backend",
+      "name": "Contract drift",
+      "rule": "Generated server types are current; the running app\u2019s exported spec has zero oasdiff differences from the contract",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G4-07",
+      "stage_key": "backend",
+      "name": "Contract fuzzing",
+      "rule": "Schemathesis against the running server: no 5xx, no schema violations",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G4-08",
+      "stage_key": "backend",
+      "name": "Authorization tests",
+      "rule": "Stack-neutral runner executes authz-cases.json including cross-tenant ID attempts; 100% must pass",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G4-09",
+      "stage_key": "backend",
+      "name": "SAST",
+      "rule": "Semgrep OWASP and security-audit rule sets plus pack rules; high and error findings block",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G4-10",
+      "stage_key": "backend",
+      "name": "Secrets",
+      "rule": "gitleaks on the working tree and history",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G4-11",
+      "stage_key": "backend",
+      "name": "Vulnerable dependencies",
+      "rule": "osv-scanner or the ecosystem audit; high and critical with a fix available block",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G4-12",
+      "stage_key": "backend",
+      "name": "Dependency integrity",
+      "rule": "Every dependency exists in the registry, is pinned, matches the lockfile and passes the licence allowlist; flags new and look-alike package names",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G4-13",
+      "stage_key": "backend",
+      "name": "Query budget",
+      "rule": "Query-count assertions on list and detail endpoints (N+1); EXPLAIN on key queries over seeded data shows no sequential scan on large tables",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G4-14",
+      "stage_key": "backend",
+      "name": "Performance smoke",
+      "rule": "k6 at a defined small load; p95 within the NFR budget",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G4-15",
+      "stage_key": "backend",
+      "name": "Log hygiene",
+      "rule": "Tests inject sentinel PII values; none may appear in logs",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G4-16",
+      "stage_key": "backend",
+      "name": "Error format",
+      "rule": "Every error response is valid problem+json",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G4-17",
+      "stage_key": "backend",
+      "name": "Schema consistency",
+      "rule": "Database after migrations matches the types the code expects (codegen produces no diff)",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G4-18",
+      "stage_key": "backend",
+      "name": "Test quality",
+      "rule": "No skipped tests, no tests without assertions, no snapshot-only tests of logic",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G4-19",
+      "stage_key": "backend",
+      "name": "Protected paths",
+      "rule": "No agent diff touches protected paths",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G5-01",
+      "stage_key": "frontend",
+      "name": "Types and lint",
+      "rule": "Strict typecheck; linter with accessibility rules clean",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G5-02",
+      "stage_key": "frontend",
+      "name": "Tests",
+      "rule": "Unit and component tests pass; at least 80% coverage on logic",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G5-03",
+      "stage_key": "frontend",
+      "name": "Accessibility",
+      "rule": "axe inside Playwright on every route and every state; serious and critical block",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G5-04",
+      "stage_key": "frontend",
+      "name": "Layout fidelity",
+      "rule": "First pass compares rendered screens with the approved mockups using landmarks, text presence and a loose pixel tolerance; once approved, lock screenshot baselines with a tight tolerance. Pixel diffs against a hand-made mockup are noisy, so treat the first pass as an alarm and calibrate it in M7",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G5-05",
+      "stage_key": "frontend",
+      "name": "Web performance",
+      "rule": "Lighthouse CI: LCP at most 2.5 s, CLS at most 0.1, TBT at most 200 ms, accessibility score at least 95",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G5-06",
+      "stage_key": "frontend",
+      "name": "Bundle size",
+      "rule": "Initial JavaScript within the budget set in the manifest (start near 170 KB gzipped)",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G5-07",
+      "stage_key": "frontend",
+      "name": "Generated client only",
+      "rule": "Lint rule bans direct network calls outside the generated client",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G5-08",
+      "stage_key": "frontend",
+      "name": "Frontend SAST",
+      "rule": "Semgrep: raw HTML injection (dangerouslySetInnerHTML, v-html, innerHTML), tokens in local or session storage, eval, unsafe target=_blank",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G5-09",
+      "stage_key": "frontend",
+      "name": "State coverage",
+      "rule": "Each data-driven screen has tests for loading, empty, error and forbidden",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G5-10",
+      "stage_key": "frontend",
+      "name": "Acceptance e2e",
+      "rule": "Playwright tests derived from the acceptance criteria all pass",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G5-11",
+      "stage_key": "frontend",
+      "name": "Contract drift",
+      "rule": "Generated client is current against the contract",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G5-12",
+      "stage_key": "frontend",
+      "name": "Secrets, dependencies, licences",
+      "rule": "Same as G4-10, G4-11, G4-12",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G5-13",
+      "stage_key": "frontend",
+      "name": "Protected paths",
+      "rule": "As G4-19",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G6-01",
+      "stage_key": "integration",
+      "name": "Clean boot",
+      "rule": "The composed environment starts from clean with one command",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G6-02",
+      "stage_key": "integration",
+      "name": "Acceptance suite",
+      "rule": "Every Gherkin acceptance criterion compiled to Playwright passes against the composed system",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G6-03",
+      "stage_key": "integration",
+      "name": "Traceability",
+      "rule": "Requirement \u2192 screen \u2192 endpoint \u2192 test matrix has no gaps",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G6-04",
+      "stage_key": "integration",
+      "name": "Role paths",
+      "rule": "End-to-end tests per role show the forbidden state wherever the matrix says deny",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G6-05",
+      "stage_key": "integration",
+      "name": "Negative paths",
+      "rule": "An e2e test for each documented error state",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G6-06",
+      "stage_key": "integration",
+      "name": "Contract in situ",
+      "rule": "Schemathesis against the composed backend",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G6-07",
+      "stage_key": "integration",
+      "name": "Flake check",
+      "rule": "Three consecutive full runs; any inconsistent test fails",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G7-01",
+      "stage_key": "qa_security",
+      "name": "Dynamic scan",
+      "rule": "OWASP ZAP baseline against the staging-like environment; no unresolved medium or higher",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G7-02",
+      "stage_key": "qa_security",
+      "name": "ASVS Level 1",
+      "rule": "Checklist with cited evidence per item; an uncited item fails",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G7-03",
+      "stage_key": "qa_security",
+      "name": "Evidence review",
+      "rule": "T1 critic verifies the evidence is real and relevant; blockers block",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G7-04",
+      "stage_key": "qa_security",
+      "name": "Container scan",
+      "rule": "Trivy image scan; no fixable high or critical",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G7-05",
+      "stage_key": "qa_security",
+      "name": "IaC and Dockerfile scan",
+      "rule": "Trivy config or checkov, plus hadolint; high blocks",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G7-06",
+      "stage_key": "qa_security",
+      "name": "SBOM and licences",
+      "rule": "CycloneDX SBOM generated; licence allowlist passes",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G7-07",
+      "stage_key": "qa_security",
+      "name": "Backup and restore",
+      "rule": "Restore into an empty database; smoke test passes",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G7-08",
+      "stage_key": "qa_security",
+      "name": "Migration at scale",
+      "rule": "Migrations on production-sized synthetic data stay within time and lock limits",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G7-09",
+      "stage_key": "qa_security",
+      "name": "Load sanity",
+      "rule": "k6 at expected peak meets the NFRs",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G7-10",
+      "stage_key": "qa_security",
+      "name": "Full mutation run",
+      "rule": "Critical modules meet the G4-05 thresholds",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G7-11",
+      "stage_key": "qa_security",
+      "name": "Headers and TLS",
+      "rule": "Security headers and TLS configuration check",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G7-12",
+      "stage_key": "qa_security",
+      "name": "Full-history scans",
+      "rule": "Secrets scan of full history; full dependency audit",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G7-13",
+      "stage_key": "qa_security",
+      "name": "Log hygiene on e2e",
+      "rule": "PII scan of logs from a full e2e run",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G8-01",
+      "stage_key": "staging_acceptance",
+      "name": "Reproducible deploy",
+      "rule": "Deploy from versioned artifacts only",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G8-02",
+      "stage_key": "staging_acceptance",
+      "name": "Health",
+      "rule": "Health and readiness checks pass; smoke suite passes on sta ging",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G8-03",
+      "stage_key": "staging_acceptance",
+      "name": "Rollback",
+      "rule": "Deploy the previous version, restore data, health passes",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G8-04",
+      "stage_key": "staging_acceptance",
+      "name": "Config hygiene",
+      "rule": "Staging contains no production secrets",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G8-05",
+      "stage_key": "staging_acceptance",
+      "name": "Acceptance checklist",
+      "rule": "Every confirmed requirement has a checklist line",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G8-06",
+      "stage_key": "staging_acceptance",
+      "name": "Client acceptance",
+      "rule": "Approval recorded with evidence",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G9-01",
+      "stage_key": "handoff",
+      "name": "Fresh clone",
+      "rule": "A clean environment follows the README literally; the app comes up and its tests pass",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G9-02",
+      "stage_key": "handoff",
+      "name": "Command check",
+      "rule": "Every command in the README exits 0 in the fresh clone",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G9-03",
+      "stage_key": "handoff",
+      "name": "Environment parity",
+      "rule": "Every environment variable the code reads appears in the docs, and the reverse",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G9-04",
+      "stage_key": "handoff",
+      "name": "Deliverables present",
+      "rule": "README, runbook, architecture overview, ADRs, API documentation, known limitations, dependency and licence list, SBOM",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G9-05",
+      "stage_key": "handoff",
+      "name": "Known limitations",
+      "rule": "Matches the carried-over Minor defects and every waiver",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    },
+    {
+      "id": "G9-06",
+      "stage_key": "handoff",
+      "name": "Clean history",
+      "rule": "Repository history contains no secrets",
+      "blocking": true,
+      "blocking_raw": "Yes",
+      "version": 1
+    }
+  ],
+  "checklists": {
+    "requirements": [
+      {
+        "id": "C1-01",
+        "text": "Every user role is listed with what it can and cannot do (roles matrix row)."
+      },
+      {
+        "id": "C1-02",
+        "text": "Every entity has an owner, a PII class, a retention rule and a deletion rule."
+      },
+      {
+        "id": "C1-03",
+        "text": "Every story has at least one Given/When/Then criterion, and at least one negative case where relevant."
+      },
+      {
+        "id": "C1-04",
+        "text": "Every NFR has a number: p95 latency, availability, RPO and RTO, peak concurrency, data volume, retention, accessibility standard."
+      },
+      {
+        "id": "C1-05",
+        "text": "Authentication decided: sign-in method, session lifetime, password reset, MFA decision."
+      },
+      {
+        "id": "C1-06",
+        "text": "Authorization stated: who can see and change what, and how tenants are isolated."
+      },
+      {
+        "id": "C1-07",
+        "text": "Audit trail, data export, data deletion and notifications each decided (story or explicit non-goal)."
+      },
+      {
+        "id": "C1-08",
+        "text": "Every integration states what the product does when the third party is down or slow."
+      },
+      {
+        "id": "C1-09",
+        "text": "Compliance triggers identified, or excluded with a reason."
+      },
+      {
+        "id": "C1-10",
+        "text": "At least three explicit non-goals."
+      },
+      {
+        "id": "C1-11",
+        "text": "Feasibility flags raised for scale, third-party limits, regulation and stack fit, each with a decision."
+      },
+      {
+        "id": "C1-12",
+        "text": "Stack pair chosen from the offered list; consequences for the requirements noted."
+      },
+      {
+        "id": "C1-13",
+        "text": "Every open question is answered or recorded as an assumption with an owner."
+      },
+      {
+        "id": "C1-14",
+        "text": "Each acceptance criterion is specific enough to derive a test without asking anything further."
+      }
+    ],
+    "design": [
+      {
+        "id": "C2-01",
+        "text": "Sitemap covers every story; a flow exists per role, including error and forbidden paths."
+      },
+      {
+        "id": "C2-02",
+        "text": "Every screen renders every applicable state: empty, loading, error, success, forbidden."
+      },
+      {
+        "id": "C2-03",
+        "text": "Only design tokens and library components; any custom control comes with an accessibility spec."
+      },
+      {
+        "id": "C2-04",
+        "text": "Forms: visible labels, field-level error text, validation timing stated, required fields marked, no placeholder used as a label."
+      },
+      {
+        "id": "C2-05",
+        "text": "Copy is final: no placeholders; error messages say what happened and what to do next."
+      },
+      {
+        "id": "C2-06",
+        "text": "Focus order is defined, and focus handling for modals and page changes is specified."
+      },
+      {
+        "id": "C2-07",
+        "text": "Layout rules exist for 360, 768 and 1280 px; content survives 200% zoom."
+      },
+      {
+        "id": "C2-08",
+        "text": "Status is never conveyed by color alone; motion respects reduced-motion preference."
+      },
+      {
+        "id": "C2-09",
+        "text": "Destructive actions have confirmation or undo."
+      },
+      {
+        "id": "C2-10",
+        "text": "Long lists specify pagination, sorting and filtering behavior."
+      },
+      {
+        "id": "C2-11",
+        "text": "Each screen lists its data needs (fields and source entity). This feeds the contract stage."
+      }
+    ],
+    "contract_schema": [
+      {
+        "id": "C3-01",
+        "text": "Every operation has security, error responses, examples, and pagination if it returns a list; idempotency is defined wherever a client may retry a create or payment."
+      },
+      {
+        "id": "C3-02",
+        "text": "One error format (RFC 9457) with a catalog of error codes."
+      },
+      {
+        "id": "C3-03",
+        "text": "Auth model: token or sessi"
+      },
+      {
+        "id": "C3-04",
+        "text": "Authorization matrix covers every endpoint and role with an ownership rule; object-level checks are specified."
+      },
+      {
+        "id": "C3-05",
+        "text": "Request and response schemas are separate (no mass assignment); input constraints (length, format, enum) are explicit."
+      },
+      {
+        "id": "C3-06",
+        "text": "Versioning and deprecation approach written down."
+      },
+      {
+        "id": "C3-07",
+        "text": "Rate limits and abuse protections per endpoint class."
+      },
+      {
+        "id": "C3-08",
+        "text": "Schema: tenant key on every tenant-owned table; primary and foreign keys with deliberate ON DELETE behavior; an index for every list, filter and sort the design needs; money as integer minor units or fixed-precision numeric; timestamps in UTC with time zone; uniqueness and check constraints encoding business rules."
+      },
+      {
+        "id": "C3-09",
+        "text": "Deletion strategy (soft or hard) and its effect on uniqueness and reporting."
+      },
+      {
+        "id": "C3-10",
+        "text": "Migrations are reversible and safe on large tables; any backfill is a separate, stated step."
+      },
+      {
+        "id": "C3-11",
+        "text": "File uploads: type and size limits, storage location, malware scanning decision, signed URLs."
+      },
+      {
+        "id": "C3-12",
+        "text": "Long-running operations use an asynchronous pattern with status polling or callbacks."
+      },
+      {
+        "id": "C3-13",
+        "text": "PII fields are flagged in the schema and never appear in URLs or logs."
+      },
+      {
+        "id": "C3-14",
+        "text": "Threat model: assets, actors, trust boundaries, STRIDE table, each threat mapped to a control that exists."
+      },
+      {
+        "id": "C3-15",
+        "text": "ADRs for every non-obvious decision, each with at least two real alternatives and consequences."
+      },
+      {
+        "id": "C3-16",
+        "text": "Traceability: every story maps to endpoints, and every endpoint to a story."
+      }
+    ],
+    "backend": [
+      {
+        "id": "C4-01",
+        "text": "Authentication uses the skeleton\u2019s mechanism; no custom cryptography."
+      },
+      {
+        "id": "C4-02",
+        "text": "Every handler performs authentication, an object-level authorization check through the shared policy function, schema-based input validation, and serializes output through an explicit response type (no entity leaks)."
+      },
+      {
+        "id": "C4-03",
+        "text": "Multi-write operations are transactional; locking or isolation is chosen where concurrent updates matter; idempotency is implemented for the operations the contract marks."
+      },
+      {
+        "id": "C4-04",
+        "text": "All errors map to problem+json; no stack traces or internal messages reach clients; failures are logged with the request ID."
+      },
+      {
+        "id": "C4-05",
+        "text": "Only parameterized queries."
+      },
+      {
+        "id": "C4-06",
+        "text": "Pagination enforced with a maximum page size."
+      },
+      {
+        "id": "C4-07",
+        "text": "No N+1 patterns; key queries use indexes (EXPLAIN evidence)."
+      },
+      {
+        "id": "C4-08",
+        "text": "Secrets come from validated configuration; none in code, tests or logs."
+      },
+      {
+        "id": "C4-09",
+        "text": "Logs contain no PII and carry correlation IDs."
+      },
+      {
+        "id": "C4-10",
+        "text": "Every outbound call has a timeout and bounded retries with backoff."
+      },
+      {
+        "id": "C4-11",
+        "text": "Money is never a float; times are UTC."
+      },
+      {
+        "id": "C4-12",
+        "text": "Double-submit and race conditions considered, with a test for the main ones."
+      },
+      {
+        "id": "C4-13",
+        "text": "Every acceptance criterion has a test; negative paths and authorization cases are tested; tests assert outcomes; surviving mutants in critical modules reviewed."
+      },
+      {
+        "id": "C4-14",
+        "text": "Deletion and retention behavior implemented as required."
+      },
+      {
+        "id": "C4-15",
+        "text": "No dependency added outside the manifest without a justification."
+      },
+      {
+        "id": "C4-16",
+        "text": "Rate limiting applied per the contract."
+      },
+      {
+        "id": "C4-17",
+        "text": "Code matches the approved migrations; no schema drift."
+      }
+    ],
+    "frontend": [
+      {
+        "id": "C5-01",
+        "text": "All network access goes through the generated client; types come from the contract."
+      },
+      {
+        "id": "C5-02",
+        "text": "Each data-driven screen has loading, empty, error and forbidden states, each tested."
+      },
+      {
+        "id": "C5-03",
+        "text": "Forms: labels, errors associated with fields, double-submit prevented, input preserved after an error."
+      },
+      {
+        "id": "C5-04",
+        "text": "Everything operable by keyboard; focus managed on navigation and in dialogs; skip link present."
+      },
+      {
+        "id": "C5-05",
+        "text": "Tokens are not in local or session storage; logout clears state; route guards are treated as UX only because the server enforces access."
+      },
+      {
+        "id": "C5-06",
+        "text": "No raw HTML injection; user content escaped; redirect targets validated; external links use safe attributes."
+      },
+      {
+        "id": "C5-07",
+        "text": "Routes are code-split; images sized to avoid layout shift; long lists handled."
+      },
+      {
+        "id": "C5-08",
+        "text": "Matches the approved mockups; only design tokens used."
+      },
+      {
+        "id": "C5-09",
+        "text": "Error messages are helpful and never expose server internals."
+      },
+      {
+        "id": "C5-10",
+        "text": "Every acceptance criterion has an e2e test; no console errors during"
+      },
+      {
+        "id": "C5-11",
+        "text": "Layout verified at 360, 768 and 1280 px."
+      }
+    ],
+    "integration": [
+      {
+        "id": "C6-01",
+        "text": "Every acceptance criterion maps to an e2e test that asserts the outcome, not just that a page loaded."
+      },
+      {
+        "id": "C6-02",
+        "text": "Deny paths verified end to end for each role in the authorization matrix."
+      },
+      {
+        "id": "C6-03",
+        "text": "Data created in one flow is correct in the next; at least one concurrency scenario is tested."
+      },
+      {
+        "id": "C6-04",
+        "text": "Error states reproduced by fault injection (backend down, 500, 403, 404)."
+      },
+      {
+        "id": "C6-05",
+        "text": "Clean boot with seed data; a time-zone or locale scenario is covered."
+      },
+      {
+        "id": "C6-06",
+        "text": "Three consecutive runs pass with no flaky test."
+      }
+    ],
+    "qa_security": [
+      {
+        "id": "C7-01",
+        "text": "Authentication: credential storage, reset flow, lockout and rate limiting, MFA where required."
+      },
+      {
+        "id": "C7-02",
+        "text": "Sessions and tokens: lifetime, rotation, revocation, secure transport and storage."
+      },
+      {
+        "id": "C7-03",
+        "text": "Access control: enforced server-side on every request, deny by default, object-level checks, tenant isolation."
+      },
+      {
+        "id": "C7-04",
+        "text": "Input handling: validation, output encoding, injection defenses."
+      },
+      {
+        "id": "C7-05",
+        "text": "Cryptography and secrets: approved algorithms, key management, no secrets in the repository."
+      },
+      {
+        "id": "C7-06",
+        "text": "Error handling and logging: no sensitive data in errors or logs; security events logged."
+      },
+      {
+        "id": "C7-07",
+        "text": "Data protection: PII minimization, encryption at rest where required, retention honored."
+      },
+      {
+        "id": "C7-08",
+        "text": "Transport: TLS configuration, HSTS, secure cookies."
+      },
+      {
+        "id": "C7-09",
+        "text": "Business logic: abuse cases, limits, sequence enforcement."
+      },
+      {
+        "id": "C7-10",
+        "text": "Files: upload validation, storage outside the web root, safe download."
+      },
+      {
+        "id": "C7-11",
+        "text": "API: schema enforcement, rate limits, no excessive data exposure."
+      },
+      {
+        "id": "C7-12",
+        "text": "Configuration: security headers, CORS allowlist, debug off, no default credentials."
+      },
+      {
+        "id": "C7-13",
+        "text": "Supply chain: pinned dependencies, SBOM, licence review, no known high vulnerabilities."
+      }
+    ],
+    "staging_acceptance": [
+      {
+        "id": "C8-01",
+        "text": "Every acceptance line maps to a requirement ID, states how it was verified, who verified it, and the result."
+      },
+      {
+        "id": "C8-02",
+        "text": "Rollback tested and timed."
+      },
+      {
+        "id": "C8-03",
+        "text": "The client\u2019s sign-off is recorded with evidence."
+      }
+    ],
+    "handoff": [
+      {
+        "id": "C9-01",
+        "text": "README covers purpose, prerequisites, setup, run, test, environment variables, deploy, rollback, architecture, troubleshooting."
+      },
+      {
+        "id": "C9-02",
+        "text": "Runbook covers monitoring, backup and restore, secret rotation, dependency upgrades, incident steps."
+      },
+      {
+        "id": "C9-03",
+        "text": "ADRs, API documentation, SBOM and licence list included."
+      },
+      {
+        "id": "C9-04",
+        "text": "Known-limitations list includes carried-over Minor defects and every waiver."
+      }
+    ],
+    "m1_gate": [
+      {
+        "id": "M1-01",
+        "text": "project directory with code, tests and README"
+      },
+      {
+        "id": "M1-02",
+        "text": "every gate run through the project's configured command"
+      },
+      {
+        "id": "M1-03",
+        "text": "migrations 0001 to 0003 apply up, down and up again"
+      },
+      {
+        "id": "M1-04",
+        "text": "state machine: both loops, every guard, illegal transitions refused"
+      },
+      {
+        "id": "M1-05",
+        "text": "invalidation is recursive and includes the producing stage"
+      },
+      {
+        "id": "M1-06",
+        "text": "bundle writer matches the goldens, checked by an independent 4.2 parser"
+      },
+      {
+        "id": "M1-07",
+        "text": "review verdict, approval and repair brief per 4.3 and 4.5"
+      },
+      {
+        "id": "M1-08",
+        "text": "state and invalidation line coverage at 90% or more, enforced by a gate"
+      },
+      {
+        "id": "M1-09",
+        "text": "automated mutation score over state, invalidation and runner"
+      },
+      {
+        "id": "M1-10",
+        "text": "SIGKILL resume matrix with no duplicate attempts or versions"
+      },
+      {
+        "id": "M1-11",
+        "text": "protected paths: one test per Appendix G.2 class"
+      },
+      {
+        "id": "M1-12",
+        "text": "seven original gate gaps and four review gaps recorded in the catalog"
+      },
+      {
+        "id": "M1-13",
+        "text": "source tree artifact and header commit recorded in the bundle"
+      },
+      {
+        "id": "M1-14",
+        "text": "M0 documents signed by the owner"
+      },
+      {
+        "id": "M1-15",
+        "text": "production model funding chosen"
+      }
+    ]
+  },
+  "known_mistakes": {
+    "requirements": "Vague NFRs; roles missing (admin, support, anonymous); no deletion or export story; integrations assumed always up; hidden compliance triggers; contradictory stories; \u201cthe user\u201d without a role; acceptance criteria that merely restate the story; specifying technology instead of behavior; nice-to-haves slipped in without a scope decision; assuming single tenancy.",
+    "design": "Happy-path-only screens; status shown by color alone; low contrast on disabled and placeholder text; invisible focus; dialogs without focus trap or focus return; clickable divs instead of buttons; inputs without labels; placeholder used as label; generic errors (\u201cSomething went wrong\u201d); endless lists with no pagination; fixed heights that clip at 200% zoom; icon-only buttons without accessible names; autoplaying carousels; destructive actions without confirmation.",
+    "contract_schema": "List endpoints without pagination; an operation marked public that shouldn\u2019t be; one schema reused for request and response (mass assignment, data leaks); guessable IDs with no ownership check; float money; timestamps without time zone; missing tenant key; foreign keys without indexes; ON DELETE CASCADE where data must be retained; soft delete that break s uniqueness; unbounded strings; verbs in paths; inconsistent error shapes; breaking change without a version bump; long operations modeled as synchronous; no idempotency on payments; PII in URLs or query strings; overly broad CORS; no rate limits; migrations that lock large tables.",
+    "backend": "Missing object-level authorization (IDOR); authorization performed only in the UI; trusting a role or tenant ID sent by the client; string-built SQL; returning database entities directly (leaking password hashes and internal fields); swallowed exceptions and catch-alls that return success; float money; local-time storage; unbounded page size; N+1 queries; missing transactions; race conditions on double submit; retries that duplicate side effects; hallucinated packages, functions or flags; wrong-version or deprecated API usage; weak token handling (no expiry, no algorithm pinning, secret in code); weak password hashing; secrets or PII in logs; verbose error messages; permissive CORS; SSRF through user-supplied URLs; path traversal in uploads; unsafe deserialization; catastrophic regular expressions; missing timeouts on outbound calls; tests that mock the unit under test; tests that assert only the status code; tests that still pass with the code deleted; TODO stubs returning fake data; hard-coded credentials in tests; disabling lint or type rules; editing gate configuration.",
+    "frontend": "Tokens in local storage; raw HTML injection; network calls that bypass the generated client; missing loading, empty or error states; swallowed errors; fetch race conditions with no cancellation; array index used as a list key; derived state stored separately; authorization enforced only in the client; unvalidated post-login redirect; external links without safe attributes; hard-coded colors; non-semantic clickable elements; focus lost on navigation; double-submit on forms; importing whole libraries; images without dimensions; dates formatted without locale or time zone; untyped API responses; ignoring server validation errors; logging data to the console.",
+    "integration": "Fixed sleeps instead of waiting on conditions; tests that only check a page loads; shared test data between tests; no cleanup; happy path only; assertions tied to copy that will change; roles skipped.",
+    "qa_security": "A scan pointed at an unauthenticated landing page so it passes trivially; ASVS evidence that points at unrelated code; waivers with no reason; \u201cnot applicable\u201d used to skip items; scans that exclude directories; secrets scan of the working tree only; stale SBOM.",
+    "staging_acceptance": "README commands that depend on undisclosed local state; undocumented environment variables; works only on the author\u2019s machine; assumes cached images; outdated screenshots; \u201csee the code\u201d in place of documentation.",
+    "handoff": "README commands that depend on undisclosed local state; undocumented environment variables; works only on the author\u2019s machine; assumes cached images; outdated screenshots; \u201csee the code\u201d in place of documentation."
+  },
+  "gate_gaps": [
+    {
+      "id": "GG-01",
+      "name": "concurrent claim race",
+      "stage_key": "*",
+      "rule": "two processes claiming the same stage at once: the idempotency key covers retries, not races; a claim needs a row lock or an advisory lock",
+      "blocking": true,
+      "status": "open",
+      "target_milestone": "M2"
+    },
+    {
+      "id": "GG-02",
+      "name": "event-log replay",
+      "stage_key": "*",
+      "rule": "replaying event_log must reconstruct every stage's state; every transition emits an event",
+      "blocking": true,
+      "status": "open",
+      "target_milestone": "M2"
+    },
+    {
+      "id": "GG-03",
+      "name": "property-based state machine",
+      "stage_key": "*",
+      "rule": "Hypothesis: random command sequences never reach an illegal state",
+      "blocking": false,
+      "status": "open",
+      "target_milestone": "M2"
+    },
+    {
+      "id": "GG-04",
+      "name": "hash canonicalization",
+      "stage_key": "*",
+      "rule": "artifact order, newlines and Unicode normalisation do not change the bundle hash",
+      "blocking": true,
+      "status": "closed",
+      "target_milestone": "M2",
+      "closed_by": "tests/test_bundles_and_review.py::test_the_bundle_hash_is_canonical_over_order_and_newlines",
+      "closed_note": "artifact order, rotation, CRLF and a bare carriage return are all covered"
+    },
+    {
+      "id": "GG-05",
+      "name": "migration tamper detection",
+      "stage_key": "*",
+      "rule": "editing an applied migration file is detected by its checksum",
+      "blocking": true,
+      "status": "closed",
+      "target_milestone": "M2",
+      "closed_by": "tests/test_db_and_invariants.py::test_a_tampered_down_file_is_refused",
+      "closed_note": "both the up file and the down file are checksummed and refused when edited"
+    },
+    {
+      "id": "GG-06",
+      "name": "path traversal in the artifact store",
+      "stage_key": "*",
+      "rule": "a logical_name such as ../x never escapes the store root",
+      "blocking": true,
+      "status": "open",
+      "target_milestone": "M2"
+    },
+    {
+      "id": "GG-07",
+      "name": "TRUNCATE and trigger bypass",
+      "stage_key": "*",
+      "rule": "row triggers do not stop TRUNCATE, and a table owner can disable triggers; add TRUNCATE tests and run the app as a role without TRIGGER or ownership",
+      "blocking": true,
+      "status": "closed",
+      "target_milestone": "M2",
+      "closed_by": "tests/test_db_and_invariants.py::test_truncate_is_refused_on_the_history_tables",
+      "closed_note": "review, defect and artifact_version refuse TRUNCATE, including the CASCADE form"
+    },
+    {
+      "id": "GG-08",
+      "name": "non-owner database role",
+      "stage_key": "*",
+      "rule": "triggers are bypassable by the table owner; the application must run as a role without TRIGGER or ownership, and a test must prove the invariant still holds there",
+      "blocking": true,
+      "status": "open",
+      "target_milestone": "M2"
+    },
+    {
+      "id": "GG-09",
+      "name": "provider allow-list audit",
+      "stage_key": "*",
+      "rule": "every edit to provider.allowed_data_classes needs a freshness date and an audit event; a stale terms_checked_on blocks the provider",
+      "blocking": true,
+      "status": "open",
+      "target_milestone": "M2"
+    },
+    {
+      "id": "GG-10",
+      "name": "resume kill-point matrix",
+      "stage_key": "*",
+      "rule": "crash at every named point in the run (attempt, artifacts, gates, review, bundle) and resume with no duplicate attempts, versions or gate results",
+      "blocking": true,
+      "status": "closed",
+      "target_milestone": "M1",
+      "closed_by": "tests/test_kill_matrix.py::test_a_sigkill_at_a_named_point_resumes_without_duplicate_work",
+      "closed_note": "attempt, artifacts and gates, each killed by a real SIGKILL and resumed with no duplicate"
+    },
+    {
+      "id": "GG-11",
+      "name": "UTC-only rendering",
+      "stage_key": "*",
+      "rule": "bundles render every timestamp in UTC so a reviewer never compares two offsets",
+      "blocking": true,
+      "status": "open",
+      "target_milestone": "M1"
+    },
+    {
+      "id": "GG-12",
+      "name": "gate-set diff against the previous bundle",
+      "stage_key": "*",
+      "rule": "the rendered gate set is compared with the expected set from the catalog and with the previous approved bundle; an addition, removal or version bump needs a recorded reason",
+      "blocking": true,
+      "status": "closed",
+      "target_milestone": "M1",
+      "closed_by": "scripts/gate_set_diff.py (gate M1-GATE-SET) and tests/test_gate_set.py",
+      "closed_note": "a rendered set that differs from the fixture is refused, and every change since round 3 is written down with a reason"
+    },
+    {
+      "id": "GG-13",
+      "name": "mutation harness self-test",
+      "stage_key": "*",
+      "rule": "the harness proves it can classify: it plants a survivor and a kill and fails when either is misclassified",
+      "blocking": true,
+      "status": "closed",
+      "target_milestone": "M1",
+      "closed_by": "tests/mutation/run_mutations.py --self-test (gate M1-MUTATION-SELFTEST)",
+      "closed_note": "a planted survivor must be reported as survived and a planted kill as killed"
+    },
+    {
+      "id": "GG-14",
+      "name": "signal kill at a random point and moment",
+      "stage_key": "*",
+      "rule": "the resume matrix must also kill where nothing chose: a random point, after a random delay",
+      "blocking": true,
+      "status": "closed",
+      "target_milestone": "M1",
+      "closed_by": "tests/test_kill_matrix.py::test_a_signal_at_a_random_point_and_moment_never_duplicates_work",
+      "closed_note": "three runs die at a random point after a random delay, and none duplicates an attempt, a version or a gate result"
+    },
+    {
+      "id": "GG-15",
+      "name": "schema equality after down and up",
+      "stage_key": "*",
+      "rule": "pg_dump --schema-only of a fresh database and of one that went down and up again must be identical",
+      "blocking": true,
+      "status": "closed",
+      "target_milestone": "M1",
+      "closed_by": "scripts/schema_roundtrip.py (gate M1-SCHEMA-EQUALITY) and tests/test_db_and_invariants.py::test_the_schema_is_identical_after_down_and_up",
+      "closed_note": "the two dumps are compared byte for byte"
+    },
+    {
+      "id": "GG-16",
+      "name": "immutable-column triggers",
+      "stage_key": "*",
+      "rule": "a definition or an attribution that is immutable in the plan is immutable in the database, on UPDATE as well as INSERT",
+      "blocking": true,
+      "status": "closed",
+      "target_milestone": "M1",
+      "closed_by": "tests/test_db_and_invariants.py::test_gate_def_rows_are_immutable and ::test_invariant_1_an_attempt_cannot_move_to_another_project",
+      "closed_note": "gate_def refuses UPDATE and DELETE, and attempt.stage_id cannot move an attempt to another project"
+    },
+    {
+      "id": "GG-17",
+      "name": "nested and normalised protected-path tests",
+      "stage_key": "*",
+      "rule": "every protected pattern is tested at the root, nested, with ./, with a/../, and the plan's own pack layout is covered",
+      "blocking": true,
+      "status": "closed",
+      "target_milestone": "M1",
+      "closed_by": "tests/test_protected.py::test_the_plans_own_nested_layout_is_covered and ::test_absolute_and_climbing_paths_are_refused_outright",
+      "closed_note": "59 cases, including the reviewer's named paths"
+    },
+    {
+      "id": "GG-18",
+      "name": "threshold checker fails below the threshold",
+      "stage_key": "*",
+      "rule": "a coverage threshold gate must be shown to fail at 89% before it is trusted at 90%",
+      "blocking": true,
+      "status": "closed",
+      "target_milestone": "M1",
+      "closed_by": "tests/test_thresholds.py::test_the_threshold_checker_fails_at_89_percent (gate M1-THRESHOLDS)",
+      "closed_note": "the checker fails at 89 and passes at the threshold, on a real coverage report"
+    }
+  ]
+}

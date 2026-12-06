@@ -1,0 +1,110 @@
+"""The M0 documents the round-3 verdict sent back, checked as text.
+
+M0.1 to M0.6 are documents, not code, so their fix is a statement that has to be in
+the file. These tests read the documents and fail when a required statement goes
+missing again, which is the only way a document claim can be verified by a gate.
+"""
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DOCS = ROOT / "docs" / "00-m0-decisions"
+
+
+def text(name: str) -> str:
+    return (DOCS / name).read_text(encoding="utf-8")
+
+
+def flat(name: str) -> str:
+    """The document with its line breaks folded, so a phrase can span a line."""
+    return " ".join(text(name).lower().split())
+
+
+def test_the_policy_names_every_confidential_derivative():
+    policy = flat("01-data-classification.md")
+    for phrase in ("derived artifacts", "gate output", "repair briefs", "review bundles",
+                   "never copied, renamed or sampled from a real client project"):
+        assert phrase in policy, phrase
+
+
+def test_the_policy_says_where_a_bundle_may_be_pasted():
+    policy = flat("01-data-classification.md")
+    assert "pasted only into the private channel the owner named" in policy
+    assert "never into a public gist" in policy
+
+
+def test_the_policy_names_who_may_change_a_class_and_the_recheck_interval():
+    policy = flat("01-data-classification.md")
+    assert "edited by the owner only" in policy
+    assert "at least every 90 days" in policy
+
+
+def test_the_policy_points_at_the_breach_runbook():
+    policy = text("01-data-classification.md")
+    assert "07-breach-runbook.md" in policy
+    runbook = flat("07-breach-runbook.md")
+    assert "stop" in runbook and "record" in runbook and "owner" in runbook
+
+
+def test_the_provider_table_uses_the_registrys_slot_names():
+    terms = flat("02-provider-terms.md")
+    assert "local-stub" in terms and "local-stub-critic" in terms
+    assert "stub-synthetic" not in terms and "stub-public" not in terms
+    assert "todo (open, blocks m2)" in terms
+
+
+def test_the_hybrid_is_self_hosted_for_volume_and_paid_for_t1():
+    funding = flat("03-funding-decision.md")
+    assert "self-hosted open weights for volume" in funding
+    assert "paid api on no-training terms for t1 stages" in funding
+    assert "both" in funding and "cleared for `confidential`" in funding
+
+
+def test_the_pins_are_not_past_end_of_life():
+    layout = text("04-repo-and-versions.md")
+    assert "| Python | 3.12 |" in layout
+    assert "| Node.js | 22 LTS |" in layout
+    assert "| Postgres | 16.x (current minor) |" in layout
+    assert "| Python | 3.10 |" not in layout
+    assert "| Node.js | 20 LTS |" not in layout
+
+
+def test_the_layout_counts_six_deliverables_and_migrations_to_0004():
+    layout = text("04-repo-and-versions.md")
+    assert "six M0 deliverables" in layout
+    assert "0004 the M1 round-4 review" in layout
+    assert "the five M0 documents" not in layout
+
+
+def test_the_money_note_does_not_assume_two_decimals():
+    golden = text("05-golden-project.md")
+    assert "the currency's own exponent" in golden
+    assert "0 for JPY" in golden and "3 for KWD" in golden
+
+
+def doc_rows() -> list[dict]:
+    rows = []
+    for line in text("06-sample-requests.md").splitlines():
+        if not re.match(r"^\| \d+ \|", line):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        rows.append({"n": int(cells[0]), "request": cells[1].strip('"'), "stack": cells[2],
+                     "outcome": cells[3], "what": cells[4]})
+    return rows
+
+
+def test_the_sample_requests_match_the_fixture():
+    fixture = json.loads((ROOT / "fixtures" / "sample_requests.json").read_text(encoding="utf-8"))
+    assert fixture["requests"] == doc_rows()
+    assert len(fixture["requests"]) == 23
+    assert {row["outcome"] for row in fixture["requests"]} <= set(fixture["outcome_classes"])
+
+
+def test_row_two_needs_a_processor_and_row_23_names_m9():
+    rows = {row["n"]: row for row in doc_rows()}
+    assert rows[2]["outcome"] == "accept_flagged"
+    assert "processor" in rows[2]["what"]
+    assert "M9" in rows[23]["what"]

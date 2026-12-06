@@ -1,0 +1,18 @@
+{
+  "items": [
+    {
+      "requirement": "S1",
+      "verified_by": "orders.spec.ts::owner creates an order",
+      "result": "pass"
+    },
+    {
+      "requirement": "S2",
+      "verified_by": "orders.spec.ts::operator lists the first page of their own orders",
+      "result": "pass"
+    }
+  ],
+  "rollback": {
+    "tested": true,
+    "seconds": 42
+  }
+}

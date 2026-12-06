@@ -1,0 +1,291 @@
+=== REVIEW BUNDLE ===
+1. HEADER
+project_id: 8183c0f8-5a17-57a8-9deb-3f1f9d83e91c
+project_name: golden-synthetic
+data_class: synthetic
+stage: requirements
+outer_round: 1 of 3
+bundle_hash: cef8900e90a01b4d74ec2b1ef3ea55cb99ab24f839cc85a940e1a9c3c6f8721a
+hash_rule: bundle_hash = sha256 over the candidate's sorted artifact versions (logical_name, version_no, content_hash), per plan 2.6/2.7; render_hash = sha256 of this rendered text and is stored on the bundle row, so timing text never moves bundle_hash
+source_commit: <none recorded>
+source_tree: <none recorded>
+pack_pair: frontend-react@1.0.0 + backend-node@1.0.0 (certified 2026-12-05T00:00:00Z; FIXTURE cert_run_id=cert-golden-react-node-1: no certification run has happened, certification is M6 work)
+pipeline_version: 0.1.0
+inner_repairs_used: 1 of 3
+rounds_so_far: 1 of 3
+round_source: outer_round is derived from the review rows for this stage (one row per review, highest round + 1 for the next bundle), not from a counter
+attempts:
+- id=3eb7e40c-b05d-51a3-bb0d-a6670edc7e51 kind=author round=1 inner=0 tier=T1 provider=local-stub model=stub-author-v1 family=stub-author status=ok deviation=no prompt_hash=af4ddb3be699 input_bundle_hash=4f53cda18c2b
+- id=4e5c4b16-e2c6-50be-b5fc-28f06d47dabf kind=repair round=1 inner=1 tier=T1 provider=local-stub model=stub-author-v1 family=stub-author status=ok deviation=no prompt_hash=948ce233eb71 input_bundle_hash=4f53cda18c2b
+2. GATE SUMMARY TABLE
+gate_id | blocking | status | blocker | major | minor | duration_ms | gate_def_version
+G1-01 | yes | pass | 0 | 0 | 0 | 40 | 1
+G1-02 | yes | pass | 0 | 0 | 0 | 40 | 1
+G1-03 | yes | pass | 0 | 0 | 0 | 40 | 1
+G1-04 | yes | pass | 0 | 0 | 0 | 40 | 1
+G1-05 | yes | pass | 0 | 0 | 0 | 40 | 1
+G1-06 | yes | pass | 0 | 0 | 0 | 40 | 1
+G1-07 | yes | pass | 0 | 0 | 0 | 40 | 1
+G1-08 | yes | pass | 0 | 0 | 0 | 40 | 1
+G1-09 | yes | pass | 0 | 0 | 0 | 40 | 1
+G1-10 | yes | pass | 0 | 0 | 0 | 40 | 1
+G1-11 | yes | pass | 0 | 0 | 0 | 40 | 1
+gate set: 11 rendered, 11 expected from the catalog; missing none, unexpected none, version changed none
+gate set diff vs previous (none): added none, removed none, version bumped none
+3. WAIVERS IN EFFECT
+fingerprint | reason | approver | expires
+<none>
+4. RAW GATE OUTPUT
+[1] G1-01 | pass | blocking=yes | findings: 0 | duration 40ms
+[2] G1-02 | pass | blocking=yes | findings: 0 | duration 40ms
+[3] G1-03 | pass | blocking=yes | findings: 0 | duration 40ms
+[4] G1-04 | pass | blocking=yes | findings: 0 | duration 40ms
+[5] G1-05 | pass | blocking=yes | findings: 0 | duration 40ms
+[6] G1-06 | pass | blocking=yes | findings: 0 | duration 40ms
+[7] G1-07 | pass | blocking=yes | findings: 0 | duration 40ms
+[8] G1-08 | pass | blocking=yes | findings: 0 | duration 40ms
+[9] G1-09 | pass | blocking=yes | findings: 0 | duration 40ms
+[10] G1-10 | pass | blocking=yes | findings: 0 | duration 40ms
+[11] G1-11 | pass | blocking=yes | findings: 0 | duration 40ms
+5. CHECKLIST
+C1-01 | done | evidence: requirements/prd.json#L1 | reason: -
+C1-02 | done | evidence: requirements/prd.json#L1 | reason: -
+C1-03 | done | evidence: requirements/prd.json#L1 | reason: -
+C1-04 | done | evidence: requirements/prd.json#L1 | reason: -
+C1-05 | done | evidence: requirements/prd.json#L1 | reason: -
+C1-06 | done | evidence: requirements/prd.json#L1 | reason: -
+C1-07 | done | evidence: requirements/prd.json#L1 | reason: -
+C1-08 | done | evidence: requirements/prd.json#L1 | reason: -
+C1-09 | done | evidence: requirements/prd.json#L1 | reason: -
+C1-10 | done | evidence: requirements/prd.json#L1 | reason: -
+C1-11 | done | evidence: requirements/prd.json#L1 | reason: -
+C1-12 | done | evidence: requirements/prd.json#L1 | reason: -
+C1-13 | done | evidence: requirements/prd.json#L1 | reason: -
+C1-14 | done | evidence: requirements/prd.json#L1 | reason: -
+6. PRIOR ROUND
+<none: round 1>
+7. ARTIFACTS, upstream first
+--- requirements/agent_output.json | v2 | kind=doc | status=submitted | sha256=c05ecb248b77 | mode=full ---
+{
+  "asks": [],
+  "assumptions": [],
+  "change_log": {
+    "bc6801c6f48e6e954a899a41dede723a": {
+      "change": "stub: artifact regenerated for the repair round",
+      "status": "fixed",
+      "verification": "gates re-run on the new version"
+    }
+  },
+  "checklist": [
+    {
+      "evidence": "requirements/prd.json#L1",
+      "id": "C1-01",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "requirements/prd.json#L1",
+      "id": "C1-02",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "requirements/prd.json#L1",
+      "id": "C1-03",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "requirements/prd.json#L1",
+      "id": "C1-04",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "requirements/prd.json#L1",
+      "id": "C1-05",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "requirements/prd.json#L1",
+      "id": "C1-06",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "requirements/prd.json#L1",
+      "id": "C1-07",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "requirements/prd.json#L1",
+      "id": "C1-08",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "requirements/prd.json#L1",
+      "id": "C1-09",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "requirements/prd.json#L1",
+      "id": "C1-10",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "requirements/prd.json#L1",
+      "id": "C1-11",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "requirements/prd.json#L1",
+      "id": "C1-12",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "requirements/prd.json#L1",
+      "id": "C1-13",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "requirements/prd.json#L1",
+      "id": "C1-14",
+      "reason": "",
+      "status": "done"
+    }
+  ],
+  "contract_issues": [],
+  "files": [
+    "prd.json",
+    "feasibility.json"
+  ]
+}
+--- end requirements/agent_output.json ---
+--- requirements/feasibility.json | v2 | kind=doc | status=submitted | sha256=fbdad85c9a14 | mode=full ---
+{
+  "flags": [
+    {
+      "id": "F1",
+      "topic": "file upload",
+      "flag": "10 MB uploads need object storage and a scanning decision",
+      "decision": "accept",
+      "note": "single bucket, size limit enforced at the edge"
+    },
+    {
+      "id": "F2",
+      "topic": "reporting",
+      "flag": "cross-tenant reporting was requested in the intake call",
+      "decision": "scope out",
+      "note": "not in the confirmed requirements"
+    },
+    {
+      "id": "F3",
+      "topic": "stack",
+      "flag": "the client asked for a coming_soon mobile pack",
+      "decision": "reject",
+      "note": "recorded as a waitlist request; web pair offered"
+    }
+  ]
+}
+--- end requirements/feasibility.json ---
+--- requirements/prd.json | v2 | kind=doc | status=submitted | sha256=98f6cb4c1692 | mode=full ---
+{
+  "project": "golden-synthetic",
+  "roles": [
+    {
+      "name": "owner",
+      "permissions": [
+        "order:create",
+        "order:read",
+        "order:cancel",
+        "invoice:read"
+      ]
+    },
+    {
+      "name": "operator",
+      "permissions": [
+        "order:read",
+        "order:update_status"
+      ]
+    }
+  ],
+  "entities": [
+    {
+      "name": "account",
+      "tenant_key": true,
+      "pii": [
+        "billing_email"
+      ],
+      "retention": "life of contract"
+    },
+    {
+      "name": "order",
+      "tenant_key": true,
+      "pii": [],
+      "retention": "7 years (tax)"
+    },
+    {
+      "name": "attachment",
+      "tenant_key": true,
+      "pii": [],
+      "retention": "2 years"
+    }
+  ],
+  "stories": [
+    {
+      "id": "S1",
+      "role": "owner",
+      "story": "As an owner I can create an order with a total in minor units and attach one file.",
+      "criteria": [
+        "Given a valid order payload, when the owner submits it, then the order is stored with status draft.",
+        "Given a total of 0, when the owner submits it, then the request is rejected with 422."
+      ]
+    },
+    {
+      "id": "S2",
+      "role": "operator",
+      "story": "As an operator I can list my tenant's orders one page at a time.",
+      "criteria": [
+        "Given 60 orders, when the operator requests page 1 with page_size 20, then 20 rows and a next cursor are returned.",
+        "Given an order from another tenant, when the operator requests it, then the response is 404."
+      ]
+    }
+  ],
+  "nfrs": {
+    "p95_latency_ms": 300,
+    "availability": "99.5% monthly",
+    "rpo_minutes": 15,
+    "rto_minutes": 60,
+    "peak_concurrent_users": 50,
+    "retention": "see data inventory",
+    "accessibility": "WCAG 2.2 AA"
+  },
+  "non_goals": [
+    "No mobile application in release 1.",
+    "No payment processing; totals are recorded, not charged.",
+    "No multi-currency in release 1."
+  ],
+  "open_questions": [],
+  "assumptions": [
+    {
+      "text": "Orders are never hard-deleted before the tax retention period.",
+      "owner": "client"
+    }
+  ],
+  "stack": {
+    "frontend": "frontend-react",
+    "backend": "backend-node"
+  }
+}
+--- end requirements/prd.json ---
+8. ASKS
+<none>
+=== END BUNDLE ===

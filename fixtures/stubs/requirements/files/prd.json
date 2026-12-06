@@ -1,0 +1,88 @@
+{
+  "project": "golden-synthetic",
+  "roles": [
+    {
+      "name": "owner",
+      "permissions": [
+        "order:create",
+        "order:read",
+        "order:cancel",
+        "invoice:read"
+      ]
+    },
+    {
+      "name": "operator",
+      "permissions": [
+        "order:read",
+        "order:update_status"
+      ]
+    }
+  ],
+  "entities": [
+    {
+      "name": "account",
+      "tenant_key": true,
+      "pii": [
+        "billing_email"
+      ],
+      "retention": "life of contract"
+    },
+    {
+      "name": "order",
+      "tenant_key": true,
+      "pii": [],
+      "retention": "7 years (tax)"
+    },
+    {
+      "name": "attachment",
+      "tenant_key": true,
+      "pii": [],
+      "retention": "2 years"
+    }
+  ],
+  "stories": [
+    {
+      "id": "S1",
+      "role": "owner",
+      "story": "As an owner I can create an order with a total in minor units and attach one file.",
+      "criteria": [
+        "Given a valid order payload, when the owner submits it, then the order is stored with status draft.",
+        "Given a total of 0, when the owner submits it, then the request is rejected with 422."
+      ]
+    },
+    {
+      "id": "S2",
+      "role": "operator",
+      "story": "As an operator I can list my tenant's orders one page at a time.",
+      "criteria": [
+        "Given 60 orders, when the operator requests page 1 with page_size 20, then 20 rows and a next cursor are returned.",
+        "Given an order from another tenant, when the operator requests it, then the response is 404."
+      ]
+    }
+  ],
+  "nfrs": {
+    "p95_latency_ms": 300,
+    "availability": "99.5% monthly",
+    "rpo_minutes": 15,
+    "rto_minutes": 60,
+    "peak_concurrent_users": 50,
+    "retention": "see data inventory",
+    "accessibility": "WCAG 2.2 AA"
+  },
+  "non_goals": [
+    "No mobile application in release 1.",
+    "No payment processing; totals are recorded, not charged.",
+    "No multi-currency in release 1."
+  ],
+  "open_questions": [],
+  "assumptions": [
+    {
+      "text": "Orders are never hard-deleted before the tax retention period.",
+      "owner": "client"
+    }
+  ],
+  "stack": {
+    "frontend": "frontend-react",
+    "backend": "backend-node"
+  }
+}

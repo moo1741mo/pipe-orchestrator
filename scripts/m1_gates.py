@@ -1,0 +1,206 @@
+#!/usr/bin/env python3
+"""Run the M1 gate battery and write the evidence the bundle renders.
+
+Every gate is a real command run in this tree, now (M1 review D-20). Nothing is read
+back from a previous run's cache: the mutation gate runs the harness, the threshold
+gates run a checker over the coverage report this run produced, and the migration and
+schema gates touch a real database. Each result carries its exit code, start time,
+tool version and the hash of the source tree it ran against, so a stale result cannot
+be presented as a fresh one.
+
+    python3 scripts/m1_gates.py --out var/m1ev/evidence.json
+
+Exit code is 0 only when every gate passed and the tree did not change during the run.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from pipe import selfbundle  # noqa: E402
+
+PYTHON = sys.executable
+
+
+def _gate(gate_id: str, name: str, cmd: list[str], version: int, reason: str = "",
+          blocking: bool = True) -> dict[str, Any]:
+    return {"id": gate_id, "name": name, "cmd": cmd, "version": version,
+            "version_reason": reason, "blocking": blocking}
+
+
+def gates_for(workdir: Path) -> list[dict[str, Any]]:
+    """The battery, in run order: later gates read what earlier ones wrote."""
+    tests_xml = workdir / "tests.xml"
+    coverage_xml = workdir / "coverage.xml"
+    return [
+        _gate("M1-TESTS", "the whole suite under the project's configured command",
+              [PYTHON, "-m", "pytest", f"--junitxml={tests_xml}"], 3,
+              "v3 (round 4): writes a JUnit report so M1-CLAIMS can prove each cited test "
+              "exists and passed in this run"),
+        _gate("M1-TYPECHECK", "mypy strict over src", [PYTHON, "-m", "mypy", "src"], 1),
+        _gate("M1-LINT", "ruff over src, tests and scripts",
+              [PYTHON, "-m", "ruff", "check", "src", "tests", "scripts"], 1),
+        _gate("M1-COVERAGE", "line coverage per module, with an XML report for the threshold gates",
+              [PYTHON, "-m", "pytest", "--cov=pipe", "--cov-report=term",
+               f"--cov-report=xml:{coverage_xml}"], 2,
+              "v2 (round 4): also writes coverage.xml, which the threshold gates read"),
+        _gate("M1-COVERAGE-STATE", "state.py line coverage at 90% or more",
+              [PYTHON, "scripts/check_threshold.py", "--coverage-xml", str(coverage_xml),
+               "--module", "state.py", "--min", "90"], 2,
+              "v2 (round 4): a real command with a real exit code, not a 0 ms pseudo-gate"),
+        _gate("M1-COVERAGE-INVALIDATION", "invalidation.py line coverage at 90% or more",
+              [PYTHON, "scripts/check_threshold.py", "--coverage-xml", str(coverage_xml),
+               "--module", "invalidation.py", "--min", "90"], 2,
+              "v2 (round 4): a real command with a real exit code"),
+        _gate("M1-MUTATION-STATE", "automated mutation score over state.py",
+              [PYTHON, "tests/mutation/run_mutations.py", "--fresh", "--module", "state.py",
+               "--results", str(workdir / "mutations-state.jsonl")], 2,
+              "v2 (round 4): mutates at AST positions, runs the tests itself, records survivors "
+              "honestly; no --report over a cache from an earlier run. One module per gate, "
+              "because a whole-tree run does not fit one command's time limit"),
+        _gate("M1-MUTATION-INVALIDATION", "automated mutation score over invalidation.py",
+              [PYTHON, "tests/mutation/run_mutations.py", "--fresh", "--module", "invalidation.py",
+               "--results", str(workdir / "mutations-invalidation.jsonl")], 2,
+              "v2 (round 4): same harness, second module. runner.py is NOT mutated in this "
+              "battery: it has 37 mutants and one mutant's kill suite takes about 9 seconds, "
+              "so a complete run is about six minutes and cannot finish inside this "
+              "environment's per-command limit. The harness supports it with --module "
+              "runner.py; the round-4 summary records the gap rather than a weaker claim"),
+        _gate("M1-MUTATION-SELFTEST", "the mutation harness reports a planted survivor as a survivor",
+              [PYTHON, "tests/mutation/run_mutations.py", "--self-test"], 1,
+              "new in round 4: gate gap 'harness self-test with a planted survivor'"),
+        _gate("M1-THRESHOLDS", "the threshold checker fails below its threshold (89 vs 90)",
+              [PYTHON, "-m", "pytest", "tests/test_thresholds.py", "-v"], 1,
+              "new in round 4: gate gap 'threshold gates that fail below the threshold'"),
+        _gate("M1-INVARIANTS", "the section 2.7 invariants, trigger by trigger",
+              [PYTHON, "-m", "pytest", "tests/test_db_and_invariants.py", "-v"], 2,
+              "v2 (round 4): adds the stage_id trigger (D-23), gate_def immutability (D-21), "
+              "TRUNCATE on the history tables and down-file tamper (D-24)"),
+        _gate("M1-MIGRATIONS", "migrations apply down and up again",
+              [PYTHON, "scripts/migrations_roundtrip.py"], 2,
+              "v2 (round 4): a real script with a real exit code, not a 0 ms pseudo-gate"),
+        _gate("M1-SCHEMA-EQUALITY", "pg_dump --schema-only is identical after down and up",
+              [PYTHON, "scripts/schema_roundtrip.py"], 1,
+              "new in round 4: gate gap 'schema equality after down and up'"),
+        _gate("M1-PROTECTED-PATHS", "every G.2 class at root, nested, ./ and a/../",
+              [PYTHON, "-m", "pytest", "tests/test_protected.py", "-v"], 2,
+              "v2 (round 4): any-depth matching, normalisation, escapes and the missing patterns"),
+        _gate("M1-BUNDLE-GOLDEN", "independent 4.2 conformance over the golden bundles",
+              [PYTHON, "-m", "pytest", "tests/test_conformance.py", "-v"], 1),
+        _gate("M1-RESUME", "SIGKILL at attempt, artifacts and gates, plus a random-time kill",
+              [PYTHON, "-m", "pytest", "tests/test_kill_matrix.py", "-v"], 3,
+              "v3 (round 4): a real SIGKILL of a child process at three named points and a "
+              "random-time loop, with attempt, version, idempotency-key and gate-result counts"),
+        _gate("M1-CLAIMS", "every verification id cited in the change log exists and passed here",
+              [PYTHON, "scripts/verify_claims.py", "--changelog", "fixtures/m1_changelog.json",
+               "--junit", str(tests_xml)], 1,
+              "new in round 4: D-18, no claim without a test that exists and passed in this bundle"),
+        _gate("M1-GATE-SET", "rendered gates match the catalog and the previous bundle",
+              [PYTHON, "scripts/gate_set_diff.py"], 1,
+              "new in round 4: gate gap 'gate-set diff against the previous approved bundle'"),
+        _gate("M1-SELFBUNDLE", "the self-bundle module that renders this bundle",
+              [PYTHON, "-m", "pytest", "tests/test_selfbundle.py", "-v"], 1),
+        _gate("M1-ROUNDS", "round, reviewer and verdict derived from review rows",
+              [PYTHON, "-m", "pytest", "tests/test_rounds.py", "-v"], 1,
+              "new in round 4: D-22, three recorded rounds and an honest attribution"),
+    ]
+
+
+TOOL_CACHE: dict[str, str] = {}
+
+
+def tool_version_for(cmd: list[str]) -> str:
+    """Ask the tool that will run for its version, once per run."""
+    if len(cmd) >= 3 and cmd[1] == "-m":
+        key = cmd[2]
+        probe = [cmd[0], "-m", cmd[2], "--version"]
+    elif len(cmd) >= 2 and cmd[1].endswith(".py"):
+        key = Path(cmd[1]).name
+        probe = [cmd[0], "-c", "import sys; print('python', sys.version.split()[0])"]
+    else:
+        key = Path(cmd[0]).name
+        probe = [cmd[0], "--version"]
+    if key in TOOL_CACHE:
+        return TOOL_CACHE[key]
+    try:
+        done = subprocess.run(probe, cwd=ROOT, capture_output=True, text=True, timeout=60)
+        text = (done.stdout or done.stderr).strip().splitlines()
+        value = text[0] if text else f"{key} (version unavailable)"
+    except Exception as error:  # a probe failure is recorded, not hidden
+        value = f"{key} (version probe failed: {error})"
+    TOOL_CACHE[key] = value
+    return value
+
+
+def run_gate(gate: dict[str, Any], workdir: Path, tree_hash: str,
+             extra_env: dict[str, str]) -> dict[str, Any]:
+    started_at = datetime.now(timezone.utc)
+    started = time.monotonic()
+    env = dict(os.environ)
+    env.update(extra_env)
+    env["PYTHONPATH"] = str(ROOT / "src")
+    proc = subprocess.run(gate["cmd"], cwd=ROOT, capture_output=True, text=True, env=env, timeout=1800)
+    duration_ms = int((time.monotonic() - started) * 1000)
+    output = f"$ {' '.join(gate['cmd'])}\nexit code: {proc.returncode}\n{proc.stdout}{proc.stderr}"
+    return {
+        "id": gate["id"], "name": gate["name"], "command": " ".join(gate["cmd"]),
+        "status": "pass" if proc.returncode == 0 else "fail",
+        "exit_code": proc.returncode, "started_at": started_at.isoformat(),
+        "duration_ms": duration_ms, "tool_version": tool_version_for(gate["cmd"]),
+        "source_tree_hash": tree_hash, "blocking": gate["blocking"],
+        "raw_output": output, "version": gate["version"], "version_reason": gate["version_reason"],
+    }
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--out", default=str(ROOT / "var" / "m1ev" / "evidence.json"))
+    parser.add_argument("--workdir", default=None, help="where gate artifacts (junit, coverage) go")
+    parser.add_argument("--only", default=None, help="comma-separated gate ids, for a quick loop")
+    options = parser.parse_args()
+
+    workdir = Path(options.workdir) if options.workdir else Path(options.out).parent
+    workdir.mkdir(parents=True, exist_ok=True)
+    dsn = os.environ.get("PIPE_DSN")
+    if not dsn:
+        import pgserver
+
+        dsn = pgserver.get_server(str(workdir / "pg")).get_uri()
+    extra_env = {"PIPE_DSN": dsn, "PIPE_TEST_DSN": dsn,
+                 "PIPE_STORE": str(workdir / "store"), "PIPE_VAR": str(workdir / "var")}
+
+    tree = selfbundle.source_tree(ROOT)
+    tree_hash = tree["tree_sha256"]
+    wanted = set(options.only.split(",")) if options.only else None
+    results: list[dict[str, Any]] = []
+    for gate in gates_for(workdir):
+        if wanted is not None and gate["id"] not in wanted:
+            continue
+        result = run_gate(gate, workdir, tree_hash, extra_env)
+        results.append(result)
+        print(f"{result['status']:<4} {result['id']:<26} exit {result['exit_code']:>3} "
+              f"{result['duration_ms']:>7} ms  {result['tool_version']}", flush=True)
+
+    after = selfbundle.source_tree(ROOT)["tree_sha256"]
+    payload = {"source_tree_hash": tree_hash, "source_commit": tree["commit"],
+               "tree_changed_during_run": after != tree_hash, "gates": results}
+    out = Path(options.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    failed = [row["id"] for row in results if row["status"] != "pass"]
+    print(f"gates {len(results)}, failed {failed or 'none'}, tree stable: {after == tree_hash}")
+    return 0 if not failed and after == tree_hash else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

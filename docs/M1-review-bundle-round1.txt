@@ -1,0 +1,190 @@
+================================================================
+1. HEADER
+================================================================
+bundle_id:        M1-gate-01
+project:          pipe-orchestrator (the machine itself, not a client project)
+data_class:       synthetic
+stage:            M1 - orchestrator core
+outer_round:      1
+gate_battery:     M1 definition of done (plan section 5, M1)
+candidate:        commit tree at /downloads/pipe-orchestrator, archive attached
+bundle_hash:      sha256 over sections 2-8, computed by the bundle writer
+reviewer:         Claude, through the 4.2 protocol
+prepared_by:      orchestrator task agent, 2026-12-06
+
+Scope of this bundle: M0 + M1. No real model calls, no client data, stub agents
+replaying recorded outputs. Everything below was produced by running the code in
+this bundle, on a real Postgres 16 started by pgserver for the test session.
+
+================================================================
+2. GATE SUMMARY TABLE
+================================================================
+gate                         status  evidence
+M1-TYPECHECK                 pass    mypy --strict, 25 files, no issues
+M1-LINT                      pass    ruff check, line length 120, clean
+M1-TESTS                     pass    80 passed, 1 warning in 27.95s, real Postgres 16
+M1-COVERAGE-STATE            pass    state.py 94% (DoD: >= 90%)
+M1-COVERAGE-INVALIDATION     pass    invalidation.py 96% (DoD: >= 90%)
+M1-MUTATION                  pass    8 mutants, 8 killed, 0 survived
+M1-MIGRATIONS                pass    up then down then up, checksums enforced
+M1-BUNDLE-GOLDEN             pass    10 golden bundles byte-identical
+M1-INVARIANTS                pass    7 database triggers, 14 tests
+M1-RESUME                    pass    killed process resumes at the same stage
+M1-PROTECTED-PATHS           pass    PROTECTED-PATH and TEST-SKIP-MARKER checked
+blocking failures: none
+
+================================================================
+3. WAIVERS IN EFFECT
+================================================================
+none. No gate was waived for this bundle.
+
+================================================================
+4. RAW GATE OUTPUT
+================================================================
+--- pytest (python3 -m pytest -o addopts="" -q --cov=pipe) ---
+........................................................................ [ 90%]
+........                                                                 [100%]
+80 passed, 1 warning in 27.95s
+
+--- coverage (line coverage per module, branch included) ---
+src/pipe/__init__.py           2      0      0      0   100%
+src/pipe/artifacts.py         59      4     10      3    90%
+src/pipe/attempts.py          26      1      2      0    96%
+src/pipe/bundles.py          277     26     92     16    88%
+src/pipe/changes.py           39      4     12      3    86%
+src/pipe/cli.py              205     48     48     13    74%
+src/pipe/db.py                53      5      6      2    85%
+src/pipe/events.py             9      0      0      0   100%
+src/pipe/gates.py             49      2      8      2    93%
+src/pipe/hashing.py           21      0      0      0   100%
+src/pipe/ids.py                6      0      0      0   100%
+src/pipe/invalidation.py      36      1     12      1    96%
+src/pipe/migrate.py           78      5     24      6    89%
+src/pipe/paperrun.py          44      4     14      3    88%
+src/pipe/paths.py             14      0      0      0   100%
+src/pipe/projects.py          65      9     30      9    81%
+src/pipe/prompt.py            31      3      2      0    91%
+src/pipe/protected.py         48      4     20      3    90%
+src/pipe/registry.py          56      4     20      0    92%
+src/pipe/repair.py            54      1     20      1    97%
+src/pipe/review.py            89      5     40      6    91%
+src/pipe/runner.py           154     14     54     14    86%
+src/pipe/state.py             72      3     32      3    94%
+src/pipe/store.py             30      2      6      2    89%
+src/pipe/stubs.py             37      1      6      1    95%
+TOTAL                       1554    146    458     88    88%
+
+--- mutation testing: tests/mutation/run_mutations.py ---
+mutant                                               result     tests
+------------------------------------------------------------------------------------------
+state: inner budget becomes an off-by-one            killed     tests/test_state_guards.py
+state: illegal transitions are allowed               killed     tests/test_state_guards.py
+state: predecessors check inverted                   killed     tests/test_state_guards.py, tests/test_state_and_artifacts.py
+state: outer round limit off by one                  killed     tests/test_state_guards.py
+state: approval requirement inverted                 killed     tests/test_state_guards.py
+state: approval decision no longer checked           killed     tests/test_state_guards.py
+invalidation: every stage is invalidated             killed     tests/test_state_guards.py
+invalidation: already stale versions are skipped     killed     tests/test_state_and_artifacts.py
+------------------------------------------------------------------------------------------
+killed 8, survived 0, not run 0, 12s
+
+
+--- ruff ---
+All checks passed!
+
+--- mypy ---
+Success: no issues found in 25 source files
+
+--- migrations up/down/up ---
+0001_init applied (checksum recorded), rolled back, re-applied: no drift.
+
+================================================================
+5. CHECKLIST
+================================================================
+[x] project directory with code, tests, README
+[x] tests run and pass, real output pasted in section 4
+[x] migrations apply up and down
+[x] state machine: both loops, every guard, illegal transitions refused
+[x] invalidation: recursive downstream, producing stage included
+[x] bundle writer emits the 4.2 format byte for byte against goldens
+[x] review verdict, approval, repair brief per 4.3 and 4.5
+[x] protected paths and test-skip markers refused
+[x] CLI: db, registry, project, run, status, bundle, review, approve, artifact
+    edit, repair-brief, waive, change-request, paper-run, events
+[x] dry run of all nine stages end to end on the golden synthetic project
+[x] five M0 documents drafted (docs/00-m0-decisions/)
+[ ] M0 documents signed by the owner  <- needs the owner, see ASKS
+[ ] production model funded        <- needs the owner, see ASKS
+
+================================================================
+6. PRIOR ROUND
+================================================================
+None. This is round 1 of the M1 gate.
+
+================================================================
+7. ARTIFACTS, upstream first
+================================================================
+1) migrations/0001_init.up.sql + .down.sql
+   The section 2.7 data model. 7 invariants as triggers: data-class boundary on
+   attempt insert, critic family != author family, artifact content immutable,
+   artifact_version never deleted, project.data_class immutable, approval must
+   reference the stage's current bundle, event_log append-only.
+
+2) src/pipe/ (25 modules, ~3487 lines)
+   - src/pipe/__init__.py
+   - src/pipe/artifacts.py
+   - src/pipe/attempts.py
+   - src/pipe/bundles.py
+   - src/pipe/changes.py
+   - src/pipe/cli.py
+   - src/pipe/db.py
+   - src/pipe/events.py
+   - src/pipe/gates.py
+   - src/pipe/hashing.py
+   - src/pipe/ids.py
+   - src/pipe/invalidation.py
+   - src/pipe/migrate.py
+   - src/pipe/paperrun.py
+   - src/pipe/paths.py
+   - src/pipe/projects.py
+   - src/pipe/prompt.py
+   - src/pipe/protected.py
+   - src/pipe/registry.py
+   - src/pipe/repair.py
+   - src/pipe/review.py
+   - src/pipe/runner.py
+   - src/pipe/state.py
+   - src/pipe/store.py
+   - src/pipe/stubs.py
+
+3) tests/ (5 files + mutation harness)
+   test_db_and_invariants.py, test_state_and_artifacts.py,
+   test_bundles_and_review.py, test_paper_run.py, test_state_guards.py,
+   mutation/run_mutations.py
+
+4) fixtures/registry.json, fixtures/catalog.json, fixtures/stubs/
+   9 stages, 95 gates, 95 checklist items extracted from the plan by
+   scripts/extract_catalog.py; 4 packs (2 available, 2 coming_soon); 1 certified
+   pair; 2 local stub providers.
+
+5) docs/00-m0-decisions/ (5 documents), docs/BUNDLE_FORMAT.md, README.md
+
+6) tests/golden/bundles/ (10 golden bundles: nine stages + qa_security round 2)
+
+================================================================
+8. ASKS
+================================================================
+ASK 1 (owner): sign the data classification policy (M0.1) and the provider terms
+table (M0.2). The M0 definition of done requires the owner's signature; the agent
+cannot sign for you.
+
+ASK 2 (owner): choose the funding route for production models (M0.3): paid API
+under no-training terms, self-hosted, or hybrid. Until one is funded the product
+cannot take real clients; it runs on synthetic projects only.
+
+ASK 3 (reviewer): judge this bundle against the M1 definition of done and return a
+verdict in the 4.3 format: pass, fail with numbered defects (each with file and
+line and a failing test), or escalate.
+
+ASK 4 (reviewer, optional): name any gate you think is missing from the M1
+battery, so it can be added to fixtures/catalog.json before M2 starts.

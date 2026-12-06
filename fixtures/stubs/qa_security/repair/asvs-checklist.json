@@ -1,0 +1,28 @@
+{
+  "level": "ASVS 5.0 Level 1",
+  "items": [
+    {
+      "id": "C7-01",
+      "evidence": "auth.test.ts::rejects a token signed with the wrong key"
+    },
+    {
+      "id": "C7-03",
+      "evidence": "authz-runner.log::cross-tenant case operator/order -> 404"
+    },
+    {
+      "id": "C7-05",
+      "evidence": "secrets-scan.log (gitleaks, full history)"
+    },
+    {
+      "id": "C7-13",
+      "evidence": "sbom.json + licence-list.md"
+    }
+  ],
+  "waivers": [
+    {
+      "id": "W1",
+      "reason": "Trivy finding on a build-only dependency, not shipped",
+      "expires": "2027-01-31"
+    }
+  ]
+}

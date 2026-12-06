@@ -1,0 +1,345 @@
+"""Stage execution: the inner loop (author <-> gates) up to the review bundle.
+
+Release 1 is operator driven. ``run_stage`` checks the preconditions, authors (or
+repairs), records gate results, runs the inner repair loop within its budget, and
+leaves the stage ``in_review`` with a bundle written to disk.
+"""
+from __future__ import annotations
+
+import json
+import os
+import time
+from datetime import datetime, timezone
+from typing import Any, cast
+
+import psycopg
+
+from . import (
+    artifacts,
+    attempts,
+    bundles,
+    db,
+    events,
+    gates,
+    invalidation,
+    paths,
+    projects,
+    prompt,
+    protected,
+    registry,
+    state,
+)
+from .hashing import canonical_hash, sha256_text
+from .store import ArtifactStore
+from .stubs import StubAgents
+
+STUB_TOOL_VERSION = "stub-gate-replay/1 (M1 stub agents: no command ran)"
+
+
+class RunRefused(RuntimeError):
+    pass
+
+
+KILL_POINT_ENV = "PIPE_KILL_AT"
+KILL_MARKER_ENV = "PIPE_KILL_MARKER"
+
+
+def _fault_point(name: str) -> None:
+    """Test hook: block at a named point so the parent can SIGKILL this process.
+
+    Enabled only by ``PIPE_KILL_AT``, which a normal run never sets. The process
+    writes a marker file, then waits to be killed, so the crash is a real signal from
+    outside the process rather than an exit code the process chose to return
+    (M1 review D-06: the round-3 evidence was a literal 137 that runner.py returned).
+    """
+    if os.environ.get(KILL_POINT_ENV) != name:
+        return
+    marker = os.environ.get(KILL_MARKER_ENV)
+    if marker:
+        with open(marker, "w", encoding="utf-8") as handle:
+            handle.write(name)
+            handle.flush()
+            os.fsync(handle.fileno())
+    while True:  # the parent kills us here
+        time.sleep(0.05)
+
+
+def _catalog() -> dict[str, Any]:
+    return cast(dict[str, Any],
+                json.loads((paths.fixtures_dir() / "catalog.json").read_text(encoding="utf-8")))
+
+
+def _input_bundle_hash(upstream: list[dict[str, Any]]) -> str:
+    return canonical_hash([[v["logical_name"], v["version_no"], v["content_hash"]] for v in upstream])
+
+
+def _store_output(conn: psycopg.Connection, store: ArtifactStore, *, project: dict[str, Any],
+                  stage: dict[str, Any], attempt: dict[str, Any], output: dict[str, Any]) -> list[str]:
+    """Write the agent's files and its structured output as immutable versions."""
+    existing = artifacts.versions_by_attempt(conn, attempt["id"])
+    if existing:
+        return [row["id"] for row in existing]
+    version_ids: list[str] = []
+    for file in output["files"]:
+        version = artifacts.create_version(
+            conn, store,
+            project_id=project["id"],
+            logical_name=f"{stage['stage_key']}/{file['path']}",
+            content=file["content"],
+            attempt_id=attempt["id"],
+        )
+        version_ids.append(version["id"])
+    summary = {
+        "files": [file["path"] for file in output["files"]],
+        "checklist": output.get("checklist", []),
+        "assumptions": output.get("assumptions", []),
+        "asks": output.get("asks", []),
+        "contract_issues": output.get("contract_issues", []),
+        "change_log": output.get("change_log", {}),
+    }
+    summary_version = artifacts.create_version(
+        conn, store,
+        project_id=project["id"],
+        logical_name=f"{stage['stage_key']}/agent_output.json",
+        content=json.dumps(summary, indent=2, sort_keys=True) + "\n",
+        attempt_id=attempt["id"],
+    )
+    version_ids.append(summary_version["id"])
+    return version_ids
+
+
+def _link_edges(conn: psycopg.Connection, upstream: list[dict[str, Any]], version_ids: list[str]) -> None:
+    for version_id in version_ids:
+        for source in upstream:
+            artifacts.add_edge(conn, source["id"], version_id)
+
+
+def _record_gates(conn: psycopg.Connection, store: ArtifactStore, stage: dict[str, Any],
+                  attempt: dict[str, Any], stubs: StubAgents, scenario_index: int) -> list[dict[str, Any]]:
+    scenario = stubs.gate_scenario(stage["stage_key"], scenario_index)
+    failures = scenario.get("failures", {})
+    scores = scenario.get("scores", {})
+    results: list[dict[str, Any]] = []
+    for gate in registry.gate_defs_for_stage(conn, stage["stage_key"]):
+        spec = failures.get(gate["id"])
+        if spec:
+            status = spec.get("status", "fail")
+            raw = spec.get("raw", f"$ {gate['command']}\n{status}\n")
+            findings = spec.get("findings", [])
+            duration = spec.get("duration_ms", 55)
+        else:
+            status = "pass"
+            raw = f"$ {gate['command']}\nok: 0 findings\n"
+            findings = []
+            duration = 40
+        result = gates.record_gate_result(
+            conn, store,
+            attempt_id=attempt["id"],
+            gate_def=gate,
+            status=status,
+            raw_output=raw,
+            findings=findings,
+            score=scores.get(gate["id"]),
+            duration_ms=duration,
+            # M1 runs stub agents: no command ran, and the evidence says so instead of
+            # borrowing a real exit code. The tree hash is the one this replay is for.
+            exit_code=0 if status == "pass" else (2 if status == "error" else 1),
+            started_at=datetime.now(timezone.utc),
+            tool_version=STUB_TOOL_VERSION,
+            source_tree_hash=sha256_text(f"{stage['project_id']}|{stage['stage_key']}|stub-replay"),
+        )
+        results.append(result)
+    _fault_point("gates")
+    return results
+
+
+def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, Any],
+            stage: dict[str, Any], stubs: StubAgents, catalog: dict[str, Any]) -> dict[str, Any]:
+    upstream = prompt.upstream_versions(conn, project, stage)
+    pin = registry.model_pin(conn, stage["stage_key"], "author")
+    if pin is None:
+        raise RunRefused(f"no author model pinned for {stage['stage_key']}")
+    prompt_text = prompt.build_author_prompt(
+        conn, store, project=project, stage=stage, catalog=catalog, upstream_versions=upstream
+    )
+    attempt, _created = attempts.get_or_create(
+        conn,
+        stage=stage,
+        kind="author",
+        inner_index=stage["inner_repairs_used"],
+        pin=pin,
+        prompt_hash=sha256_text(prompt_text),
+        input_bundle_hash=_input_bundle_hash(upstream),
+        input_version_ids=[v["id"] for v in upstream],
+    )
+    _fault_point("attempt")
+    if attempt["status"] != "ok":
+        output = stubs.author_output(stage["stage_key"])
+        violations = protected.check_project(conn, project, output["files"], stage["stage_key"])
+        if violations:
+            attempts.finish(conn, attempt["id"], status="invalid_output", error_class="protected_path")
+            events.log_event(conn, "gatekeeper", "attempt.failed",
+                             {"stage": stage["stage_key"], "reason": "protected path",
+                              "violations": [v.as_dict() for v in violations]},
+                             project_id=project["id"], stage_id=stage["id"])
+            raise RunRefused(
+                f"{stage['stage_key']}: attempt rejected before gates: "
+                + "; ".join(f"{v.path} ({v.rule})" for v in violations)
+            )
+        version_ids = _store_output(conn, store, project=project, stage=stage, attempt=attempt, output=output)
+        _link_edges(conn, upstream, version_ids)
+        _fault_point("artifacts")
+        attempt = attempts.finish(conn, attempt["id"], status="ok", output_version_ids=version_ids,
+                                  tokens_in=len(prompt_text) // 4, tokens_out=400)
+        events.log_event(conn, "author", "attempt.completed",
+                         {"stage": stage["stage_key"], "kind": "author", "versions": len(version_ids)},
+                         project_id=project["id"], stage_id=stage["id"])
+    return attempt
+
+
+def _repair(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, Any],
+            stage: dict[str, Any], stubs: StubAgents, catalog: dict[str, Any]) -> dict[str, Any]:
+    from . import repair as repair_mod
+
+    upstream = prompt.upstream_versions(conn, project, stage)
+    pin = registry.model_pin(conn, stage["stage_key"], "author")
+    if pin is None:
+        raise RunRefused(f"no author model pinned for {stage['stage_key']}")
+    brief = repair_mod.build_repair_brief(conn, store, stage)
+    prompt_text = prompt.build_repair_prompt(brief=brief["text"])
+    attempt, _created = attempts.get_or_create(
+        conn,
+        stage=stage,
+        kind="repair",
+        inner_index=stage["inner_repairs_used"],
+        pin=pin,
+        prompt_hash=sha256_text(prompt_text),
+        input_bundle_hash=_input_bundle_hash(upstream),
+        input_version_ids=[v["id"] for v in upstream],
+    )
+    if attempt["status"] != "ok":
+        defects = [{"id": defect_id} for defect_id in brief["defect_ids"]]
+        output = stubs.repair_output(stage["stage_key"], defects)
+        violations = protected.check_project(conn, project, output["files"], stage["stage_key"])
+        if violations:
+            attempts.finish(conn, attempt["id"], status="invalid_output", error_class="protected_path")
+            raise RunRefused(
+                f"{stage['stage_key']}: repair rejected before gates: "
+                + "; ".join(f"{v.path} ({v.rule})" for v in violations)
+            )
+        version_ids = _store_output(conn, store, project=project, stage=stage, attempt=attempt, output=output)
+        _link_edges(conn, upstream, version_ids)
+        for defect_id, entry in (output.get("change_log") or {}).items() if brief.get("review_id") else []:
+            db.x(
+                conn,
+                """
+                UPDATE defect SET change_log = %s
+                 WHERE local_id = %s AND review_id = (
+                     SELECT id FROM review WHERE stage_id = %s ORDER BY created_at DESC LIMIT 1)
+                """,
+                (json.dumps(entry, sort_keys=True), defect_id, stage["id"]),
+            )
+        attempt = attempts.finish(conn, attempt["id"], status="ok", output_version_ids=version_ids,
+                                  tokens_in=len(prompt_text) // 4, tokens_out=400)
+        events.log_event(conn, "author", "attempt.completed",
+                         {"stage": stage["stage_key"], "kind": "repair", "versions": len(version_ids)},
+                         project_id=project["id"], stage_id=stage["id"])
+    return attempt
+
+
+def run_stage(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
+              stage_key: str, stubs: StubAgents | None = None,
+              outdir: str | None = None) -> dict[str, Any]:
+    """Run one stage. A refused transition is reported as a refused run."""
+    try:
+        return _run_stage(conn, store, project_ref, stage_key, stubs=stubs, outdir=outdir)
+    except state.TransitionRefused as exc:
+        raise RunRefused(str(exc)) from exc
+
+
+def _run_stage(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
+               stage_key: str, stubs: StubAgents | None = None,
+               outdir: str | None = None) -> dict[str, Any]:
+    stubs = stubs or StubAgents()
+    catalog = _catalog()
+    project = projects.require_project(conn, project_ref)
+    stage = projects.stage_row(conn, project["id"], stage_key)
+
+    if stage["state"] == "approved":
+        raise RunRefused(f"{stage_key} is already approved")
+    if stage["state"] in ("in_review", "passed", "awaiting_approval"):
+        raise RunRefused(f"{stage_key} is {stage['state']}; record the review verdict before running it again")
+    if stage["state"] == "invalidated":
+        stage = state.transition(conn, stage, "ready", actor="operator", reason="re-run after invalidation")
+    if stage["state"] == "pending":
+        stage = state.transition(conn, stage, "ready", actor="orchestrator", reason="predecessors approved")
+    if stage["state"] == "ready":
+        stage = state.transition(conn, stage, "authoring", actor="operator", reason="run requested")
+    if stage["state"] == "authoring":
+        # Resumable: a killed run leaves the stage in authoring with its attempt row.
+        # _author reuses that attempt and restores any artifact it had not stored.
+        _author(conn, store, project, stage, stubs, catalog)
+        stage = state.transition(conn, stage, "gating", actor="orchestrator", reason="authoring finished")
+    elif stage["state"] == "repairing":
+        _repair(conn, store, project, stage, stubs, catalog)
+        stage = state.transition(conn, stage, "gating", actor="orchestrator", reason="repair finished")
+    elif stage["state"] != "gating":
+        raise RunRefused(f"{stage_key} is {stage['state']} and cannot be run")
+
+    while stage["state"] == "gating":
+        attempt = db.q1(
+            conn,
+            "SELECT * FROM attempt WHERE stage_id = %s AND outer_round = %s AND kind <> 'critic' "
+            "ORDER BY inner_index DESC, started_at DESC LIMIT 1",
+            (stage["id"], stage["outer_round"]),
+        )
+        if attempt is None:
+            raise RunRefused(f"{stage_key}: no attempt to gate")
+        _record_gates(conn, store, stage, attempt, stubs, stage["inner_repairs_used"])
+        failures = gates.blocking_failures(conn, attempt["id"])
+        if failures and stage["inner_repairs_used"] < stage["max_inner_repairs"]:
+            stage = state.transition(conn, stage, "repairing", actor="orchestrator",
+                                     reason=f"blocking gates failed: {', '.join(f['gate_def_id'] for f in failures)}")
+            db.x(conn, "UPDATE stage SET inner_repairs_used = inner_repairs_used + 1 WHERE id = %s",
+                 (stage["id"],))
+            stage = projects.stage_row(conn, project["id"], stage_key)
+            _repair(conn, store, project, stage, stubs, catalog)
+            stage = state.transition(conn, stage, "gating", actor="orchestrator", reason="repair finished")
+            continue
+        stage = state.transition(conn, stage, "in_review", actor="orchestrator",
+                                 reason="gates passed" if not failures else "inner repair budget spent")
+        bundle = bundles.create_bundle(conn, stage, store)
+        written = bundles.write_bundle(conn, store, bundle["id"], outdir=outdir)
+        events.log_event(conn, "orchestrator", "bundle.written",
+                         {"stage": stage_key, "bundle_hash": bundle["bundle_hash"], "path": written["path"]},
+                         project_id=project["id"], stage_id=stage["id"])
+        return {"stage": stage_key, "state": stage["state"], "bundle_id": bundle["id"],
+                "bundle_hash": bundle["bundle_hash"], "bundle_path": written["path"],
+                "tokens": written["tokens"], "text_ref": written["text_ref"],
+                "inner_repairs_used": stage["inner_repairs_used"],
+                "blocking_failures": [f["gate_def_id"] for f in failures]}
+    raise RunRefused(f"{stage_key}: ended in {stage['state']}")
+
+
+def new_version_for_artifact(conn: psycopg.Connection, store: ArtifactStore, *,
+                             project_ref: str, logical_name: str, content: str,
+                             actor: str = "operator") -> dict[str, Any]:
+    """Create a new upstream version and invalidate what derived from the old one.
+
+    This is the operator's change path for M1: a person edits an artifact, and the
+    invalidation cascade marks downstream versions stale.
+    """
+    project = projects.require_project(conn, project_ref)
+    artifact = artifacts.get_artifact(conn, project["id"], logical_name)
+    if artifact is None:
+        raise RunRefused(f"no artifact {logical_name!r} in project {project['name']}")
+    latest = artifacts.latest_version(conn, artifact["id"])
+    if latest is None:
+        raise RunRefused(f"artifact {logical_name!r} has no version")
+    version = artifacts.create_version(
+        conn, store, project_id=project["id"], logical_name=logical_name,
+        content=content, attempt_id=latest["produced_by_attempt_id"], status="submitted",
+    )
+    report = invalidation.propagate(conn, project_id=project["id"], artifact_id=artifact["id"],
+                                    new_version_id=version["id"], actor=actor)
+    return {"version_id": version["id"], "version_no": version["version_no"], **report}

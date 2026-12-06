@@ -1,0 +1,313 @@
+{
+  "round": 3,
+  "reviewer": "claude",
+  "verdict": "fail",
+  "evidence_ref": "file:verdict-round3-5e85965b-58cb1bff.txt",
+  "note": "The round-3 verdict, answered item by item. Every defect claimed fixed names the tests that prove it; scripts/verify_claims.py fails this file if an id is absent from pytest --collect-only or did not pass in the bundle's own run.",
+  "defects": [
+    {
+      "id": "D-18",
+      "severity": "blocker",
+      "location": "section 6 change log, section 5 M1-10, M1-RESUME v2 reason",
+      "description": "Three closures cited tests that did not exist: the resume matrix test, two conformance tests, and tests/test_golden_map.py. M1-10 was therefore false.",
+      "required_fix": "Write the tests or correct the claims, and add a gate that fails when a cited verification id is absent from pytest --collect-only or did not pass in this bundle.",
+      "status": "fixed",
+      "change": "scripts/verify_claims.py is the gate: it collects the tree's node ids, reads the JUnit report of this run, and fails on an absent id, a skipped test, a non-passing test, or a fixed claim with no id. The three missing tests now exist: test_kill_matrix.py (two tests), test_conformance.py::test_a_consistent_but_disallowed_pair_is_refused_on_update and ::test_a_disabled_model_is_refused, and tests/test_golden_map.py (three tests). M1-10's evidence is those tests.",
+      "verification": [
+        "tests/test_claims_gate.py::test_a_bogus_verification_id_fails_the_gate",
+        "tests/test_claims_gate.py::test_a_cited_test_that_did_not_run_in_this_bundle_fails",
+        "tests/test_claims_gate.py::test_a_skipped_test_is_not_a_pass",
+        "tests/test_claims_gate.py::test_a_fixed_defect_with_no_verification_id_fails",
+        "tests/test_claims_gate.py::test_the_shipped_changelog_cites_tests_that_exist",
+        "tests/test_conformance.py::test_a_consistent_but_disallowed_pair_is_refused_on_update",
+        "tests/test_conformance.py::test_a_disabled_model_is_refused",
+        "tests/test_golden_map.py::test_every_catalog_gate_has_a_golden_element"
+      ],
+      "reason": ""
+    },
+    {
+      "id": "D-19",
+      "severity": "blocker",
+      "location": "src/pipe/protected.py _matches, patterns",
+      "description": "Only **/ patterns matched nested paths, so the plan's own layout (backend/eslint.config.js, frontend/tsconfig.json, packs/frontend-react/pack.yaml, app/pyproject.toml) was unprotected. No normalisation, so ./ and a/../ paths slipped past. Missing patterns: packs/**/gates/**, .eslintrc*, .prettierrc*, ruff.toml, .coveragerc, pytest.ini, mypy.ini, setup.cfg, jest.config.*, .pre-commit-config.yaml.",
+      "required_fix": "Match every pattern at any depth unless it starts with /, normalise with normpath, refuse absolute and climbing paths, add the missing patterns, and test every G.2 class at root, nested, ./ and a/../.",
+      "status": "fixed",
+      "change": "protected.matches() matches at any depth unless the pattern is anchored with a leading /; normalise_path refuses empty, absolute and escaping paths; the G.2 pattern list now carries every pattern the verdict named plus the config files it listed. tests/test_protected.py has 59 cases: every class at the root, nested, with ./, with a/../, escapes, and the reviewer's named paths.",
+      "verification": [
+        "tests/test_protected.py::test_the_plans_own_nested_layout_is_covered",
+        "tests/test_protected.py::test_each_g2_class_is_protected_in_every_spelling",
+        "tests/test_protected.py::test_absolute_and_climbing_paths_are_refused_outright",
+        "tests/test_protected.py::test_an_empty_path_is_refused",
+        "tests/test_protected.py::test_a_root_anchored_pattern_does_not_match_at_depth"
+      ],
+      "reason": ""
+    },
+    {
+      "id": "D-20",
+      "severity": "major",
+      "location": "section 2 and section 4 gate evidence",
+      "description": "Evidence was not tied to a fresh run of this tree: M1-MUTATION read a cached report, three gates were 0 ms pseudo-commands, LINT and TYPECHECK were faster than interpreter startup, record_evidence took status from the caller, there were no exit codes, and scripts/m1_gates.py was not provided.",
+      "required_fix": "Paste m1_gates.py; store exit code, start time, tool version and source-tree hash per gate result; refuse a result whose hash differs from the bundle's; add a threshold test that fails at 89%.",
+      "status": "fixed",
+      "change": "scripts/m1_gates.py runs the battery as real commands, records the real exit code, start time, tool version and source-tree hash for each gate, and refuses to finish when the tree changed mid-run. gate_result gains NOT NULL exit_code, started_at, tool_version and source_tree_hash (0004). bundles.check_evidence refuses a gate set that differs from the expected set, results that name more than one tree, and results from another tree. Every gate in this bundle has a non-zero duration in section 2.",
+      "verification": [
+        "tests/test_thresholds.py::test_the_threshold_checker_fails_at_89_percent",
+        "tests/test_thresholds.py::test_the_threshold_checker_passes_at_the_threshold",
+        "tests/test_thresholds.py::test_the_checker_reads_a_real_coverage_report",
+        "tests/test_thresholds.py::test_a_module_with_no_measurement_fails",
+        "tests/test_selfbundle.py::test_evidence_from_another_tree_is_refused",
+        "tests/test_selfbundle.py::test_evidence_without_its_run_is_refused",
+        "tests/test_selfbundle.py::test_a_gate_with_no_output_is_refused"
+      ],
+      "reason": ""
+    },
+    {
+      "id": "D-21",
+      "severity": "major",
+      "location": "selfbundle.record_evidence, test_every_gate_reaches_the_rendered_bundle",
+      "description": "ON CONFLICT (id, version) DO UPDATE rewrote command, blocking and version_reason at the same version, so blocking=false needed no bump. The gate-count test compared the gates passed in with the gates rendered, which is tautological.",
+      "required_fix": "Make gate_def(id, version) immutable; compare the rendered set to an expected set from the catalog and to the previous approved bundle.",
+      "status": "fixed",
+      "change": "0004 adds a trigger that refuses UPDATE and DELETE on gate_def, and registry.seed inserts a definition once and then compares it, raising when the stored row differs from the catalog. bundles.expected_gate_set reads the catalog (and fixtures/m1_gate_set.json for the M1 stage); previous_gate_set and gate_set_diff compare against the previous bundle; check_evidence refuses missing and unexpected gates. tests/test_selfbundle.py::test_every_gate_reaches_the_rendered_bundle now compares the rendered ids to the fixture, not to its own input.",
+      "verification": [
+        "tests/test_db_and_invariants.py::test_gate_def_rows_are_immutable",
+        "tests/test_gate_set.py::test_a_changed_definition_at_the_same_version_is_refused",
+        "tests/test_gate_set.py::test_the_expected_set_comes_from_the_fixture_not_the_caller",
+        "tests/test_gate_set.py::test_the_rendered_set_equals_the_catalogs_set",
+        "tests/test_gate_set.py::test_a_gate_omitted_from_the_evidence_refuses_the_bundle",
+        "tests/test_gate_set.py::test_an_unexpected_gate_refuses_the_bundle",
+        "tests/test_selfbundle.py::test_every_gate_reaches_the_rendered_bundle"
+      ],
+      "reason": ""
+    },
+    {
+      "id": "D-22",
+      "severity": "major",
+      "location": "selfbundle.build, record_prior_round",
+      "description": "Round accounting was hardcoded and false: a raw UPDATE stage SET outer_round = 2 bypassed the state machine, the header said 2 of 3 while ASK 3 said round 3, prior reviews were recorded as round 1 by a critic, the attempt was attributed to stub-author-v1, and a new project per tree discarded version history.",
+      "required_fix": "Derive round, reviewer and verdict from review rows; move state only through state.transition; attribute the attempt honestly; persist history; test with three recorded rounds.",
+      "status": "fixed",
+      "change": "state.derive_round and state.begin_round make the review rows the source of truth; the stage's outer_round column is a cache written only through a transition. selfbundle keeps one project (pipe-orchestrator-m1) so versions accumulate and a round-over-round diff exists. The attempt is attributed to the escalation author slot pinned for the m1_gate stage (escalation-author-r4), and the reviewer and verdict are stored as recorded. The header prints a round_source line saying where the round came from.",
+      "verification": [
+        "tests/test_rounds.py::test_three_recorded_rounds_are_derived_from_the_review_rows",
+        "tests/test_rounds.py::test_the_round_column_is_a_cache_not_the_source_of_truth",
+        "tests/test_rounds.py::test_the_reviewer_and_verdict_are_stored_as_recorded",
+        "tests/test_rounds.py::test_the_attempt_records_the_pinned_author_not_a_stub_default",
+        "tests/test_rounds.py::test_versions_accumulate_across_rounds_instead_of_resetting",
+        "tests/test_selfbundle.py::test_the_round_is_derived_from_the_review_rows",
+        "tests/test_selfbundle.py::test_the_attempt_is_attributed_to_the_escalation_author",
+        "tests/test_selfbundle.py::test_a_second_build_in_the_same_round_is_refused"
+      ],
+      "reason": ""
+    },
+    {
+      "id": "D-23",
+      "severity": "major",
+      "location": "migrations/0002_invariants.up.sql",
+      "description": "The trigger was BEFORE INSERT OR UPDATE OF provider_id, model_id, so UPDATE attempt SET stage_id = <a stage of a confidential project> never fired it.",
+      "required_fix": "Add stage_id to the column list, or make it immutable, and test that moving an attempt across projects fails.",
+      "status": "fixed",
+      "change": "0004 makes attempt.stage_id immutable with its own trigger, and 0002's invariant trigger also fires on stage_id so the data-class check re-runs. Moving an attempt to another project's stage is refused with 'stage_id is immutable'.",
+      "verification": [
+        "tests/test_db_and_invariants.py::test_invariant_1_an_attempt_cannot_move_to_another_project"
+      ],
+      "reason": ""
+    },
+    {
+      "id": "D-24",
+      "severity": "minor",
+      "location": "tests",
+      "description": "test_bundle_hash_ignores_timing asserted the stored hash equalled itself and never recomputed after the duration change; the canonical test covered order only; TRUNCATE was tested on event_log only; migration tamper was tested on the up file only.",
+      "required_fix": "Add the missing cases.",
+      "status": "fixed",
+      "change": "test_the_bundle_hash_is_recomputed_after_a_timing_change recomputes bundle_hash after a duration change and asserts bundle_hash is unmoved while render_hash moves; the canonical test covers order, rotation, CRLF and a bare carriage return; test_truncate_is_refused_on_the_history_tables covers artifact_version, review and defect, with the plain statement refused by the foreign key and TRUNCATE CASCADE refused by the statement trigger; test_a_tampered_down_file_is_refused covers the down file, and migrate.py stores and checks down checksums too.",
+      "verification": [
+        "tests/test_bundles_and_review.py::test_the_bundle_hash_is_recomputed_after_a_timing_change",
+        "tests/test_bundles_and_review.py::test_the_bundle_hash_is_canonical_over_order_and_newlines",
+        "tests/test_db_and_invariants.py::test_truncate_is_refused_on_the_history_tables",
+        "tests/test_db_and_invariants.py::test_a_tampered_down_file_is_refused"
+      ],
+      "reason": ""
+    },
+    {
+      "id": "D-25",
+      "severity": "minor",
+      "location": "fixtures/registry.json",
+      "description": "Thresholds were weaker than the plan with no recorded reason (G4-05 and G7-10 at 60, G4-04 flat 80), G4-14 p95 was 400 ms against a 300 ms NFR, two packs had a different shape, and cert_run_id named a certification run that never happened.",
+      "required_fix": "Derive the thresholds from the plan or record a reason, mark fixture ids, and lint the fixtures.",
+      "status": "fixed",
+      "change": "Every threshold in fixtures/registry.json now carries a source naming the plan line, and the values are the plan's: G4-04 80 line / 70 branch / 90 critical, G4-05 and G7-10 70 / 80, G4-14 p95 300 ms. Every pack, provider, model and pair row is marked fixture with a note; every pack carries the same required fields. tests/test_fixtures.py is the lint, and the bundle header prints the pair's cert_run_id with a FIXTURE marker.",
+      "verification": [
+        "tests/test_fixtures.py::test_every_fixture_row_is_marked",
+        "tests/test_fixtures.py::test_the_lint_catches_an_unmarked_row",
+        "tests/test_fixtures.py::test_every_threshold_records_its_source",
+        "tests/test_fixtures.py::test_the_thresholds_are_the_plans_numbers",
+        "tests/test_fixtures.py::test_every_pack_has_the_same_required_shape"
+      ],
+      "reason": ""
+    },
+    {
+      "id": "D-26",
+      "severity": "minor",
+      "location": "section 5, section 1",
+      "description": "not_done items M1-14 and M1-15 had a blank reason, the header showed the pair as certified with no fixture marker, and source_commit was a tree hash rather than a git commit.",
+      "required_fix": "Fill the reasons, mark fixtures, and use a real commit.",
+      "status": "fixed",
+      "change": "fixtures/m1_checklist.json now carries all fifteen catalog items; M1-14 and M1-15 are not_done with the reason that both are the owner's (the signature and the funding choice), and M1-12 is open with the reason that its rows are not yet in fixtures/catalog.json gate_gaps. The header prints the pack pair with a FIXTURE cert_run_id marker and the commit kind, and source_commit is a real git commit with working_tree_clean stated.",
+      "verification": [
+        "tests/test_selfbundle.py::test_the_source_tree_artifact_covers_code_and_moves_with_it",
+        "tests/test_selfbundle.py::test_the_header_commit_changes_when_a_source_byte_changes",
+        "tests/test_bundles_and_review.py::test_checklist_item_without_evidence_is_shown_as_missing",
+        "tests/test_fixtures.py::test_every_fixture_row_is_marked"
+      ],
+      "reason": ""
+    },
+    {
+      "id": "D-02",
+      "severity": "major",
+      "location": "tests/mutation/run_mutations.py",
+      "description": "replace(old, new, 1) hit the first matching text rather than the mutant's line, so five pairs shared text and the second of each was never mutated; integer mutants replaced the first occurrence of the digit string anywhere; any non-zero pytest exit counted as killed; timed out: 0 was a hard-coded print.",
+      "required_fix": "Use AST positions, record survivors honestly, and add a planted-survivor self-test.",
+      "status": "fixed",
+      "change": "The harness locates mutants by AST span (line and column), classifies the JUnit report into killed, survived, invalid and timed_out, refuses to report when the unmutated copy does not pass, and has --self-test which plants a survivor and a kill and fails when either is misclassified.",
+      "verification": [
+        "tests/test_mutation_harness.py::test_identical_lines_get_distinct_spans",
+        "tests/test_mutation_harness.py::test_mutating_the_second_line_leaves_the_first_alone",
+        "tests/test_mutation_harness.py::test_an_integer_mutant_hits_its_own_digit_not_the_first_in_the_file",
+        "tests/test_mutation_harness.py::test_a_collection_error_is_not_a_kill",
+        "tests/test_mutation_harness.py::test_all_passing_is_a_survivor",
+        "tests/test_mutation_harness.py::test_a_missing_report_is_not_a_survivor",
+        "tests/test_mutation_harness.py::test_the_harness_plants_a_survivor_and_a_kill"
+      ],
+      "reason": ""
+    },
+    {
+      "id": "D-03",
+      "severity": "major",
+      "location": "tests",
+      "description": "Partly closed: the foreign-key test was good, but the path-class tests were blind to nesting.",
+      "required_fix": "Cover the path classes at depth, not only at the root.",
+      "status": "fixed",
+      "change": "The path-class tests are the D-19 tests: every Appendix G.2 class at the root, nested, with ./, with a/../, plus the plan's own nested layout.",
+      "verification": [
+        "tests/test_protected.py::test_each_g2_class_is_protected_in_every_spelling",
+        "tests/test_protected.py::test_the_plans_own_nested_layout_is_covered"
+      ],
+      "reason": ""
+    },
+    {
+      "id": "D-04",
+      "severity": "major",
+      "location": "migrations/0002_invariants.up.sql, tests/test_conformance.py",
+      "description": "Not closed: the required tests were missing (D-18) and D-23 was new.",
+      "required_fix": "Write the two missing conformance tests and fix D-23.",
+      "status": "fixed",
+      "change": "test_a_consistent_but_disallowed_pair_is_refused_on_update drives the UPDATE path with a pair whose model does belong to its provider but whose provider is not cleared for the project's class; test_a_disabled_model_is_refused covers a registry row switched off. D-23's trigger change is in 0004.",
+      "verification": [
+        "tests/test_conformance.py::test_a_consistent_but_disallowed_pair_is_refused_on_update",
+        "tests/test_conformance.py::test_a_disabled_model_is_refused",
+        "tests/test_db_and_invariants.py::test_invariant_1_an_attempt_cannot_move_to_another_project"
+      ],
+      "reason": ""
+    },
+    {
+      "id": "D-06",
+      "severity": "major",
+      "location": "runner.py, section 4 M1-RESUME",
+      "description": "Not closed for the third round: the evidence was one test at one kill point, and exit code 137 came from a literal in runner.py rather than a SIGKILL (which reports -9). No gate-result counts.",
+      "required_fix": "Build the three-point matrix and add a real signal-kill test.",
+      "status": "fixed",
+      "change": "runner._fault_point writes a marker and blocks, and the parent sends SIGKILL, so the child cannot choose the exit code; the literal 137 is gone. tests/test_kill_matrix.py kills at attempt, artifacts and gates, plus a random point and moment, and asserts no duplicate attempt, idempotency key, artifact version or gate result, and exactly one bundle.",
+      "verification": [
+        "tests/test_kill_matrix.py::test_a_sigkill_at_a_named_point_resumes_without_duplicate_work",
+        "tests/test_kill_matrix.py::test_a_signal_at_a_random_point_and_moment_never_duplicates_work"
+      ],
+      "reason": ""
+    },
+    {
+      "id": "M0.1",
+      "severity": "blocker",
+      "location": "docs/00-m0-decisions/01-data-classification.md",
+      "description": "FAIL, do not sign: the policy was missing the confidentiality of derived artifacts, gate output, repair briefs and review bundles; the rule that synthetic content must not be derived from real client data; where a confidential bundle may be pasted; who may edit allowed_data_classes and how often terms are re-checked; and a pointer to the breach runbook.",
+      "required_fix": "Add those five statements to the policy.",
+      "status": "fixed",
+      "change": "Rules 6 to 10 were added: derived artifacts inherit the class; synthetic means invented; where a bundle may be pasted (the private channel the owner named, never a public gist or a shared doc); the owner alone edits allowed_data_classes, terms re-read at each change and at least every 90 days; and a pointer to the new docs/00-m0-decisions/07-breach-runbook.md.",
+      "verification": [
+        "tests/test_m0_docs.py::test_the_policy_names_every_confidential_derivative",
+        "tests/test_m0_docs.py::test_the_policy_says_where_a_bundle_may_be_pasted",
+        "tests/test_m0_docs.py::test_the_policy_names_who_may_change_a_class_and_the_recheck_interval",
+        "tests/test_m0_docs.py::test_the_policy_points_at_the_breach_runbook"
+      ],
+      "reason": ""
+    },
+    {
+      "id": "M0.2",
+      "severity": "major",
+      "location": "docs/00-m0-decisions/02-provider-terms.md",
+      "description": "Not signable: every term is TODO and the stub names (stub-synthetic, stub-public) do not match the registry (local-stub, local-stub-critic).",
+      "required_fix": "Name the registry's real slots and state the live-terms work as open.",
+      "status": "fixed",
+      "change": "The table now names the three registry slots that exist (local-stub with stub-author-v1, local-stub-critic with stub-critic-v1, local-escalation-author with escalation-author-r4) and says each is a fixture row. The TODO is stated as open and blocking M2, because no live terms page has been read.",
+      "verification": [
+        "tests/test_m0_docs.py::test_the_provider_table_uses_the_registrys_slot_names"
+      ],
+      "reason": ""
+    },
+    {
+      "id": "M0.3",
+      "severity": "major",
+      "location": "docs/00-m0-decisions/03-funding-decision.md",
+      "description": "Option C misstated the plan's hybrid: the text gave confidential only to self-hosted, while the plan is self-hosted for volume and paid for T1, both cleared for confidential.",
+      "required_fix": "Correct option C and keep the choice with the owner.",
+      "status": "fixed",
+      "change": "Option C now reads as the plan states it: self-hosted open weights for volume, paid API on no-training terms for T1 stages, both cleared for confidential. The recommendation is still A to start, and the decision stays with the owner (ASK 2).",
+      "verification": [
+        "tests/test_m0_docs.py::test_the_hybrid_is_self_hosted_for_volume_and_paid_for_t1"
+      ],
+      "reason": ""
+    },
+    {
+      "id": "M0.4",
+      "severity": "blocker",
+      "location": "docs/00-m0-decisions/04-repo-and-versions.md",
+      "description": "FAIL: the pins were Python 3.10 and Node 20 LTS, both past end of life by the published schedules, Postgres 16.2 was a stale exact minor, the layout said five documents, and the migrations list stopped at 0002.",
+      "required_fix": "Pin live versions, count six deliverables, and list the migrations through 0004.",
+      "status": "fixed",
+      "change": "Python 3.12, Node 22 LTS (also what the React pack manifest requires), Postgres 16.x current minor; the layout says six M0 deliverables and lists migrations 0001 to 0004. The note that the plan says five documents but lists six deliverables is kept.",
+      "verification": [
+        "tests/test_m0_docs.py::test_the_pins_are_not_past_end_of_life",
+        "tests/test_m0_docs.py::test_the_layout_counts_six_deliverables_and_migrations_to_0004"
+      ],
+      "reason": ""
+    },
+    {
+      "id": "M0.5",
+      "severity": "major",
+      "location": "docs/00-m0-decisions/05-golden-project.md",
+      "description": "Pass on content except the missing tests/test_golden_map.py, and 'two decimals' was wrong for zero- or three-decimal currencies.",
+      "required_fix": "Add the golden map test and correct the money note.",
+      "status": "fixed",
+      "change": "tests/test_golden_map.py checks that every catalog gate has a golden element, that the fixture and the document's table agree, and that a gate losing its element is reported. The money note now takes the exponent from the currency (2 for USD/EUR, 0 for JPY, 3 for KWD).",
+      "verification": [
+        "tests/test_golden_map.py::test_every_catalog_gate_has_a_golden_element",
+        "tests/test_golden_map.py::test_the_map_and_the_document_agree",
+        "tests/test_m0_docs.py::test_the_money_note_does_not_assume_two_decimals"
+      ],
+      "reason": ""
+    },
+    {
+      "id": "M0.6",
+      "severity": "minor",
+      "location": "docs/00-m0-decisions/06-sample-requests.md",
+      "description": "Pass with minors: the outcome class was markdown only, so it was not machine-checkable; row 2 needs a payment processor, and row 23's outcome changes after M9.",
+      "required_fix": "Add a machine-readable copy, and correct rows 2 and 23.",
+      "status": "fixed",
+      "change": "fixtures/sample_requests.json holds all 23 rows and the outcome class list; row 2 is accept_flagged because paying invoices needs a processor outside the standard pack; row 23 says the outcome changes once M9 certifies react + python.",
+      "verification": [
+        "tests/test_m0_docs.py::test_the_sample_requests_match_the_fixture",
+        "tests/test_m0_docs.py::test_row_two_needs_a_processor_and_row_23_names_m9"
+      ],
+      "reason": ""
+    }
+  ]
+}

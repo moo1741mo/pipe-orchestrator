@@ -1,0 +1,2 @@
+# Runtime, pinned (M0 repo layout and pins)
+psycopg[binary]==3.3.9

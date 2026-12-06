@@ -1,0 +1,92 @@
+"""D-02: the mutation harness mutates where it says, and reports survivors honestly.
+
+The unit tests drive the harness's own functions; the last test runs its self-test,
+which plants one mutant that must survive and one that must be killed.
+"""
+from __future__ import annotations
+
+import importlib.util
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location("run_mutations", ROOT / "tests" / "mutation" / "run_mutations.py")
+harness = importlib.util.module_from_spec(SPEC)
+assert SPEC.loader is not None
+SPEC.loader.exec_module(harness)
+
+DUPLICATE = '''"""Two identical comparisons on different lines."""
+def first(a, b):
+    return a > b
+
+def second(a, b):
+    return a > b
+'''
+
+
+def test_identical_lines_get_distinct_spans():
+    mutants = harness.mutants_for("state.py", DUPLICATE)
+    comparisons = [mutant for mutant in mutants if mutant["label"] == "comparison"]
+    assert len(comparisons) == 2, comparisons
+    assert comparisons[0]["start"] != comparisons[1]["start"]
+    for mutant in comparisons:
+        assert DUPLICATE[mutant["start"]:mutant["end"]] == mutant["old"] == "a > b"
+
+
+def test_mutating_the_second_line_leaves_the_first_alone(tmp_path):
+    mutants = [m for m in harness.mutants_for("state.py", DUPLICATE) if m["label"] == "comparison"]
+    path = tmp_path / "state.py"
+    path.write_text(DUPLICATE)
+    harness.apply_mutant(path, DUPLICATE, mutants[1])
+    text = path.read_text()
+    assert text.count("a <= b") == 1
+    assert text.count("a > b") == 1
+    assert text.splitlines()[2] == "    return a > b", "the first comparison must be untouched"
+    assert text.splitlines()[5] == "    return a <= b"
+
+
+def test_an_integer_mutant_hits_its_own_digit_not_the_first_in_the_file(tmp_path):
+    source = "def f():\n    return 4\n\n\ndef g():\n    return 4\n"
+    mutants = [m for m in harness.mutants_for("state.py", source) if m["label"] == "integer"]
+    assert len(mutants) == 2
+    path = tmp_path / "state.py"
+    path.write_text(source)
+    harness.apply_mutant(path, source, mutants[1])
+    assert path.read_text().splitlines()[5] == "    return 5"
+    assert path.read_text().splitlines()[1] == "    return 4"
+
+
+def _junit(path: Path, cases: list[tuple[str, str]]) -> Path:
+    body = "".join(f'<testcase classname="{cls}" name="test_case_{index}">{inner}</testcase>'
+                   for index, (cls, inner) in enumerate(cases))
+    path.write_text('<?xml version="1.0"?><testsuites><testsuite>' + body + "</testsuite></testsuites>\n")
+    return path
+
+
+def test_a_collection_error_is_not_a_kill(tmp_path):
+    junit = _junit(tmp_path / "j.xml", [("", "<error message='collection failed'/>")])
+    assert harness.classify(junit) == "invalid"
+
+
+def test_a_failing_test_is_a_kill(tmp_path):
+    junit = _junit(tmp_path / "j.xml", [("tests.test_state_guards", "<failure message='assert'/>")])
+    assert harness.classify(junit) == "killed"
+
+
+def test_all_passing_is_a_survivor(tmp_path):
+    junit = _junit(tmp_path / "j.xml", [("tests.test_state_guards", "")])
+    assert harness.classify(junit) == "survived"
+
+
+def test_a_missing_report_is_not_a_survivor(tmp_path):
+    assert harness.classify(tmp_path / "nope.xml") == "invalid"
+
+
+def test_the_harness_plants_a_survivor_and_a_kill():
+    done = subprocess.run([sys.executable, str(ROOT / "tests" / "mutation" / "run_mutations.py"),
+                           "--self-test"], cwd=ROOT, capture_output=True, text=True, timeout=900)
+    assert done.returncode == 0, done.stdout[-3000:] + done.stderr[-3000:]
+    assert "SELFTEST PASS" in done.stdout
+    assert "planted survivor" in done.stdout and "survived" in done.stdout
+    assert "planted kill" in done.stdout and "killed" in done.stdout

@@ -1,0 +1,95 @@
+{
+  "files": [
+    "prd.json",
+    "feasibility.json"
+  ],
+  "checklist": [
+    {
+      "id": "C1-01",
+      "status": "done",
+      "evidence": "requirements/prd.json#L1",
+      "reason": ""
+    },
+    {
+      "id": "C1-02",
+      "status": "done",
+      "evidence": "requirements/prd.json#L1",
+      "reason": ""
+    },
+    {
+      "id": "C1-03",
+      "status": "done",
+      "evidence": "requirements/prd.json#L1",
+      "reason": ""
+    },
+    {
+      "id": "C1-04",
+      "status": "done",
+      "evidence": "requirements/prd.json#L1",
+      "reason": ""
+    },
+    {
+      "id": "C1-05",
+      "status": "done",
+      "evidence": "requirements/prd.json#L1",
+      "reason": ""
+    },
+    {
+      "id": "C1-06",
+      "status": "done",
+      "evidence": "requirements/prd.json#L1",
+      "reason": ""
+    },
+    {
+      "id": "C1-07",
+      "status": "done",
+      "evidence": "requirements/prd.json#L1",
+      "reason": ""
+    },
+    {
+      "id": "C1-08",
+      "status": "done",
+      "evidence": "requirements/prd.json#L1",
+      "reason": ""
+    },
+    {
+      "id": "C1-09",
+      "status": "done",
+      "evidence": "requirements/prd.json#L1",
+      "reason": ""
+    },
+    {
+      "id": "C1-10",
+      "status": "done",
+      "evidence": "requirements/prd.json#L1",
+      "reason": ""
+    },
+    {
+      "id": "C1-11",
+      "status": "done",
+      "evidence": "requirements/prd.json#L1",
+      "reason": ""
+    },
+    {
+      "id": "C1-12",
+      "status": "done",
+      "evidence": "requirements/prd.json#L1",
+      "reason": ""
+    },
+    {
+      "id": "C1-13",
+      "status": "done",
+      "evidence": "requirements/prd.json#L1",
+      "reason": ""
+    },
+    {
+      "id": "C1-14",
+      "status": "done",
+      "evidence": "requirements/prd.json#L1",
+      "reason": ""
+    }
+  ],
+  "assumptions": [],
+  "asks": [],
+  "contract_issues": []
+}

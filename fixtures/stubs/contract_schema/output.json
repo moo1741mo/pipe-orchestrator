@@ -1,0 +1,108 @@
+{
+  "files": [
+    "openapi.yaml",
+    "migrations/0001_init.sql",
+    "authz-matrix.json"
+  ],
+  "checklist": [
+    {
+      "id": "C3-01",
+      "status": "done",
+      "evidence": "contract_schema/openapi.yaml#L1",
+      "reason": ""
+    },
+    {
+      "id": "C3-02",
+      "status": "done",
+      "evidence": "contract_schema/openapi.yaml#L1",
+      "reason": ""
+    },
+    {
+      "id": "C3-03",
+      "status": "done",
+      "evidence": "contract_schema/openapi.yaml#L1",
+      "reason": ""
+    },
+    {
+      "id": "C3-04",
+      "status": "done",
+      "evidence": "contract_schema/openapi.yaml#L1",
+      "reason": ""
+    },
+    {
+      "id": "C3-05",
+      "status": "done",
+      "evidence": "contract_schema/openapi.yaml#L1",
+      "reason": ""
+    },
+    {
+      "id": "C3-06",
+      "status": "done",
+      "evidence": "contract_schema/openapi.yaml#L1",
+      "reason": ""
+    },
+    {
+      "id": "C3-07",
+      "status": "done",
+      "evidence": "contract_schema/openapi.yaml#L1",
+      "reason": ""
+    },
+    {
+      "id": "C3-08",
+      "status": "done",
+      "evidence": "contract_schema/openapi.yaml#L1",
+      "reason": ""
+    },
+    {
+      "id": "C3-09",
+      "status": "done",
+      "evidence": "contract_schema/openapi.yaml#L1",
+      "reason": ""
+    },
+    {
+      "id": "C3-10",
+      "status": "done",
+      "evidence": "contract_schema/openapi.yaml#L1",
+      "reason": ""
+    },
+    {
+      "id": "C3-11",
+      "status": "done",
+      "evidence": "contract_schema/openapi.yaml#L1",
+      "reason": ""
+    },
+    {
+      "id": "C3-12",
+      "status": "done",
+      "evidence": "contract_schema/openapi.yaml#L1",
+      "reason": ""
+    },
+    {
+      "id": "C3-13",
+      "status": "done",
+      "evidence": "contract_schema/openapi.yaml#L1",
+      "reason": ""
+    },
+    {
+      "id": "C3-14",
+      "status": "done",
+      "evidence": "contract_schema/openapi.yaml#L1",
+      "reason": ""
+    },
+    {
+      "id": "C3-15",
+      "status": "done",
+      "evidence": "contract_schema/openapi.yaml#L1",
+      "reason": ""
+    },
+    {
+      "id": "C3-16",
+      "status": "done",
+      "evidence": "contract_schema/openapi.yaml#L1",
+      "reason": ""
+    }
+  ],
+  "assumptions": [],
+  "asks": [],
+  "contract_issues": []
+}

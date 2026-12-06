@@ -1,0 +1,126 @@
+{
+  "source": "scripts/m1_gates.py gates_for(): the battery the M1 gate stage must run in round 4",
+  "stage_key": "m1_gate",
+  "gates": [
+    {
+      "id": "M1-TESTS",
+      "version": 3,
+      "blocking": true,
+      "name": "the whole suite under the project's configured command"
+    },
+    {
+      "id": "M1-TYPECHECK",
+      "version": 1,
+      "blocking": true,
+      "name": "mypy strict over src"
+    },
+    {
+      "id": "M1-LINT",
+      "version": 1,
+      "blocking": true,
+      "name": "ruff over src, tests and scripts"
+    },
+    {
+      "id": "M1-COVERAGE",
+      "version": 2,
+      "blocking": true,
+      "name": "line coverage per module, with an XML report for the threshold gates"
+    },
+    {
+      "id": "M1-COVERAGE-STATE",
+      "version": 2,
+      "blocking": true,
+      "name": "state.py line coverage at 90% or more"
+    },
+    {
+      "id": "M1-COVERAGE-INVALIDATION",
+      "version": 2,
+      "blocking": true,
+      "name": "invalidation.py line coverage at 90% or more"
+    },
+    {
+      "id": "M1-MUTATION-STATE",
+      "version": 2,
+      "blocking": true,
+      "name": "automated mutation score over state.py"
+    },
+    {
+      "id": "M1-MUTATION-INVALIDATION",
+      "version": 2,
+      "blocking": true,
+      "name": "automated mutation score over invalidation.py"
+    },
+    {
+      "id": "M1-MUTATION-SELFTEST",
+      "version": 1,
+      "blocking": true,
+      "name": "the mutation harness reports a planted survivor as a survivor"
+    },
+    {
+      "id": "M1-THRESHOLDS",
+      "version": 1,
+      "blocking": true,
+      "name": "the threshold checker fails below its threshold (89 vs 90)"
+    },
+    {
+      "id": "M1-INVARIANTS",
+      "version": 2,
+      "blocking": true,
+      "name": "the section 2.7 invariants, trigger by trigger"
+    },
+    {
+      "id": "M1-MIGRATIONS",
+      "version": 2,
+      "blocking": true,
+      "name": "migrations apply down and up again"
+    },
+    {
+      "id": "M1-SCHEMA-EQUALITY",
+      "version": 1,
+      "blocking": true,
+      "name": "pg_dump --schema-only is identical after down and up"
+    },
+    {
+      "id": "M1-PROTECTED-PATHS",
+      "version": 2,
+      "blocking": true,
+      "name": "every G.2 class at root, nested, ./ and a/../"
+    },
+    {
+      "id": "M1-BUNDLE-GOLDEN",
+      "version": 1,
+      "blocking": true,
+      "name": "independent 4.2 conformance over the golden bundles"
+    },
+    {
+      "id": "M1-RESUME",
+      "version": 3,
+      "blocking": true,
+      "name": "SIGKILL at attempt, artifacts and gates, plus a random-time kill"
+    },
+    {
+      "id": "M1-CLAIMS",
+      "version": 1,
+      "blocking": true,
+      "name": "every verification id cited in the change log exists and passed here"
+    },
+    {
+      "id": "M1-GATE-SET",
+      "version": 1,
+      "blocking": true,
+      "name": "rendered gates match the catalog and the previous bundle"
+    },
+    {
+      "id": "M1-SELFBUNDLE",
+      "version": 1,
+      "blocking": true,
+      "name": "the self-bundle module that renders this bundle"
+    },
+    {
+      "id": "M1-ROUNDS",
+      "version": 1,
+      "blocking": true,
+      "name": "round, reviewer and verdict derived from review rows"
+    }
+  ]
+}

@@ -1,0 +1,160 @@
+"""Prompt builder: every prompt is rebuilt from stored artifacts (plan section 2.1).
+
+Prompts never come from a provider conversation, so the router can fail over
+without losing context, and the same inputs always produce the same prompt hash.
+Skeletons are the ones in Appendix A, filled at run time from the registry and the
+stored artifacts.
+"""
+from __future__ import annotations
+
+from collections.abc import Iterable
+from typing import Any
+
+import psycopg
+
+from . import artifacts, db, protected
+from .store import ArtifactStore
+
+AUTHOR_ROLE = """ROLE
+You are the {stage} author for a {frontend_pack} + {backend_pack} project.
+Your output is checked by automated gates and by an adversarial reviewer.
+Passing gates is necessary, not sufficient.
+
+TASK
+{task}
+
+INPUTS (authoritative; do not contradict them)
+{inputs}
+
+CONSTRAINTS
+- Use only the libraries and patterns already in the skeleton. Do not add dependencies.
+  If you believe one is needed, write it under ASKS and do not use it.
+- Do not edit protected paths: {protected_paths}.
+- Follow the contract exactly. If it looks wrong, write it under CONTRACT_ISSUES
+  and do not work around it.
+- If a requirement is ambiguous or missing, write it under ASSUMPTIONS or ASKS.
+  Never invent behavior silently.
+- Never write a test that cannot fail. Every test asserts a specific outcome
+  from a stated acceptance criterion.
+- Do not write code that calls a function, flag or package you are not certain exists.
+  Use only APIs visible in the skeleton or the installed lockfile.
+
+KNOWN MISTAKES (check your work against each one)
+{known_mistakes}
+
+CHECKLIST (fill every item)
+{checklist}
+For each item give: status (done | not_applicable | not_done), and evidence
+(file:line, test name or rule id). not_applicable and not_done need a reason.
+Never leave an item blank.
+
+OUTPUT (JSON only, matching the schema)
+{{ files: [{{path, content}}],
+  checklist: [{{id, status, evidence, reason}}],
+  assumptions: [], asks: [], contract_issues: [] }}
+"""
+
+CRITIC_ROLE = """ROLE
+You are an adversarial reviewer. Your job is to find defects, not to summarize
+or praise. You did not write this. Assume it is wrong until evidence shows otherwise.
+
+INPUTS
+{inputs}
+
+PROCEDURE
+1. For every checklist item, verify the evidence exists and supports the claim.
+   Evidence you cannot verify is a defect.
+2. For every item in KNOWN MISTAKES, search the artifacts for that specific mistake.
+3. Look for what is absent: missing authorization checks, missing states, missing
+   tests for failure paths, missing error handling, missing indexes.
+4. Check consistency across artifacts: requirements, design, contract, schema, code, tests.
+5. Do not report style preferences. Do not repeat gate findings unless gate output is wrong.
+
+KNOWN MISTAKES
+{known_mistakes}
+
+OUTPUT (JSON only)
+{{ defects: [{{id, severity: blocker|major|minor, location, defect,
+             why_it_matters, required_fix, verification}}],
+  unverifiable_items: [],
+  gate_gap_suggestions: [] }}
+If you find no defects, return an empty list plus one line naming the checks you ran.
+"""
+
+REPAIR_ROLE = """ROLE
+You are repairing a rejected submission. Fix only what is listed.
+
+BRIEF
+{brief}
+
+OUTPUT (JSON only)
+{{ files: [{{path, content}}],
+  change_log: [{{id, status: fixed|cannot_fix|disagree, change, verification, reason}}] }}
+"""
+
+
+def _packs(conn: psycopg.Connection, project: dict[str, Any]) -> tuple[str, str]:
+    frontend = db.q1(conn, "SELECT id FROM pack WHERE id = %s", (project["frontend_pack_id"],))
+    backend = db.q1(conn, "SELECT id FROM pack WHERE id = %s", (project["backend_pack_id"],))
+    return (frontend["id"] if frontend else "?", backend["id"] if backend else "?")
+
+
+def _render_inputs(store: ArtifactStore, versions: Iterable[dict[str, Any]]) -> str:
+    blocks: list[str] = []
+    for version in versions:
+        blocks.append(f"[P1 {version['logical_name']} v{version['version_no']}]")
+        blocks.append(store.get(version["storage_ref"]).rstrip("\n"))
+    return "\n".join(blocks) if blocks else "(none: first stage)"
+
+
+def build_author_prompt(
+    conn: psycopg.Connection,
+    store: ArtifactStore,
+    *,
+    project: dict[str, Any],
+    stage: dict[str, Any],
+    catalog: dict[str, Any],
+    upstream_versions: list[dict[str, Any]],
+) -> str:
+    frontend, backend = _packs(conn, project)
+    checklist = "\n".join(
+        f"- {item['id']} {item['text']}" for item in catalog["checklists"].get(stage["stage_key"], [])
+    )
+    return AUTHOR_ROLE.format(
+        stage=stage["stage_key"],
+        frontend_pack=frontend,
+        backend_pack=backend,
+        task=f"{stage['title']} (stage {stage['ord']} of 9, tier {stage['tier']})",
+        inputs=_render_inputs(store, upstream_versions),
+        protected_paths=", ".join(protected.protected_paths_for(conn, project)),
+        known_mistakes=catalog["known_mistakes"].get(stage["stage_key"], ""),
+        checklist=checklist or "(no checklist for this stage)",
+    )
+
+
+def build_critic_prompt(
+    conn: psycopg.Connection,
+    store: ArtifactStore,
+    *,
+    project: dict[str, Any],
+    stage: dict[str, Any],
+    catalog: dict[str, Any],
+    versions: list[dict[str, Any]],
+    gate_lines: list[str],
+) -> str:
+    inputs = _render_inputs(store, versions)
+    gate_block = "\n".join(gate_lines) if gate_lines else "(no gate results)"
+    return CRITIC_ROLE.format(
+        inputs=f"{inputs}\n\nGATE OUTPUT\n{gate_block}",
+        known_mistakes=catalog["known_mistakes"].get(stage["stage_key"], ""),
+    )
+
+
+def build_repair_prompt(*, brief: str) -> str:
+    return REPAIR_ROLE.format(brief=brief.rstrip("\n"))
+
+
+def upstream_versions(conn: psycopg.Connection, project: dict[str, Any],
+                      stage: dict[str, Any]) -> list[dict[str, Any]]:
+    """Latest versions of every artifact produced by a strictly earlier stage."""
+    return artifacts.latest_project_versions(conn, project["id"], stage_ord_max=stage["ord"])

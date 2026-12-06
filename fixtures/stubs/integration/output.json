@@ -1,0 +1,47 @@
+{
+  "files": [
+    "e2e/orders.spec.ts",
+    "traceability.json"
+  ],
+  "checklist": [
+    {
+      "id": "C6-01",
+      "status": "done",
+      "evidence": "integration/e2e/orders.spec.ts#L1",
+      "reason": ""
+    },
+    {
+      "id": "C6-02",
+      "status": "done",
+      "evidence": "integration/e2e/orders.spec.ts#L1",
+      "reason": ""
+    },
+    {
+      "id": "C6-03",
+      "status": "done",
+      "evidence": "integration/e2e/orders.spec.ts#L1",
+      "reason": ""
+    },
+    {
+      "id": "C6-04",
+      "status": "done",
+      "evidence": "integration/e2e/orders.spec.ts#L1",
+      "reason": ""
+    },
+    {
+      "id": "C6-05",
+      "status": "done",
+      "evidence": "integration/e2e/orders.spec.ts#L1",
+      "reason": ""
+    },
+    {
+      "id": "C6-06",
+      "status": "done",
+      "evidence": "integration/e2e/orders.spec.ts#L1",
+      "reason": ""
+    }
+  ],
+  "assumptions": [],
+  "asks": [],
+  "contract_issues": []
+}

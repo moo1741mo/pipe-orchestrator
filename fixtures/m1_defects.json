@@ -1,0 +1,206 @@
+[
+  {
+    "id": "D-01",
+    "severity": "major",
+    "location": "bundle section 4, pytest command",
+    "description": "The round-1 evidence ran with -o addopts=\"\", bypassing the project's pytest configuration, and hid the warning.",
+    "required_fix": "Run the project's configured command, paste the addopts content and the warning text, and show the coverage and mypy settings too.",
+    "change_log": {
+      "status": "fixed",
+      "change": "No gate command contains -o any more: scripts/m1_gates.py runs python3 -m pytest, python3 -m mypy src and python3 -m ruff check . exactly. pyproject.toml is an artifact in section 7 in full, so the addopts, the coverage settings and the mypy settings are all visible.",
+      "verification": "M1-TESTS gate output is the configured command's output; the warning text (platformdirs RuntimeDirWarning) is in it."
+    }
+  },
+  {
+    "id": "D-02",
+    "severity": "major",
+    "location": "bundle section 4, mutation evidence",
+    "description": "A one-line mutation summary is not evidence: no per-mutant list, no per-module or per-class counts, no statement of what is mutated or what was excluded.",
+    "required_fix": "Automated mutation with a per-mutant report, counts per class and module, and the excluded and timed-out counts.",
+    "change_log": {
+      "status": "fixed",
+      "change": "run_mutations.py generates mutants from the AST: comparisons, boolean operators, negations, boolean constants and integer constants, over state.py, invalidation.py and runner.py. Its --report prints every mutant with its result, plus per-class and per-module counts and the excluded/timed-out counts.",
+      "verification": "57 mutants, 57 killed: comparison 34/34, boolean 10/10, integer 7/7, negation 4/4, constant 2/2; state 20/20, invalidation 7/7, runner 30/30. The per-mutant list is in the M1-MUTATION gate output."
+    }
+  },
+  {
+    "id": "D-03",
+    "severity": "major",
+    "location": "bundle section 2 M1-INVARIANTS",
+    "description": "Invariant 4 had no test and the protected-path closure covered five of the eight G.2 classes, with patterns hard-coded to the TypeScript pack.",
+    "required_fix": "A failing-insert test for the gate_def version FK, and one test per G.2 class including test setup, mutation thresholds and contract/schema files.",
+    "change_log": {
+      "status": "fixed",
+      "change": "tests/test_protected.py has one parametrized test per G.2 class: CI, lint config, type config, coverage thresholds, mutation thresholds, pack manifest, lockfiles, test setup that disables checks, gate config in pyproject, contract files and schema/migrations, plus skip markers and a pack-supplied pattern. Contract and schema files are protected for every stage except contract_schema, which owns them. tests/test_conformance.py inserts gate_def_version 99 and asserts ForeignKeyViolation.",
+      "verification": "M1-PROTECTED-PATHS gate output lists each class test passing; M1-INVARIANTS includes the FK test."
+    }
+  },
+  {
+    "id": "D-04",
+    "severity": "major",
+    "location": "bundle section 7, data-class trigger",
+    "description": "The trigger fired on INSERT only and never checked that the model belongs to the provider.",
+    "required_fix": "Fire on INSERT and UPDATE; derive the provider from model_registry; reject a mismatch; cover a consistent but disallowed pair and a disabled model.",
+    "change_log": {
+      "status": "fixed",
+      "change": "migrations/0002_invariants.up.sql resolves (provider_id, model_id) in model_registry, refuses an unknown or disabled model, then checks the provider's allowed_data_classes; the trigger is BEFORE INSERT OR UPDATE OF provider_id, model_id. Three tests: an UPDATE to a provider that does not own the model, an UPDATE to a consistent pair whose provider is not allowed for the project's class, and a disabled model.",
+      "verification": "tests/test_conformance.py: test_the_data_class_trigger_fires_on_update_too, test_a_consistent_but_disallowed_pair_is_refused_on_update, test_a_disabled_model_is_refused."
+    }
+  },
+  {
+    "id": "D-05",
+    "severity": "major",
+    "location": "bundle section 1, bundle_hash",
+    "description": "The header described the wrong hash rule and there was no separate render hash.",
+    "required_fix": "Hash the sorted artifact versions; keep a render hash.",
+    "change_log": {
+      "status": "fixed",
+      "change": "bundle_hash is sha256 over the candidate's sorted artifact versions (logical_name, version_no, content_hash); render_hash is a separate column over the rendered text (migration 0002).",
+      "verification": "test_bundle_hash_ignores_timing_but_follows_content and test_bundle_hash_is_canonical_over_order_and_newlines."
+    }
+  },
+  {
+    "id": "D-06",
+    "severity": "major",
+    "location": "bundle section 2 M1-RESUME",
+    "description": "The resume evidence showed one PASSED line, no counts and one kill point.",
+    "required_fix": "A kill at every named point, with attempt, version and gate-result counts before and after.",
+    "change_log": {
+      "status": "fixed",
+      "change": "runner.py has three named kill points (attempt, artifacts, gates) and test_the_resume_matrix_survives_every_kill_point runs all three: exit 137, author attempt count 1 after the kill, then after resume 2 attempts, 6 versions, 2 distinct idempotency keys, stage in_review.",
+      "verification": "M1-RESUME gate output shows three matrix cases plus the original killed-process test, with the counts asserted."
+    }
+  },
+  {
+    "id": "D-07",
+    "severity": "major",
+    "location": "bundle section 2 M1-BUNDLE-GOLDEN",
+    "description": "Goldens were compared to the writer that produced them.",
+    "required_fix": "An independent 4.2 parser that passes the goldens and rejects a mutated one.",
+    "change_log": {
+      "status": "fixed",
+      "change": "tests/support42.py parses without importing pipe.bundles; it checks the banner, section order, the header keys (including source_commit and source_tree) and the gate-table columns.",
+      "verification": "M1-BUNDLE-GOLDEN gate output: ten goldens pass, a renamed section and a missing header key are rejected."
+    }
+  },
+  {
+    "id": "D-08",
+    "severity": "minor",
+    "location": "bundle section 1 and 2",
+    "description": "The round-1 bundle was hand-written and deviated from 4.2.",
+    "required_fix": "Use the writer's output.",
+    "change_log": {
+      "status": "fixed",
+      "change": "Every bundle since round 2 is produced by pipe.bundles.render_bundle through src/pipe/selfbundle.py.",
+      "verification": "this bundle's header and gate table."
+    }
+  },
+  {
+    "id": "D-09",
+    "severity": "minor",
+    "location": "bundle section 4, coverage",
+    "description": "No evidence for the section 2.5 preconditions.",
+    "required_fix": "Name the module that owns the loops and test each precondition.",
+    "change_log": {
+      "status": "fixed",
+      "change": "runner.py owns both loops, projects.py owns the preconditions; tests/test_preconditions.py covers each of them.",
+      "verification": "tests/test_preconditions.py."
+    }
+  },
+  {
+    "id": "D-10",
+    "severity": "minor",
+    "location": "bundle section 4, mypy and ruff",
+    "description": "Type-check and lint scope was unstated and the tests looked unchecked.",
+    "required_fix": "State the commands and scope.",
+    "change_log": {
+      "status": "fixed",
+      "change": "M1-TYPECHECK runs mypy strict over src (26 modules); M1-LINT runs ruff over src, tests and scripts, so the tests are linted.",
+      "verification": "gate commands and outputs in section 4."
+    }
+  },
+  {
+    "id": "D-11",
+    "severity": "major",
+    "location": "bundle section 1 and 7",
+    "description": "bundle_hash covered five documents only: code, migrations, tests, fixtures and goldens were not artifact versions, and the header had no commit, so an approval would survive a code change.",
+    "required_fix": "Add a source-tree artifact (tree hash plus per-file hashes) and put the commit in the header.",
+    "change_log": {
+      "status": "fixed",
+      "change": "selfbundle.source_tree hashes every source file under src, tests, migrations, fixtures, scripts, docs and the root manifests, excluding caches and var; the manifest is an artifact (m1_gate/source_tree.json) inside the bundle, so bundle_hash covers it, and the header prints source_commit and source_tree.",
+      "verification": "test_the_source_tree_artifact_covers_code_and_moves_with_it and test_the_header_commit_changes_when_a_source_byte_changes; the header lines are in section 1."
+    }
+  },
+  {
+    "id": "D-12",
+    "severity": "major",
+    "location": "bundle section 2",
+    "description": "The gate battery shrank from 11 to 8, every gate_def_version stayed at 1, the per-module coverage gates merged without a threshold, and the up/down/up evidence for 0002 was missing.",
+    "required_fix": "Restore the gates or bump versions with a recorded reason; enforce the 90% per-module thresholds; paste up/down/up for 0001 and 0002.",
+    "change_log": {
+      "status": "fixed",
+      "change": "The battery is now 13 gates: TESTS, TYPECHECK, LINT, COVERAGE, COVERAGE-STATE, COVERAGE-INVALIDATION, MUTATION, INVARIANTS, MIGRATIONS, PROTECTED-PATHS, BUNDLE-GOLDEN, RESUME, SELFBUNDLE. Migration 0003 adds gate_def.version_reason and every bumped gate carries its reason. The two coverage gates enforce 90% by parsing the coverage table and failing the gate below it; they are separate gate results, not a merged one.",
+      "verification": "section 2 shows 13 rows with versions and reasons; M1-MIGRATIONS shows down, status, up, status for 0001, 0002 and 0003."
+    }
+  },
+  {
+    "id": "D-13",
+    "severity": "major",
+    "location": "bundle section 4, coverage",
+    "description": "selfbundle.py was at 0% coverage and it produced a bundle that dropped three gates.",
+    "required_fix": "Test it: every gate rendered, a gate with no output refused, and a rendered gate count equal to the stage's gate_def count; coverage above 90%.",
+    "change_log": {
+      "status": "fixed",
+      "change": "tests/test_selfbundle.py covers the build end to end: gate count equality against gate_def and gate_result, refusal of a gate with empty raw output, artifact versions staying at v1 on a rebuild, the source tree artifact, and the tree hash moving with a byte.",
+      "verification": "M1-SELFBUNDLE gate output; selfbundle.py coverage in the M1-COVERAGE table."
+    }
+  },
+  {
+    "id": "D-14",
+    "severity": "major",
+    "location": "M0.5 golden spec",
+    "description": "The golden project did not exercise every gate: no differing role permissions, no PII, no deletion or retention rule, no idempotent create, no concurrency case, no third-party failure, no numeric NFRs, unstated rounding and upload limits.",
+    "required_fix": "A table mapping every gate in Appendix B to a golden element; add an element for every gate without one.",
+    "change_log": {
+      "status": "fixed",
+      "change": "M0.5 is rewritten: three roles with a permission matrix (staff cannot refund), PII fields, a 7-year retention and anonymise-on-delete rule, an idempotent payment create with a unique key, gapless per-tenant invoice numbering under concurrency, an email outbox for provider failure, numeric NFRs, the half-up rounding rule and upload limits. It ends with a 95-row table, one row per gate, and fixtures/golden_gate_map.json is the machine-readable copy.",
+      "verification": "the table is in section 7; tests/test_golden_map.py fails if any gate loses its element."
+    }
+  },
+  {
+    "id": "D-15",
+    "severity": "major",
+    "location": "M0.6 rows 12, 13",
+    "description": "Rows 12 and 13 named stacks that are not registry packs (Svelte, Django, Rails, Next.js) and said 'reject', contradicting plan 1.3 and the M4 DoD, which route an unavailable stack to the waitlist.",
+    "required_fix": "Use real registry names and make the outcome waitlist with an available pair offered.",
+    "change_log": {
+      "status": "fixed",
+      "change": "M0.6 uses registry ids only: frontend-vue + backend-php (Laravel), frontend-angular + backend-node, and a Next.js/Rails request that maps to no pack. All three are waitlist: a waitlist_request is recorded and an available certified pair (react + node) is offered; no PRD is written.",
+      "verification": "the table in section 7; the registry now carries frontend-angular and backend-php as coming_soon packs."
+    }
+  },
+  {
+    "id": "D-16",
+    "severity": "minor",
+    "location": "M0.6",
+    "description": "Expected outcomes were free text, three rows had the wrong reasoning, and no row selected an available stack or carried regulated data.",
+    "required_fix": "An outcome-class column with machine-checkable values; fix the three rows; add React + Node, React + Python and a health-data request.",
+    "change_log": {
+      "status": "fixed",
+      "change": "M0.6 has an outcome-class column with six values (accept, accept_flagged, scope_down, clarify, waitlist, reject). Row 17 (card numbers) is scope_down with a tokenised processor. Row 18 (scraping) is reject on the sites' terms, not on price-fixing. Row 20 (Arabic) is accept_flagged on right-to-left layout, with no invented checklist item. Added: React + Node (row 1), React + Python (row 23, waitlist because the pair is uncertified) and a clinic health-data request (row 22) rejected as regulated data.",
+      "verification": "the table in section 7."
+    }
+  },
+  {
+    "id": "D-17",
+    "severity": "minor",
+    "location": "bundle sections 1, 5 and 7",
+    "description": "Section 5 rendered no checklist while the artifact held 13 items; 'open' and 'closed' are not the plan's enums; prompt_hash and input_bundle_hash were placeholders; inner_repairs_used was 0 of 0; every artifact was at v7; the certified pair was fixture data presented as real.",
+    "required_fix": "Render the checklist, use the plan's enums, real hashes, a real repair budget, v1 artifacts and a fixture note.",
+    "change_log": {
+      "status": "fixed",
+      "change": "fixtures/catalog.json now carries a 15-item m1_gate checklist, so section 5 renders every item with done, not_done or not_applicable. Defects use fixed, cannot_fix or disagree; defect state is verified. prompt_hash is the sha256 of the gate command list and input_bundle_hash is the source tree hash. The stage's repair budget is 3. A rebuild reuses an unchanged artifact version, so versions stay at v1. m1_gate/fixtures-note.md states that the pack pair and stub providers are fixture rows and no certification run has happened.",
+      "verification": "sections 1, 5 and 7 of this bundle."
+    }
+  }
+]

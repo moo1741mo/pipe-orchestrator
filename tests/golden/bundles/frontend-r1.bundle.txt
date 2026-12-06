@@ -1,0 +1,937 @@
+=== REVIEW BUNDLE ===
+1. HEADER
+project_id: 8183c0f8-5a17-57a8-9deb-3f1f9d83e91c
+project_name: golden-synthetic
+data_class: synthetic
+stage: frontend
+outer_round: 1 of 3
+bundle_hash: 1879cf6d17aac3758f52f80e603f457121bc20e0b7d9020180298139b2dcac55
+hash_rule: bundle_hash = sha256 over the candidate's sorted artifact versions (logical_name, version_no, content_hash), per plan 2.6/2.7; render_hash = sha256 of this rendered text and is stored on the bundle row, so timing text never moves bundle_hash
+source_commit: <none recorded>
+source_tree: <none recorded>
+pack_pair: frontend-react@1.0.0 + backend-node@1.0.0 (certified 2026-12-05T00:00:00Z; FIXTURE cert_run_id=cert-golden-react-node-1: no certification run has happened, certification is M6 work)
+pipeline_version: 0.1.0
+inner_repairs_used: 0 of 3
+rounds_so_far: 1 of 3
+round_source: outer_round is derived from the review rows for this stage (one row per review, highest round + 1 for the next bundle), not from a counter
+attempts:
+- id=6fed4cf7-df9a-5ed2-92e5-0f405743293a kind=author round=1 inner=0 tier=T2 provider=local-stub model=stub-author-v1 family=stub-author status=ok deviation=no prompt_hash=712888e9db51 input_bundle_hash=80e8c90e69ee
+2. GATE SUMMARY TABLE
+gate_id | blocking | status | blocker | major | minor | duration_ms | gate_def_version
+G5-01 | yes | pass | 0 | 0 | 0 | 40 | 1
+G5-02 | yes | pass | 0 | 0 | 0 | 40 | 1
+G5-03 | yes | pass | 0 | 0 | 0 | 40 | 1
+G5-04 | yes | pass | 0 | 0 | 0 | 40 | 1
+G5-05 | yes | pass | 0 | 0 | 0 | 40 | 1
+G5-06 | yes | pass | 0 | 0 | 0 | 40 | 1
+G5-07 | yes | pass | 0 | 0 | 0 | 40 | 1
+G5-08 | yes | pass | 0 | 0 | 0 | 40 | 1
+G5-09 | yes | pass | 0 | 0 | 0 | 40 | 1
+G5-10 | yes | pass | 0 | 0 | 0 | 40 | 1
+G5-11 | yes | pass | 0 | 0 | 0 | 40 | 1
+G5-12 | yes | pass | 0 | 0 | 0 | 40 | 1
+G5-13 | yes | pass | 0 | 0 | 0 | 40 | 1
+gate set: 13 rendered, 13 expected from the catalog; missing none, unexpected none, version changed none
+gate set diff vs previous (none): added none, removed none, version bumped none
+3. WAIVERS IN EFFECT
+fingerprint | reason | approver | expires
+<none>
+4. RAW GATE OUTPUT
+[1] G5-01 | pass | blocking=yes | findings: 0 | duration 40ms
+[2] G5-02 | pass | blocking=yes | findings: 0 | duration 40ms
+[3] G5-03 | pass | blocking=yes | findings: 0 | duration 40ms
+[4] G5-04 | pass | blocking=yes | findings: 0 | duration 40ms
+[5] G5-05 | pass | blocking=yes | score 96 against threshold a11y 95, cls 0.1, lcp_ms 2500, tbt_ms 200 | duration 40ms
+[6] G5-06 | pass | blocking=yes | score 100 >= threshold 100 | duration 40ms
+[7] G5-07 | pass | blocking=yes | findings: 0 | duration 40ms
+[8] G5-08 | pass | blocking=yes | findings: 0 | duration 40ms
+[9] G5-09 | pass | blocking=yes | findings: 0 | duration 40ms
+[10] G5-10 | pass | blocking=yes | findings: 0 | duration 40ms
+[11] G5-11 | pass | blocking=yes | findings: 0 | duration 40ms
+[12] G5-12 | pass | blocking=yes | findings: 0 | duration 40ms
+[13] G5-13 | pass | blocking=yes | findings: 0 | duration 40ms
+5. CHECKLIST
+C5-01 | done | evidence: frontend/src/screens/OrderList.tsx#L1 | reason: -
+C5-02 | done | evidence: frontend/src/screens/OrderList.tsx#L1 | reason: -
+C5-03 | done | evidence: frontend/src/screens/OrderList.tsx#L1 | reason: -
+C5-04 | done | evidence: frontend/src/screens/OrderList.tsx#L1 | reason: -
+C5-05 | done | evidence: frontend/src/screens/OrderList.tsx#L1 | reason: -
+C5-06 | done | evidence: frontend/src/screens/OrderList.tsx#L1 | reason: -
+C5-07 | done | evidence: frontend/src/screens/OrderList.tsx#L1 | reason: -
+C5-08 | done | evidence: frontend/src/screens/OrderList.tsx#L1 | reason: -
+C5-09 | done | evidence: frontend/src/screens/OrderList.tsx#L1 | reason: -
+C5-10 | done | evidence: frontend/src/screens/OrderList.tsx#L1 | reason: -
+C5-11 | done | evidence: frontend/src/screens/OrderList.tsx#L1 | reason: -
+6. PRIOR ROUND
+<none: round 1>
+7. ARTIFACTS, upstream first
+--- requirements/agent_output.json | v2 | kind=doc | status=submitted | sha256=c05ecb248b77 | mode=full ---
+{
+  "asks": [],
+  "assumptions": [],
+  "change_log": {
+    "bc6801c6f48e6e954a899a41dede723a": {
+      "change": "stub: artifact regenerated for the repair round",
+      "status": "fixed",
+      "verification": "gates re-run on the new version"
+    }
+  },
+  "checklist": [
+    {
+      "evidence": "requirements/prd.json#L1",
+      "id": "C1-01",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "requirements/prd.json#L1",
+      "id": "C1-02",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "requirements/prd.json#L1",
+      "id": "C1-03",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "requirements/prd.json#L1",
+      "id": "C1-04",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "requirements/prd.json#L1",
+      "id": "C1-05",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "requirements/prd.json#L1",
+      "id": "C1-06",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "requirements/prd.json#L1",
+      "id": "C1-07",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "requirements/prd.json#L1",
+      "id": "C1-08",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "requirements/prd.json#L1",
+      "id": "C1-09",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "requirements/prd.json#L1",
+      "id": "C1-10",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "requirements/prd.json#L1",
+      "id": "C1-11",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "requirements/prd.json#L1",
+      "id": "C1-12",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "requirements/prd.json#L1",
+      "id": "C1-13",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "requirements/prd.json#L1",
+      "id": "C1-14",
+      "reason": "",
+      "status": "done"
+    }
+  ],
+  "contract_issues": [],
+  "files": [
+    "prd.json",
+    "feasibility.json"
+  ]
+}
+--- end requirements/agent_output.json ---
+--- requirements/feasibility.json | v2 | kind=doc | status=submitted | sha256=fbdad85c9a14 | mode=full ---
+{
+  "flags": [
+    {
+      "id": "F1",
+      "topic": "file upload",
+      "flag": "10 MB uploads need object storage and a scanning decision",
+      "decision": "accept",
+      "note": "single bucket, size limit enforced at the edge"
+    },
+    {
+      "id": "F2",
+      "topic": "reporting",
+      "flag": "cross-tenant reporting was requested in the intake call",
+      "decision": "scope out",
+      "note": "not in the confirmed requirements"
+    },
+    {
+      "id": "F3",
+      "topic": "stack",
+      "flag": "the client asked for a coming_soon mobile pack",
+      "decision": "reject",
+      "note": "recorded as a waitlist request; web pair offered"
+    }
+  ]
+}
+--- end requirements/feasibility.json ---
+--- requirements/prd.json | v2 | kind=doc | status=submitted | sha256=98f6cb4c1692 | mode=full ---
+{
+  "project": "golden-synthetic",
+  "roles": [
+    {
+      "name": "owner",
+      "permissions": [
+        "order:create",
+        "order:read",
+        "order:cancel",
+        "invoice:read"
+      ]
+    },
+    {
+      "name": "operator",
+      "permissions": [
+        "order:read",
+        "order:update_status"
+      ]
+    }
+  ],
+  "entities": [
+    {
+      "name": "account",
+      "tenant_key": true,
+      "pii": [
+        "billing_email"
+      ],
+      "retention": "life of contract"
+    },
+    {
+      "name": "order",
+      "tenant_key": true,
+      "pii": [],
+      "retention": "7 years (tax)"
+    },
+    {
+      "name": "attachment",
+      "tenant_key": true,
+      "pii": [],
+      "retention": "2 years"
+    }
+  ],
+  "stories": [
+    {
+      "id": "S1",
+      "role": "owner",
+      "story": "As an owner I can create an order with a total in minor units and attach one file.",
+      "criteria": [
+        "Given a valid order payload, when the owner submits it, then the order is stored with status draft.",
+        "Given a total of 0, when the owner submits it, then the request is rejected with 422."
+      ]
+    },
+    {
+      "id": "S2",
+      "role": "operator",
+      "story": "As an operator I can list my tenant's orders one page at a time.",
+      "criteria": [
+        "Given 60 orders, when the operator requests page 1 with page_size 20, then 20 rows and a next cursor are returned.",
+        "Given an order from another tenant, when the operator requests it, then the response is 404."
+      ]
+    }
+  ],
+  "nfrs": {
+    "p95_latency_ms": 300,
+    "availability": "99.5% monthly",
+    "rpo_minutes": 15,
+    "rto_minutes": 60,
+    "peak_concurrent_users": 50,
+    "retention": "see data inventory",
+    "accessibility": "WCAG 2.2 AA"
+  },
+  "non_goals": [
+    "No mobile application in release 1.",
+    "No payment processing; totals are recorded, not charged.",
+    "No multi-currency in release 1."
+  ],
+  "open_questions": [],
+  "assumptions": [
+    {
+      "text": "Orders are never hard-deleted before the tax retention period.",
+      "owner": "client"
+    }
+  ],
+  "stack": {
+    "frontend": "frontend-react",
+    "backend": "backend-node"
+  }
+}
+--- end requirements/prd.json ---
+--- design/agent_output.json | v1 | kind=doc | status=submitted | sha256=af7ee95b38a1 | mode=full ---
+{
+  "asks": [],
+  "assumptions": [],
+  "change_log": {},
+  "checklist": [
+    {
+      "evidence": "design/sitemap.json#L1",
+      "id": "C2-01",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "design/sitemap.json#L1",
+      "id": "C2-02",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "design/sitemap.json#L1",
+      "id": "C2-03",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "design/sitemap.json#L1",
+      "id": "C2-04",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "design/sitemap.json#L1",
+      "id": "C2-05",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "design/sitemap.json#L1",
+      "id": "C2-06",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "design/sitemap.json#L1",
+      "id": "C2-07",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "design/sitemap.json#L1",
+      "id": "C2-08",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "design/sitemap.json#L1",
+      "id": "C2-09",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "design/sitemap.json#L1",
+      "id": "C2-10",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "design/sitemap.json#L1",
+      "id": "C2-11",
+      "reason": "",
+      "status": "done"
+    }
+  ],
+  "contract_issues": [],
+  "files": [
+    "sitemap.json"
+  ]
+}
+--- end design/agent_output.json ---
+--- design/sitemap.json | v1 | kind=doc | status=submitted | sha256=b02cfad32d10 | mode=full ---
+{
+  "screens": [
+    {
+      "id": "order-list",
+      "route": "/orders",
+      "story": "S2",
+      "states": [
+        "loading",
+        "empty",
+        "error",
+        "forbidden",
+        "success"
+      ],
+      "pagination": "cursor, 20 per page"
+    },
+    {
+      "id": "order-create",
+      "route": "/orders/new",
+      "story": "S1",
+      "states": [
+        "loading",
+        "error",
+        "success"
+      ],
+      "upload": "single attachment, 10 MB limit"
+    }
+  ],
+  "flows": {
+    "owner": [
+      "order-list",
+      "order-create"
+    ],
+    "operator": [
+      "order-list"
+    ]
+  }
+}
+--- end design/sitemap.json ---
+--- contract_schema/agent_output.json | v1 | kind=doc | status=submitted | sha256=c8bc8a43e68b | mode=full ---
+{
+  "asks": [],
+  "assumptions": [],
+  "change_log": {},
+  "checklist": [
+    {
+      "evidence": "contract_schema/openapi.yaml#L1",
+      "id": "C3-01",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "contract_schema/openapi.yaml#L1",
+      "id": "C3-02",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "contract_schema/openapi.yaml#L1",
+      "id": "C3-03",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "contract_schema/openapi.yaml#L1",
+      "id": "C3-04",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "contract_schema/openapi.yaml#L1",
+      "id": "C3-05",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "contract_schema/openapi.yaml#L1",
+      "id": "C3-06",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "contract_schema/openapi.yaml#L1",
+      "id": "C3-07",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "contract_schema/openapi.yaml#L1",
+      "id": "C3-08",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "contract_schema/openapi.yaml#L1",
+      "id": "C3-09",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "contract_schema/openapi.yaml#L1",
+      "id": "C3-10",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "contract_schema/openapi.yaml#L1",
+      "id": "C3-11",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "contract_schema/openapi.yaml#L1",
+      "id": "C3-12",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "contract_schema/openapi.yaml#L1",
+      "id": "C3-13",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "contract_schema/openapi.yaml#L1",
+      "id": "C3-14",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "contract_schema/openapi.yaml#L1",
+      "id": "C3-15",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "contract_schema/openapi.yaml#L1",
+      "id": "C3-16",
+      "reason": "",
+      "status": "done"
+    }
+  ],
+  "contract_issues": [],
+  "files": [
+    "openapi.yaml",
+    "migrations/0001_init.sql",
+    "authz-matrix.json"
+  ]
+}
+--- end contract_schema/agent_output.json ---
+--- contract_schema/authz-matrix.json | v1 | kind=doc | status=submitted | sha256=3d73b5d4cdf3 | mode=full ---
+{
+  "endpoints": [
+    {
+      "operation": "listOrders",
+      "role": "owner",
+      "allowed": true,
+      "ownership": "account_id = token.account_id"
+    },
+    {
+      "operation": "listOrders",
+      "role": "operator",
+      "allowed": true,
+      "ownership": "account_id = token.account_id"
+    },
+    {
+      "operation": "createOrder",
+      "role": "owner",
+      "allowed": true,
+      "ownership": "account_id = token.account_id"
+    },
+    {
+      "operation": "createOrder",
+      "role": "operator",
+      "allowed": false,
+      "ownership": "-"
+    },
+    {
+      "operation": "getOrder",
+      "role": "operator",
+      "allowed": true,
+      "ownership": "account_id = token.account_id"
+    }
+  ],
+  "cross_tenant_cases": [
+    "operator reads order of another account -> 404"
+  ]
+}
+--- end contract_schema/authz-matrix.json ---
+--- contract_schema/migrations/0001_init.sql | v1 | kind=code | status=submitted | sha256=d7f8d043fef1 | mode=full ---
+-- 0001 orders
+CREATE TABLE account (
+    id uuid PRIMARY KEY,
+    billing_email text NOT NULL,
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE "order" (
+    id uuid PRIMARY KEY,
+    account_id uuid NOT NULL REFERENCES account (id) ON DELETE RESTRICT,
+    total_minor bigint NOT NULL CHECK (total_minor > 0),
+    currency char(3) NOT NULL,
+    status text NOT NULL CHECK (status IN ('draft', 'confirmed', 'cancelled')),
+    created_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX order_account_created_idx ON "order" (account_id, created_at DESC);
+
+CREATE TABLE attachment (
+    id uuid PRIMARY KEY,
+    order_id uuid NOT NULL REFERENCES "order" (id) ON DELETE CASCADE,
+    storage_key text NOT NULL,
+    byte_size integer NOT NULL CHECK (byte_size <= 10485760)
+);
+--- end contract_schema/migrations/0001_init.sql ---
+--- contract_schema/openapi.yaml | v1 | kind=doc | status=submitted | sha256=ed536ae1c2db | mode=full ---
+openapi: 3.1.0
+info:
+  title: Golden Synthetic Orders API
+  version: 1.0.0
+servers:
+  - url: https://api.example.test
+paths:
+  /orders:
+    get:
+      operationId: listOrders
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: cursor
+          in: query
+          schema: { type: string }
+        - name: page_size
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 100, default: 20 }
+      responses:
+        '200':
+          description: A page of orders
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items: { $ref: '#/components/schemas/Order' }
+                  next_cursor: { type: string, nullable: true }
+        '403': { $ref: '#/components/responses/Problem' }
+    post:
+      operationId: createOrder
+      security: [{ bearerAuth: [] }]
+      parameters:
+        - name: Idempotency-Key
+          in: header
+          required: true
+          schema: { type: string }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/OrderCreate' }
+      responses:
+        '201':
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Order' }
+        '422': { $ref: '#/components/responses/Problem' }
+components:
+  securitySchemes:
+    bearerAuth: { type: http, scheme: bearer, bearerFormat: JWT }
+  responses:
+    Problem:
+      description: RFC 9457 problem
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    OrderCreate:
+      type: object
+      required: [total_minor, currency]
+      properties:
+        total_minor: { type: integer, minimum: 1 }
+        currency: { type: string, enum: [USD] }
+    Order:
+      type: object
+      properties:
+        id: { type: string, format: uuid }
+        total_minor: { type: integer }
+        currency: { type: string }
+        status: { type: string, enum: [draft, confirmed, cancelled] }
+    Problem:
+      type: object
+      properties:
+        type: { type: string }
+        title: { type: string }
+        status: { type: integer }
+--- end contract_schema/openapi.yaml ---
+--- backend/agent_output.json | v1 | kind=doc | status=submitted | sha256=1c7ea27a9805 | mode=full ---
+{
+  "asks": [],
+  "assumptions": [],
+  "change_log": {},
+  "checklist": [
+    {
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "id": "C4-01",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "id": "C4-02",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "id": "C4-03",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "id": "C4-04",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "id": "C4-05",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "id": "C4-06",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "id": "C4-07",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "id": "C4-08",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "id": "C4-09",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "id": "C4-10",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "id": "C4-11",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "id": "C4-12",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "id": "C4-13",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "id": "C4-14",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "id": "C4-15",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "id": "C4-16",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "id": "C4-17",
+      "reason": "",
+      "status": "done"
+    }
+  ],
+  "contract_issues": [],
+  "files": [
+    "src/orders/orders.service.ts",
+    "src/orders/orders.test.ts"
+  ]
+}
+--- end backend/agent_output.json ---
+--- backend/src/orders/orders.service.ts | v1 | kind=code | status=submitted | sha256=97a4eff16e8b | mode=full ---
+import { randomUUID } from 'node:crypto';
+import type { Db } from '../db.js';
+import type { OrderCreate, Order } from '../api/types.js';
+
+export class OrdersService {
+  constructor(private readonly db: Db) {}
+
+  async list(accountId: string, cursor: string | null, pageSize: number): Promise<{ items: Order[]; next_cursor: string | null }> {
+    const limit = Math.min(pageSize, 100);
+    const rows = await this.db.query<Order>(
+      'SELECT id, total_minor, currency, status FROM "order" WHERE account_id = $1 AND ($2::timestamptz IS NULL OR created_at < $2) ORDER BY created_at DESC LIMIT $3',
+      [accountId, cursor, limit + 1],
+    );
+    const items = rows.slice(0, limit);
+    return { items, next_cursor: rows.length > limit ? rows[limit].created_at ?? null : null };
+  }
+
+  async create(accountId: string, input: OrderCreate, idempotencyKey: string): Promise<Order> {
+    return this.db.transaction(async (tx) => {
+      const existing = await tx.queryOne<Order>('SELECT * FROM "order" WHERE account_id = $1 AND idempotency_key = $2', [accountId, idempotencyKey]);
+      if (existing) return existing;
+      const row = await tx.queryOne<Order>(
+        'INSERT INTO "order" (id, account_id, total_minor, currency, status, idempotency_key) VALUES ($1, $2, $3, $4, $5, $6) RETURNING id, total_minor, currency, status',
+        [randomUUID(), accountId, input.total_minor, input.currency, 'draft', idempotencyKey],
+      );
+      if (!row) throw new Error('insert returned no row');
+      return row;
+    });
+  }
+}
+--- end backend/src/orders/orders.service.ts ---
+--- backend/src/orders/orders.test.ts | v1 | kind=code | status=submitted | sha256=143ff7075e0d | mode=full ---
+import { describe, expect, it } from 'vitest';
+import { OrdersService } from './orders.service.js';
+
+describe('OrdersService.list', () => {
+  it('caps the page size and returns a next cursor when more rows exist', async () => {
+    const db = fakeDbWithOrders(21);
+    const page = await new OrdersService(db).list('acct-1', null, 1000);
+    expect(page.items).toHaveLength(20);
+    expect(page.next_cursor).not.toBeNull();
+  });
+
+  it('never returns orders from another account', async () => {
+    const db = fakeDbWithOrders(3, { accountId: 'acct-2' });
+    const page = await new OrdersService(db).list('acct-1', null, 20);
+    expect(page.items).toHaveLength(0);
+  });
+});
+--- end backend/src/orders/orders.test.ts ---
+--- frontend/agent_output.json | v1 | kind=doc | status=submitted | sha256=0ad07a868075 | mode=full ---
+{
+  "asks": [],
+  "assumptions": [],
+  "change_log": {},
+  "checklist": [
+    {
+      "evidence": "frontend/src/screens/OrderList.tsx#L1",
+      "id": "C5-01",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "frontend/src/screens/OrderList.tsx#L1",
+      "id": "C5-02",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "frontend/src/screens/OrderList.tsx#L1",
+      "id": "C5-03",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "frontend/src/screens/OrderList.tsx#L1",
+      "id": "C5-04",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "frontend/src/screens/OrderList.tsx#L1",
+      "id": "C5-05",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "frontend/src/screens/OrderList.tsx#L1",
+      "id": "C5-06",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "frontend/src/screens/OrderList.tsx#L1",
+      "id": "C5-07",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "frontend/src/screens/OrderList.tsx#L1",
+      "id": "C5-08",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "frontend/src/screens/OrderList.tsx#L1",
+      "id": "C5-09",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "frontend/src/screens/OrderList.tsx#L1",
+      "id": "C5-10",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "frontend/src/screens/OrderList.tsx#L1",
+      "id": "C5-11",
+      "reason": "",
+      "status": "done"
+    }
+  ],
+  "contract_issues": [],
+  "files": [
+    "src/screens/OrderList.tsx"
+  ]
+}
+--- end frontend/agent_output.json ---
+--- frontend/src/screens/OrderList.tsx | v1 | kind=code | status=submitted | sha256=d0e0057d9f2f | mode=full ---
+import { useOrders } from '../api/client';
+import { EmptyState, ErrorState, Forbidden, Loading, PaginatedTable } from '../components';
+
+export function OrderList() {
+  const { data, error, isLoading, fetchNextPage, hasNextPage } = useOrders();
+  if (isLoading) return <Loading label="Loading orders" />;
+  if (error?.status === 403) return <Forbidden />;
+  if (error) return <ErrorState message="Orders could not be loaded. Try again." onRetry={() => location.reload()} />;
+  if (!data?.items.length) return <EmptyState title="No orders yet" action={{ label: 'Create order', href: '/orders/new' }} />;
+  return (
+    <PaginatedTable
+      caption="Orders"
+      rows={data.items}
+      columns={[
+        { key: 'id', label: 'Order' },
+        { key: 'total_minor', label: 'Total', format: (v: number) => (v / 100).toFixed(2) },
+        { key: 'status', label: 'Status' },
+      ]}
+      hasNextPage={Boolean(hasNextPage)}
+      onNextPage={fetchNextPage}
+    />
+  );
+}
+--- end frontend/src/screens/OrderList.tsx ---
+8. ASKS
+<none>
+=== END BUNDLE ===

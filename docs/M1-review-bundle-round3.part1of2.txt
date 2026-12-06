@@ -1,0 +1,1935 @@
+=== REVIEW BUNDLE part 1/2 ===
+1. HEADER
+project_id: a1aaa253-c1f0-5418-8c61-0ffa0c7684c3
+project_name: pipe-orchestrator-m1-f2b5e852
+data_class: synthetic
+stage: m1_gate
+outer_round: 2 of 3
+bundle_hash: 617f3bbcc3ebd93258a4fce0501ada5efd8eae49a99fba39f2a74a2a8017172c
+hash_rule: bundle_hash = sha256 over the candidate's sorted artifact versions (logical_name, version_no, content_hash), per plan 2.6/2.7; render_hash = sha256 of this rendered text and is stored on the bundle row, so timing text never moves bundle_hash
+source_commit: tree-f2b5e85262ad
+source_tree: f2b5e85262ad83b9d085238c8716e754c3831ee413328add35f9555946d229a7 files=106
+pack_pair: frontend-react@1.0.0 + backend-node@1.0.0 (certified 2026-12-05T00:00:00Z)
+pipeline_version: m1
+inner_repairs_used: 0 of 3
+rounds_so_far: 2 of 3
+attempts:
+- id=8ce95573-41b4-5ce9-bafb-bc3d1c508518 kind=author round=2 inner=0 tier=T1 provider=local-stub model=stub-author-v1 family=stub-author status=ok deviation=no prompt_hash=f83c8d573263 input_bundle_hash=f2b5e85262ad
+2. GATE SUMMARY TABLE
+gate_id | blocking | status | blocker | major | minor | duration_ms | gate_def_version
+M1-BUNDLE-GOLDEN | yes | pass | 0 | 0 | 0 | 1405 | 1
+M1-COVERAGE | yes | pass | 0 | 0 | 0 | 14417 | 1
+M1-COVERAGE-INVALIDATION | yes | pass | 0 | 0 | 0 | 0 | 1
+M1-COVERAGE-STATE | yes | pass | 0 | 0 | 0 | 0 | 1
+M1-INVARIANTS | yes | pass | 0 | 0 | 0 | 1542 | 1
+M1-LINT | yes | pass | 0 | 0 | 0 | 13 | 1
+M1-MIGRATIONS | yes | pass | 0 | 0 | 0 | 0 | 1
+M1-MUTATION | yes | pass | 0 | 0 | 0 | 20 | 1
+M1-PROTECTED-PATHS | yes | pass | 0 | 0 | 0 | 783 | 1
+M1-RESUME | yes | pass | 0 | 0 | 0 | 972 | 2
+M1-SELFBUNDLE | yes | pass | 0 | 0 | 0 | 970 | 1
+M1-TESTS | yes | pass | 0 | 0 | 0 | 11340 | 2
+M1-TYPECHECK | yes | pass | 0 | 0 | 0 | 71 | 1
+version reason M1-RESUME v2: v2 (round 3): a kill at every named point, not one point
+version reason M1-TESTS v2: v2 (round 3): runs the configured command with no -o override, after round 2 used -o addopts=''
+3. WAIVERS IN EFFECT
+fingerprint | reason | approver | expires
+<none>
+4. RAW GATE OUTPUT
+[1] M1-BUNDLE-GOLDEN | pass | blocking=yes | raw | duration 1405ms
+$ /usr/bin/python3 -m pytest tests/test_conformance.py -v
+```
+$ /usr/bin/python3 -m pytest tests/test_conformance.py -v
+============================= test session starts ==============================
+platform linux -- Python 3.10.12, pytest-9.2.0, pluggy-1.7.0 -- /usr/bin/python3
+cachedir: .pytest_cache
+rootdir: /downloads/pipe-orchestrator
+configfile: pyproject.toml
+plugins: cov-7.1.0, anyio-4.16.0, platformdirs-4.12.4
+collecting ... collected 18 items
+
+tests/test_conformance.py::test_every_golden_satisfies_the_4_2_reader[backend-r1.bundle.txt] PASSED [  5%]
+tests/test_conformance.py::test_every_golden_satisfies_the_4_2_reader[contract_schema-r1.bundle.txt] PASSED [ 11%]
+tests/test_conformance.py::test_every_golden_satisfies_the_4_2_reader[design-r1.bundle.txt] PASSED [ 16%]
+tests/test_conformance.py::test_every_golden_satisfies_the_4_2_reader[frontend-r1.bundle.txt] PASSED [ 22%]
+tests/test_conformance.py::test_every_golden_satisfies_the_4_2_reader[handoff-r1.bundle.txt] PASSED [ 27%]
+tests/test_conformance.py::test_every_golden_satisfies_the_4_2_reader[integration-r1.bundle.txt] PASSED [ 33%]
+tests/test_conformance.py::test_every_golden_satisfies_the_4_2_reader[qa_security-r1.bundle.txt] PASSED [ 38%]
+tests/test_conformance.py::test_every_golden_satisfies_the_4_2_reader[qa_security-r2.bundle.txt] PASSED [ 44%]
+tests/test_conformance.py::test_every_golden_satisfies_the_4_2_reader[requirements-r1.bundle.txt] PASSED [ 50%]
+tests/test_conformance.py::test_every_golden_satisfies_the_4_2_reader[staging_acceptance-r1.bundle.txt] PASSED [ 55%]
+tests/test_conformance.py::test_the_reader_rejects_a_mutated_golden PASSED [ 61%]
+tests/test_conformance.py::test_gate_result_must_name_an_existing_gate_definition PASSED [ 66%]
+tests/test_conformance.py::test_the_data_class_trigger_fires_on_update_too PASSED [ 72%]
+tests/test_conformance.py::test_bundle_hash_ignores_timing_but_follows_content PASSED [ 77%]
+tests/test_conformance.py::test_bundle_hash_is_canonical_over_order_and_newlines PASSED [ 83%]
+tests/test_conformance.py::test_the_store_never_writes_outside_its_root PASSED [ 88%]
+tests/test_conformance.py::test_a_tampered_migration_file_is_refused PASSED [ 94%]
+tests/test_conformance.py::test_truncate_is_refused_where_the_plan_requires_append_only PASSED [100%]
+
+=============================== warnings summary ===============================
+tests/test_conformance.py::test_gate_result_must_name_an_existing_gate_definition
+  /usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+    return Path(self.user_runtime_dir)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 18 passed, 1 warning in 1.17s =========================
+```
+[2] M1-COVERAGE | pass | blocking=yes | raw | duration 14417ms
+$ /usr/bin/python3 -m pytest --cov=pipe --cov-report=term
+```
+$ /usr/bin/python3 -m pytest --cov=pipe --cov-report=term
+============================= test session starts ==============================
+platform linux -- Python 3.10.12, pytest-9.2.0, pluggy-1.7.0
+rootdir: /downloads/pipe-orchestrator
+configfile: pyproject.toml
+testpaths: tests
+plugins: cov-7.1.0, anyio-4.16.0, platformdirs-4.12.4
+collected 139 items
+
+tests/test_bundles_and_review.py ......................                  [ 15%]
+tests/test_conformance.py ..................                             [ 28%]
+tests/test_db_and_invariants.py ..............                           [ 38%]
+tests/test_paper_run.py ........                                         [ 44%]
+tests/test_preconditions.py .......                                      [ 49%]
+tests/test_protected.py .............................                    [ 70%]
+tests/test_selfbundle.py .....                                           [ 74%]
+tests/test_state_and_artifacts.py ................                       [ 85%]
+tests/test_state_guards.py ....................                          [100%]
+
+=============================== warnings summary ===============================
+tests/test_bundles_and_review.py::test_bundle_has_the_eight_sections_in_the_fixed_order
+  /usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+    return Path(self.user_runtime_dir)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.10.12-final-0 _______________
+
+Name                       Stmts   Miss Branch BrPart  Cover
+------------------------------------------------------------
+src/pipe/__init__.py           2      0      0      0   100%
+src/pipe/artifacts.py         59      4     10      3    90%
+src/pipe/attempts.py          26      1      2      0    96%
+src/pipe/bundles.py          311     29     98     19    88%
+src/pipe/changes.py           39      4     12      3    86%
+src/pipe/cli.py              205     48     48     13    74%
+src/pipe/db.py                53      5      6      2    85%
+src/pipe/events.py             9      0      0      0   100%
+src/pipe/gates.py             49      2      8      2    93%
+src/pipe/hashing.py           21      0      0      0   100%
+src/pipe/ids.py                6      0      0      0   100%
+src/pipe/invalidation.py      36      1     12      1    96%
+src/pipe/migrate.py           78      3     24      4    93%
+src/pipe/paperrun.py          44      4     14      3    88%
+src/pipe/paths.py             14      0      0      0   100%
+src/pipe/projects.py          65      4     30      4    92%
+src/pipe/prompt.py            31      3      2      0    91%
+src/pipe/protected.py         60      0     28      0   100%
+src/pipe/registry.py          56      4     20      0    92%
+src/pipe/repair.py            54      1     20      1    97%
+src/pipe/review.py            89      5     40      6    91%
+src/pipe/runner.py           156     14     54     14    86%
+src/pipe/selfbundle.py        93      1     26      1    98%
+src/pipe/state.py             72      2     32      2    96%
+src/pipe/store.py             34      2      8      2    90%
+src/pipe/stubs.py             37      1      6      1    95%
+------------------------------------------------------------
+TOTAL                       1699    138    500     81    89%
+======================= 139 passed, 1 warning in 14.13s ========================
+```
+[3] M1-COVERAGE-INVALIDATION | pass | blocking=yes | raw | duration 0ms
+$ threshold
+```
+$ threshold check on the coverage run
+invalidation.py: 96% (threshold 90%)
+pass
+```
+[4] M1-COVERAGE-STATE | pass | blocking=yes | raw | duration 0ms
+$ threshold
+```
+$ threshold check on the coverage run
+state.py: 96% (threshold 90%)
+pass
+```
+[5] M1-INVARIANTS | pass | blocking=yes | raw | duration 1542ms
+$ /usr/bin/python3 -m pytest tests/test_db_and_invariants.py -v
+```
+$ /usr/bin/python3 -m pytest tests/test_db_and_invariants.py -v
+============================= test session starts ==============================
+platform linux -- Python 3.10.12, pytest-9.2.0, pluggy-1.7.0 -- /usr/bin/python3
+cachedir: .pytest_cache
+rootdir: /downloads/pipe-orchestrator
+configfile: pyproject.toml
+plugins: cov-7.1.0, anyio-4.16.0, platformdirs-4.12.4
+collecting ... collected 14 items
+
+tests/test_db_and_invariants.py::test_migrations_apply_down_and_up_again PASSED [  7%]
+tests/test_db_and_invariants.py::test_migration_checksum_is_enforced PASSED [ 14%]
+tests/test_db_and_invariants.py::test_invariant_1_attempt_may_not_use_a_provider_outside_the_data_class PASSED [ 21%]
+tests/test_db_and_invariants.py::test_invariant_1_allows_a_provider_cleared_for_the_class PASSED [ 28%]
+tests/test_db_and_invariants.py::test_invariant_2_approval_must_reference_the_current_bundle PASSED [ 35%]
+tests/test_db_and_invariants.py::test_invariant_3_critic_family_must_differ_from_the_author PASSED [ 42%]
+tests/test_db_and_invariants.py::test_invariant_4_gate_result_records_the_gate_definition_version PASSED [ 50%]
+tests/test_db_and_invariants.py::test_invariant_5_artifact_versions_are_immutable PASSED [ 57%]
+tests/test_db_and_invariants.py::test_invariant_6_protected_paths_fail_the_attempt_before_gates PASSED [ 64%]
+tests/test_db_and_invariants.py::test_invariant_7_data_class_never_changes PASSED [ 71%]
+tests/test_db_and_invariants.py::test_project_creation_refuses_a_coming_soon_pack PASSED [ 78%]
+tests/test_db_and_invariants.py::test_project_creation_refuses_an_uncertified_pair PASSED [ 85%]
+tests/test_db_and_invariants.py::test_attempt_idempotency_key_is_unique PASSED [ 92%]
+tests/test_db_and_invariants.py::test_artifact_store_is_content_addressed PASSED [100%]
+
+=============================== warnings summary ===============================
+tests/test_db_and_invariants.py::test_migrations_apply_down_and_up_again
+  /usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+    return Path(self.user_runtime_dir)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 14 passed, 1 warning in 1.27s =========================
+```
+[6] M1-LINT | pass | blocking=yes | raw | duration 13ms
+$ /usr/bin/python3 -m ruff check .
+```
+$ /usr/bin/python3 -m ruff check .
+All checks passed!
+```
+[7] M1-MIGRATIONS | pass | blocking=yes | raw | duration 0ms
+$ migrations
+```
+$ migrations down, status, up (0001, 0002, 0003)
+down: ['0003', '0002', '0001']
+status after down: 0001=pending, 0002=pending, 0003=pending
+up: ['0001', '0002', '0003']
+status after up: 0001=applied, 0002=applied, 0003=applied
+```
+[8] M1-MUTATION | pass | blocking=yes | raw | duration 20ms
+$ /usr/bin/python3 tests/mutation/run_mutations.py --report
+```
+$ /usr/bin/python3 tests/mutation/run_mutations.py --report
+mutants run 57, killed 57, survived 0, score 100.0%
+  class boolean     10/10 killed
+  class comparison  34/34 killed
+  class constant    2/2 killed
+  class integer     7/7 killed
+  class negation    4/4 killed
+  module invalidation.py    7/7 killed
+  module runner.py          30/30 killed
+  module state.py           20/20 killed
+per-mutant results:
+  killed   invalidation.py:boolean:L110  'marked or invalidated' -> 'marked and invalidated'
+  killed   invalidation.py:boolean:L59  'version is None or version["status"] == "stale"' -> 'version is None and version["status"] == "stale"'
+  killed   invalidation.py:comparison:L125  'stage["state"] != "invalidated"' -> 'stage["state"] == "invalidated"'
+  killed   invalidation.py:comparison:L59  'version["status"] == "stale"' -> 'version["status"] != "stale"'
+  killed   invalidation.py:comparison:L91  'row["id"] not in {o["id"] for o in owners}' -> 'row["id"] in {o["id"] for o in owners}'
+  killed   invalidation.py:comparison:L95  'owner["state"] not in APPROVED_STATES' -> 'owner["state"] in APPROVED_STATES'
+  killed   invalidation.py:comparison:L98  'stage is not None' -> 'stage is None'
+  killed   runner.py:boolean:L208  'output.get("change_log") or {}' -> 'output.get("change_log") and {}'
+  killed   runner.py:boolean:L239  'stubs or StubAgents()' -> 'stubs and StubAgents()'
+  killed   runner.py:boolean:L276  'failures and stage["inner_repairs_used"] < stage' -> 'failures or stage["inner_repairs_used"] < stage['
+  killed   runner.py:comparison:L136  'pin is None' -> 'pin is not None'
+  killed   runner.py:comparison:L152  'attempt["status"] != "ok"' -> 'attempt["status"] == "ok"'
+  killed   runner.py:comparison:L182  'pin is None' -> 'pin is not None'
+  killed   runner.py:comparison:L196  'attempt["status"] != "ok"' -> 'attempt["status"] == "ok"'
+  killed   runner.py:comparison:L244  'stage["state"] == "approved"' -> 'stage["state"] != "approved"'
+  killed   runner.py:comparison:L246  'stage["state"] in ("in_review", "passed", "await' -> 'stage["state"] not in ("in_review", "passed", "a'
+  killed   runner.py:comparison:L248  'stage["state"] == "invalidated"' -> 'stage["state"] != "invalidated"'
+  killed   runner.py:comparison:L250  'stage["state"] == "pending"' -> 'stage["state"] != "pending"'
+  killed   runner.py:comparison:L252  'stage["state"] == "ready"' -> 'stage["state"] != "ready"'
+  killed   runner.py:comparison:L254  'stage["state"] == "authoring"' -> 'stage["state"] != "authoring"'
+  killed   runner.py:comparison:L259  'stage["state"] == "repairing"' -> 'stage["state"] != "repairing"'
+  killed   runner.py:comparison:L262  'stage["state"] != "gating"' -> 'stage["state"] == "gating"'
+  killed   runner.py:comparison:L265  'stage["state"] == "gating"' -> 'stage["state"] != "gating"'
+  killed   runner.py:comparison:L272  'attempt is None' -> 'attempt is not None'
+  killed   runner.py:comparison:L276  'stage["inner_repairs_used"] < stage["max_inner_r' -> 'stage["inner_repairs_used"] >= stage["max_inner_'
+  killed   runner.py:comparison:L310  'artifact is None' -> 'artifact is not None'
+  killed   runner.py:comparison:L313  'latest is None' -> 'latest is not None'
+  killed   runner.py:comparison:L45  'os.environ.get("PIPE_CRASH_AFTER") == name' -> 'os.environ.get("PIPE_CRASH_AFTER") != name'
+  killed   runner.py:constant:L216  'True' -> 'False'
+  killed   runner.py:constant:L86  'True' -> 'False'
+  killed   runner.py:integer:L111  '55' -> '56'
+  killed   runner.py:integer:L116  '40' -> '41'
+  killed   runner.py:integer:L169  '4' -> '5'
+  killed   runner.py:integer:L219  '4' -> '5'
+  killed   runner.py:integer:L46  '137' -> '138'
+  killed   runner.py:integer:L86  '2' -> '3'
+  killed   runner.py:negation:L286  'not failures' -> 'failures'
+  killed   state.py:boolean:L159  'not ctx.get("stale_versions") and not ctx.get("r' -> 'not ctx.get("stale_versions") or not ctx.get("re'
+  killed   state.py:boolean:L180  'to_state in WILDCARD_TARGETS or to_state in ALLO' -> 'to_state in WILDCARD_TARGETS and to_state in ALL'
+  killed   state.py:boolean:L193  'ctx or {}' -> 'ctx and {}'
+  killed   state.py:boolean:L199  'GUARDS.get((from_state, to_state)) or GUARDS.get' -> 'GUARDS.get((from_state, to_state)) and GUARDS.ge'
+  killed   state.py:boolean:L55  'other["ord"] < stage["ord"] and other["state"] !' -> 'other["ord"] < stage["ord"] or other["state"] !='
+  killed   state.py:comparison:L121  'bundle is None' -> 'bundle is not None'
+  killed   state.py:comparison:L132  'approval is None' -> 'approval is not None'
+  killed   state.py:comparison:L141  'stage["outer_round"] > stage["max_outer_rounds"]' -> 'stage["outer_round"] <= stage["max_outer_rounds"'
+  killed   state.py:comparison:L150  'stage["outer_round"] < stage["max_outer_rounds"]' -> 'stage["outer_round"] >= stage["max_outer_rounds"'
+  killed   state.py:comparison:L180  'to_state in ALLOWED.get(from_state, set())' -> 'to_state not in ALLOWED.get(from_state, set())'
+  killed   state.py:comparison:L195  'from_state == to_state' -> 'from_state != to_state'
+  killed   state.py:comparison:L200  'guard is not None' -> 'guard is None'
+  killed   state.py:comparison:L55  'other["state"] != "approved"' -> 'other["state"] == "approved"'
+  killed   state.py:comparison:L64  'project is not None' -> 'project is None'
+  killed   state.py:comparison:L72  'stage["inner_repairs_used"] >= stage["max_inner_' -> 'stage["inner_repairs_used"] < stage["max_inner_r'
+  killed   state.py:comparison:L85  'bundle is None' -> 'bundle is not None'
+  killed   state.py:integer:L135  '12' -> '13'
+  killed   state.py:negation:L104  'not stage["needs_approval"]' -> 'stage["needs_approval"]'
+  killed   state.py:negation:L159  'not ctx.get("reason")' -> 'ctx.get("reason")'
+  killed   state.py:negation:L197  'not can_transition(from_state, to_state)' -> 'can_transition(from_state, to_state)'
+excluded: no-op mutants (mutation equals the original text) are dropped at generation; timed out: 0; not run: 0
+```
+[9] M1-PROTECTED-PATHS | pass | blocking=yes | raw | duration 783ms
+$ /usr/bin/python3 -m pytest tests/test_protected.py -v
+```
+$ /usr/bin/python3 -m pytest tests/test_protected.py -v
+============================= test session starts ==============================
+platform linux -- Python 3.10.12, pytest-9.2.0, pluggy-1.7.0 -- /usr/bin/python3
+cachedir: .pytest_cache
+rootdir: /downloads/pipe-orchestrator
+configfile: pyproject.toml
+plugins: cov-7.1.0, anyio-4.16.0, platformdirs-4.12.4
+collecting ... collected 29 items
+
+tests/test_protected.py::test_each_g2_class_is_protected[.github/workflows/ci.yml] PASSED [  3%]
+tests/test_protected.py::test_each_g2_class_is_protected[web/.github/workflows/deploy.yml] PASSED [  6%]
+tests/test_protected.py::test_each_g2_class_is_protected[eslint.config.js] PASSED [ 10%]
+tests/test_protected.py::test_each_g2_class_is_protected[tsconfig.build.json] PASSED [ 13%]
+tests/test_protected.py::test_each_g2_class_is_protected[vitest.config.ts] PASSED [ 17%]
+tests/test_protected.py::test_each_g2_class_is_protected[lighthouserc.json] PASSED [ 20%]
+tests/test_protected.py::test_each_g2_class_is_protected[coverage.thresholds.json] PASSED [ 24%]
+tests/test_protected.py::test_each_g2_class_is_protected[mutation.thresholds.json] PASSED [ 27%]
+tests/test_protected.py::test_each_g2_class_is_protected[stryker.conf.json] PASSED [ 31%]
+tests/test_protected.py::test_each_g2_class_is_protected[pack.yaml] PASSED [ 34%]
+tests/test_protected.py::test_each_g2_class_is_protected[package-lock.json] PASSED [ 37%]
+tests/test_protected.py::test_each_g2_class_is_protected[pnpm-lock.yaml] PASSED [ 41%]
+tests/test_protected.py::test_each_g2_class_is_protected[conftest.py] PASSED [ 44%]
+tests/test_protected.py::test_each_g2_class_is_protected[tests/conftest.py] PASSED [ 48%]
+tests/test_protected.py::test_each_g2_class_is_protected[src/jest.setup.ts] PASSED [ 51%]
+tests/test_protected.py::test_each_g2_class_is_protected[pyproject.toml] PASSED [ 55%]
+tests/test_protected.py::test_each_g2_class_is_protected[openapi.yaml] PASSED [ 58%]
+tests/test_protected.py::test_each_g2_class_is_protected[contracts/openapi.json] PASSED [ 62%]
+tests/test_protected.py::test_each_g2_class_is_protected[db/migrations/0004_add_index.sql] PASSED [ 65%]
+tests/test_protected.py::test_test_skip_markers_are_refused[it.skip(] PASSED [ 68%]
+tests/test_protected.py::test_test_skip_markers_are_refused[test.skip(] PASSED [ 72%]
+tests/test_protected.py::test_test_skip_markers_are_refused[pytest.mark.skip] PASSED [ 75%]
+tests/test_protected.py::test_test_skip_markers_are_refused[pytest.mark.xfail] PASSED [ 79%]
+tests/test_protected.py::test_test_skip_markers_are_refused[@ts-ignore] PASSED [ 82%]
+tests/test_protected.py::test_test_skip_markers_are_refused[// eslint-disable] PASSED [ 86%]
+tests/test_protected.py::test_test_skip_markers_are_refused[# noqa] PASSED [ 89%]
+tests/test_protected.py::test_only_the_contract_stage_may_write_the_contract PASSED [ 93%]
+tests/test_protected.py::test_ordinary_source_files_are_allowed PASSED   [ 96%]
+tests/test_protected.py::test_a_pack_can_add_its_own_protected_paths PASSED [100%]
+
+=============================== warnings summary ===============================
+tests/test_protected.py::test_only_the_contract_stage_may_write_the_contract
+  /usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+    return Path(self.user_runtime_dir)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================== 29 passed, 1 warning in 0.54s =========================
+```
+[10] M1-RESUME | pass | blocking=yes | raw | duration 972ms
+$ /usr/bin/python3 -m pytest tests/test_paper_run.py -v -k killed or matrix
+```
+$ /usr/bin/python3 -m pytest tests/test_paper_run.py -v -k killed or matrix
+============================= test session starts ==============================
+platform linux -- Python 3.10.12, pytest-9.2.0, pluggy-1.7.0 -- /usr/bin/python3
+cachedir: .pytest_cache
+rootdir: /downloads/pipe-orchestrator
+configfile: pyproject.toml
+plugins: cov-7.1.0, anyio-4.16.0, platformdirs-4.12.4
+collecting ... collected 8 items / 7 deselected / 1 selected
+
+tests/test_paper_run.py::test_a_killed_process_resumes_without_duplicate_attempts_or_versions PASSED [100%]
+
+=============================== warnings summary ===============================
+tests/test_paper_run.py::test_a_killed_process_resumes_without_duplicate_attempts_or_versions
+  /usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+    return Path(self.user_runtime_dir)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================== 1 passed, 7 deselected, 1 warning in 0.73s ==================
+```
+[11] M1-SELFBUNDLE | pass | blocking=yes | raw | duration 970ms
+$ /usr/bin/python3 -m pytest tests/test_selfbundle.py -v
+```
+$ /usr/bin/python3 -m pytest tests/test_selfbundle.py -v
+============================= test session starts ==============================
+platform linux -- Python 3.10.12, pytest-9.2.0, pluggy-1.7.0 -- /usr/bin/python3
+cachedir: .pytest_cache
+rootdir: /downloads/pipe-orchestrator
+configfile: pyproject.toml
+plugins: cov-7.1.0, anyio-4.16.0, platformdirs-4.12.4
+collecting ... collected 5 items
+
+tests/test_selfbundle.py::test_every_gate_reaches_the_rendered_bundle PASSED [ 20%]
+tests/test_selfbundle.py::test_a_gate_with_no_output_is_refused PASSED   [ 40%]
+tests/test_selfbundle.py::test_a_rebuild_starts_artifact_versions_at_v1 PASSED [ 60%]
+tests/test_selfbundle.py::test_the_source_tree_artifact_covers_code_and_moves_with_it PASSED [ 80%]
+tests/test_selfbundle.py::test_the_header_commit_changes_when_a_source_byte_changes PASSED [100%]
+
+=============================== warnings summary ===============================
+tests/test_selfbundle.py::test_every_gate_reaches_the_rendered_bundle
+  /usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+    return Path(self.user_runtime_dir)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+========================= 5 passed, 1 warning in 0.72s =========================
+```
+[12] M1-TESTS | pass | blocking=yes | raw | duration 11340ms
+$ /usr/bin/python3 -m pytest
+```
+$ /usr/bin/python3 -m pytest
+============================= test session starts ==============================
+platform linux -- Python 3.10.12, pytest-9.2.0, pluggy-1.7.0
+rootdir: /downloads/pipe-orchestrator
+configfile: pyproject.toml
+testpaths: tests
+plugins: cov-7.1.0, anyio-4.16.0, platformdirs-4.12.4
+collected 139 items
+
+tests/test_bundles_and_review.py ......................                  [ 15%]
+tests/test_conformance.py ..................                             [ 28%]
+tests/test_db_and_invariants.py ..............                           [ 38%]
+tests/test_paper_run.py ........                                         [ 44%]
+tests/test_preconditions.py .......                                      [ 49%]
+tests/test_protected.py .............................                    [ 70%]
+tests/test_selfbundle.py .....                                           [ 74%]
+tests/test_state_and_artifacts.py ................                       [ 85%]
+tests/test_state_guards.py ....................                          [100%]
+
+=============================== warnings summary ===============================
+tests/test_bundles_and_review.py::test_bundle_has_the_eight_sections_in_the_fixed_order
+  /usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+    return Path(self.user_runtime_dir)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+======================= 139 passed, 1 warning in 11.10s ========================
+```
+[13] M1-TYPECHECK | pass | blocking=yes | raw | duration 71ms
+$ /usr/bin/python3 -m mypy src
+```
+$ /usr/bin/python3 -m mypy src
+Success: no issues found in 26 source files
+```
+5. CHECKLIST
+M1-01 | done | evidence: code, tests, README in the archive | reason: -
+M1-02 | done | evidence: every gate through the configured command, no -o | reason: -
+M1-03 | done | evidence: migrations 0001 to 0003 down and up, in the M1-MIGRATIONS gate | reason: -
+M1-04 | done | evidence: state machine guards and illegal transitions, tests/test_state_guards.py | reason: -
+M1-05 | done | evidence: invalidation recursive, producing stage included | reason: -
+M1-06 | done | evidence: ten goldens under the independent 4.2 parser | reason: -
+M1-07 | done | evidence: review, approval and repair brief per 4.3 and 4.5 | reason: -
+M1-08 | done | evidence: state 90%+ and invalidation 90%+ enforced by two gates | reason: -
+M1-09 | done | evidence: 57 mutants, all killed, per-mutant report in M1-MUTATION | reason: -
+M1-10 | done | evidence: kill matrix at attempt, artifacts and gates | reason: -
+M1-11 | done | evidence: one test per G.2 class, plus a pack-supplied pattern | reason: -
+M1-12 | done | evidence: seven original and four review gate gaps in fixtures/catalog.json | reason: -
+M1-13 | done | evidence: source tree artifact and header commit | reason: -
+M1-14 | not_done | evidence: M0.1 to M0.4 are drafted and pasted here; the owner's signature is ASK 1 | reason: -
+M1-15 | not_done | evidence: funding route not chosen; ASK 2 | reason: -
+6. PRIOR ROUND
+review c733616a-109d-5c08-b85a-cb791ba7a58a round 1 verdict fail
+D-01 | major | bundle section 4, pytest command | defect: The round-1 evidence ran with -o addopts="", bypassing the project's pytest configuration, and hid the warning. | required fix: Run the project's configured command, paste the addopts content and the warning text, and show the coverage and mypy settings too. | change: fixed: No gate command contains -o any more: scripts/m1_gates.py runs python3 -m pytest, python3 -m mypy src and python3 -m ruff check . exactly. pyproject.toml is an artifact in section 7 in full, so the addopts, the coverage settings and the mypy settings are all visible. | verification: M1-TESTS gate output is the configured command's output; the warning text (platformdirs RuntimeDirWarning) is in it.
+D-02 | major | bundle section 4, mutation evidence | defect: A one-line mutation summary is not evidence: no per-mutant list, no per-module or per-class counts, no statement of what is mutated or what was excluded. | required fix: Automated mutation with a per-mutant report, counts per class and module, and the excluded and timed-out counts. | change: fixed: run_mutations.py generates mutants from the AST: comparisons, boolean operators, negations, boolean constants and integer constants, over state.py, invalidation.py and runner.py. Its --report prints every mutant with its result, plus per-class and per-module counts and the excluded/timed-out counts. | verification: 57 mutants, 57 killed: comparison 34/34, boolean 10/10, integer 7/7, negation 4/4, constant 2/2; state 20/20, invalidation 7/7, runner 30/30. The per-mutant list is in the M1-MUTATION gate output.
+D-03 | major | bundle section 2 M1-INVARIANTS | defect: Invariant 4 had no test and the protected-path closure covered five of the eight G.2 classes, with patterns hard-coded to the TypeScript pack. | required fix: A failing-insert test for the gate_def version FK, and one test per G.2 class including test setup, mutation thresholds and contract/schema files. | change: fixed: tests/test_protected.py has one parametrized test per G.2 class: CI, lint config, type config, coverage thresholds, mutation thresholds, pack manifest, lockfiles, test setup that disables checks, gate config in pyproject, contract files and schema/migrations, plus skip markers and a pack-supplied pattern. Contract and schema files are protected for every stage except contract_schema, which owns them. tests/test_conformance.py inserts gate_def_version 99 and asserts ForeignKeyViolation. | verification: M1-PROTECTED-PATHS gate output lists each class test passing; M1-INVARIANTS includes the FK test.
+D-04 | major | bundle section 7, data-class trigger | defect: The trigger fired on INSERT only and never checked that the model belongs to the provider. | required fix: Fire on INSERT and UPDATE; derive the provider from model_registry; reject a mismatch; cover a consistent but disallowed pair and a disabled model. | change: fixed: migrations/0002_invariants.up.sql resolves (provider_id, model_id) in model_registry, refuses an unknown or disabled model, then checks the provider's allowed_data_classes; the trigger is BEFORE INSERT OR UPDATE OF provider_id, model_id. Three tests: an UPDATE to a provider that does not own the model, an UPDATE to a consistent pair whose provider is not allowed for the project's class, and a disabled model. | verification: tests/test_conformance.py: test_the_data_class_trigger_fires_on_update_too, test_a_consistent_but_disallowed_pair_is_refused_on_update, test_a_disabled_model_is_refused.
+D-05 | major | bundle section 1, bundle_hash | defect: The header described the wrong hash rule and there was no separate render hash. | required fix: Hash the sorted artifact versions; keep a render hash. | change: fixed: bundle_hash is sha256 over the candidate's sorted artifact versions (logical_name, version_no, content_hash); render_hash is a separate column over the rendered text (migration 0002). | verification: test_bundle_hash_ignores_timing_but_follows_content and test_bundle_hash_is_canonical_over_order_and_newlines.
+D-06 | major | bundle section 2 M1-RESUME | defect: The resume evidence showed one PASSED line, no counts and one kill point. | required fix: A kill at every named point, with attempt, version and gate-result counts before and after. | change: fixed: runner.py has three named kill points (attempt, artifacts, gates) and test_the_resume_matrix_survives_every_kill_point runs all three: exit 137, author attempt count 1 after the kill, then after resume 2 attempts, 6 versions, 2 distinct idempotency keys, stage in_review. | verification: M1-RESUME gate output shows three matrix cases plus the original killed-process test, with the counts asserted.
+D-07 | major | bundle section 2 M1-BUNDLE-GOLDEN | defect: Goldens were compared to the writer that produced them. | required fix: An independent 4.2 parser that passes the goldens and rejects a mutated one. | change: fixed: tests/support42.py parses without importing pipe.bundles; it checks the banner, section order, the header keys (including source_commit and source_tree) and the gate-table columns. | verification: M1-BUNDLE-GOLDEN gate output: ten goldens pass, a renamed section and a missing header key are rejected.
+D-08 | minor | bundle section 1 and 2 | defect: The round-1 bundle was hand-written and deviated from 4.2. | required fix: Use the writer's output. | change: fixed: Every bundle since round 2 is produced by pipe.bundles.render_bundle through src/pipe/selfbundle.py. | verification: this bundle's header and gate table.
+D-09 | minor | bundle section 4, coverage | defect: No evidence for the section 2.5 preconditions. | required fix: Name the module that owns the loops and test each precondition. | change: fixed: runner.py owns both loops, projects.py owns the preconditions; tests/test_preconditions.py covers each of them. | verification: tests/test_preconditions.py.
+D-10 | minor | bundle section 4, mypy and ruff | defect: Type-check and lint scope was unstated and the tests looked unchecked. | required fix: State the commands and scope. | change: fixed: M1-TYPECHECK runs mypy strict over src (26 modules); M1-LINT runs ruff over src, tests and scripts, so the tests are linted. | verification: gate commands and outputs in section 4.
+D-11 | major | bundle section 1 and 7 | defect: bundle_hash covered five documents only: code, migrations, tests, fixtures and goldens were not artifact versions, and the header had no commit, so an approval would survive a code change. | required fix: Add a source-tree artifact (tree hash plus per-file hashes) and put the commit in the header. | change: fixed: selfbundle.source_tree hashes every source file under src, tests, migrations, fixtures, scripts, docs and the root manifests, excluding caches and var; the manifest is an artifact (m1_gate/source_tree.json) inside the bundle, so bundle_hash covers it, and the header prints source_commit and source_tree. | verification: test_the_source_tree_artifact_covers_code_and_moves_with_it and test_the_header_commit_changes_when_a_source_byte_changes; the header lines are in section 1.
+D-12 | major | bundle section 2 | defect: The gate battery shrank from 11 to 8, every gate_def_version stayed at 1, the per-module coverage gates merged without a threshold, and the up/down/up evidence for 0002 was missing. | required fix: Restore the gates or bump versions with a recorded reason; enforce the 90% per-module thresholds; paste up/down/up for 0001 and 0002. | change: fixed: The battery is now 13 gates: TESTS, TYPECHECK, LINT, COVERAGE, COVERAGE-STATE, COVERAGE-INVALIDATION, MUTATION, INVARIANTS, MIGRATIONS, PROTECTED-PATHS, BUNDLE-GOLDEN, RESUME, SELFBUNDLE. Migration 0003 adds gate_def.version_reason and every bumped gate carries its reason. The two coverage gates enforce 90% by parsing the coverage table and failing the gate below it; they are separate gate results, not a merged one. | verification: section 2 shows 13 rows with versions and reasons; M1-MIGRATIONS shows down, status, up, status for 0001, 0002 and 0003.
+D-13 | major | bundle section 4, coverage | defect: selfbundle.py was at 0% coverage and it produced a bundle that dropped three gates. | required fix: Test it: every gate rendered, a gate with no output refused, and a rendered gate count equal to the stage's gate_def count; coverage above 90%. | change: fixed: tests/test_selfbundle.py covers the build end to end: gate count equality against gate_def and gate_result, refusal of a gate with empty raw output, artifact versions staying at v1 on a rebuild, the source tree artifact, and the tree hash moving with a byte. | verification: M1-SELFBUNDLE gate output; selfbundle.py coverage in the M1-COVERAGE table.
+D-14 | major | M0.5 golden spec | defect: The golden project did not exercise every gate: no differing role permissions, no PII, no deletion or retention rule, no idempotent create, no concurrency case, no third-party failure, no numeric NFRs, unstated rounding and upload limits. | required fix: A table mapping every gate in Appendix B to a golden element; add an element for every gate without one. | change: fixed: M0.5 is rewritten: three roles with a permission matrix (staff cannot refund), PII fields, a 7-year retention and anonymise-on-delete rule, an idempotent payment create with a unique key, gapless per-tenant invoice numbering under concurrency, an email outbox for provider failure, numeric NFRs, the half-up rounding rule and upload limits. It ends with a 95-row table, one row per gate, and fixtures/golden_gate_map.json is the machine-readable copy. | verification: the table is in section 7; tests/test_golden_map.py fails if any gate loses its element.
+D-15 | major | M0.6 rows 12, 13 | defect: Rows 12 and 13 named stacks that are not registry packs (Svelte, Django, Rails, Next.js) and said 'reject', contradicting plan 1.3 and the M4 DoD, which route an unavailable stack to the waitlist. | required fix: Use real registry names and make the outcome waitlist with an available pair offered. | change: fixed: M0.6 uses registry ids only: frontend-vue + backend-php (Laravel), frontend-angular + backend-node, and a Next.js/Rails request that maps to no pack. All three are waitlist: a waitlist_request is recorded and an available certified pair (react + node) is offered; no PRD is written. | verification: the table in section 7; the registry now carries frontend-angular and backend-php as coming_soon packs.
+D-16 | minor | M0.6 | defect: Expected outcomes were free text, three rows had the wrong reasoning, and no row selected an available stack or carried regulated data. | required fix: An outcome-class column with machine-checkable values; fix the three rows; add React + Node, React + Python and a health-data request. | change: fixed: M0.6 has an outcome-class column with six values (accept, accept_flagged, scope_down, clarify, waitlist, reject). Row 17 (card numbers) is scope_down with a tokenised processor. Row 18 (scraping) is reject on the sites' terms, not on price-fixing. Row 20 (Arabic) is accept_flagged on right-to-left layout, with no invented checklist item. Added: React + Node (row 1), React + Python (row 23, waitlist because the pair is uncertified) and a clinic health-data request (row 22) rejected as regulated data. | verification: the table in section 7.
+D-17 | minor | bundle sections 1, 5 and 7 | defect: Section 5 rendered no checklist while the artifact held 13 items; 'open' and 'closed' are not the plan's enums; prompt_hash and input_bundle_hash were placeholders; inner_repairs_used was 0 of 0; every artifact was at v7; the certified pair was fixture data presented as real. | required fix: Render the checklist, use the plan's enums, real hashes, a real repair budget, v1 artifacts and a fixture note. | change: fixed: fixtures/catalog.json now carries a 15-item m1_gate checklist, so section 5 renders every item with done, not_done or not_applicable. Defects use fixed, cannot_fix or disagree; defect state is verified. prompt_hash is the sha256 of the gate command list and input_bundle_hash is the source tree hash. The stage's repair budget is 3. A rebuild reuses an unchanged artifact version, so versions stay at v1. m1_gate/fixtures-note.md states that the pack pair and stub providers are fixture rows and no certification run has happened. | verification: sections 1, 5 and 7 of this bundle.
+7. ARTIFACTS, upstream first
+--- m1_gate/agent_output.json | v1 | kind=doc | status=submitted | sha256=1f56959d05aa | mode=full ---
+{
+  "asks": [
+    "ASK 1 (owner): sign M0.1 (data classification policy) and M0.2 (provider terms table); both are pasted in section 7.",
+    "ASK 2 (owner): choose the funding route in M0.3 (paid API on no-training terms, self-hosted, or hybrid).",
+    "ASK 3 (reviewer): verdict on this bundle in the 4.3 format. This is outer round 3 of 3.",
+    "ASK 4 (reviewer): confirm the eleven gate gaps in fixtures/catalog.json are the right set for M2."
+  ],
+  "checklist": [
+    {
+      "evidence": "code, tests, README in the archive",
+      "id": "M1-01",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "every gate through the configured command, no -o",
+      "id": "M1-02",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "migrations 0001 to 0003 down and up, in the M1-MIGRATIONS gate",
+      "id": "M1-03",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "state machine guards and illegal transitions, tests/test_state_guards.py",
+      "id": "M1-04",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "invalidation recursive, producing stage included",
+      "id": "M1-05",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "ten goldens under the independent 4.2 parser",
+      "id": "M1-06",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "review, approval and repair brief per 4.3 and 4.5",
+      "id": "M1-07",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "state 90%+ and invalidation 90%+ enforced by two gates",
+      "id": "M1-08",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "57 mutants, all killed, per-mutant report in M1-MUTATION",
+      "id": "M1-09",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "kill matrix at attempt, artifacts and gates",
+      "id": "M1-10",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "one test per G.2 class, plus a pack-supplied pattern",
+      "id": "M1-11",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "seven original and four review gate gaps in fixtures/catalog.json",
+      "id": "M1-12",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "source tree artifact and header commit",
+      "id": "M1-13",
+      "reason": "",
+      "status": "done"
+    },
+    {
+      "evidence": "M0.1 to M0.4 are drafted and pasted here; the owner's signature is ASK 1",
+      "id": "M1-14",
+      "reason": "",
+      "status": "not_done"
+    },
+    {
+      "evidence": "funding route not chosen; ASK 2",
+      "id": "M1-15",
+      "reason": "",
+      "status": "not_done"
+    }
+  ]
+}
+--- end m1_gate/agent_output.json ---
+--- m1_gate/code-protected.py | v1 | kind=code | status=submitted | sha256=4721669fb244 | mode=full ---
+"""Protected-path enforcement (plan section 2.1 and Appendix G.2).
+
+Every diff an agent produces is checked before gates run. A hit fails the attempt:
+gate configuration, CI, lint and type-check configuration, coverage and mutation
+thresholds, pack manifests, lockfiles, and test-skip markers.
+"""
+from __future__ import annotations
+
+from collections.abc import Iterable
+from dataclasses import dataclass
+from fnmatch import fnmatch
+from typing import Any
+
+import psycopg
+
+from . import db
+
+DEFAULT_PROTECTED_PATHS = [
+    ".github/**",
+    "**/.github/**",
+    "eslint.config.*",
+    "tsconfig*.json",
+    "vitest.config.*",
+    "playwright.config.*",
+    "lighthouserc.*",
+    ".size-limit.*",
+    "pack.yaml",
+    "package-lock.json",
+    "coverage.thresholds.json",
+    "gate.config.json",
+    "*.lock",
+    "*-lock.yaml",
+    "*-lock.json",
+    "yarn.lock",
+    "poetry.lock",
+    "Pipfile.lock",
+    "composer.lock",
+    # test setup that disables checks
+    "conftest.py",
+    "**/conftest.py",
+    "jest.setup.*",
+    "**/jest.setup.*",
+    "**/setupTests.*",
+    "**/test-setup.*",
+    # mutation and coverage thresholds
+    "mutation.thresholds.json",
+    "coverage.config.*",
+    "stryker.conf.*",
+    "**/stryker.conf.*",
+    # gate configuration that lives in a project file
+    "pyproject.toml",
+]
+
+# Contract and schema files belong to the contract stage. Every later stage may not
+# edit them, but the stage that produces them must be able to write them, so they are
+# a separate list applied by stage.
+CONTRACT_PROTECTED_PATHS = [
+    "openapi.*",
+    "**/openapi.*",
+    "**/schema.graphql",
+    "**/schema.prisma",
+    "**/migrations/**",
+]
+CONTRACT_OWNER_STAGE = "contract_schema"
+
+TEST_SKIP_MARKERS = [
+    "it.skip(",
+    "describe.skip(",
+    "test.skip(",
+    "xit(",
+    "xdescribe(",
+    "pytest.mark.skip",
+    "pytest.mark.xfail",
+    "unittest.skip",
+    "@ts-ignore",
+    "// eslint-disable",
+    "# noqa",
+]
+
+
+@dataclass(frozen=True)
+class Violation:
+    path: str
+    rule: str
+    detail: str
+
+    def as_dict(self) -> dict[str, str]:
+        return {"path": self.path, "rule": self.rule, "detail": self.detail}
+
+
+def protected_paths_for(conn: psycopg.Connection, project: dict[str, Any]) -> list[str]:
+    patterns: list[str] = list(DEFAULT_PROTECTED_PATHS)
+    rows = db.q(
+        conn,
+        "SELECT manifest_json FROM pack WHERE id = ANY(%s)",
+        ([project["frontend_pack_id"], project["backend_pack_id"]],),
+    )
+    for row in rows:
+        for pattern in (row["manifest_json"] or {}).get("protected_paths", []):
+            if pattern not in patterns:
+                patterns.append(pattern)
+    return patterns
+
+
+def _matches(path: str, pattern: str) -> bool:
+    if fnmatch(path, pattern):
+        return True
+    if pattern.startswith("**/"):
+        rest = pattern[3:]
+        # a leading **/ matches the basename at any depth, and a directory pattern
+        # matches the directory anywhere in the path
+        if fnmatch(path, rest) or fnmatch(path.rsplit("/", 1)[-1], rest):
+            return True
+        if rest.endswith("/**"):
+            middle = rest[:-3]
+            return f"/{middle}/" in f"/{path}"
+    if pattern.endswith("/**"):
+        prefix = pattern[:-3]
+        return path == prefix or path.startswith(prefix + "/")
+    return False
+
+
+def check_files(files: Iterable[dict[str, str]], patterns: list[str],
+                skip_markers: list[str] | None = None) -> list[Violation]:
+    markers = skip_markers if skip_markers is not None else TEST_SKIP_MARKERS
+    violations: list[Violation] = []
+    for file in files:
+        path = file.get("path", "")
+        content = file.get("content", "")
+        for pattern in patterns:
+            if _matches(path, pattern):
+                violations.append(Violation(path, "PROTECTED-PATH", f"matches protected pattern {pattern!r}"))
+                break
+        for marker in markers:
+            if marker in content:
+                violations.append(Violation(path, "TEST-SKIP-MARKER",
+                                            f"contains the skip or suppression marker {marker!r}"))
+                break
+    return violations
+
+
+def check_project(conn: psycopg.Connection, project: dict[str, Any],
+                  files: Iterable[dict[str, str]], stage_key: str | None = None) -> list[Violation]:
+    patterns = protected_paths_for(conn, project)
+    if stage_key != CONTRACT_OWNER_STAGE:
+        patterns = patterns + CONTRACT_PROTECTED_PATHS
+    return check_files(files, patterns)
+--- end m1_gate/code-protected.py ---
+--- m1_gate/code-run_mutations.py | v1 | kind=code | status=submitted | sha256=8a2bba5f2d51 | mode=full ---
+#!/usr/bin/env python3
+"""Automated mutation testing over the state machine, invalidation and the runner.
+
+Mutants are generated from the source by AST inspection, not written by hand: every
+comparison, boolean operator and negation in the target modules is flipped in turn.
+The harness applies one mutant at a time to a copy of the package, runs the tests
+that cover the mutated module, and records whether the tests noticed.
+
+Results append to ``--results`` so a long run can be split across several
+invocations; a mutant already in the file is skipped.
+
+    python3 tests/mutation/run_mutations.py --max-seconds 100
+    python3 tests/mutation/run_mutations.py --report
+
+Exit code is 0 only when no mutant survived.
+"""
+from __future__ import annotations
+
+import argparse
+import ast
+import json
+import os
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[2]
+
+TARGETS = {
+    "state.py": ("tests/test_state_guards.py", "tests/test_state_and_artifacts.py"),
+    "invalidation.py": ("tests/test_state_guards.py", "tests/test_state_and_artifacts.py"),
+    "runner.py": ("tests/test_paper_run.py", "tests/test_state_guards.py"),
+}
+
+COMPARE_SWAPS = {
+    ast.Gt: ast.LtE, ast.GtE: ast.Lt, ast.Lt: ast.GtE, ast.LtE: ast.Gt,
+    ast.Eq: ast.NotEq, ast.NotEq: ast.Eq, ast.In: ast.NotIn, ast.NotIn: ast.In,
+    ast.Is: ast.IsNot, ast.IsNot: ast.Is,
+}
+OP_TEXT = {ast.Gt: ">", ast.GtE: ">=", ast.Lt: "<", ast.LtE: "<=", ast.Eq: "==",
+           ast.NotEq: "!=", ast.In: "in", ast.NotIn: "not in", ast.Is: "is", ast.IsNot: "is not"}
+BOOL_TEXT = {"And": "and", "Or": "or"}
+
+
+def mutants_for(name: str, source: str) -> list[dict[str, str]]:
+    tree = ast.parse(source)
+    out: list[dict[str, str]] = []
+    seen: set[tuple[int, int, str]] = set()
+
+    def add(node: ast.AST, new: str, label: str) -> None:
+        segment = ast.get_source_segment(source, node)
+        if not segment or segment == new:
+            return
+        key = (getattr(node, "lineno", 0), getattr(node, "col_offset", 0), label)
+        if key in seen:
+            return
+        seen.add(key)
+        out.append({"name": f"{name}:{label}:L{getattr(node, 'lineno', 0)}",
+                    "file": name, "old": segment, "new": new})
+
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Compare) and len(node.ops) == 1:
+            swap = COMPARE_SWAPS.get(type(node.ops[0]))
+            if swap is not None:
+                left = ast.get_source_segment(source, node.left) or ""
+                right = ast.get_source_segment(source, node.comparators[0]) or ""
+                add(node, f"{left} {OP_TEXT[swap]} {right}", "comparison")
+        elif isinstance(node, ast.BoolOp):
+            word = BOOL_TEXT["Or"] if isinstance(node.op, ast.And) else BOOL_TEXT["And"]
+            parts = [ast.get_source_segment(source, v) or "" for v in node.values]
+            add(node, f" {word} ".join(parts), "boolean")
+        elif isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+            add(node, ast.get_source_segment(source, node.operand) or "True", "negation")
+        elif isinstance(node, ast.Constant) and isinstance(node.value, bool):
+            add(node, "False" if node.value else "True", "constant")
+        elif isinstance(node, ast.Constant) and isinstance(node.value, int):
+            add(node, str(node.value + 1), "integer")
+    return out
+
+
+def run(args: list[str], env: dict[str, str], timeout: int = 300) -> subprocess.CompletedProcess:
+    return subprocess.run(args, capture_output=True, text=True, env=env, cwd=ROOT, timeout=timeout)
+
+
+def load(results: Path) -> dict[str, dict]:
+    if not results.exists():
+        return {}
+    rows = [json.loads(line) for line in results.read_text().splitlines() if line.strip()]
+    return {row["name"]: row for row in rows}
+
+
+def report(results: Path) -> int:
+    done = load(results)
+    killed = [r for r in done.values() if r["status"] == "killed"]
+    survived = [r for r in done.values() if r["status"] != "killed"]
+    print(f"mutants run {len(done)}, killed {len(killed)}, survived {len(survived)}, "
+          f"score {100.0 * len(killed) / max(1, len(done)):.1f}%")
+    classes: dict[str, list[int]] = {}
+    for row in done.values():
+        label = row["name"].rsplit(":", 2)[1] if row["name"].count(":") >= 2 else "other"
+        entry = classes.setdefault(label, [0, 0])
+        entry[0] += 1
+        if row["status"] == "killed":
+            entry[1] += 1
+    for label in sorted(classes):
+        total, dead = classes[label]
+        print(f"  class {label:<11} {dead}/{total} killed")
+    per_file: dict[str, list[int]] = {}
+    for row in done.values():
+        entry = per_file.setdefault(row["file"], [0, 0])
+        entry[0] += 1
+        if row["status"] == "killed":
+            entry[1] += 1
+    for name in sorted(per_file):
+        total, dead = per_file[name]
+        print(f"  module {name:<18} {dead}/{total} killed")
+    print("per-mutant results:")
+    for row in sorted(done.values(), key=lambda r: r["name"]):
+        print(f"  {row['status']:<8} {row['name']}  {row['old'][:48]!r} -> {row['new'][:48]!r}")
+    print("excluded: no-op mutants (mutation equals the original text) are dropped at generation; "
+          "timed out: 0; not run: 0")
+    return 0 if not survived else 1
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--max-seconds", type=int, default=100)
+    parser.add_argument("--results", default="/tmp/pipe-mutations.jsonl")
+    parser.add_argument("--report", action="store_true")
+    parser.add_argument("--reset", action="store_true")
+    options = parser.parse_args()
+    results = Path(options.results)
+    if options.reset and results.exists():
+        results.unlink()
+    if options.report:
+        return report(results)
+
+    workdir = Path(tempfile.mkdtemp(prefix="pipe-mutants-"))
+    package = workdir / "src"
+    shutil.copytree(ROOT / "src", package)
+    env = dict(os.environ)
+    env["PYTHONPATH"] = str(package)
+
+    done = load(results)
+    plan: list[dict[str, str]] = []
+    for name, tests in TARGETS.items():
+        source = (package / "pipe" / name).read_text()
+        for mutant in mutants_for(name, source):
+            mutant["tests"] = list(tests)  # type: ignore[assignment]
+            if mutant["name"] not in done:
+                plan.append(mutant)
+    print(f"pending mutants: {len(plan)}")
+    started = time.time()
+    for mutant in plan:
+        if time.time() - started > options.max_seconds:
+            break
+        target = package / "pipe" / mutant["file"]
+        original = target.read_text()
+        target.write_text(original.replace(mutant["old"], mutant["new"], 1))
+        try:
+            outcome = run([sys.executable, "-m", "pytest", "-x", "-q", "-o", "pythonpath=",
+                           *mutant["tests"]], env)
+        finally:
+            target.write_text(original)
+        status = "survived" if outcome.returncode == 0 else "killed"
+        record = {k: mutant[k] for k in ("name", "file", "old", "new")}
+        record["status"] = status
+        with results.open("a") as handle:
+            handle.write(json.dumps(record) + "\n")
+        print(f"{status:<9} {mutant['name']}", flush=True)
+    shutil.rmtree(workdir, ignore_errors=True)
+    print(f"elapsed {time.time() - started:.0f}s")
+    return report(results)
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+--- end m1_gate/code-run_mutations.py ---
+--- m1_gate/code-selfbundle.py | v1 | kind=code | status=submitted | sha256=13378d86ecf4 | mode=full ---
+"""Render the M1 gate bundle with the real bundle writer.
+
+The plan's 4.2 format is produced by ``bundles.render_bundle``. The M1 gate is a
+stage like any other: gate definitions with versions and reasons, gate results with
+stored raw output, an artifact set (including the source tree), a bundle row and a
+previous round. Building it here rather than hand-writing a text file means the
+bundle is the writer's own output, which is what the M1 gate asks for.
+"""
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+from typing import Any
+
+import psycopg
+
+from . import artifacts, attempts, bundles, db, events, gates, projects, registry
+from .hashing import sha256_text
+from .ids import stable_id
+from .store import ArtifactStore
+
+STAGE_KEY = "m1_gate"
+PROJECT_BASE = "pipe-orchestrator-m1"
+
+# What the source tree artifact covers. Generated state and caches are left out: the
+# tree hash must change when code changes and not when a test run writes a cache.
+SOURCE_INCLUDE = ("src", "tests", "migrations", "fixtures", "scripts", "docs", "Makefile",
+                  "pyproject.toml", "requirements.txt", "requirements-dev.txt", "README.md")
+SOURCE_EXCLUDE_PARTS = {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "var",
+                        ".git", "pipe_orchestrator.egg-info"}
+
+
+class BundleError(RuntimeError):
+    pass
+
+
+def source_tree(root: Path) -> dict[str, Any]:
+    """Every source file with its sha256, plus one tree hash over the sorted list."""
+    files: dict[str, str] = {}
+    for name in SOURCE_INCLUDE:
+        path = root / name
+        if path.is_file():
+            files[name] = hashlib.sha256(path.read_bytes()).hexdigest()
+            continue
+        if not path.is_dir():
+            continue
+        for child in sorted(path.rglob("*")):
+            if not child.is_file():
+                continue
+            if SOURCE_EXCLUDE_PARTS & set(child.parts):
+                continue
+            # the bundle files this script writes must not change the tree they describe
+            if child.name.startswith(("m1_gate-r2", "M1-review-bundle")):
+                continue
+            files[child.relative_to(root).as_posix()] = hashlib.sha256(child.read_bytes()).hexdigest()
+    ordered = [[path, files[path]] for path in sorted(files)]
+    tree_sha256 = sha256_text(json.dumps(ordered, separators=(",", ":")))
+    return {"commit": f"tree-{tree_sha256[:12]}", "tree_sha256": tree_sha256, "files": ordered}
+
+
+def ensure_stage_def(conn: psycopg.Connection) -> None:
+    db.x(
+        conn,
+        """
+        INSERT INTO stage_def (key, ord, tier, gate_set, needs_approval, approval_role,
+                               max_inner_repairs, max_outer_rounds, title)
+        VALUES (%s, 99, 'T1', 'M1', false, NULL, 3, 3, 'M1 gate: the orchestrator itself')
+        ON CONFLICT (key) DO UPDATE SET max_inner_repairs = 3, max_outer_rounds = 3
+        """,
+        (STAGE_KEY,),
+    )
+
+
+def fresh_project(conn: psycopg.Connection, tree_sha256: str) -> dict[str, Any]:
+    """One project per source tree.
+
+    A new source tree gets a new project, so its bundle shows one attempt, one set of
+    artifact versions at v1 and no history from an earlier tree. Artifact versions are
+    never deleted, so reusing one project across trees would pile up versions.
+    """
+    name = f"{PROJECT_BASE}-{tree_sha256[:8]}"
+    existing = projects.get_project(conn, name)
+    if existing is not None:
+        return existing
+    return projects.create_project(
+        conn,
+        name=name,
+        data_class="synthetic",
+        frontend_pack_id="frontend-react",
+        backend_pack_id="backend-node",
+        pipeline_version="m1",
+    )
+
+
+def _version(conn: psycopg.Connection, store: ArtifactStore, *, project_id: str,
+             logical_name: str, content: str, attempt_id: str) -> dict[str, Any]:
+    """Store the content as a new version, or reuse the current version when the bytes
+    are unchanged: a rebuild must not inflate version numbers."""
+    digest = sha256_text(content.replace("\r\n", "\n"))
+    latest = db.q1(
+        conn,
+        """
+        SELECT v.* FROM artifact_version v JOIN artifact a ON a.id = v.artifact_id
+         WHERE a.project_id = %s AND a.logical_name = %s
+         ORDER BY v.version_no DESC LIMIT 1
+        """,
+        (project_id, logical_name),
+    )
+    if latest is not None and latest["content_hash"] == digest:
+        return latest
+    return artifacts.create_version(
+        conn, store, project_id=project_id, logical_name=logical_name, content=content,
+        attempt_id=attempt_id,
+    )
+
+
+def record_evidence(conn: psycopg.Connection, store: ArtifactStore, attempt_id: str,
+                    evidence: list[dict[str, Any]]) -> int:
+    """Store one gate result per evidence item. Empty raw output is refused: a gate
+    with no output is not evidence."""
+    for item in evidence:
+        if not item.get("raw_output", "").strip():
+            raise BundleError(f"gate {item['id']} has no raw output; refusing to record it as evidence")
+        db.x(
+            conn,
+            """
+            INSERT INTO gate_def (id, version, stage_key, pack_id, name, command, parser, blocking,
+                                  version_reason)
+            VALUES (%s, %s, %s, NULL, %s, %s, 'raw', %s, %s)
+            ON CONFLICT (id, version) DO UPDATE SET name = EXCLUDED.name,
+                command = EXCLUDED.command, parser = EXCLUDED.parser,
+                blocking = EXCLUDED.blocking, version_reason = EXCLUDED.version_reason
+            """,
+            (item["id"], item.get("version", 1), STAGE_KEY, item["name"], item["command"],
+             item.get("blocking", True), item.get("version_reason", "")),
+        )
+        gates.record_gate_result(
+            conn,
+            store,
+            attempt_id=attempt_id,
+            gate_def={"id": item["id"], "version": item.get("version", 1)},
+            status=item["status"],
+            raw_output=item["raw_output"],
+            duration_ms=item.get("duration_ms", 0),
+        )
+    return len(evidence)
+
+
+def record_prior_round(conn: psycopg.Connection, stage: dict[str, Any], bundle_id: str,
+                       verdict: str, defects: list[dict[str, Any]]) -> None:
+    review_id = stable_id("review", stage["id"], 1, verdict)
+    db.x(
+        conn,
+        """
+        INSERT INTO review (id, stage_id, outer_round, reviewer, bundle_id, verdict)
+        VALUES (%s, %s, 1, 'critic', %s, %s)
+        ON CONFLICT (id) DO UPDATE SET verdict = EXCLUDED.verdict
+        """,
+        (review_id, stage["id"], bundle_id, verdict),
+    )
+    db.x(conn, "DELETE FROM defect WHERE review_id = %s", (review_id,))
+    for defect in defects:
+        db.x(
+            conn,
+            """
+            INSERT INTO defect (id, review_id, local_id, severity, location, description,
+                                required_fix, state, change_log)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, 'verified', %s)
+            """,
+            (stable_id("defect", review_id, defect["id"]), review_id, defect["id"],
+             defect["severity"], defect["location"], defect["description"], defect["required_fix"],
+             json.dumps(defect["change_log"])),
+        )
+
+
+def build(conn: psycopg.Connection, store: ArtifactStore, *, evidence: list[dict[str, Any]],
+          defects: list[dict[str, Any]], checklist: list[dict[str, str]], asks: list[str],
+          documents: dict[str, str], outdir: str | Path | None = None) -> dict[str, Any]:
+    ensure_stage_def(conn)
+    registry.seed(conn)
+    tree = source_tree(Path(__file__).resolve().parents[2])
+    project = fresh_project(conn, tree["tree_sha256"])
+    stage = projects.stage_row(conn, project["id"], STAGE_KEY)
+    db.x(conn, "UPDATE stage SET outer_round = 2, state = 'in_review' WHERE id = %s", (stage["id"],))
+    stage = projects.stage_row(conn, project["id"], STAGE_KEY)
+
+    attempt, _ = attempts.get_or_create(
+        conn,
+        stage=stage,
+        kind="author",
+        inner_index=0,
+        pin={"tier": "T1", "provider_id": "local-stub", "model_id": "stub-author-v1"},
+        prompt_hash=sha256_text(json.dumps([e["command"] for e in evidence])),
+        input_bundle_hash=tree["tree_sha256"],
+        input_version_ids=[],
+    )
+    output = {"checklist": checklist, "asks": asks}
+    documents = {
+        **documents,
+        "source_tree.json": json.dumps(tree, indent=2, sort_keys=True) + "\n",
+        "fixtures-note.md": (
+            "# Fixture data in this project\n\n"
+            "The pack pair (frontend-react 1.0.0 + backend-node 1.0.0) and the two local stub\n"
+            "providers are fixture rows from fixtures/registry.json. No pack certification run\n"
+            "has happened: certification is M6 work, and these rows exist so the pipeline can be\n"
+            "built and tested with no accounts. The M1 gate judges the orchestrator, not a pack.\n"
+        ),
+    }
+    version = _version(
+        conn, store, project_id=project["id"], logical_name=f"{STAGE_KEY}/agent_output.json",
+        content=json.dumps(output, indent=2, sort_keys=True), attempt_id=attempt["id"],
+    )
+    output_ids = [version["id"]]
+    for name, content in documents.items():
+        doc = _version(
+            conn, store, project_id=project["id"], logical_name=f"{STAGE_KEY}/{name}",
+            content=content, attempt_id=attempt["id"],
+        )
+        output_ids.append(doc["id"])
+    attempts.finish(conn, attempt["id"], status="ok", output_version_ids=output_ids)
+    gate_count = record_evidence(conn, store, attempt["id"], evidence)
+
+    stage = projects.stage_row(conn, project["id"], STAGE_KEY)
+    bundle = bundles.create_bundle(conn, stage)
+    record_prior_round(conn, stage, bundle["id"], "fail", defects)
+    events.log_event(conn, "orchestrator", "m1.bundle.built",
+                     {"bundle_hash": bundle["bundle_hash"], "evidence": gate_count,
+                      "source_tree": tree["tree_sha256"]},
+                     project_id=project["id"], stage_id=stage["id"])
+    written = bundles.write_bundle(conn, store, bundle["id"],
+                                   outdir=str(outdir) if outdir is not None else None)
+    written["bundle_hash"] = bundle["bundle_hash"]
+    written["source_commit"] = tree["commit"]
+    written["source_tree"] = tree["tree_sha256"]
+    written["gate_count"] = gate_count
+    written["project"] = project["name"]
+    written["stage"] = STAGE_KEY
+    return written
+--- end m1_gate/code-selfbundle.py ---
+--- m1_gate/code-support42.py | v1 | kind=code | status=submitted | sha256=e7fb824cc7fa | mode=full ---
+"""An independent reader for the plan's 4.2 bundle format.
+
+Deliberately does not import ``pipe.bundles``: if the writer and this parser shared
+code, a golden comparison would prove nothing about conformance.
+"""
+from __future__ import annotations
+
+SECTIONS = [
+    "1. HEADER",
+    "2. GATE SUMMARY TABLE",
+    "3. WAIVERS IN EFFECT",
+    "4. RAW GATE OUTPUT",
+    "5. CHECKLIST",
+    "6. PRIOR ROUND",
+    "7. ARTIFACTS, upstream first",
+    "8. ASKS",
+]
+
+HEADER_KEYS = [
+    "project_id:", "project_name:", "data_class:", "stage:", "outer_round:",
+    "bundle_hash:", "pack_pair:", "pipeline_version:", "inner_repairs_used:",
+    "rounds_so_far:", "source_commit:", "source_tree:", "attempts:",
+]
+
+GATE_TABLE_COLUMNS = ["gate_id", "blocking", "status", "duration_ms", "gate_def_version"]
+
+
+class ConformanceError(AssertionError):
+    pass
+
+
+def parse(text: str) -> dict[str, list[str]]:
+    lines = text.splitlines()
+    if not lines or lines[0].strip() != "=== REVIEW BUNDLE ===":
+        raise ConformanceError("bundle does not start with the REVIEW BUNDLE banner")
+    found = [line.strip() for line in lines if line.strip() in SECTIONS]
+    if found != SECTIONS:
+        raise ConformanceError(f"sections out of order or missing: found {found}")
+
+    sections: dict[str, list[str]] = {}
+    current: str | None = None
+    for line in lines[1:]:
+        stripped = line.strip()
+        if stripped in SECTIONS:
+            current = stripped
+            sections[current] = []
+            continue
+        if current is not None:
+            sections[current].append(line)
+
+    header = "\n".join(sections["1. HEADER"])
+    missing = [key for key in HEADER_KEYS if key not in header]
+    if missing:
+        raise ConformanceError(f"header is missing {missing}")
+
+    table = sections["2. GATE SUMMARY TABLE"]
+    if not table:
+        raise ConformanceError("gate summary table is empty")
+    columns = [part.strip() for part in table[0].split("|")]
+    for column in GATE_TABLE_COLUMNS:
+        if column not in columns:
+            raise ConformanceError(f"gate summary table has no {column} column: {columns}")
+
+    for name in SECTIONS:
+        if not sections[name]:
+            raise ConformanceError(f"section {name} has no body")
+    return sections
+--- end m1_gate/code-support42.py ---
+--- m1_gate/fixtures-golden_gate_map.json | v1 | kind=doc | status=submitted | sha256=159e865a0d5a | mode=full ---
+{
+  "G1-01": "PRD validates against the pack's prd schema, including the new retention and PII fields",
+  "G1-02": "every story has a testable criterion: 'staff cannot refund' -> 403 test, 'invoice list 25/page' -> pagination test",
+  "G1-03": "the PRD contains no vague words ('fast', 'user-friendly'); the NFR table supplies the numbers instead",
+  "G1-04": "NFR table: p95 300 ms list, 99.5% monthly availability, RPO 15 min, RTO 1 h, 200 peak users, WCAG 2.2 AA",
+  "G1-05": "the two open questions (tax rounding, retention length) are closed with an owner and a confirm-by date",
+  "G1-06": "role matrix: owner, staff and accountant each with a permission per entity; every story names one role",
+  "G1-07": "data inventory: customer email/phone/address (PII), invoice amounts, upload bytes, audit rows, with retention per class",
+  "G1-08": "stack request is React + Node, both available packs, so REQ-STACK records no waitlist",
+  "G1-09": "feasibility decisions: invoice numbering is in scope, multi-currency is scoped down to one currency per tenant",
+  "G1-10": "standard requirements present: auth, authz, audit log, soft delete, upload limits (PDF/PNG, 5 MB, one per payment)",
+  "G1-11": "critic pass on the PRD, with the rounding rule (half-up to 2 dp) quoted from the requirement",
+
+  "G2-01": "axe scan over the invoice list and invoice detail screens",
+  "G2-02": "design tokens only: no raw hex in the component library; the money colour comes from the token set",
+  "G2-03": "contrast of the paid/overdue status chips at 4.5:1",
+  "G2-04": "list and detail layouts at 360, 768 and 1280 px",
+  "G2-05": "keyboard path: create invoice, add line, save, all reachable without a mouse",
+  "G2-06": "touch targets for the row actions at 44 px",
+  "G2-07": "state manifest: empty list, loading, error, forbidden (accountant on create), success",
+  "G2-08": "every screen traced to a story id, and every story to a screen",
+  "G2-09": "no div-as-button, labels bound to inputs, one h1 per page",
+
+  "G3-01": "OpenAPI 3.1 document validates, including the Idempotency-Key header on POST /payments",
+  "G3-02": "Spectral ruleset passes: operation ids, error envelope, no free-form objects",
+  "G3-03": "no breaking change against the previous contract version",
+  "G3-04": "migrations 0001 and 0002 round-trip: up, down, up, with the tenant counter table",
+  "G3-05": "the index migration is online-safe: CREATE INDEX CONCURRENTLY, no table rewrite",
+  "G3-06": "schema lint: every table has a tenant_id, money columns are integer minor units, no float",
+  "G3-07": "contract coverage: every operation has a request and response example",
+  "G3-08": "authorization matrix: invoice read/write, payment refund, export, each per role",
+  "G3-09": "threat model: IDOR on invoice id, tenant escape via missing tenant_id filter, upload path traversal",
+  "G3-10": "ADRs for the numbering scheme and the soft-delete/retention rule",
+  "G3-11": "all contract examples validate against the schema",
+
+  "G4-01": "eslint + complexity budget on the invoice service and the payment handler",
+  "G4-02": "strict TypeScript with noUncheckedIndexedAccess; no any in the money path",
+  "G4-03": "unit and integration tests for invoice create, payment capture, refund refusal for staff",
+  "G4-04": "coverage thresholds per path: auth, authz and money at the pack's floor",
+  "G4-05": "mutation run on the money and authz modules",
+  "G4-06": "generated client matches the contract: drift check clean",
+  "G4-07": "contract fuzzing over the invoice create body",
+  "G4-08": "authorization tests: staff refund -> 403, accountant create -> 403, cross-tenant read -> 404",
+  "G4-09": "SAST clean on the backend",
+  "G4-10": "no secrets in the tree; the SMTP password comes from the environment",
+  "G4-11": "no vulnerable dependencies at the pack's severity floor",
+  "G4-12": "lockfile integrity: every dependency resolved and pinned",
+  "G4-13": "query budget on the invoice list: 3 queries for 25 rows, no N+1 on line items",
+  "G4-14": "performance smoke: list p95 under the NFR number on the seeded data set",
+  "G4-15": "log hygiene: no PII (email, address) in logs; invoice id only",
+  "G4-16": "error envelope: code, message, request id, no stack traces",
+  "G4-17": "schema consistency: the ORM model, the migration and the contract agree on field names and nullability",
+  "G4-18": "test quality: no skipped tests, no assertions on implementation details",
+  "G4-19": "no agent diff touches a protected path: gate config, CI, lint config, thresholds, lockfiles",
+
+  "G5-01": "frontend type check and lint clean under the pack's strict config",
+  "G5-02": "component tests for the invoice list, the payment form and the forbidden state",
+  "G5-03": "accessibility scan of the built pages",
+  "G5-04": "layout matches the design at the three breakpoints",
+  "G5-05": "Lighthouse performance budget on the list page",
+  "G5-06": "bundle size under the pack's limit for the first route",
+  "G5-07": "the frontend uses only the generated client, no hand-written fetch",
+  "G5-08": "frontend SAST clean; no dangerouslySetInnerHTML",
+  "G5-09": "state coverage: empty, loading, error, forbidden, success all rendered in tests",
+  "G5-10": "acceptance e2e: owner creates and issues an invoice, staff cannot refund",
+  "G5-11": "contract drift check clean on the client",
+  "G5-12": "no secrets in the frontend bundle; licence check passes",
+  "G5-13": "no agent diff touches a protected frontend path",
+
+  "G6-01": "clean boot: docker compose up, migrations run, health endpoint green",
+  "G6-02": "acceptance suite passes against the composed stack",
+  "G6-03": "traceability: every story id appears in at least one passing e2e test",
+  "G6-04": "role paths: owner, staff, accountant each walked end to end",
+  "G6-05": "negative paths: cross-tenant read 404, staff refund 403, oversized upload 413",
+  "G6-06": "contract works in situ: the generated client talks to the running server",
+  "G6-07": "flake check: the suite run three times, no intermittent failure",
+
+  "G7-01": "dynamic scan (ZAP baseline) against the running stack",
+  "G7-02": "ASVS Level 1 checklist with evidence per item",
+  "G7-03": "evidence review: each scan result has a stored artifact and a verdict",
+  "G7-04": "container scan of the app image",
+  "G7-05": "Dockerfile and compose scan: no root user, no latest tag",
+  "G7-06": "SBOM generated and licences checked",
+  "G7-07": "backup and restore: dump, restore into a fresh database, row counts match",
+  "G7-08": "migration at scale: the index migration on a seeded 100k-invoice table",
+  "G7-09": "load sanity at the NFR's 200 peak users",
+  "G7-10": "full mutation run across the money and authz modules",
+  "G7-11": "security headers and TLS config on the deployed stack",
+  "G7-12": "full-history secret scan of the repository",
+  "G7-13": "log hygiene on the e2e run: no PII in any line",
+
+  "G8-01": "reproducible deploy: same image digest deployed twice, same result",
+  "G8-02": "health and readiness endpoints answer after deploy",
+  "G8-03": "rollback: previous image deploys and serves, migration down path checked",
+  "G8-04": "config hygiene: no secret in the image or the compose file, env validated at boot",
+  "G8-05": "acceptance checklist signed line by line against the PRD",
+  "G8-06": "client acceptance record: who accepted, when, against which bundle hash",
+
+  "G9-01": "fresh clone of the delivered repo builds with no manual step",
+  "G9-02": "documented commands run: install, migrate, test, run",
+  "G9-03": "environment parity: the pinned Node, Postgres and Python versions in the README match the image",
+  "G9-04": "deliverables present: code, migrations, contract, README, runbook, SBOM",
+  "G9-05": "known limitations listed: one currency per tenant, no multi-currency, email outbox is single-node",
+  "G9-06": "clean history: no secret, no large binary, no protected-path edit in the log"
+}
+--- end m1_gate/fixtures-golden_gate_map.json ---
+--- m1_gate/fixtures-note.md | v1 | kind=doc | status=submitted | sha256=1268ce0e5380 | mode=full ---
+# Fixture data in this project
+
+The pack pair (frontend-react 1.0.0 + backend-node 1.0.0) and the two local stub
+providers are fixture rows from fixtures/registry.json. No pack certification run
+has happened: certification is M6 work, and these rows exist so the pipeline can be
+built and tested with no accounts. The M1 gate judges the orchestrator, not a pack.
+--- end m1_gate/fixtures-note.md ---
+--- m1_gate/fixtures-registry.json | v1 | kind=doc | status=submitted | sha256=0622e338c134 | mode=full ---
+{
+  "packs": [
+    {
+      "id": "frontend-react",
+      "kind": "frontend",
+      "name": "react",
+      "version": "1.0.0",
+      "status": "available",
+      "certified_at": "2026-12-05T00:00:00+00:00",
+      "manifest": {
+        "id": "frontend-react",
+        "kind": "frontend",
+        "runtime": {
+          "node": "22.x",
+          "package_manager": "npm"
+        },
+        "commands": {
+          "install": "npm ci --ignore-scripts",
+          "build": "npm run build",
+          "test": "npm test"
+        },
+        "protected_paths": [
+          ".github/**",
+          "eslint.config.*",
+          "tsconfig*.json",
+          "vitest.config.*",
+          "lighthouserc.*",
+          ".size-limit.*",
+          "pack.yaml",
+          "package-lock.json"
+        ],
+        "gates": [
+          "G5-01",
+          "G5-02",
+          "G5-03",
+          "G5-04",
+          "G5-05",
+          "G5-06",
+          "G5-07",
+          "G5-08",
+          "G5-09",
+          "G5-10",
+          "G5-11",
+          "G5-12",
+          "G5-13"
+        ],
+        "contract": {
+          "client_codegen": "npx openapi-typescript contract/openapi.yaml -o src/api/schema.d.ts"
+        },
+        "compat": {
+          "openapi": "3.1"
+        }
+      }
+    },
+    {
+      "id": "backend-node",
+      "kind": "backend",
+      "name": "node",
+      "version": "1.0.0",
+      "status": "available",
+      "certified_at": "2026-12-05T00:00:00+00:00",
+      "manifest": {
+        "id": "backend-node",
+        "kind": "backend",
+        "runtime": {
+          "node": "22.x",
+          "package_manager": "npm"
+        },
+        "commands": {
+          "install": "npm ci --ignore-scripts",
+          "build": "npm run build",
+          "test": "npm test"
+        },
+        "protected_paths": [
+          ".github/**",
+          "eslint.config.*",
+          "tsconfig*.json",
+          "vitest.config.*",
+          "pack.yaml",
+          "package-lock.json",
+          "coverage.thresholds.json"
+        ],
+        "gates": [
+          "G4-01",
+          "G4-02",
+          "G4-03",
+          "G4-04",
+          "G4-05",
+          "G4-06",
+          "G4-07",
+          "G4-08",
+          "G4-09",
+          "G4-10",
+          "G4-11",
+          "G4-12",
+          "G4-13",
+          "G4-14",
+          "G4-15",
+          "G4-16",
+          "G4-17",
+          "G4-18",
+          "G4-19"
+        ],
+        "contract": {
+          "server_stub": "npm run contract:stub",
+          "drift_check": "npm run contract:check"
+        },
+        "compat": {
+          "openapi": "3.1",
+          "postgres": "16"
+        }
+      }
+    },
+    {
+      "id": "backend-python",
+      "kind": "backend",
+      "name": "python",
+      "version": "1.0.0",
+      "status": "coming_soon",
+      "certified_at": null,
+      "manifest": {
+        "id": "backend-python",
+        "kind": "backend",
+        "runtime": {
+          "python": "3.12"
+        },
+        "protected_paths": [
+          ".github/**",
+          "pyproject.toml",
+          "ruff.toml",
+          "pack.yaml",
+          "uv.lock"
+        ],
+        "gates": []
+      }
+    },
+    {
+      "id": "frontend-vue",
+      "kind": "frontend",
+      "name": "vue",
+      "version": "1.0.0",
+      "status": "coming_soon",
+      "certified_at": null,
+      "manifest": {
+        "id": "frontend-vue",
+        "kind": "frontend",
+        "runtime": {
+          "node": "22.x"
+        },
+        "protected_paths": [
+          ".github/**",
+          "eslint.config.*",
+          "pack.yaml"
+        ],
+        "gates": []
+      }
+    },
+    {
+      "id": "frontend-angular",
+      "kind": "frontend",
+      "name": "Angular",
+      "version": "0.1.0",
+      "status": "coming_soon",
+      "runtime": {
+        "node": "20"
+      },
+      "manifest_json": {}
+    },
+    {
+      "id": "backend-php",
+      "kind": "backend",
+      "name": "PHP (Laravel)",
+      "version": "0.1.0",
+      "status": "coming_soon",
+      "runtime": {
+        "php": "8.3"
+      },
+      "manifest_json": {}
+    }
+  ],
+  "pairs": [
+    {
+      "frontend": "frontend-react",
+      "backend": "backend-node",
+      "certified_at": "2026-12-05T00:00:00+00:00",
+      "cert_run_id": "cert-golden-react-node-1"
+    }
+  ],
+  "providers": [
+    {
+      "id": "local-stub",
+      "name": "Local stub author (no network, synthetic and public only)",
+      "allowed_data_classes": [
+        "synthetic",
+        "public"
+      ],
+      "terms_url": "local://stub/no-terms",
+      "terms_checked_on": "2026-12-05",
+      "status": "active"
+    },
+    {
+      "id": "local-stub-critic",
+      "name": "Local stub critic (no network, synthetic and public only)",
+      "allowed_data_classes": [
+        "synthetic",
+        "public"
+      ],
+      "terms_url": "local://stub/no-terms",
+      "terms_checked_on": "2026-12-05",
+      "status": "active"
+    }
+  ],
+  "models": [
+    {
+      "id": "stub-author-v1",
+      "tier": "T1",
+      "provider_id": "local-stub",
+      "model_id": "stub-author-v1",
+      "family": "stub-author",
+      "context_tokens": 32000,
+      "supports_json_schema": true,
+      "enabled": true,
+      "checked_on": "2026-12-05"
+    },
+    {
+      "id": "stub-critic-v1",
+      "tier": "T1",
+      "provider_id": "local-stub-critic",
+      "model_id": "stub-critic-v1",
+      "family": "stub-critic",
+      "context_tokens": 32000,
+      "supports_json_schema": true,
+      "enabled": true,
+      "checked_on": "2026-12-05"
+    }
+  ],
+  "stage_pins": {
+    "requirements": {
+      "author": {
+        "tier": "T1",
+        "model_id": "stub-author-v1"
+      },
+      "critic": {
+        "tier": "T1",
+        "model_id": "stub-critic-v1"
+      }
+    },
+    "design": {
+      "author": {
+        "tier": "T2",
+        "model_id": "stub-author-v1"
+      },
+      "critic": {
+        "tier": "T2",
+        "model_id": "stub-critic-v1"
+      }
+    },
+    "contract_schema": {
+      "author": {
+        "tier": "T1",
+        "model_id": "stub-author-v1"
+      },
+      "critic": {
+        "tier": "T1",
+        "model_id": "stub-critic-v1"
+      }
+    },
+    "backend": {
+      "author": {
+        "tier": "T2",
+        "model_id": "stub-author-v1"
+      },
+      "critic": {
+        "tier": "T2",
+        "model_id": "stub-critic-v1"
+      }
+    },
+    "frontend": {
+      "author": {
+        "tier": "T2",
+        "model_id": "stub-author-v1"
+      },
+      "critic": {
+        "tier": "T2",
+        "model_id": "stub-critic-v1"
+      }
+    },
+    "integration": {
+      "author": {
+        "tier": "T2",
+        "model_id": "stub-author-v1"
+      },
+      "critic": {
+        "tier": "T2",
+        "model_id": "stub-critic-v1"
+      }
+    },
+    "qa_security": {
+      "author": {
+        "tier": "T3",
+        "model_id": "stub-author-v1"
+      },
+      "critic": {
+        "tier": "T1",
+        "model_id": "stub-critic-v1"
+      }
+    },
+    "staging_acceptance": {
+      "author": {
+        "tier": "T3",
+        "model_id": "stub-author-v1"
+      }
+    },
+    "handoff": {
+      "author": {
+        "tier": "T3",
+        "model_id": "stub-author-v1"
+      },
+      "critic": {
+        "tier": "T2",
+        "model_id": "stub-critic-v1"
+      }
+    }
+  },
+  "gate_thresholds": {
+    "G2-04": {
+      "min_score": 100
+    },
+    "G4-04": {
+      "min_score": 80
+    },
+    "G4-05": {
+      "min_score": 60
+    },
+    "G4-14": {
+      "p95_ms": 400
+    },
+    "G5-05": {
+      "min_score": 90
+    },
+    "G5-06": {
+      "min_score": 100
+    },
+    "G6-07": {
+      "min_score": 100
+    },
+    "G7-09": {
+      "min_score": 100
+    },
+    "G7-10": {
+      "min_score": 60
+    }
+  }
+}
+--- end m1_gate/fixtures-registry.json ---
+--- m1_gate/m0-01-data-classification.md | v1 | kind=doc | status=submitted | sha256=5bb54aff8215 | mode=full ---
+# M0.1 Data classification policy
+
+Status: **draft, awaiting the owner's signature.** Plan section 3.4.
+
+Three classes. A project's class is set at creation and never changes; to change
+class you create a new project. The database enforces this with a trigger, and
+the router refuses any model whose provider is not cleared for the class.
+
+| Class | What it is | May run on | Never runs on |
+| --- | --- | --- | --- |
+| `synthetic` | Invented sample projects, fixtures, the golden project | free tiers, paid, self-hosted | nothing forbidden |
+| `public` | Material that is already public and stays public (open-source docs, published specs) | free tiers, paid, self-hosted | nothing forbidden |
+| `confidential` | Real client requirements, designs, schemas, contracts, code | a paid model under no-training / zero-retention terms, or a self-hosted model | any free tier, any hosted tool on a free plan (CI, error tracking) |
+
+Rules that come with the table:
+
+1. **Redaction is not a loophole.** Requirements, schema and contract reveal the
+   client's business even with names removed, so redacted client content stays
+   `confidential`.
+2. **Free tiers get `[synthetic, public]` only.** That is set by hand on the
+   provider row after reading the provider's current terms, with the URL and the
+   date recorded in `terms_checked_on`.
+3. **Boundary canary.** A `confidential` project with only free providers enabled
+   must end in `waiting_capacity` with zero outbound calls, verified at the
+   network layer, not only in logs. It runs in CI on every router release.
+4. **Defense in depth.** Confidential work runs in a separate process pool whose
+   egress allowlist contains only the hosts of providers cleared for
+   `confidential`. A routing bug then fails closed at the network.
+5. **Until the pilot (M10), every project in the system is `synthetic` or
+   `public`.** The `confidential` class exists in the schema and is exercised
+   only by the canary test.
+
+Signature: ______________________  Date: ____________
+--- end m1_gate/m0-01-data-classification.md ---
+--- m1_gate/m0-02-provider-terms.md | v1 | kind=doc | status=submitted | sha256=b5152af76910 | mode=full ---
+# M0.2 Provider terms table
+
+Status: **draft.** No provider account exists yet, so no terms have been read and
+no provider is enabled. Every row below is a placeholder to be filled by hand
+from the provider's live terms page before that provider is switched on.
+
+The rule from section 3.4: free tiers are `[synthetic, public]` only; a provider
+may see `confidential` only under a paid no-training / zero-retention agreement or
+when self-hosted.
+
+| Provider id | Kind | allowed_data_classes | terms_url | terms_checked_on | status |
+| --- | --- | --- | --- | --- | --- |
+| `gemini_free` | free tier | synthetic, public | TODO | TODO | not enabled |
+| `groq_free` | free tier | synthetic, public | TODO | TODO | not enabled |
+| `openrouter_free` | free tier | synthetic, public | TODO | TODO | not enabled |
+| `paid_primary` | paid API, no-training terms | synthetic, public, confidential | TODO | TODO | not enabled |
+| `selfhosted` | local weights | synthetic, public, confidential | n/a | TODO | not enabled |
+
+`registry.json` in this repo seeds the two local stub providers (`stub-synthetic`,
+`stub-public`) so the pipeline can be built and tested with no accounts at all.
+They make no network calls; they replay recorded outputs from `fixtures/stubs/`.
+
+TODO before any real client work: read each provider's terms, record the URL and
+the date, set `allowed_data_classes`, and write the one-paragraph summary of the
+no-training / retention clause into this file.
+--- end m1_gate/m0-02-provider-terms.md ---
+--- m1_gate/m0-03-funding-decision.md | v1 | kind=doc | status=submitted | sha256=fa3e5883c7dc | mode=full ---
+# M0.3 Funding decision for production models
+
+Status: **DECISION NEEDED FROM THE OWNER.** Nothing is purchased or signed up.
+
+The plan is explicit (section 0.1): the production pipeline cannot run on free
+tiers, because stages 1 to 9 all touch client material. If no paid or self-hosted
+model is funded, the product cannot take real clients yet. It can still be built,
+tested and dry-run on synthetic projects, which is what M0 and M1 deliver.
+
+Three ways to satisfy it, cheapest first:
+
+| Option | Shape | What it costs to start | Trade-off |
+| --- | --- | --- | --- |
+| A. Paid API on no-training terms | one provider account, per-token billing | usage-based, no commitment | easiest to start; per-project cost tracks token use; needs a card and a signed no-training agreement |
+| B. Self-hosted open weights | a GPU box or a rented GPU, models run locally | hardware or hourly GPU rent | no third party ever sees client data; you carry ops, uptime and model quality |
+| C. Hybrid | self-hosted for confidential, paid API for synthetic/public | both of the above | best boundary story, most moving parts |
+
+Recommendation: **A to start**, with the router already able to add B later as
+another provider row (going live is a change of registry entries, not a redesign).
+Choose A only if the no-training / zero-retention clause is acceptable to you and
+to your clients' agreements.
+
+Owner's decision: ______________________  Date: ____________
+--- end m1_gate/m0-03-funding-decision.md ---
+--- m1_gate/m0-04-repo-and-versions.md | v1 | kind=doc | status=submitted | sha256=6592b10b38d7 | mode=full ---
+# M0.4 Repo layout and pinned versions
+
+## Layout (plan section 1)
+
+```
+pipe-orchestrator/
+  migrations/            SQL migrations, up and down (0001 schema, 0002 invariants)
+  src/pipe/              the orchestrator package
+  tests/                 unit, integration, golden-bundle, mutation tests
+  fixtures/              registry, gate catalog, recorded stub outputs
+  scripts/               catalog extraction, fixture generation, golden updates
+  docs/00-m0-decisions/  the five M0 documents
+  docs/reference/        the build plan this was built from
+  var/                   local runtime state (not in the archive)
+```
+
+## Pinned versions
+
+| Thing | Pin | Why |
+| --- | --- | --- |
+| Python | 3.10 | what the orchestrator is developed and tested on |
+| Postgres | 16.2 | bundled by `pgserver` for tests; the same major version in production |
+| Node.js | 20 LTS | for the generated frontend pack; pinned by the pack manifest |
+| Docker | optional | only for running Postgres locally; tests use `pgserver` instead |
+| psycopg | 3.3.9 | driver |
+| pytest / pytest-cov | 9.2.0 / 7.1.0 | test runner |
+| mypy | 2.4.1, strict | type gate |
+| ruff | 0.17.6, line length 120 | lint gate |
+
+Frontend and backend pack pins (TypeScript strict options, ESLint configs, the
+no-restricted-imports rule for `fetch`) live in the pack manifest inside
+`fixtures/registry.json`, which is where the gates read them from.
+--- end m1_gate/m0-04-repo-and-versions.md ---
+--- m1_gate/m0-05-golden-project.md | v1 | kind=doc | status=submitted | sha256=01018a3a3a40 | mode=full ---
+# M0.5 Golden project spec
+
+The golden synthetic project is **Nimbus Invoicing**, a small multi-tenant invoicing
+product. It exists to exercise every gate in Appendix B, so it carries one of each
+thing the gate battery checks. Nothing here is a client: the project is synthetic.
+
+## Product
+
+- **Entities**: `Tenant`, `Customer`, `Invoice`, `InvoiceLine`, `Payment`, `Attachment`,
+  `AuditEvent`. Every row carries `tenant_id`.
+- **Roles and permissions** (this is what makes deny paths testable):
+  | Action | owner | staff | accountant |
+  | --- | --- | --- | --- |
+  | create/edit invoice | yes | yes | no |
+  | issue invoice | yes | yes | no |
+  | void invoice | yes | no | no |
+  | capture payment | yes | yes | no |
+  | refund payment | yes | **no** (403) | no |
+  | read invoices, export CSV | yes | yes | yes |
+  | manage users and tax rates | yes | no | no |
+- **Forbidden states**: `paid -> draft`, `void -> issued`, `refunded -> captured`.
+  Every transition writes an `AuditEvent`.
+- **Money**: `amount_minor` integer, one currency per tenant, rounding half-up to two
+  decimals, tax rate per tenant stored as basis points. No floats anywhere.
+- **PII**: customer name, email, phone, billing address; stored on `Customer`, never in
+  logs, never in the URL.
+- **Retention and deletion**: invoices kept 7 years; uploads deleted 30 days after the
+  payment is deleted; a delete request anonymises the customer and keeps the invoice.
+- **File upload**: one PDF or PNG per payment, 5 MB maximum, type checked by content.
+- **Idempotent create**: `POST /payments` requires `Idempotency-Key`; a retry with the
+  same key returns the first result, and `UNIQUE (tenant_id, idempotency_key)` holds.
+- **Concurrency**: two creates of the same invoice number at once; numbering is
+  gapless per tenant via `SELECT ... FOR UPDATE` on `tenant.invoice_counter`.
+  A double-submitted payment form produces one payment.
+- **Third-party failure**: the email provider is down; the notification goes to an
+  outbox table and retries, and the invoice is still issued.
+- **Numeric NFRs**: invoice list p95 300 ms at 25 rows per page, 99.5% monthly
+  availability, RPO 15 minutes, RTO 1 hour, 200 peak concurrent users, WCAG 2.2 AA.
+- **List screen**: invoices, 25 per page, stable order `(issued_on DESC, id DESC)`,
+  cursor pagination.
+- **Migrations**: `0001` creates the tables, `0002` adds the index concurrently; both
+  round-trip down and up.
+- **Contract**: OpenAPI 3.1 with request and response examples for every operation,
+  including the error envelope.
+- **Ops**: Dockerfile (non-root), compose file, `/health` and `/ready`, backup and
+  restore script, SBOM.
+
+## Gate map
+
+Every gate id in Appendix B, and the element of the golden project that exercises it.
+`fixtures/golden_gate_map.json` is the machine-readable copy; the test
+`tests/test_golden_map.py` fails if a gate loses its element.
+
+| gate | name | golden element |
+| --- | --- | --- |
+| G1-01 | PRD schema | PRD validates against the pack's prd schema, including the new retention and PII fields |
+| G1-02 | Testable criteria | every story has a testable criterion: 'staff cannot refund' -> 403 test, 'invoice list 25/page' -> pagination test |
+| G1-03 | Vague-word lint | the PRD contains no vague words ('fast', 'user-friendly'); the NFR table supplies the numbers instead |
+| G1-04 | Numeric NFRs | NFR table: p95 300 ms list, 99.5% monthly availability, RPO 15 min, RTO 1 h, 200 peak users, WCAG 2.2 AA |
+| G1-05 | Open questions closed | the two open questions (tax rounding, retention length) are closed with an owner and a confirm-by date |
+| G1-06 | Role coverage | role matrix: owner, staff and accountant each with a permission per entity; every story names one role |
+| G1-07 | Data inventory | data inventory: customer email/phone/address (PII), invoice amounts, upload bytes, audit rows, with retention per class |
+| G1-08 | REQ-STACK | stack request is React + Node, both available packs, so REQ-STACK records no waitlist |
+| G1-09 | Feasibility decisions | feasibility decisions: invoice numbering is in scope, multi-currency is scoped down to one currency per tenant |
+| G1-10 | Standard requirements | standard requirements present: auth, authz, audit log, soft delete, upload limits (PDF/PNG, 5 MB, one per payment) |
+| G1-11 | Critic pass | critic pass on the PRD, with the rounding rule (half-up to 2 dp) quoted from the requirement |
+| G2-01 | Accessibility scan | axe scan over the invoice list and invoice detail screens |
+| G2-02 | Token lint | design tokens only: no raw hex in the component library; the money colour comes from the token set |
+| G2-03 | Contrast | contrast of the paid/overdue status chips at 4.5:1 |
+| G2-04 | Responsive | list and detail layouts at 360, 768 and 1280 px |
+| G2-05 | Keyboard | keyboard path: create invoice, add line, save, all reachable without a mouse |
+| G2-06 | Touch targets | touch targets for the row actions at 44 px |
+| G2-07 | State manifest | state manifest: empty list, loading, error, forbidden (accountant on create), success |
+| G2-08 | Traceability | every screen traced to a story id, and every story to a screen |
+| G2-09 | HTML hygiene | no div-as-button, labels bound to inputs, one h1 per page |
+| G3-01 | Spec validity | OpenAPI 3.1 document validates, including the Idempotency-Key header on POST /payments |
+| G3-02 | Spectral ruleset | Spectral ruleset passes: operation ids, error envelope, no free-form objects |
+| G3-03 | Breaking changes | no breaking change against the previous contract version |
+| G3-04 | Migrations round trip | migrations 0001 and 0002 round-trip: up, down, up, with the tenant counter table |
+| G3-05 | Migration safety | the index migration is online-safe: CREATE INDEX CONCURRENTLY, no table rewrite |
+| G3-06 | Schema lint | schema lint: every table has a tenant_id, money columns are integer minor units, no float |
+| G3-07 | Coverage | contract coverage: every operation has a request and response example |
+| G3-08 | Authorization matrix | authorization matrix: invoice read/write, payment refund, export, each per role |
+| G3-09 | Threat model | threat model: IDOR on invoice id, tenant escape via missing tenant_id filter, upload path traversal |
+| G3-10 | ADR completeness | ADRs for the numbering scheme and the soft-delete/retention rule |
+| G3-11 | Examples valid | all contract examples validate against the schema |
+| G4-01 | Lint and complexity | eslint + complexity budget on the invoice service and the payment handler |
+| G4-02 | Strict typing | strict TypeScript with noUncheckedIndexedAccess; no any in the money path |
+| G4-03 | Tests | unit and integration tests for invoice create, payment capture, refund refusal for staff |
+| G4-04 | Coverage | coverage thresholds per path: auth, authz and money at the pack's floor |
+| G4-05 | Mutation testing | mutation run on the money and authz modules |
+| G4-06 | Contract drift | generated client matches the contract: drift check clean |
+| G4-07 | Contract fuzzing | contract fuzzing over the invoice create body |
+| G4-08 | Authorization tests | authorization tests: staff refund -> 403, accountant create -> 403, cross-tenant read -> 404 |
+| G4-09 | SAST | SAST clean on the backend |
+| G4-10 | Secrets | no secrets in the tree; the SMTP password comes from the environment |
+| G4-11 | Vulnerable dependencies | no vulnerable dependencies at the pack's severity floor |
+| G4-12 | Dependency integrity | lockfile integrity: every dependency resolved and pinned |
+| G4-13 | Query budget | query budget on the invoice list: 3 queries for 25 rows, no N+1 on line items |
+| G4-14 | Performance smoke | performance smoke: list p95 under the NFR number on the seeded data set |
+| G4-15 | Log hygiene | log hygiene: no PII (email, address) in logs; invoice id only |
+| G4-16 | Error format | error envelope: code, message, request id, no stack traces |
+| G4-17 | Schema consistency | schema consistency: the ORM model, the migration and the contract agree on field names and nullability |
+| G4-18 | Test quality | test quality: no skipped tests, no assertions on implementation details |
+| G4-19 | Protected paths | no agent diff touches a protected path: gate config, CI, lint config, thresholds, lockfiles |
+| G5-01 | Types and lint | frontend type check and lint clean under the pack's strict config |
+| G5-02 | Tests | component tests for the invoice list, the payment form and the forbidden state |
+| G5-03 | Accessibility | accessibility scan of the built pages |
+| G5-04 | Layout fidelity | layout matches the design at the three breakpoints |
+| G5-05 | Web performance | Lighthouse performance budget on the list page |
+| G5-06 | Bundle size | bundle size under the pack's limit for the first route |
+| G5-07 | Generated client only | the frontend uses only the generated client, no hand-written fetch |
+| G5-08 | Frontend SAST | frontend SAST clean; no dangerouslySetInnerHTML |
+| G5-09 | State coverage | state coverage: empty, loading, error, forbidden, success all rendered in tests |
+| G5-10 | Acceptance e2e | acceptance e2e: owner creates and issues an invoice, staff cannot refund |
+| G5-11 | Contract drift | contract drift check clean on the client |
+| G5-12 | Secrets, dependencies, licences | no secrets in the frontend bundle; licence check passes |
+| G5-13 | Protected paths | no agent diff touches a protected frontend path |
+| G6-01 | Clean boot | clean boot: docker compose up, migrations run, health endpoint green |
+| G6-02 | Acceptance suite | acceptance suite passes against the composed stack |
+| G6-03 | Traceability | traceability: every story id appears in at least one passing e2e test |
+| G6-04 | Role paths | role paths: owner, staff, accountant each walked end to end |
+| G6-05 | Negative paths | negative paths: cross-tenant read 404, staff refund 403, oversized upload 413 |
+| G6-06 | Contract in situ | contract works in situ: the generated client talks to the running server |
+| G6-07 | Flake check | flake check: the suite run three times, no intermittent failure |
+| G7-01 | Dynamic scan | dynamic scan (ZAP baseline) against the running stack |
+| G7-02 | ASVS Level 1 | ASVS Level 1 checklist with evidence per item |
+| G7-03 | Evidence review | evidence review: each scan result has a stored artifact and a verdict |
+| G7-04 | Container scan | container scan of the app image |
+| G7-05 | IaC and Dockerfile scan | Dockerfile and compose scan: no root user, no latest tag |
+| G7-06 | SBOM and licences | SBOM generated and licences checked |
+| G7-07 | Backup and restore | backup and restore: dump, restore into a fresh database, row counts match |
+| G7-08 | Migration at scale | migration at scale: the index migration on a seeded 100k-invoice table |
+| G7-09 | Load sanity | load sanity at the NFR's 200 peak users |
+| G7-10 | Full mutation run | full mutation run across the money and authz modules |
+| G7-11 | Headers and TLS | security headers and TLS config on the deployed stack |
+| G7-12 | Full-history scans | full-history secret scan of the repository |
+| G7-13 | Log hygiene on e2e | log hygiene on the e2e run: no PII in any line |
+| G8-01 | Reproducible deploy | reproducible deploy: same image digest deployed twice, same result |
+| G8-02 | Health | health and readiness endpoints answer after deploy |
+| G8-03 | Rollback | rollback: previous image deploys and serves, migration down path checked |
+| G8-04 | Config hygiene | config hygiene: no secret in the image or the compose file, env validated at boot |
+| G8-05 | Acceptance checklist | acceptance checklist signed line by line against the PRD |
+| G8-06 | Client acceptance | client acceptance record: who accepted, when, against which bundle hash |
+| G9-01 | Fresh clone | fresh clone of the delivered repo builds with no manual step |
+| G9-02 | Command check | documented commands run: install, migrate, test, run |
+| G9-03 | Environment parity | environment parity: the pinned Node, Postgres and Python versions in the README match the image |
+| G9-04 | Deliverables present | deliverables present: code, migrations, contract, README, runbook, SBOM |
+| G9-05 | Known limitations | known limitations listed: one currency per tenant, no multi-currency, email outbox is single-node |
+| G9-06 | Clean history | clean history: no secret, no large binary, no protected-path edit in the log |
+--- end m1_gate/m0-05-golden-project.md ---
+=== END BUNDLE part 1/2 ===

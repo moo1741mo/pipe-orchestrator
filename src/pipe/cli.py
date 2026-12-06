@@ -1,0 +1,280 @@
+"""The ``pipe`` command line (plan section 2.5)."""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import sys
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+from . import (
+    bundles,
+    changes,
+    db,
+    events,
+    gates,
+    migrate,
+    paperrun,
+    paths,
+    projects,
+    registry,
+    repair,
+    review,
+    runner,
+)
+from .store import ArtifactStore
+from .stubs import StubAgents
+
+DEFAULT_DSN = "postgresql://postgres:@/pipe?host=/tmp"
+
+
+def _store() -> ArtifactStore:
+    return ArtifactStore(paths.store_dir())
+
+
+def _print_table(rows: list[dict[str, Any]], columns: list[str]) -> None:
+    widths = {c: max([len(c)] + [len(str(r.get(c, ""))) for r in rows]) for c in columns}
+    print("  ".join(c.ljust(widths[c]) for c in columns))
+    for row in rows:
+        print("  ".join(str(row.get(c, "")).ljust(widths[c]) for c in columns))
+
+
+def build_parser() -> argparse.ArgumentParser:
+    parser = argparse.ArgumentParser(prog="pipe", description="Release 1 orchestrator core (M1)")
+    parser.add_argument("--dsn", default=os.environ.get("PIPE_DSN", DEFAULT_DSN))
+    sub = parser.add_subparsers(dest="command", required=True)
+
+    db_parser = sub.add_parser("db", help="database migrations")
+    db_sub = db_parser.add_subparsers(dest="db_command", required=True)
+    for name in ("up", "down", "status"):
+        cmd = db_sub.add_parser(name)
+        if name == "down":
+            cmd.add_argument("--steps", type=int, default=1)
+
+    reg = sub.add_parser("registry", help="seed registry and catalog")
+    reg_sub = reg.add_subparsers(dest="registry_command", required=True)
+    reg_sub.add_parser("seed")
+
+    project = sub.add_parser("project", help="projects")
+    project_sub = project.add_subparsers(dest="project_command", required=True)
+    create = project_sub.add_parser("create")
+    create.add_argument("--name", required=True)
+    create.add_argument("--class", dest="data_class", required=True,
+                        choices=["synthetic", "public", "confidential"])
+    create.add_argument("--fe", required=True)
+    create.add_argument("--be", required=True)
+
+    run = sub.add_parser("run", help="run one stage")
+    run.add_argument("project")
+    run.add_argument("stage")
+    run.add_argument("--out", default=None)
+
+    status = sub.add_parser("status", help="project status")
+    status.add_argument("project")
+
+    bundle = sub.add_parser("bundle", help="render the current review bundle")
+    bundle.add_argument("project")
+    bundle.add_argument("stage")
+    bundle.add_argument("--out", default=None)
+
+    rv = sub.add_parser("review", help="reviews")
+    rv_sub = rv.add_subparsers(dest="review_command", required=True)
+    record = rv_sub.add_parser("record")
+    record.add_argument("project")
+    record.add_argument("stage")
+    record.add_argument("--verdict", required=True, choices=["pass", "fail", "escalate"])
+    record.add_argument("--defects", default=None, help="JSON file with a list of defects")
+    record.add_argument("--reviewer", default="critic", choices=["critic", "claude", "human"])
+
+    approve = sub.add_parser("approve", help="record an approval")
+    approve.add_argument("project")
+    approve.add_argument("stage")
+    approve.add_argument("--by", required=True)
+    approve.add_argument("--role", required=True, choices=["client", "owner", "human_reviewer"])
+    approve.add_argument("--evidence", required=True)
+    approve.add_argument("--comment", default="")
+    approve.add_argument("--bundle", default=None, help="bundle hash the approval is for")
+
+    artifact = sub.add_parser("artifact", help="artifacts")
+    artifact_sub = artifact.add_subparsers(dest="artifact_command", required=True)
+    edit = artifact_sub.add_parser("edit")
+    edit.add_argument("project")
+    edit.add_argument("--name", required=True, help="logical artifact name")
+    edit.add_argument("--file", required=True, help="path to the new content")
+
+    brief = sub.add_parser("repair-brief", help="write the repair brief for the last failing review")
+    brief.add_argument("project")
+    brief.add_argument("stage")
+
+    waive = sub.add_parser("waive", help="waivers")
+    waive_sub = waive.add_subparsers(dest="waive_command", required=True)
+    waive_add = waive_sub.add_parser("add")
+    waive_add.add_argument("project")
+    waive_add.add_argument("--fingerprint", required=True)
+    waive_add.add_argument("--reason", required=True)
+    waive_add.add_argument("--approver", required=True)
+    waive_add.add_argument("--expires", required=True, help="YYYY-MM-DD")
+
+    cr = sub.add_parser("change-request", help="change requests")
+    cr_sub = cr.add_subparsers(dest="cr_command", required=True)
+    cr_add = cr_sub.add_parser("add")
+    cr_add.add_argument("project")
+    cr_add.add_argument("--origin", required=True)
+    cr_add.add_argument("--text", required=True)
+    cr_decide = cr_sub.add_parser("decide")
+    cr_decide.add_argument("change_request_id")
+    cr_decide.add_argument("--decision", required=True, choices=["loop_back", "new_project", "rejected"])
+    cr_decide.add_argument("--by", required=True)
+
+    paper = sub.add_parser("paper-run", help="golden project through all nine stages (stub agents)")
+    paper.add_argument("project")
+    paper.add_argument("--out", default=None)
+
+    ev = sub.add_parser("events", help="recent audit events")
+    ev.add_argument("project")
+    ev.add_argument("--limit", type=int, default=20)
+    return parser
+
+
+def main(argv: list[str] | None = None) -> int:
+    args = build_parser().parse_args(argv)
+    database = db.Database(args.dsn)
+    store = _store()
+
+    if args.command == "db":
+        with database.transaction() as conn:
+            if args.db_command == "up":
+                print("applied:", migrate.up(conn) or "nothing to do")
+            elif args.db_command == "down":
+                print("reverted:", migrate.down(conn, steps=args.steps) or "nothing to do")
+            else:
+                _print_table(migrate.status(conn), ["version", "name", "state"])
+        return 0
+
+    if args.command == "registry":
+        with database.transaction() as conn:
+            counts = registry.seed(conn)
+        print("seeded:", json.dumps(counts, sort_keys=True))
+        return 0
+
+    if args.command == "project":
+        with database.transaction() as conn:
+            project = projects.create_project(
+                conn, name=args.name, data_class=args.data_class,
+                frontend_pack_id=args.fe, backend_pack_id=args.be,
+            )
+        print(f"created project {project['name']} ({project['id']}) class={project['data_class']}")
+        return 0
+
+    if args.command == "run":
+        with database.autocommit() as conn:
+            result = runner.run_stage(conn, store, args.project, args.stage, outdir=args.out)
+        print(json.dumps(result, indent=2, sort_keys=True))
+        return 0
+
+    if args.command == "status":
+        with database.connection() as conn:
+            project = projects.require_project(conn, args.project)
+            report = projects.status(conn, project)
+        print(f"project {report['project']['name']} ({report['project']['data_class']}) "
+              f"packs {report['project']['frontend_pack_id']} + {report['project']['backend_pack_id']}")
+        _print_table(report["stages"], ["ord", "key", "state", "outer_round", "inner_repairs_used", "bundles"])
+        return 0
+
+    if args.command == "bundle":
+        with database.autocommit() as conn:
+            project = projects.require_project(conn, args.project)
+            stage = projects.stage_row(conn, project["id"], args.stage)
+            bundle = bundles.current_bundle(conn, stage["id"])
+            if bundle is None:
+                print("no bundle yet; run the stage first", file=sys.stderr)
+                return 1
+            written = bundles.write_bundle(conn, store, bundle["id"], outdir=args.out)
+        print(json.dumps(written, indent=2, sort_keys=True))
+        return 0
+
+    if args.command == "review":
+        defects: list[dict[str, Any]] = []
+        if args.defects:
+            defects = json.loads(Path(args.defects).read_text(encoding="utf-8"))
+        with database.autocommit() as conn:
+            project = projects.require_project(conn, args.project)
+            stage = projects.stage_row(conn, project["id"], args.stage)
+            outcome = review.record_review(conn, store, stage, verdict=args.verdict,
+                                           defects=defects, reviewer=args.reviewer)
+            if outcome["state"] == "repairing":
+                brief = repair.build_repair_brief(conn, store, projects.stage_row(
+                    conn, project["id"], args.stage))
+                outcome["repair_brief"] = brief["path"]
+        print(json.dumps(outcome, indent=2, sort_keys=True))
+        return 0
+
+    if args.command == "approve":
+        with database.autocommit() as conn:
+            project = projects.require_project(conn, args.project)
+            stage = projects.stage_row(conn, project["id"], args.stage)
+            outcome = review.record_approval(
+                conn, stage, approver=args.by, role=args.role, evidence_ref=args.evidence,
+                comment=args.comment, bundle_hash=args.bundle,
+            )
+        print(json.dumps(outcome, indent=2, sort_keys=True))
+        return 0
+
+    if args.command == "artifact":
+        content = Path(args.file).read_text(encoding="utf-8")
+        with database.autocommit() as conn:
+            result = runner.new_version_for_artifact(
+                conn, store, project_ref=args.project, logical_name=args.name, content=content
+            )
+        print(json.dumps(result, indent=2, sort_keys=True))
+        return 0
+
+    if args.command == "repair-brief":
+        with database.transaction() as conn:
+            project = projects.require_project(conn, args.project)
+            stage = projects.stage_row(conn, project["id"], args.stage)
+            brief = repair.build_repair_brief(conn, store, stage)
+        print(brief["path"])
+        return 0
+
+    if args.command == "waive":
+        expires = datetime.fromisoformat(args.expires).replace(tzinfo=timezone.utc)
+        with database.transaction() as conn:
+            project = projects.require_project(conn, args.project)
+            waiver = gates.add_waiver(conn, project_id=project["id"], fingerprint=args.fingerprint,
+                                      reason=args.reason, approver=args.approver, expires_at=expires)
+        print(json.dumps({"id": waiver["id"], "fingerprint": waiver["finding_fingerprint"]}, indent=2))
+        return 0
+
+    if args.command == "change-request":
+        with database.transaction() as conn:
+            if args.cr_command == "add":
+                row = changes.add(conn, args.project, origin_stage_key=args.origin, description=args.text)
+            else:
+                row = changes.decide(conn, args.change_request_id, decision=args.decision,
+                                     decided_by=args.by)
+        print(json.dumps({"id": str(row["id"]), "decision": row["decision"],
+                          "impact": row["impact_json"]}, indent=2, sort_keys=True))
+        return 0
+
+    if args.command == "paper-run":
+        with database.autocommit() as conn:
+            result = paperrun.run_paper(conn, store, args.project, stubs=StubAgents(), outdir=args.out)
+        print(json.dumps(result, indent=2, sort_keys=True))
+        return 0 if result["completed"] else 1
+
+    if args.command == "events":
+        with database.connection() as conn:
+            project = projects.require_project(conn, args.project)
+            rows = events.events_for(conn, project["id"], limit=args.limit)
+        _print_table([{"id": r["id"], "type": r["type"], "actor": r["actor"]} for r in rows],
+                     ["id", "type", "actor"])
+        return 0
+
+    raise SystemExit(f"unknown command {args.command}")
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

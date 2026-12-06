@@ -1,0 +1,113 @@
+{
+  "files": [
+    "src/orders/orders.service.ts",
+    "src/orders/orders.test.ts"
+  ],
+  "checklist": [
+    {
+      "id": "C4-01",
+      "status": "done",
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "reason": ""
+    },
+    {
+      "id": "C4-02",
+      "status": "done",
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "reason": ""
+    },
+    {
+      "id": "C4-03",
+      "status": "done",
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "reason": ""
+    },
+    {
+      "id": "C4-04",
+      "status": "done",
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "reason": ""
+    },
+    {
+      "id": "C4-05",
+      "status": "done",
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "reason": ""
+    },
+    {
+      "id": "C4-06",
+      "status": "done",
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "reason": ""
+    },
+    {
+      "id": "C4-07",
+      "status": "done",
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "reason": ""
+    },
+    {
+      "id": "C4-08",
+      "status": "done",
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "reason": ""
+    },
+    {
+      "id": "C4-09",
+      "status": "done",
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "reason": ""
+    },
+    {
+      "id": "C4-10",
+      "status": "done",
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "reason": ""
+    },
+    {
+      "id": "C4-11",
+      "status": "done",
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "reason": ""
+    },
+    {
+      "id": "C4-12",
+      "status": "done",
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "reason": ""
+    },
+    {
+      "id": "C4-13",
+      "status": "done",
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "reason": ""
+    },
+    {
+      "id": "C4-14",
+      "status": "done",
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "reason": ""
+    },
+    {
+      "id": "C4-15",
+      "status": "done",
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "reason": ""
+    },
+    {
+      "id": "C4-16",
+      "status": "done",
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "reason": ""
+    },
+    {
+      "id": "C4-17",
+      "status": "done",
+      "evidence": "backend/src/orders/orders.service.ts#L1",
+      "reason": ""
+    }
+  ],
+  "assumptions": [],
+  "asks": [],
+  "contract_issues": []
+}
