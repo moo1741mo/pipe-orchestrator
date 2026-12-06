@@ -14,7 +14,13 @@ import psycopg
 
 from . import artifacts, db, events, state
 
-APPROVED_STATES = {"approved", "passed", "awaiting_approval", "in_review"}
+# D-44d: a stage that is mid-run holds the same stale inputs as one already reviewed, so
+# the cascade reaches it too. It used to stop at the review states, which left a running
+# stage building on a version that had already been superseded.
+AFFECTED_STATES = {
+    "approved", "passed", "awaiting_approval", "in_review",
+    "authoring", "gating", "repairing",
+}
 
 
 def downstream_versions(conn: psycopg.Connection, artifact_id: str,
@@ -92,7 +98,7 @@ def propagate(
 
     invalidated: list[str] = []
     for owner in owners:
-        if owner["state"] not in APPROVED_STATES:
+        if owner["state"] not in AFFECTED_STATES:
             continue
         stage = db.q1(conn, "SELECT * FROM stage WHERE id = %s", (owner["id"],))
         assert stage is not None
@@ -103,7 +109,8 @@ def propagate(
             actor=actor,
             reason=f"upstream artifact changed ({len(stale_ids)} downstream versions stale)",
             ctx={"stale_versions": stale_ids,
-                 "reason": "artifact changed after this stage was approved"},
+                 "upstream_change": {"artifact_id": artifact_id, "new_version_id": new_version_id},
+                 "reason": "artifact changed under this stage"},
         )
         invalidated.append(owner["stage_key"])
 

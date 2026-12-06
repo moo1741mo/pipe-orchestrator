@@ -1,0 +1,106 @@
+D-44: failing-then-passing evidence
+old tree: /tmp/pre-d44 (commit 655161b (the delta tree the verdict reviewed), no fix for this defect applied)
+new tree: /tmp/work/pipe-orchestrator
+test ids: tests/test_d44.py
+verdict: FAILED on the old code, PASSED on the fix
+
+===== OLD CODE: python -m pytest tests/test_d44.py =====
+exit code: 1
+FFFF                                                                     [100%]
+=================================== FAILURES ===================================
+_______ test_a_free_text_reason_does_not_satisfy_the_invalidation_guard ________
+
+conn = <psycopg.Connection [IDLE] (user=postgres database=pipe_t_225fc710ac) at 0x7ffaba785c30>
+project = {'id': '8183c0f8-5a17-57a8-9deb-3f1f9d83e91c', 'name': 'golden-synthetic', 'data_class': 'synthetic', 'frontend_pack_id': 'frontend-react', ...}
+
+    def test_a_free_text_reason_does_not_satisfy_the_invalidation_guard(conn, project):
+        """D-44a: transition() seeds ctx["reason"], so any sentence used to pass the guard."""
+        stage = projects.stage_row(conn, project["id"], "requirements")
+>       with pytest.raises(state.TransitionRefused, match="needs the upstream change"):
+E       Failed: DID NOT RAISE TransitionRefused
+
+tests/test_d44.py:22: Failed
+____ test_an_escalation_needs_the_reviewers_reference_not_the_bundles_hash _____
+
+conn = <psycopg.Connection [IDLE] (user=postgres database=pipe_t_feaecb8cb3) at 0x7ffaba7a4ac0>
+store = <pipe.store.ArtifactStore object at 0x7ffaba34b190>
+project = {'id': '8183c0f8-5a17-57a8-9deb-3f1f9d83e91c', 'name': 'golden-synthetic', 'data_class': 'synthetic', 'frontend_pack_id': 'frontend-react', ...}
+tmp_path = PosixPath('/tmp/pytest-of-sandbox/pytest-386/test_an_escalation_needs_the_r0')
+
+    def test_an_escalation_needs_the_reviewers_reference_not_the_bundles_hash(conn, store, project, tmp_path):
+        """D-44c: the system's own bundle hash is not a reason a person gave."""
+        runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+        stage = projects.stage_row(conn, project["id"], "requirements")
+>       with pytest.raises(state.TransitionRefused, match="not the bundle's own hash"):
+E       AssertionError: Regex pattern did not match.
+E         Expected regex: "not the bundle's own hash"
+E         Actual message: 'requirements: escalation at round 1 of 3 needs a recorded reason (plan 4.4 level 1)'
+
+tests/test_d44.py:30: AssertionError
+__________ test_a_stage_mid_run_is_invalidated_when_its_input_changes __________
+
+conn = <psycopg.Connection [IDLE] (user=postgres database=pipe_t_e44be7db5a) at 0x7ffaba7850f0>
+store = <pipe.store.ArtifactStore object at 0x7ffaba784d30>
+project = {'id': '8183c0f8-5a17-57a8-9deb-3f1f9d83e91c', 'name': 'golden-synthetic', 'data_class': 'synthetic', 'frontend_pack_id': 'frontend-react', ...}
+tmp_path = PosixPath('/tmp/pytest-of-sandbox/pytest-386/test_a_stage_mid_run_is_invali0')
+
+    def test_a_stage_mid_run_is_invalidated_when_its_input_changes(conn, store, project, tmp_path):
+        """D-44d: the cascade used to stop at the review states, leaving a running stage stale."""
+        runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+        stage = projects.stage_row(conn, project["id"], "requirements")
+        review.record_review(conn, store, stage, verdict="pass", defects=[])
+        stage = projects.stage_row(conn, project["id"], "requirements")
+        review.record_approval(conn, stage, approver="client", role="client", evidence_ref="paper:1")
+        runner.run_stage(conn, store, project["name"], "design", outdir=str(tmp_path))
+        design = _set_stage(conn, projects.stage_row(conn, project["id"], "design"), state="authoring")
+        assert design["state"] == "authoring"
+        artifact = db.q1(conn, "SELECT a.id FROM artifact a WHERE a.logical_name = 'requirements/prd.json'")
+        assert artifact is not None
+        report = invalidation.propagate(conn, project_id=project["id"], artifact_id=artifact["id"],
+                                        new_version_id="00000000-0000-0000-0000-000000000000")
+>       assert "design" in report["invalidated_stages"], report
+E       AssertionError: {'stale_versions': ['e175544c-f740-5274-97df-72a6a0b8b85d', 'd59feac9-3fed-5440-b13e-c8db9566624e'], 'invalidated_stages': ['requirements']}
+E       assert 'design' in ['requirements']
+
+tests/test_d44.py:51: AssertionError
+_____________________ test_the_round_column_has_one_writer _____________________
+
+    def test_the_round_column_has_one_writer():
+        """D-44b: review.py wrote stage.outer_round itself, beside state.begin_round."""
+        writers = sorted(
+            path.name for path in (ROOT / "src" / "pipe").glob("*.py")
+            if "UPDATE stage SET outer_round" in path.read_text(encoding="utf-8")
+        )
+>       assert writers == ["state.py"], writers
+E       AssertionError: ['review.py', 'state.py']
+E       assert ['review.py', 'state.py'] == ['state.py']
+E         
+E         At index 0 diff: 'review.py' != 'state.py'
+E         Left contains one more item: 'state.py'
+E         Use -v to get more diff
+
+tests/test_d44.py:61: AssertionError
+=============================== warnings summary ===============================
+tests/test_d44.py::test_a_free_text_reason_does_not_satisfy_the_invalidation_guard
+  /usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+    return Path(self.user_runtime_dir)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_d44.py::test_a_free_text_reason_does_not_satisfy_the_invalidation_guard
+FAILED tests/test_d44.py::test_an_escalation_needs_the_reviewers_reference_not_the_bundles_hash
+FAILED tests/test_d44.py::test_a_stage_mid_run_is_invalidated_when_its_input_changes
+FAILED tests/test_d44.py::test_the_round_column_has_one_writer - AssertionErr...
+4 failed, 1 warning in 1.21s
+
+===== FIXED CODE: python -m pytest tests/test_d44.py =====
+exit code: 0
+....                                                                     [100%]
+=============================== warnings summary ===============================
+tests/test_d44.py::test_a_free_text_reason_does_not_satisfy_the_invalidation_guard
+  /usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+    return Path(self.user_runtime_dir)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+4 passed, 1 warning in 1.30s
+

@@ -156,18 +156,34 @@ def _escalation_justified(conn: psycopg.Connection, stage: dict[str, Any], to_st
     """
     if stage["outer_round"] >= stage["max_outer_rounds"]:
         return
-    if str(ctx.get("escalation_reason", "")).strip():
-        return
-    raise TransitionRefused(
-        f"{stage['stage_key']}: escalation at round {stage['outer_round']} of "
-        f"{stage['max_outer_rounds']} needs a recorded reason (plan 4.4 level 1)"
-    )
+    reason = str(ctx.get("escalation_reason", "")).strip()
+    if not reason:
+        raise TransitionRefused(
+            f"{stage['stage_key']}: escalation at round {stage['outer_round']} of "
+            f"{stage['max_outer_rounds']} needs a recorded reason (plan 4.4 level 1)"
+        )
+    # D-44c: any non-empty evidence_ref used to count, including the bundle hash the
+    # system generates for itself. An escalation is justified by the reviewer's own
+    # reference, so the system's own reference is refused: it says nothing a person wrote.
+    if reason.startswith("bundle:"):
+        raise TransitionRefused(
+            f"{stage['stage_key']}: escalation at round {stage['outer_round']} needs a recorded "
+            "reason from the reviewer, not the bundle's own hash")
 
 
 def _upstream_stale(conn: psycopg.Connection, stage: dict[str, Any], to_state: str,
                     ctx: dict[str, Any]) -> None:
-    if not ctx.get("stale_versions") and not ctx.get("reason"):
-        raise TransitionRefused(f"{stage['stage_key']}: invalidated needs the upstream change that caused it")
+    """Invalidated needs the change itself, not a sentence about it (D-44a).
+
+    ``transition`` seeds ``ctx["reason"]`` from the caller's free text, so accepting a
+    reason here meant any non-empty sentence satisfied the guard. What has to be present
+    is the upstream change: the stale version ids the cascade marked.
+    """
+    if not ctx.get("stale_versions") and not ctx.get("upstream_change"):
+        raise TransitionRefused(
+            f"{stage['stage_key']}: invalidated needs the upstream change that caused it "
+            "(the artifact and version that moved, or the versions it made stale), not only "
+            "a reason")
 
 
 GUARDS: dict[tuple[str, str], Guard] = {

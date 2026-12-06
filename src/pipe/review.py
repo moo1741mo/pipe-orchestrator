@@ -105,13 +105,10 @@ def _record_review(
     else:
         round_no = 1
     if round_no > stage["outer_round"]:
-        db.x(conn, "UPDATE stage SET outer_round = %s, inner_repairs_used = 0 WHERE id = %s",
-             (round_no, stage["id"]))
-        events.log_event(conn, actor, "stage.round",
-                         {"stage": stage["stage_key"], "outer_round": round_no,
-                          "reason": "review of a new bundle"},
-                         project_id=stage["project_id"], stage_id=stage["id"])
-        stage = projects.stage_row(conn, stage["project_id"], stage["stage_key"])
+        # D-44b: one writer for the round column. begin_round derives the next round from
+        # the review rows, which is the same number computed above, so a second raw UPDATE
+        # here only created a way for the two to disagree.
+        stage = state.begin_round(conn, stage, actor=actor, reason="review of a new bundle")
     review_id = stable_id("review", stage["id"], round_no, verdict)
     evidence = evidence_ref or f"bundle:{bundle['bundle_hash']}"
     # A recorded review is history (D-37): the same round is compared, never rewritten, so
@@ -170,7 +167,7 @@ def _record_review(
     if verdict == "escalate":
         stage = state.transition(conn, stage, "escalated", actor=actor,
                                  reason=f"reviewer escalated round {round_no}",
-                                 ctx={"escalation_reason": evidence_ref})
+                                 ctx={"escalation_reason": evidence})
         return {"review_id": review_id, "state": stage["state"], "bundle_hash": bundle["bundle_hash"]}
 
     # verdict == fail
