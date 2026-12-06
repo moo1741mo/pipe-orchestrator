@@ -10,14 +10,14 @@
     "id": "M1-02",
     "text": "every gate run through the project's configured command",
     "status": "done",
-    "evidence": "295 tests pass under the configured command",
+    "evidence": "312 tests pass under the configured command",
     "reason": ""
   },
   {
     "id": "M1-03",
     "text": "migrations 0001 to 0003 apply up, down and up again",
     "status": "done",
-    "evidence": "migrations 0001 to 0005 apply up, down and up again",
+    "evidence": "migrations 0001 to 0006 apply up, down and up again",
     "reason": ""
   },
   {

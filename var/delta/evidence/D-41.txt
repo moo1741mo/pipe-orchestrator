@@ -1,0 +1,93 @@
+D-41: failing-then-passing evidence
+old tree: /tmp/pre-d41 (commit 655161b (the delta tree the verdict reviewed), no fix for this defect applied)
+new tree: /tmp/work/pipe-orchestrator
+test ids: tests/test_evidence_immutability.py
+verdict: FAILED on the old code, PASSED on the fix
+
+===== OLD CODE: python -m pytest tests/test_evidence_immutability.py =====
+exit code: 1
+FFFFF                                                                    [100%]
+=================================== FAILURES ===================================
+______________ test_detaching_a_result_from_its_bundle_is_refused ______________
+
+conn = <psycopg.Connection [IDLE] (user=postgres database=pipe_t_089a3acb0d) at 0x7efd07757e20>
+attached = {'stage': {'id': '6196e2cb-4e7b-5d7f-ba94-54fb24a943b0', 'project_id': '8183c0f8-5a17-57a8-9deb-3f1f9d83e91c', 'stage_...5c4b16-e2c6-50be-b5fc-28f06d47dabf', 'bundle_id': 'e38478c4-a986-5373-9b93-ed5d8cfa7e48', 'gate_def_id': 'G1-01', ...}}
+
+    def test_detaching_a_result_from_its_bundle_is_refused(conn, attached):
+        """D-41: NEW.bundle_id <> OLD.bundle_id is NULL when the new value is NULL."""
+>       with pytest.raises(psycopg.errors.RaiseException, match="evidence is immutable"):
+E       Failed: DID NOT RAISE RaiseException
+
+tests/test_evidence_immutability.py:31: Failed
+__________ test_deleting_the_bundle_is_refused_and_the_key_restricts ___________
+
+conn = <psycopg.Connection [IDLE] (user=postgres database=pipe_t_6a89bbcf5c) at 0x7efd07b57130>
+attached = {'stage': {'id': '6196e2cb-4e7b-5d7f-ba94-54fb24a943b0', 'project_id': '8183c0f8-5a17-57a8-9deb-3f1f9d83e91c', 'stage_...5c4b16-e2c6-50be-b5fc-28f06d47dabf', 'bundle_id': 'e38478c4-a986-5373-9b93-ed5d8cfa7e48', 'gate_def_id': 'G1-01', ...}}
+
+    def test_deleting_the_bundle_is_refused_and_the_key_restricts(conn, attached):
+        """D-41: ON DELETE SET NULL turned a bundle delete into a silent detach."""
+>       with pytest.raises(psycopg.errors.RaiseException, match="cannot be deleted"):
+E       Failed: DID NOT RAISE RaiseException
+
+tests/test_evidence_immutability.py:40: Failed
+_________ test_inserting_a_finding_into_an_attached_result_is_refused __________
+
+conn = <psycopg.Connection [IDLE] (user=postgres database=pipe_t_4a8f0d7a9f) at 0x7efd07b75840>
+attached = {'stage': {'id': '6196e2cb-4e7b-5d7f-ba94-54fb24a943b0', 'project_id': '8183c0f8-5a17-57a8-9deb-3f1f9d83e91c', 'stage_...5c4b16-e2c6-50be-b5fc-28f06d47dabf', 'bundle_id': 'e38478c4-a986-5373-9b93-ed5d8cfa7e48', 'gate_def_id': 'G1-01', ...}}
+
+    def test_inserting_a_finding_into_an_attached_result_is_refused(conn, attached):
+        """D-41: evidence must not grow after the reviewer read it."""
+        finding_id = stable_id("finding", attached["result"]["id"], "late")
+>       with pytest.raises(psycopg.errors.RaiseException, match="cannot be added"):
+E       Failed: DID NOT RAISE RaiseException
+
+tests/test_evidence_immutability.py:59: Failed
+___________ test_an_attached_bundles_hash_and_versions_cannot_change ___________
+
+conn = <psycopg.Connection [IDLE] (user=postgres database=pipe_t_342458929e) at 0x7efd07216f20>
+attached = {'stage': {'id': '6196e2cb-4e7b-5d7f-ba94-54fb24a943b0', 'project_id': '8183c0f8-5a17-57a8-9deb-3f1f9d83e91c', 'stage_...5c4b16-e2c6-50be-b5fc-28f06d47dabf', 'bundle_id': 'e38478c4-a986-5373-9b93-ed5d8cfa7e48', 'gate_def_id': 'G1-01', ...}}
+
+    def test_an_attached_bundles_hash_and_versions_cannot_change(conn, attached):
+>       with pytest.raises(psycopg.errors.RaiseException, match="cannot change"):
+E       Failed: DID NOT RAISE RaiseException
+
+tests/test_evidence_immutability.py:72: Failed
+_____________________ test_a_defect_location_is_immutable ______________________
+
+conn = <psycopg.Connection [IDLE] (user=postgres database=pipe_t_71812f2f48) at 0x7efd073a44f0>
+store = <pipe.store.ArtifactStore object at 0x7efd073a40a0>
+attached = {'stage': {'id': '6196e2cb-4e7b-5d7f-ba94-54fb24a943b0', 'project_id': '8183c0f8-5a17-57a8-9deb-3f1f9d83e91c', 'stage_...5c4b16-e2c6-50be-b5fc-28f06d47dabf', 'bundle_id': 'e38478c4-a986-5373-9b93-ed5d8cfa7e48', 'gate_def_id': 'G1-01', ...}}
+
+    def test_a_defect_location_is_immutable(conn, store, attached):
+        review.record_review(conn, store, attached["stage"], verdict="fail",
+                             defects=[{"id": "D1", "severity": "major", "location": "prd.json:3",
+                                       "description": "missing role", "required_fix": "add the support role"}])
+>       with pytest.raises(psycopg.errors.RaiseException, match="finding of record"):
+E       Failed: DID NOT RAISE RaiseException
+
+tests/test_evidence_immutability.py:80: Failed
+=============================== warnings summary ===============================
+tests/test_evidence_immutability.py::test_detaching_a_result_from_its_bundle_is_refused
+  /usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+    return Path(self.user_runtime_dir)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_evidence_immutability.py::test_detaching_a_result_from_its_bundle_is_refused
+FAILED tests/test_evidence_immutability.py::test_deleting_the_bundle_is_refused_and_the_key_restricts
+FAILED tests/test_evidence_immutability.py::test_inserting_a_finding_into_an_attached_result_is_refused
+FAILED tests/test_evidence_immutability.py::test_an_attached_bundles_hash_and_versions_cannot_change
+FAILED tests/test_evidence_immutability.py::test_a_defect_location_is_immutable
+5 failed, 1 warning in 1.56s
+
+===== FIXED CODE: python -m pytest tests/test_evidence_immutability.py =====
+exit code: 0
+.....                                                                    [100%]
+=============================== warnings summary ===============================
+tests/test_evidence_immutability.py::test_detaching_a_result_from_its_bundle_is_refused
+  /usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+    return Path(self.user_runtime_dir)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+5 passed, 1 warning in 1.52s
+
