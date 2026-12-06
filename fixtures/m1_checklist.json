@@ -10,7 +10,7 @@
     "id": "M1-02",
     "text": "every gate run through the project's configured command",
     "status": "done",
-    "evidence": "343 tests ran, 0 failed, 0 errored, from the JUnit report of the battery run",
+    "evidence": "363 tests ran, 0 failed, 0 errored, from the JUnit report of the battery run",
     "reason": ""
   },
   {
@@ -59,7 +59,7 @@
     "id": "M1-09",
     "text": "automated mutation score over state, invalidation and runner",
     "status": "open",
-    "evidence": "state.py 30 of 30 mutants killed, invalidation.py 8 of 8, from the battery run's per-mutant records; runner.py is not mutated in this run, so its score is not quoted here",
+    "evidence": "state.py 37 of 37 mutants killed, invalidation.py 8 of 8, from the battery run's per-mutant records; runner.py is not mutated in this run, so its score is not quoted here",
     "reason": ""
   },
   {
