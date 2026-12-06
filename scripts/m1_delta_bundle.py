@@ -105,7 +105,8 @@ def main() -> int:
     add("--- fixtures/m1_delta_changelog.json ---")
     add((ROOT / "fixtures" / "m1_delta_changelog.json").read_text(encoding="utf-8").rstrip("\n"))
     add("")
-    add("--- var/delta/evidence/D-42-claims.txt (every cited verification id, checked against this run's JUnit report) ---")
+    add("--- var/delta/evidence/D-42-claims.txt "
+        "(every cited verification id, checked against this run's JUnit report) ---")
     add((ROOT / "var" / "delta" / "evidence" / "D-42-claims.txt")
         .read_text(encoding="utf-8").rstrip("\n"))
     add("")
