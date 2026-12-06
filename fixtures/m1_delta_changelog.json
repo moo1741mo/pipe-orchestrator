@@ -175,7 +175,7 @@
         "tests/test_selfbundle.py::test_all_four_reviews_are_recorded_with_their_true_verdicts_and_the_stage_escalates",
         "tests/test_selfbundle.py::test_evidence_from_another_tree_is_refused",
         "tests/test_selfbundle.py::test_the_checklist_evidence_matches_the_artifacts",
-        "tests/test_state_and_artifacts.py::test_three_recorded_rounds_are_derived_from_the_review_rows"
+        "tests/test_rounds.py::test_three_recorded_rounds_are_derived_from_the_review_rows"
       ]
     },
     {
@@ -188,9 +188,9 @@
       "change": "the four verdict artifacts are held and hashed as they are on disk, and each of the four review rows is mapped to the artifact its evidence_ref names: round 1 verdict-cc81ecee.txt, round 2 verdict-round2-0eb26ab1.txt, round 3 verdict-round3-5e85965b-58cb1bff.txt (10468 bytes, sha256 5e85965b...1785, matching the prefix in its own name), round 4 verdict-round4-2026-12-06-713b793a.txt. The order is the rows' own: derive_round reads them by outer_round, and the stage history shows the same walk with each transition naming the artifact it acted on. The mapping and the hashes are in var/delta/evidence/D-22-provenance.txt",
       "reason": "option (a) from the review: four artifacts, four rows, one mapping, no owner attestation needed; what it does not prove is stated in the same file, namely who typed the verdicts",
       "verification": [
-        "tests/test_state_and_artifacts.py::test_the_round_column_is_a_cache_not_the_source_of_truth",
-        "tests/test_state_and_artifacts.py::test_the_round_is_derived_from_the_review_rows",
-        "tests/test_state_and_artifacts.py::test_three_recorded_rounds_are_derived_from_the_review_rows",
+        "tests/test_rounds.py::test_the_round_column_is_a_cache_not_the_source_of_truth",
+        "tests/test_rounds.py::test_the_header_round_is_the_derived_round_and_says_so",
+        "tests/test_rounds.py::test_three_recorded_rounds_are_derived_from_the_review_rows",
         "tests/test_selfbundle.py::test_all_four_reviews_are_recorded_with_their_true_verdicts_and_the_stage_escalates"
       ]
     },
