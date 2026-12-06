@@ -141,10 +141,15 @@ def evidence(record: dict[str, Any], tests: dict[str, int], cov: dict[str, float
     }
     if "state.py" in mut and "invalidation.py" in mut:
         state, inval = mut["state.py"], mut["invalidation.py"]
+        not_mutated = [name for name in ("state.py", "invalidation.py", "runner.py")
+                       if name not in mut]
+        tail = ("" if not not_mutated else
+                f"; {', '.join(not_mutated)} is not mutated in this run, so its score is not "
+                "quoted here")
         written["M1-09"] = (
             f"state.py {state.get('killed', 0)} of {state['total']} mutants killed, "
             f"invalidation.py {inval.get('killed', 0)} of {inval['total']}, from the battery "
-            "run's per-mutant records")
+            f"run's per-mutant records{tail}")
     return written
 
 

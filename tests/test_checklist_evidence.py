@@ -113,6 +113,8 @@ def test_the_numbers_come_from_this_runs_files(tmp_path):
     assert "331 tests ran" in written["M1-02"]
     assert "state.py 97% and invalidation.py 91% line coverage" in written["M1-08"]
     assert "state.py 29 of 30 mutants killed, invalidation.py 8 of 8" in written["M1-09"]
+    # a module the run did not mutate is named as unmeasured instead of quoting an old score
+    assert "runner.py is not mutated in this run" in written["M1-09"]
     # the text names no run and no tree hash, so committing the checklist cannot make the
     # next run's numbers disagree with it
     for text in written.values():
