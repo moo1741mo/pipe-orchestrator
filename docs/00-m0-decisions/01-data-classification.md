@@ -63,10 +63,11 @@ Signature: ______________________  Date: ____________
 
 ## Rule 8: the private channel
 
-Rule 8 refers to the private channel the owner named. It is not named yet, and this decision
-is not signed until it is (M1 review, M0.1):
+Rule 8 refers to the private channel the owner named. This decision is signed on that
+naming (M1 review, M0.1):
 
-    Private channel for confidential work: ______________________________________
+    Private channel for confidential work: his private Telegram chat with this pipeline (Instinct chat chat-01M7YQAFZEK430JEPGDE24P3E)
 
-The owner fills that line in, by hand, before signing. Nothing else in this document depends
-on it.
+The choice was delegated to the build side by the owner and is recorded, with its provenance,
+in `docs/00-m0-decisions/09-owner-decisions-2026-12-07.md`. Nothing else in this document
+depends on it.

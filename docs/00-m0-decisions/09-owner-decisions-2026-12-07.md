@@ -45,6 +45,23 @@ provider integration used until the actual terms have been read and written. The
 authorizes a formal exception to the plan gate that requires all M0 items to be signed before
 M2. It is recorded as an exception, not as a signature, and it does not sign the terms table.
 
+## The private channel for confidential work, and how it was chosen
+
+M0.1 is signed only once the owner names the private channel that confidential bundles may be
+pasted into. The provenance of that naming, written the way it happened rather than as if the
+owner had chosen the words himself:
+
+- The build side asked him to name the channel.
+- He replied "اختار دايما الافضل" ("always choose the best"), Telegram message 72123069,
+  2026-12-07 at 10:48 EET, which delegates the choice to the build side rather than naming a
+  channel himself.
+- On that delegation the build side named his own private Telegram chat with this pipeline,
+  Instinct chat chat-01M7YQAFZEK430JEPGDE24P3E, and wrote it into
+  `docs/00-m0-decisions/01-data-classification.md`, Rule 8.
+
+So the owner authorized the choice and the channel was chosen for him. That is what the
+signature rests on, and this record does not say he picked the channel.
+
 ## What this record does and does not say
 
 It says the owner approved these four points and that his approval is his own message above.
