@@ -16,6 +16,15 @@ from . import db, paths
 from .hashing import canonical_hash
 
 
+def _as_date(value: Any) -> Any:
+    """A date fixture string as the date the database returns."""
+    if value is None or not isinstance(value, str):
+        return value
+    from datetime import date
+
+    return date.fromisoformat(value)
+
+
 def _as_datetime(value: Any) -> Any:
     """A timestamptz fixture string as the datetime the database returns."""
     if value is None or not isinstance(value, str):
@@ -202,13 +211,14 @@ def seed(conn: psycopg.Connection, catalog_path: str | Path | None = None,
             conn,
             """
             INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens,
-                                        supports_json_schema, enabled, checked_on)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                        supports_json_schema, enabled, checked_on, capabilities)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT (id) DO NOTHING
             """,
             (model["id"], model["tier"], model["provider_id"], model["model_id"], model["family"],
              model.get("context_tokens"), model.get("supports_json_schema", False),
-             model.get("enabled", True), model.get("checked_on")),
+             model.get("enabled", True), model.get("checked_on"),
+             model.get("capabilities", ["json_schema"])),
         )
         # D-40b: which provider a model belongs to, its family and tier, and whether it is
         # enabled are registry facts. The seed inserts the row once and checks it: a
@@ -232,18 +242,22 @@ def seed(conn: psycopg.Connection, catalog_path: str | Path | None = None,
             db.x(
                 conn,
                 """
-                INSERT INTO stage_model_pin (stage_key, role, tier, primary_model_id, fallback_model_ids)
-                VALUES (%s, %s, %s, %s, %s)
+                INSERT INTO stage_model_pin (stage_key, role, tier, primary_model_id,
+                                             fallback_model_ids, pinned_on, capabilities)
+                VALUES (%s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT (stage_key, role) DO NOTHING
                 """,
-                (stage_key, role, pins[role]["tier"], pins[role]["model_id"], pins[role].get("fallbacks", [])),
+                (stage_key, role, pins[role]["tier"], pins[role]["model_id"],
+                 pins[role].get("fallbacks", []), pins[role]["pinned_on"],
+                 pins[role].get("capabilities", ["json_schema"])),
             )
             # D-40b: which model a stage's author runs on is a pin, not a fixture value to
             # be re-applied on every seed.
             _verify_policy(
                 conn, table="stage_model_pin", key={"stage_key": stage_key, "role": role},
                 expected={"tier": pins[role]["tier"], "primary_model_id": pins[role]["model_id"],
-                          "fallback_model_ids": pins[role].get("fallbacks", [])},
+                          "fallback_model_ids": pins[role].get("fallbacks", []),
+                          "pinned_on": _as_date(pins[role]["pinned_on"])},
                 command="a corrected fixtures/registry.json (a stage pin is inserted once)")
             counts["stage_model_pin"] += 1
 

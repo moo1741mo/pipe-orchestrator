@@ -119,12 +119,14 @@ def ensure_stage_def(conn: psycopg.Connection) -> None:
         db.x(
             conn,
             """
-            INSERT INTO stage_model_pin (stage_key, role, tier, primary_model_id, fallback_model_ids)
-            VALUES (%s, %s, %s, %s, %s)
+            INSERT INTO stage_model_pin (stage_key, role, tier, primary_model_id,
+                                         fallback_model_ids, pinned_on, capabilities)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
             ON CONFLICT (stage_key, role) DO NOTHING
             """,
             (STAGE_KEY, pin["role"], pin["tier"], pin["primary_model_id"],
-             pin.get("fallback_model_ids") or []),
+             pin.get("fallback_model_ids") or [], pin["pinned_on"],
+             pin.get("capabilities") or ["json_schema"]),
         )
 
 

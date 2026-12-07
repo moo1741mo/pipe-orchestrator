@@ -279,7 +279,10 @@
       "enabled": true,
       "checked_on": "2026-12-05",
       "fixture": true,
-      "fixture_note": "fixture row: recorded so the pipeline can be built and tested with no accounts; no certification run has happened (certification is M6 work)"
+      "fixture_note": "fixture row: recorded so the pipeline can be built and tested with no accounts; no certification run has happened (certification is M6 work)",
+      "capabilities": [
+        "json_schema"
+      ]
     },
     {
       "id": "stub-critic-v1",
@@ -292,7 +295,10 @@
       "enabled": true,
       "checked_on": "2026-12-05",
       "fixture": true,
-      "fixture_note": "fixture row: recorded so the pipeline can be built and tested with no accounts; no certification run has happened (certification is M6 work)"
+      "fixture_note": "fixture row: recorded so the pipeline can be built and tested with no accounts; no certification run has happened (certification is M6 work)",
+      "capabilities": [
+        "json_schema"
+      ]
     },
     {
       "id": "escalation-author-r4",
@@ -305,94 +311,165 @@
       "enabled": true,
       "checked_on": "2026-12-06",
       "fixture": true,
-      "fixture_note": "the round-4 author is the escalation agent, not the stub author that wrote rounds 1 to 3. The family id is a slot name, because plan 4.4 requires a different family, not a vendor name; no vendor id is claimed here."
+      "fixture_note": "the round-4 author is the escalation agent, not the stub author that wrote rounds 1 to 3. The family id is a slot name, because plan 4.4 requires a different family, not a vendor name; no vendor id is claimed here.",
+      "capabilities": [
+        "json_schema"
+      ]
     }
   ],
   "stage_pins": {
     "requirements": {
       "author": {
         "tier": "T1",
-        "model_id": "stub-author-v1"
+        "model_id": "stub-author-v1",
+        "pinned_on": "2026-12-05",
+        "capabilities": [
+          "json_schema"
+        ]
       },
       "critic": {
         "tier": "T1",
-        "model_id": "stub-critic-v1"
+        "model_id": "stub-critic-v1",
+        "pinned_on": "2026-12-05",
+        "capabilities": [
+          "json_schema"
+        ]
       }
     },
     "design": {
       "author": {
         "tier": "T2",
-        "model_id": "stub-author-v1"
+        "model_id": "stub-author-v1",
+        "pinned_on": "2026-12-05",
+        "capabilities": [
+          "json_schema"
+        ]
       },
       "critic": {
         "tier": "T2",
-        "model_id": "stub-critic-v1"
+        "model_id": "stub-critic-v1",
+        "pinned_on": "2026-12-05",
+        "capabilities": [
+          "json_schema"
+        ]
       }
     },
     "contract_schema": {
       "author": {
         "tier": "T1",
-        "model_id": "stub-author-v1"
+        "model_id": "stub-author-v1",
+        "pinned_on": "2026-12-05",
+        "capabilities": [
+          "json_schema"
+        ]
       },
       "critic": {
         "tier": "T1",
-        "model_id": "stub-critic-v1"
+        "model_id": "stub-critic-v1",
+        "pinned_on": "2026-12-05",
+        "capabilities": [
+          "json_schema"
+        ]
       }
     },
     "backend": {
       "author": {
         "tier": "T2",
-        "model_id": "stub-author-v1"
+        "model_id": "stub-author-v1",
+        "pinned_on": "2026-12-05",
+        "capabilities": [
+          "json_schema"
+        ]
       },
       "critic": {
         "tier": "T2",
-        "model_id": "stub-critic-v1"
+        "model_id": "stub-critic-v1",
+        "pinned_on": "2026-12-05",
+        "capabilities": [
+          "json_schema"
+        ]
       }
     },
     "frontend": {
       "author": {
         "tier": "T2",
-        "model_id": "stub-author-v1"
+        "model_id": "stub-author-v1",
+        "pinned_on": "2026-12-05",
+        "capabilities": [
+          "json_schema"
+        ]
       },
       "critic": {
         "tier": "T2",
-        "model_id": "stub-critic-v1"
+        "model_id": "stub-critic-v1",
+        "pinned_on": "2026-12-05",
+        "capabilities": [
+          "json_schema"
+        ]
       }
     },
     "integration": {
       "author": {
         "tier": "T2",
-        "model_id": "stub-author-v1"
+        "model_id": "stub-author-v1",
+        "pinned_on": "2026-12-05",
+        "capabilities": [
+          "json_schema"
+        ]
       },
       "critic": {
         "tier": "T2",
-        "model_id": "stub-critic-v1"
+        "model_id": "stub-critic-v1",
+        "pinned_on": "2026-12-05",
+        "capabilities": [
+          "json_schema"
+        ]
       }
     },
     "qa_security": {
       "author": {
         "tier": "T3",
-        "model_id": "stub-author-v1"
+        "model_id": "stub-author-v1",
+        "pinned_on": "2026-12-05",
+        "capabilities": [
+          "json_schema"
+        ]
       },
       "critic": {
         "tier": "T1",
-        "model_id": "stub-critic-v1"
+        "model_id": "stub-critic-v1",
+        "pinned_on": "2026-12-05",
+        "capabilities": [
+          "json_schema"
+        ]
       }
     },
     "staging_acceptance": {
       "author": {
         "tier": "T3",
-        "model_id": "stub-author-v1"
+        "model_id": "stub-author-v1",
+        "pinned_on": "2026-12-05",
+        "capabilities": [
+          "json_schema"
+        ]
       }
     },
     "handoff": {
       "author": {
         "tier": "T3",
-        "model_id": "stub-author-v1"
+        "model_id": "stub-author-v1",
+        "pinned_on": "2026-12-05",
+        "capabilities": [
+          "json_schema"
+        ]
       },
       "critic": {
         "tier": "T2",
-        "model_id": "stub-critic-v1"
+        "model_id": "stub-critic-v1",
+        "pinned_on": "2026-12-05",
+        "capabilities": [
+          "json_schema"
+        ]
       }
     }
   },
@@ -443,19 +520,27 @@
   },
   "escalation_pins": {
     "stage_key": "m1_gate",
-    "fixture_note": "fixture slots for the machine's own gate stage: the escalation author that wrote round 4 (a local slot name, never a vendor model id) and the critic slot the reviewer's verdict is recorded against",
+    "fixture_note": "fixture slots for the machine's own gate stage: the escalation author that wrote round 4 (a local slot name, never a vendor model id) and the critic slot the reviewer's verdict is recorded against; pinned_on 2026-12-06 is the date of the round 4 verdict these slots were recorded against",
     "pins": [
       {
         "role": "author",
         "tier": "T1",
         "primary_model_id": "escalation-author-r4",
-        "fallback_model_ids": []
+        "fallback_model_ids": [],
+        "pinned_on": "2026-12-06",
+        "capabilities": [
+          "json_schema"
+        ]
       },
       {
         "role": "critic",
         "tier": "T1",
         "primary_model_id": "stub-critic-v1",
-        "fallback_model_ids": []
+        "fallback_model_ids": [],
+        "pinned_on": "2026-12-06",
+        "capabilities": [
+          "json_schema"
+        ]
       }
     ]
   }
