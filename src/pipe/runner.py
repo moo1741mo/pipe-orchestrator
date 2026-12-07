@@ -19,6 +19,7 @@ from . import (
     bundles,
     db,
     events,
+    failures,
     faults,
     gates,
     invalidation,
@@ -191,7 +192,17 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
         output = stubs.author_output(stage["stage_key"])
         violations = protected.check_project(conn, project, output["files"], stage["stage_key"])
         if violations:
-            attempts.finish(conn, attempt["id"], status="invalid_output", error_class="protected_path")
+            # The attempt fails and the stage records its disposition through the one place that
+            # classifies failures, so the row and the stage agree instead of the runner inventing
+            # a status here. The protected-path classification is kept as its own error class.
+            failures.apply(
+                conn, stage=stage, attempt=attempt,
+                answer=failures.Answer(
+                    kind=failures.INVALID_OUTPUT, stage_state="repairing",
+                    attempt_status="invalid_output", error_class="protected_path", repair=True,
+                    reason="the attempt wrote a protected path: "
+                           + "; ".join(f"{v.path} ({v.rule})" for v in violations)),
+            )
             events.log_event(conn, "gatekeeper", "attempt.failed",
                              {"stage": stage["stage_key"], "reason": "protected path",
                               "violations": [v.as_dict() for v in violations]},

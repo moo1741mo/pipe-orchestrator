@@ -158,6 +158,13 @@ def test_invariant_6_protected_paths_fail_the_attempt_before_gates(conn, store, 
     assert attempt["status"] == "invalid_output"
     assert attempt["error_class"] == "protected_path"
     assert conn.execute("SELECT count(*) AS n FROM gate_result").fetchone()["n"] == 0
+    # the runner does not invent the failure: it goes through failures.apply, so the attempt keeps
+    # its classification, the repair budget is consumed on the row, and the stage keeps a
+    # disposition without being moved to a terminal state (R7-1)
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    assert "protected path" in (stage["waiting_reason"] or "")
+    assert stage["inner_repairs_used"] == 1
+    assert stage["state"] != "failed"
 
 
 def test_invariant_7_data_class_never_changes(seeded, project):
