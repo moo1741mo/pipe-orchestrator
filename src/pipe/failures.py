@@ -8,9 +8,10 @@ it is one place, so a caller cannot invent a sixth answer.
 """
 from __future__ import annotations
 
+import random
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Any
+from typing import Any, Callable
 
 import psycopg
 
@@ -19,19 +20,42 @@ from .adapters.base import MalformedResponse, TransportError
 from .quota import QuotaExhausted
 
 CAPACITY = "capacity"
+CAPACITY_UNKNOWN = "capacity_unknown"
 TRANSIENT = "transient"
 AMBIGUOUS = "ambiguous"
 INVALID_OUTPUT = "invalid_output"
 CONTEXT_OVERFLOW = "context_overflow"
-KINDS = (CAPACITY, TRANSIENT, AMBIGUOUS, INVALID_OUTPUT, CONTEXT_OVERFLOW)
+KINDS = (CAPACITY, CAPACITY_UNKNOWN, TRANSIENT, AMBIGUOUS, INVALID_OUTPUT, CONTEXT_OVERFLOW)
 
+# three retries after the initial call, not three calls in total
 RETRY_BOUND = 3
 BACKOFF_SECONDS = (2, 8, 30)
 REPAIRS_ALLOWED = 2
 
 
+def backoff(retry_number: int, rng: Callable[[], float] | None = None) -> float:
+    """The delay before retry ``retry_number`` (1 for the first retry), with bounded jitter.
+
+    Fixed delays make every project that failed in the same outage come back at the same instant,
+    so the base is multiplied by a random factor between a half and one and a half. The source is
+    injectable so a test can pin it.
+    """
+    base = BACKOFF_SECONDS[min(max(retry_number, 1), len(BACKOFF_SECONDS)) - 1]
+    draw = (rng or random.random)()
+    return base * (0.5 + draw)
+
+
 def _stage_row(conn: psycopg.Connection, stage_id: Any) -> dict[str, Any]:
-    row = db.q1(conn, "SELECT * FROM stage WHERE id = %s", (stage_id,))
+    row = db.q1(
+        conn,
+        """
+        SELECT s.*, d.ord, d.tier, d.gate_set, d.needs_approval, d.approval_role,
+               d.max_inner_repairs, d.max_outer_rounds, d.title
+          FROM stage s JOIN stage_def d ON d.key = s.stage_key
+         WHERE s.id = %s
+        """,
+        (stage_id,),
+    )
     if row is None:
         raise FailureRefused(f"no stage {stage_id}")
     return row
@@ -51,13 +75,15 @@ class Answer:
     error_class: str
     retry_at: datetime | None = None
     retry_counted: bool = False
+    retry_number: int = 0
     repair: bool = False
     reduced: bool = False
     reason: str = ""
 
 
 def classify(error: BaseException, *, resets_at: datetime | None = None,
-             now: datetime | None = None, repairs_used: int = 0) -> Answer:
+             now: datetime | None = None, repairs_used: int = 0,
+             retries_used: int = 0, rng: Callable[[], float] | None = None) -> Answer:
     """The one place a failure becomes an answer.
 
     A capacity failure with a known reset parks until it; with no known reset it is a transient
@@ -71,6 +97,10 @@ def classify(error: BaseException, *, resets_at: datetime | None = None,
             return Answer(kind=CAPACITY, stage_state="waiting_capacity", attempt_status="parked",
                           error_class="quota_exhausted", retry_at=reset,
                           reason=f"no capacity until {reset.isoformat()}")
+        # no reset to wait for: held, never retried on its own, and never called an ambiguous timeout
+        return Answer(kind=CAPACITY_UNKNOWN, stage_state="waiting_capacity", attempt_status="parked",
+                      error_class="capacity_unknown", retry_at=None,
+                      reason="capacity refused with no known reset: held with no automatic retry")
     if isinstance(error, TransportError):
         status = getattr(error, "status", None)
         if status == 429:
@@ -84,19 +114,21 @@ def classify(error: BaseException, *, resets_at: datetime | None = None,
         if 500 <= int(status) < 600:
             return Answer(kind=TRANSIENT, stage_state="waiting_provider",
                           attempt_status="provider_error", error_class="provider_unavailable",
-                          retry_at=moment + timedelta(seconds=BACKOFF_SECONDS[0]),
-                          retry_counted=True,
+                          retry_at=moment + timedelta(seconds=backoff(retries_used + 1, rng)),
+                          retry_counted=True, retry_number=retries_used + 1,
                           reason=f"the provider answered {status}; a bounded retry, then waiting_provider")
     if isinstance(error, MalformedResponse):
         if repairs_used < REPAIRS_ALLOWED:
             return Answer(kind=INVALID_OUTPUT, stage_state="repairing", attempt_status="invalid_output",
                           error_class="output_invalid", repair=True,
                           reason=f"repair {repairs_used + 1} of {REPAIRS_ALLOWED}")
-        return Answer(kind=INVALID_OUTPUT, stage_state="failed", attempt_status="invalid_output",
+        return Answer(kind=INVALID_OUTPUT, stage_state="repairing", attempt_status="invalid_output",
                       error_class="output_invalid",
-                      reason="the repair budget is spent, so the stage fails")
+                      reason="the inner repair budget is spent, so the stage repairs")
     if isinstance(error, ContextOverflow):
-        return Answer(kind=CONTEXT_OVERFLOW, stage_state="failed", attempt_status="context_overflow",
+        # the attempt fails; the stage is not moved, because no legal edge leads out of the state
+        # a context failure is detected in (authoring or gating) and the plan does not name one
+        return Answer(kind=CONTEXT_OVERFLOW, stage_state="", attempt_status="context_overflow",
                       error_class="context_overflow", reduced=error.reduced,
                       reason=error.reason)
     raise FailureRefused(f"{type(error).__name__} has no place in the five answers: {error}")
@@ -112,9 +144,24 @@ class ContextOverflow(RuntimeError):
 
 
 def apply(conn: psycopg.Connection, *, stage: dict[str, Any], attempt: dict[str, Any],
-          answer: Answer, now: datetime | None = None) -> dict[str, Any]:
-    """Write the answer down: the attempt's status, the stage's state, and what happens next."""
+          answer: Answer, now: datetime | None = None,
+          rng: Callable[[], float] | None = None) -> dict[str, Any]:
+    """Write the answer down: the attempt's status, the stage's state, and what happens next.
+
+    The repair budget is read from the stage row (``inner_repairs_used``), so it survives a
+    restart and a transport retry cannot hand the stage a fresh allowance.
+    """
     moment = now or datetime.now(timezone.utc)
+    if answer.repair:
+        used = int(stage.get("inner_repairs_used") or 0)
+        if used >= REPAIRS_ALLOWED:
+            answer = Answer(kind=INVALID_OUTPUT, stage_state="repairing",
+                            attempt_status="invalid_output", error_class="output_invalid",
+                            reason="the inner repair budget is spent, so the stage repairs")
+        else:
+            db.x(conn, "UPDATE stage SET inner_repairs_used = %s WHERE id = %s",
+                 (used + 1, stage["id"]))
+            stage = _stage_row(conn, stage["id"])
     if answer.kind == AMBIGUOUS:
         row = attempts.park_ambiguous(conn, attempt["id"], error_class=answer.error_class)
         db.x(conn, "UPDATE stage SET waiting_reason = %s, next_attempt_at = NULL WHERE id = %s",
@@ -132,13 +179,16 @@ def apply(conn: psycopg.Connection, *, stage: dict[str, Any], attempt: dict[str,
                             reason=f"the retry bound of {RETRY_BOUND} is spent; waiting for the provider")
         else:
             retry_count += 1
+            # the scheduled time is jittered here, where it is written down
+            answer = Answer(**{**answer.__dict__,
+                               "retry_at": moment + timedelta(seconds=backoff(retry_count, rng))})
     db.x(conn, "UPDATE attempt SET status = %s, error_class = %s, retry_count = %s, finished_at = now() "
                "WHERE id = %s",
          (answer.attempt_status, answer.error_class, retry_count, attempt["id"]))
     db.x(conn, "UPDATE stage SET waiting_reason = %s, next_attempt_at = %s WHERE id = %s",
          (answer.reason, answer.retry_at, stage["id"]))
     current = _stage_row(conn, stage["id"])
-    if current["state"] != answer.stage_state:
+    if answer.stage_state and current["state"] != answer.stage_state:
         current = state.transition(conn, current, answer.stage_state, actor="orchestrator",
                                    reason=answer.reason)
     return {"answer": answer, "attempt": db.q1(conn, "SELECT * FROM attempt WHERE id = %s",
