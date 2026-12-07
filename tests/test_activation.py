@@ -189,3 +189,58 @@ def test_no_routing_module_decides_on_provider_status() -> None:
         path.name for path in src.glob("*.py")
         if "FROM provider" in path.read_text(encoding="utf-8"))
     assert set(readers) <= {"cli.py", "policy.py", "projects.py", "registry.py"}, readers
+
+
+def test_a_provider_activated_twice_binds_to_the_newest_introduction(tmp_path: Path) -> None:
+    """Deletion and re-addition: the walk must not stop at the obsolete activation."""
+    repo = _repo(tmp_path)
+    first_text = _record_text()
+    first = _entry(first_text)
+    _write(repo, RECORD, first_text)
+    _write(repo, activation.ALLOWLIST_PATH, _allowlist([first]))
+    first_commit = _commit(repo, "activate against the first record")
+
+    second_text = _record_text() + "\nA later decision, with the record rewritten.\n"
+    second = _entry(second_text)
+    _write(repo, RECORD, second_text)
+    _write(repo, activation.ALLOWLIST_PATH, _allowlist([second]))
+    second_commit = _commit(repo, "replace the activation with a new record")
+
+    live = activation.activated(repo)
+    assert live["gemini"].commit == second_commit
+    assert live["gemini"].commit != first_commit
+    assert live["gemini"].record_sha256 == second["record_sha256"]
+
+
+def test_a_second_entry_for_another_provider_is_not_confused_with_the_first(tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    text = _record_text()
+    gemini = _entry(text)
+    _write(repo, RECORD, text)
+    _write(repo, activation.ALLOWLIST_PATH, _allowlist([gemini]))
+    first_commit = _commit(repo, "activate gemini")
+    groq = _entry(text, provider="groq")
+    _write(repo, activation.ALLOWLIST_PATH, _allowlist([gemini, groq]))
+    second_commit = _commit(repo, "add a second entry for a different provider")
+    live = activation.activated(repo)
+    assert live["gemini"].commit == first_commit
+    assert live["groq"].commit == second_commit
+
+
+def test_an_entry_that_arrived_on_a_merged_branch_is_bound_to_a_commit_holding_both(
+        tmp_path: Path) -> None:
+    repo = _repo(tmp_path)
+    _write(repo, RECORD, _record_text())
+    _commit(repo, "the record, on main")
+    _git(repo, "checkout", "-b", "activation")
+    entry = _entry(_record_text())
+    _write(repo, activation.ALLOWLIST_PATH, _allowlist([entry]))
+    _commit(repo, "activate on a side branch")
+    _git(repo, "checkout", "main")
+    _git(repo, "merge", "--no-ff", "-m", "merge the activation", "activation")
+    live = activation.activated(repo)
+    commit = live["gemini"].commit
+    # whatever commit it picks, the entry and the record it names are both in that commit
+    assert any(activation._same_entry(e, entry) for e in activation.entries_at(repo, commit))
+    assert hashlib.sha256(
+        activation.record_at(repo, commit, RECORD).encode("utf-8")).hexdigest() == entry["record_sha256"]

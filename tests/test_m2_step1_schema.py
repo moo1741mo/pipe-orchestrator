@@ -97,6 +97,20 @@ def test_an_ambiguous_attempt_must_be_closed(conn, stage) -> None:
     assert db.scalar(conn, "SELECT finished_at IS NOT NULL FROM attempt WHERE id = %s", (closed,))
 
 
+def test_an_ambiguous_attempt_exists_before_anyone_resolves_it(conn, stage) -> None:
+    """Unresolved is a state the row can hold: the decision is needed to retry, not to exist."""
+    attempt_id = _attempt(conn, stage, status="ambiguous", finished_at="now()")
+    row = db.q1(conn, "SELECT status, finished_at, resolution_decision, resolved_by, resolved_at "
+                      "FROM attempt WHERE id = %s", (attempt_id,))
+    assert row["status"] == "ambiguous"
+    assert row["finished_at"] is not None
+    assert row["resolution_decision"] is None
+    assert row["resolved_by"] is None and row["resolved_at"] is None
+    # and it stays that way: nothing in the schema resolves it on its own
+    assert db.q(conn, "SELECT id FROM attempt WHERE status = 'ambiguous' "
+                      "AND resolution_decision IS NULL") != []
+
+
 def test_a_resolution_is_written_once_with_who_and_when(conn, stage) -> None:
     attempt_id = _attempt(conn, stage, status="ambiguous", finished_at="now()")
     with pytest.raises(psycopg.errors.RaiseException, match="needs who decided"):

@@ -15,6 +15,7 @@ fails before the fix is not evidence of anything.
 from __future__ import annotations
 
 import argparse
+import hashlib
 import os
 import shutil
 import subprocess
@@ -23,6 +24,9 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from pipe.selfbundle import source_tree  # noqa: E402
 PYTHON = sys.executable
 
 BUGS = {
@@ -72,6 +76,14 @@ def main() -> int:
     lines: list[str] = []
     failures = 0
 
+    # the evidence has to name the tree it was produced on, or it proves nothing about it
+    tree = source_tree(ROOT)
+    lines.append(f"tree_sha256: {tree['tree_sha256']}\n"
+                 f"commit: {tree['commit']} ({tree['commit_kind']})\n"
+                 f"working_tree_clean: {tree['working_tree_clean']}\n"
+                 f"activation.py sha256: "
+                 f"{hashlib.sha256((ROOT / 'src' / 'pipe' / 'activation.py').read_bytes()).hexdigest()}\n")
+
     for bug, (old, new) in BUGS.items():
         tree = _copy(Path(tempfile.mkdtemp(prefix="step1-proof-")) / bug)
         source = tree / "src" / "pipe" / "activation.py"
@@ -96,6 +108,15 @@ def main() -> int:
     lines.append(f"exit code {result.returncode}\n")
     if result.returncode != 0:
         lines.append("FAILED PROOF: the tests do not pass in this tree\n")
+        failures += 1
+
+    schema = subprocess.run([PYTHON, "-m", "pytest", "-q", "-p", "no:cacheprovider",
+                             "tests/test_m2_step1_schema.py"], cwd=ROOT, capture_output=True,
+                            text=True)
+    lines.append(f"===== the schema tests on this tree =====\n{schema.stdout}{schema.stderr}")
+    lines.append(f"exit code {schema.returncode}\n")
+    if schema.returncode != 0:
+        lines.append("FAILED PROOF: the schema tests do not pass in this tree\n")
         failures += 1
 
     out.write_text("".join(lines), encoding="utf-8")
