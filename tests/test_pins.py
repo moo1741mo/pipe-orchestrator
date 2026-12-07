@@ -1,6 +1,8 @@
 """M2 step 3: stage pins record when they were made, and a pin that cannot serve refuses."""
 from __future__ import annotations
 
+import json
+
 import psycopg
 import pytest
 
@@ -102,3 +104,110 @@ def test_no_code_path_selects_a_provider_automatically(conn, project, monkeypatc
 def test_a_missing_pin_is_refused_by_name(conn) -> None:
     with pytest.raises(pins.PinRefused, match="has no author pin"):
         pins.pin(conn, "no-such-stage", "author")
+
+
+# --- the decision record ------------------------------------------------------
+
+def _attempt(conn, project) -> str:
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    attempt_id = stable_id("routed-attempt", stage["id"])
+    db.x(conn, """
+        INSERT INTO attempt (id, stage_id, outer_round, inner_index, kind, tier, provider_id,
+                             model_id, prompt_hash, input_bundle_hash, idempotency_key, status)
+        VALUES (%s, %s, 1, 0, 'author', 'T1', 'local-stub', 'stub-author-v1', 'p', 'i', %s, 'parked')
+        """, (attempt_id, stage["id"], attempt_id))
+    return attempt_id
+
+
+def test_an_allowed_decision_names_the_pin_the_model_the_provider_and_both_checks(
+        conn, project) -> None:
+    attempt_id = _attempt(conn, project)
+    row = pins.record_decision(conn, attempt_id=attempt_id, stage_key="requirements",
+                               role="author", activation=_Activation("local-stub"),
+                               project=project)
+    assert row["decision"] == "allowed"
+    assert row["pin_model_id"] == "stub-author-v1"
+    assert row["provider_id"] == "local-stub"
+    assert row["pinned_on"] is not None
+    assert row["capability_ok"] is True and row["data_class_ok"] is True
+    assert row["capabilities_required"] and row["allowed_data_classes"]
+    assert row["activated_provider"] == "local-stub"
+
+
+def test_a_refusal_is_recorded_with_its_reason(conn, project) -> None:
+    row = pins.record_decision(conn, attempt_id=None, stage_key="requirements", role="author",
+                               activation=_Activation("gemini"), project=project)
+    assert row["decision"] == "refused"
+    assert "activated provider" in row["reason"]
+
+
+def test_a_decision_cannot_be_edited_deleted_or_taken_twice(conn, project) -> None:
+    attempt_id = _attempt(conn, project)
+    pins.record_decision(conn, attempt_id=attempt_id, stage_key="requirements", role="author",
+                         activation=_Activation("local-stub"), project=project)
+    with pytest.raises(psycopg.errors.UniqueViolation):
+        pins.record_decision(conn, attempt_id=attempt_id, stage_key="requirements", role="author",
+                             activation=_Activation("local-stub"), project=project)
+    with pytest.raises(psycopg.errors.RaiseException, match="not edited or deleted"):
+        db.x(conn, "UPDATE routing_decision SET decision = 'refused' WHERE attempt_id = %s",
+             (attempt_id,))
+    with pytest.raises(psycopg.errors.RaiseException, match="not edited or deleted"):
+        db.x(conn, "DELETE FROM routing_decision WHERE attempt_id = %s", (attempt_id,))
+
+
+def test_an_empty_allowlist_refuses_a_pin_that_names_a_provider(conn, project) -> None:
+    """The pin is not a way around the activation gate, however well the adapter works."""
+    from pathlib import Path
+
+    from pipe import activation, adapters
+    from pipe.adapters import FixtureTransport, Request
+
+    root = Path(__file__).resolve().parents[1]
+    assert adapters.implemented() == ["gemini", "groq", "openrouter"]
+    # the gemini adapter works against its recorded answers ...
+    adapter = adapters.build("gemini", transport=FixtureTransport({}))
+    prepared = adapter.prepare(Request(model_id="m", system_prompt="s", context="c",
+                                       response_schema={"type": "object"}))
+    status, body = json.loads((root / "fixtures" / "adapters" / "gemini.json").read_text())[
+        "cases"]["valid"].values()
+    adapter.transport = FixtureTransport({prepared.url: (status, json.dumps(body))})
+    assert adapter.call(Request(model_id="m", system_prompt="s", context="c",
+                                response_schema={"type": "object"})).parsed
+    # ... and the activation gate still refuses, because the committed allowlist is empty
+    with pytest.raises(activation.ActivationRefused):
+        activation.require_activated(root, "gemini")
+    row = pins.record_decision(conn, attempt_id=None, stage_key="requirements", role="author",
+                               activation=None, project=project)
+    assert row["decision"] == "refused" and "no provider is activated" in row["reason"]
+
+
+def test_a_quota_failure_does_not_switch_providers(conn, project, monkeypatch) -> None:
+    """An exhausted or failing provider is a parked stage, never a second provider."""
+    from pipe import router
+    from pipe.adapters import FixtureTransport, Request, TransportError
+
+    adapter = _adapter_for_quota_test()
+    built = []
+    monkeypatch.setattr("pipe.adapters.build",
+                        lambda key, **kwargs: built.append(key) or adapter)
+    routed = router.adapter_for({"provider_id": "groq"}, _Activation("groq"))
+    with pytest.raises(TransportError, match="429"):
+        routed.call(Request(model_id="m", system_prompt="s", context="c",
+                            response_schema={"type": "object"}))
+    assert built == ["groq"], "no other provider may be built after a quota failure"
+
+
+def _adapter_for_quota_test():
+    import json
+    from pathlib import Path
+
+    from pipe import adapters
+    from pipe.adapters import FixtureTransport, Request
+
+    root = Path(__file__).resolve().parents[1]
+    adapter = adapters.build("groq", transport=FixtureTransport({}))
+    prepared = adapter.prepare(Request(model_id="m", system_prompt="s", context="c",
+                                       response_schema={"type": "object"}))
+    case = json.loads((root / "fixtures" / "adapters" / "groq.json").read_text())["cases"]["http_error"]
+    adapter.transport = FixtureTransport({prepared.url: (case["status"], json.dumps(case["body"]))})
+    return adapter

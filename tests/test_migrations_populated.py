@@ -60,7 +60,7 @@ def test_0004_applies_to_a_populated_database_and_reverts(dsn):
         assert migrate.up(conn, steps=3) == ["0001", "0002", "0003"]
         _populate_at_0003(conn)
 
-        assert migrate.up(conn) == ["0004", "0005", "0006", "0007", "0008", "0009"]
+        assert migrate.up(conn) == ["0004", "0005", "0006", "0007", "0008", "0009", "0010"]
         row = db.q1(conn, "SELECT * FROM gate_result")
         assert row["exit_code"] == 0, "the existing pass row is backfilled from its status"
         assert row["started_at"] == row["run_at"]
@@ -75,12 +75,12 @@ def test_0004_applies_to_a_populated_database_and_reverts(dsn):
                        "raw_output_ref) VALUES (gen_random_uuid(), %s, 'G1-01', 1, 'pass', 'store:cc/dd')",
                  (attempt["id"],))
 
-        assert migrate.down(conn, steps=6) == ["0009", "0008", "0007", "0006", "0005", "0004"]
+        assert migrate.down(conn, steps=7) == ["0010", "0009", "0008", "0007", "0006", "0005", "0004"]
         columns = {r["column_name"] for r in conn.execute(
             "SELECT column_name FROM information_schema.columns WHERE table_name = 'gate_result'").fetchall()}
         assert "exit_code" not in columns and "source_tree_hash" not in columns
 
-        assert migrate.up(conn) == ["0004", "0005", "0006", "0007", "0008", "0009"]
+        assert migrate.up(conn) == ["0004", "0005", "0006", "0007", "0008", "0009", "0010"]
         assert db.scalar(conn, "SELECT exit_code FROM gate_result") == 0
         assert db.scalar(conn, "SELECT count(*) FROM review") == 1
 
@@ -96,6 +96,6 @@ def test_the_down_file_refuses_instead_of_failing_on_a_bundleless_review(dsn):
                    "VALUES (%s, %s, 2, 'claude', NULL, 'escalate', 'docs/reference/verdict.txt')",
              (stable_id("review", stage_id, 2), stage_id))
         # 0006 and 0005 revert first; 0004 is the file that must refuse.
-        assert migrate.down(conn, steps=5) == ["0009", "0008", "0007", "0006", "0005"]
+        assert migrate.down(conn, steps=6) == ["0010", "0009", "0008", "0007", "0006", "0005"]
         with pytest.raises(psycopg.errors.RaiseException, match="down refused"):
             migrate.down(conn, steps=1)
