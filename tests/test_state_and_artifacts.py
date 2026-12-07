@@ -34,6 +34,9 @@ def test_every_state_in_the_plan_is_reachable_in_the_transition_table() -> None:
         "pending", "ready", "authoring", "gating", "repairing", "in_review", "passed",
         "awaiting_approval", "approved", "failed", "escalated", "human_takeover",
         "rerun_on_higher_tier", "waiting_capacity", "invalidated",
+        # M2 plan revision 4: a provider that cannot serve the call, and an ambiguous
+        # call waiting for someone to reconcile its usage.
+        "waiting_provider", "waiting_reconciliation",
     }
 
 
