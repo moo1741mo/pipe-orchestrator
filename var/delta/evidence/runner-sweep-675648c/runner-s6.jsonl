@@ -1,0 +1,5 @@
+{"name": "runner.py:comparison:L228:C7", "file": "runner.py", "label": "comparison", "start": 9522, "end": 9547, "old": "attempt[\"status\"] != \"ok\"", "new": "attempt[\"status\"] == \"ok\"", "status": "killed"}
+{"name": "runner.py:comparison:L305:C10", "file": "runner.py", "label": "comparison", "start": 13833, "end": 13859, "old": "stage[\"state\"] == \"gating\"", "new": "stage[\"state\"] != \"gating\"", "status": "killed"}
+{"name": "runner.py:integer:L79:C20", "file": "runner.py", "label": "integer", "start": 2597, "end": 2598, "old": "0", "new": "1", "status": "killed"}
+{"name": "runner.py:integer:L259:C78", "file": "runner.py", "label": "integer", "start": 11296, "end": 11299, "old": "400", "new": "401", "status": "killed"}
+{"name": "runner.py:integer:L138:C78", "file": "runner.py", "label": "integer", "start": 5196, "end": 5197, "old": "1", "new": "2", "status": "killed"}

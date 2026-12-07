@@ -1,0 +1,20 @@
+/usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+  return Path(self.user_runtime_dir)
+mutants generated: 42 over 1 modules (runner.py)
+shard 6/8: 5 of 42 mutants
+killed    runner.py:comparison:L228:C7
+killed    runner.py:comparison:L305:C10
+killed    runner.py:integer:L79:C20
+killed    runner.py:integer:L259:C78
+killed    runner.py:integer:L138:C78
+elapsed 171s
+mutants generated 5; statuses {"killed": 5}; 0 equivalent excluded; score 100.0% of 5 live mutants
+  class comparison  2/2 killed
+  class integer     3/3 killed
+  module runner.py          5/5 killed
+per-mutant results:
+  killed    runner.py:comparison:L228:C7               offset   9522 'attempt["status"] != "ok"' -> 'attempt["status"] == "ok"'
+  killed    runner.py:comparison:L305:C10              offset  13833 'stage["state"] == "gating"' -> 'stage["state"] != "gating"'
+  killed    runner.py:integer:L138:C78                 offset   5196 '1' -> '2'
+  killed    runner.py:integer:L259:C78                 offset  11296 '400' -> '401'
+  killed    runner.py:integer:L79:C20                  offset   2597 '0' -> '1'

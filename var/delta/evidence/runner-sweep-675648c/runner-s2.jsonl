@@ -1,0 +1,6 @@
+{"name": "runner.py:comparison:L153:C7", "file": "runner.py", "label": "comparison", "start": 5847, "end": 5858, "old": "pin is None", "new": "pin is not None", "status": "killed"}
+{"name": "runner.py:comparison:L288:C7", "file": "runner.py", "label": "comparison", "start": 12704, "end": 12735, "old": "stage[\"state\"] == \"invalidated\"", "new": "stage[\"state\"] != \"invalidated\"", "status": "killed"}
+{"name": "runner.py:comparison:L79:C11", "file": "runner.py", "label": "comparison", "start": 2588, "end": 2598, "old": "index == 0", "new": "index != 0", "status": "killed"}
+{"name": "runner.py:comparison:L302:C9", "file": "runner.py", "label": "comparison", "start": 13715, "end": 13741, "old": "stage[\"state\"] != \"gating\"", "new": "stage[\"state\"] == \"gating\"", "status": "killed"}
+{"name": "runner.py:integer:L259:C64", "file": "runner.py", "label": "integer", "start": 11282, "end": 11283, "old": "4", "new": "5", "status": "killed"}
+{"name": "runner.py:comparison:L255:C75", "file": "runner.py", "label": "comparison", "start": 11031, "end": 11042, "old": "key != \"id\"", "new": "key == \"id\"", "status": "killed"}

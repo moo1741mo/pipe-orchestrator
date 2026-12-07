@@ -1,0 +1,5 @@
+{"name": "runner.py:comparison:L214:C7", "file": "runner.py", "label": "comparison", "start": 8962, "end": 8973, "old": "pin is None", "new": "pin is not None", "status": "killed"}
+{"name": "runner.py:comparison:L294:C7", "file": "runner.py", "label": "comparison", "start": 13133, "end": 13162, "old": "stage[\"state\"] == \"authoring\"", "new": "stage[\"state\"] != \"authoring\"", "status": "killed"}
+{"name": "runner.py:boolean:L316:C11", "file": "runner.py", "label": "boolean", "start": 14383, "end": 14452, "old": "failures and stage[\"inner_repairs_used\"] < stage[\"max_inner_repairs\"]", "new": "failures or stage[\"inner_repairs_used\"] < stage[\"max_inner_repairs\"]", "status": "killed"}
+{"name": "runner.py:integer:L186:C78", "file": "runner.py", "label": "integer", "start": 7634, "end": 7637, "old": "400", "new": "401", "status": "killed"}
+{"name": "runner.py:integer:L138:C50", "file": "runner.py", "label": "integer", "start": 5168, "end": 5169, "old": "2", "new": "3", "status": "killed"}
