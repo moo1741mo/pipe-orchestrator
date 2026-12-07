@@ -94,7 +94,7 @@
     "id": "M1-14",
     "text": "M0 documents signed by the owner",
     "status": "done",
-    "evidence": "the owner signed docs/00-m0-decisions/01-data-classification.md (sha256 e52f8bdbe6074babbd452f350fb6609ed46bcb657e4a9b74d324066dd58fde01) and docs/00-m0-decisions/04-repo-and-versions.md (sha256 e33bd298167823b7bb066b3681dae5dc725ad38017c888f9f3e236205f10ff16) on 2026-12-07, recorded in docs/00-m0-decisions/09-owner-decisions-2026-12-07.md",
+    "evidence": "the owner approved and signed docs/00-m0-decisions/01-data-classification.md, with the private channel named, and docs/00-m0-decisions/04-repo-and-versions.md on 2026-12-07; the decisions, the delegation of the channel choice and their provenance are recorded in docs/00-m0-decisions/09-owner-decisions-2026-12-07.md",
     "reason": ""
   },
   {
