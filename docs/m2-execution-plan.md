@@ -1,6 +1,10 @@
 # M2 execution plan: router, adapters, registry
 
-Revision 4, 7 December 2026. Revision 3 resolved two of the three outstanding requirements and
+Revision 5, 7 December 2026. Revision 5 adds the explicit split between step 5 and step 11 for the
+routing decision, at the owner's direction, and changes nothing else: step 5 wires the decision into
+the routed-call path and proves a refusal happens before any provider call; step 11 renders the
+decision into the gate bundle, bound to the attempt and inside the bundle's integrity hash.
+Revision 4 was 7 December 2026. Revision 3 resolved two of the three outstanding requirements and
 needed two additions to the failure taxonomy; this revision makes those two additions, adds the
 one implementation condition attached to the accepted activation provenance, and reworks nothing
 else. Revision 2 had been the revision that folded in every change required against revision 1. Revision 2 had already
@@ -21,6 +25,7 @@ resulting code: each step's code is reviewed on its own evidence.
 | 7. Zero outbound connection attempts proven at the network layer; logs are not sufficient | Step 7 |
 | 8. Explicit P0/P1 preservation tests when the total context exceeds budget; fail safely rather than truncate protected content | Step 8 |
 | 9. A dormant provider cannot become an implicit fallback; every deviation is recorded in the attempt and the bundle | Step 9 |
+| R5-1. Step 5 wires assert_runnable and record_decision into the real routed-call path, persists the decision against the exact attempt, and proves a refusal happens before transport construction or any provider call; step 11 renders that decision into the gate bundle, binds it to the attempt and includes it in the bundle's integrity hash | Steps 5 and 11 |
 | 11. The bundle carries activation evidence, dormant-isolation evidence, terms-review evidence, quota-wall parking and resumption evidence, and explicit unmeasured or incomplete results | Step 11 |
 | Three built, one activated | Section 3 |
 | Free-quota measurement basis | Section 5 |
@@ -187,6 +192,11 @@ No check is accepted until it has been seen to fail before the fix and pass afte
    numbers. Missing usage is recorded as unavailable and is never counted as a successful
    reconciliation, and a stage whose usage is unavailable is reported as such. The tolerance is a
    proposal until the first measurement sets it: 15 percent to start, and the measured figure
+   Step 5 also wires the routing decision into the path that actually routes a call (revision 5).
+   ``assert_runnable`` and ``record_decision`` are called from the routed-call path, not from tests
+   that call them directly; the decision row is persisted against the exact attempt it decided; and
+   the tests prove a refusal happens before the transport is constructed and before any provider
+   call is made. Nothing in step 5 activates a provider or makes a live call.
    written into the registry with the run it came from. Checked by: unit tests on the counters;
    reconciliation tests for exact, under-reported, over-reported and missing usage; a test that a
    missing-usage attempt cannot be counted as reconciled.
@@ -239,7 +249,9 @@ The stage-level waiting states are added by migration and covered by the same in
     records tokens per stage. Checked by: the recorded table in the registry with its date, and
     the cost model written from the measurements under section 5. Cannot start before step 4.
 
-11. M2 gate bundle. The same route as M1, produced by the bundle writer, carrying: the chaos
+11. M2 gate bundle. The same route as M1, produced by the bundle writer, carrying the routing
+   decision for each stage rendered into the bundle, bound to the attempt it decided and included in
+   the bundle's integrity hash, with refusals visible in it rather than only in a database row; and: the chaos
     results, the canary result, the adapter fixture results, the egress allowlist result, the
     activation evidence (the allowlist, the terms record, the freshness check), the
     dormant-isolation evidence, the terms-review evidence with dates, the quota-wall parking and
