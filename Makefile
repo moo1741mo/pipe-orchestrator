@@ -1,7 +1,7 @@
 PY ?= python3
 DSN ?= postgresql://postgres:@/pipe?host=/tmp
 
-.PHONY: install migrate seed paper test typecheck lint coverage mutation canary verify clean
+.PHONY: install migrate seed paper test typecheck lint coverage mutation canary verify clean workflow-lint
 
 install:
 	$(PY) -m pip install -r requirements-dev.txt
@@ -38,4 +38,25 @@ mutation:
 canary:
 	$(PY) -m pytest tests/test_m2_step7_canary.py -v
 
-verify: lint typecheck test coverage mutation
+# The workflow validator. scripts/workflow_lint.py is the offline half: it rejects an expression
+# context used where GitHub does not allow it, which is the defect that made a whole workflow file
+# invalid. actionlint is the wider half and is fetched at a pinned version, verified against a
+# pinned digest and cached, so the check is reproducible rather than whatever is latest that day.
+ACTIONLINT_VERSION ?= 1.7.7
+ACTIONLINT_SHA256 ?= 023070a287cd8cccd71515fedc843f1985bf96c436b7effaecce67290e7e0757
+ACTIONLINT_DIR ?= .cache/actionlint
+ACTIONLINT ?= $(ACTIONLINT_DIR)/actionlint
+
+workflow-lint:
+	$(PY) scripts/workflow_lint.py .github/workflows
+	@if [ ! -x "$(ACTIONLINT)" ]; then \
+	  echo "fetching actionlint $(ACTIONLINT_VERSION)"; \
+	  mkdir -p "$(ACTIONLINT_DIR)"; \
+	  curl -sSL -o "$(ACTIONLINT_DIR)/actionlint.tar.gz" \
+	    "https://github.com/rhysd/actionlint/releases/download/v$(ACTIONLINT_VERSION)/actionlint_$(ACTIONLINT_VERSION)_linux_amd64.tar.gz"; \
+	  echo "$(ACTIONLINT_SHA256)  $(ACTIONLINT_DIR)/actionlint.tar.gz" | sha256sum -c -; \
+	  tar -xzf "$(ACTIONLINT_DIR)/actionlint.tar.gz" -C "$(ACTIONLINT_DIR)" actionlint; \
+	fi
+	$(ACTIONLINT) -no-color .github/workflows/*.yml
+
+verify: workflow-lint lint typecheck test coverage mutation

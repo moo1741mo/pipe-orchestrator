@@ -8,7 +8,7 @@ step fails, so the job's content and its blocking behaviour can be demonstrated 
 It is not a CI service. It proves the job and its blocking behaviour, and it proves nothing about
 a hosted run id, PR triggers or branch protection.
 
-    python3 scripts/ci_local.py                     # canary and the 29-gate battery
+    python3 scripts/ci_local.py                     # workflow lint, canary and the 29-gate battery
     python3 scripts/ci_local.py --no-gates          # canary only
     python3 scripts/ci_local.py --plant-defect capacity-park
                                                     # the same job on a detached worktree of HEAD
@@ -89,7 +89,9 @@ def main() -> int:
         holder = tempfile.TemporaryDirectory(prefix="ci-local-defect-")
         tree, planted = _planted_worktree(args.plant_defect, holder)
 
-    steps = [_run("canary", [sys.executable, "-m", "pytest", "tests/test_m2_step7_canary.py", "-v"],
+    steps = [_run("workflow", [sys.executable, "scripts/workflow_lint.py", ".github/workflows"],
+                  tree, artifacts / "workflow-lint.log"),
+             _run("canary", [sys.executable, "-m", "pytest", "tests/test_m2_step7_canary.py", "-v"],
                   tree, artifacts / "canary.log")]
     if not args.no_gates:
         steps.append(_run("gates", [sys.executable, "scripts/m1_gates.py",

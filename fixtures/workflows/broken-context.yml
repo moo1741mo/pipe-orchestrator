@@ -1,0 +1,10 @@
+name: broken-context
+on: push
+env:
+  CANARY_ARTIFACT_DIR: ${{ runner.temp }}/canary-artifacts
+  GATE_ARTIFACT_DIR: ${{ runner.temp }}/gate-artifacts
+jobs:
+  canary:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
