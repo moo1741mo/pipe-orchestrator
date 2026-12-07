@@ -100,9 +100,9 @@ def test_an_authorization_for_another_provider_refuses_before_construction(conn,
         return _Spy()
 
     with pytest.raises(routed_call.CallRefused, match="refused before any transport was constructed"):
-        routed_call.execute(conn, attempt=attempt, stage_key="requirements", role="author",
-                            project=project, request=REQUEST, activation=wrong,
-                            transport_factory=factory)
+        routed_call._run(conn, attempt=attempt, stage_key="requirements", role="author",
+                         project=project, request=REQUEST, activation=wrong,
+                         transport_factory=factory)
     assert built == []
     decision = db.q1(conn, "SELECT * FROM routing_decision WHERE attempt_id = %s", (attempt["id"],))
     assert decision["decision"] == "refused"
@@ -139,10 +139,43 @@ def test_the_authorized_path_dials_once_in_an_isolated_synthetic_configuration(c
         constructed.append(authorisation)
         return spy
 
-    outcome = routed_call.execute(conn, attempt=attempt, stage_key="requirements", role="author",
-                                  project=project, request=REQUEST, activation=synthetic,
-                                  transport_factory=factory)
+    outcome = routed_call._run(conn, attempt=attempt, stage_key="requirements", role="author",
+                               project=project, request=REQUEST, activation=synthetic,
+                               transport_factory=factory)
     assert len(constructed) == 1, "the authorized path constructs exactly one transport"
     assert len(spy.calls) == 1, "and dials exactly once"
     assert outcome["decision"]["decision"] == "allowed"
     assert outcome["response"].usage is not None
+
+
+def test_the_production_entry_point_cannot_be_handed_an_authorization(conn, project) -> None:
+    """The only way a production call gets authorization is the committed allowlist.
+
+    ``execute`` has no parameter for one, so a caller cannot pass a synthetic or stale
+    authorization into the production path even by mistake.
+    """
+    import inspect
+
+    parameters = set(inspect.signature(routed_call.execute).parameters)
+    assert "activation" not in parameters, parameters
+    assert "authorisation" not in parameters, parameters
+    attempt = _attempt(conn, project)
+    with pytest.raises(TypeError):
+        routed_call.execute(conn, attempt=attempt, stage_key="requirements", role="author",
+                            project=project, request=REQUEST, activation=object())
+
+
+def test_the_internal_helper_still_refuses_without_an_authorization(conn, project) -> None:
+    """The helper the production path calls refuses exactly as the production path does."""
+    attempt = _attempt(conn, project)
+    built: list = []
+
+    def factory(authorisation):
+        built.append(authorisation)
+        return _Spy()
+
+    with pytest.raises(routed_call.CallRefused, match="no provider is activated"):
+        routed_call._run(conn, attempt=attempt, stage_key="requirements", role="author",
+                         project=project, request=REQUEST, activation=None,
+                         transport_factory=factory)
+    assert built == []
