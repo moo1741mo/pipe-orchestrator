@@ -130,3 +130,48 @@ def test_a_run_that_did_not_mutate_leaves_the_mutation_line_alone(tmp_path):
     written = evidence.evidence(record, evidence.junit_numbers(run),
                                 evidence.coverage_numbers(run), {}, [])
     assert "M1-09" not in written
+
+
+# D-43: 367 in fixtures/m1_baseline_tests.json is the historical baseline inventory, not the
+# total every later run must report. The checklist says what ran; the checker holds it to the
+# run's own JUnit report and to the baseline ids still being present.
+BASELINE = {"count": 2, "commit": "f29112d",
+            "tests": ["tests/test_a.py::test_one", "tests/test_a.py::test_two"]}
+
+
+def test_a_growing_suite_with_every_baseline_id_passes_the_m1_02_check():
+    present = set(BASELINE["tests"]) | {"tests/test_b.py::test_new"}
+    recorded = "3 tests ran, 0 failed, 0 errored, from the JUnit report of the battery run"
+    code, messages = evidence.check_m1_02(
+        recorded, {"tests": 3, "failures": 0, "errors": 0}, present, BASELINE)
+    assert code == 0
+    assert "this run's own total (3 tests ran" in messages[0]
+    assert "1 tests added since that baseline" in messages[0]
+
+
+def test_a_checklist_total_that_disagrees_with_the_junit_report_fails_the_m1_02_check():
+    present = set(BASELINE["tests"]) | {"tests/test_b.py::test_new"}
+    recorded = "367 tests ran, 0 failed, 0 errored, from the JUnit report of the battery run"
+    code, messages = evidence.check_m1_02(
+        recorded, {"tests": 3, "failures": 0, "errors": 0}, present, BASELINE)
+    assert code == 1
+    assert "checklist: 367 tests ran" in messages[0]
+    assert "this run's JUnit report: 3 tests ran" in messages[0]
+
+
+def test_a_lost_baseline_test_fails_the_m1_02_check():
+    present = {"tests/test_a.py::test_one"}
+    recorded = "1 tests ran, 0 failed, 0 errored, from the JUnit report of the battery run"
+    code, messages = evidence.check_m1_02(
+        recorded, {"tests": 1, "failures": 0, "errors": 0}, present, BASELINE)
+    assert code == 1
+    assert "the M1 baseline is not intact" in messages[0]
+
+
+def test_the_checklist_checker_is_a_blocking_gate_in_the_gate_battery(tmp_path):
+    spec = importlib.util.spec_from_file_location("m1_gates", ROOT / "scripts" / "m1_gates.py")
+    gates = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(gates)
+    gate = {row["id"]: row for row in gates.gates_for(tmp_path)}["M1-CHECKLIST"]
+    assert gate["blocking"] is True
+    assert gate["cmd"][1:] == ["scripts/m1_checklist_evidence.py", "--check"]

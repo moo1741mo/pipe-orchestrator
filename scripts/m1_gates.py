@@ -120,6 +120,12 @@ def gates_for(workdir: Path) -> list[dict[str, Any]]:
               [PYTHON, "scripts/verify_claims.py", "--changelog", "fixtures/m1_changelog.json",
                "--junit", str(tests_xml)], 1,
               "new in round 4: D-18, no claim without a test that exists and passed in this bundle"),
+        _gate("M1-CHECKLIST", "the committed checklist's evidence matches the battery run it names",
+              [PYTHON, "scripts/m1_checklist_evidence.py", "--check"], 1,
+              "new in D-43: the gate battery could be green while this checker was red, so "
+              "checklist consistency is a blocking gate now. It reads the newest run under "
+              "var/runs, refuses a run measured on another tree, checks every M1-02 number "
+              "against that run's JUnit report and every baseline test id against its results"),
         _gate("M1-GATE-SET", "rendered gates match the catalog and the previous bundle",
               [PYTHON, "scripts/gate_set_diff.py"], 1,
               "new in round 4: gate gap 'gate-set diff against the previous approved bundle'"),

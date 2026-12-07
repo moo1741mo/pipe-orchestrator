@@ -133,6 +133,36 @@ def junit_test_ids(run_dir: Path) -> set[str]:
             for case in root.iter("testcase")}
 
 
+def check_m1_02(recorded: str, tests: dict[str, int], present: set[str],
+                baseline: dict[str, Any]) -> tuple[int, list[str]]:
+    """M1-02 against the run's own JUnit report, not against the baseline's total (D-43).
+
+    fixtures/m1_baseline_tests.json records the test ids the M1 baseline ran at commit
+    f29112d. That inventory is what a later run must not silently lose; it is not a target
+    total. The checklist reports the tests this run actually ran, and this compares that
+    number, the failure count and the error count with the JUnit report, then checks that
+    every baseline id is still present. A growing suite passes; a lost baseline test does not.
+    """
+    problems: list[str] = []
+    missing = sorted(set(baseline["tests"]) - present)
+    if missing:
+        problems.append(
+            f"MISMATCH M1-02\n  the M1 baseline is not intact: {len(missing)} of "
+            f"{baseline['count']} M1 test ids are missing from the run, e.g. {missing[:3]}")
+    expected = (f"{tests['tests']} tests ran, {tests['failures']} failed, "
+                f"{tests['errors']} errored")
+    if not recorded.startswith(expected):
+        problems.append(
+            f"MISMATCH M1-02\n  checklist: {recorded}\n  this run's JUnit report: {expected}")
+    if problems:
+        return 1, problems
+    added = len(present - set(baseline["tests"]))
+    return 0, [
+        f"M1-02: the checklist reports this run's own total ({expected}); all "
+        f"{baseline['count']} baseline test ids (commit {baseline['commit']}) are present in "
+        f"the run, which also holds {added} tests added since that baseline"]
+
+
 def evidence(record: dict[str, Any], tests: dict[str, int], cov: dict[str, float],
              mut: dict[str, dict[str, int]], gaps: list[dict[str, Any]]) -> dict[str, str]:
     closed = sum(1 for gap in gaps if gap.get("status") == "closed")
@@ -245,26 +275,17 @@ def main() -> int:
     checklist = json.loads(checklist_path.read_text(encoding="utf-8"))
     if args.check:
         committed = {item["id"]: item.get("evidence", "") for item in checklist}
-        # M1-02 is the M1 fixed point's test count, not this run's total. A run on a later tree
-        # checks that every M1 test id still ran and passed, reports the tests added since M1
-        # separately, and never edits the M1 number to match a larger total.
+        # D-43: the baseline inventory is not a target total. The checklist says what actually
+        # ran; this checks that statement against the run's own JUnit report and checks that no
+        # baseline test id was silently lost. It never requires the total to equal the baseline
+        # count, which is why a growing suite passes.
         baseline = json.loads((ROOT / "fixtures" / "m1_baseline_tests.json").read_text(encoding="utf-8"))
         present = junit_test_ids(run_dir)
-        missing = sorted(set(baseline["tests"]) - present)
-        added = sorted(present - set(baseline["tests"]))
-        recorded = committed.get("M1-02", "")
-        if missing:
-            print(f"MISMATCH M1-02\n  the M1 baseline is not intact: {len(missing)} of "
-                  f"{baseline['count']} M1 test ids are missing from run {record['run_id']}, "
-                  f"e.g. {missing[:3]}", file=sys.stderr)
+        code, messages = check_m1_02(committed.get("M1-02", ""), tests, present, baseline)
+        for message in messages:
+            print(message, file=sys.stderr if code else sys.stdout)
+        if code:
             return 1
-        if not recorded.startswith(f"{baseline['count']} tests ran"):
-            print(f"MISMATCH M1-02\n  checklist: {recorded}\n  the M1 baseline records "
-                  f"{baseline['count']} tests at commit {baseline['commit']}", file=sys.stderr)
-            return 1
-        print(f"M1-02 baseline: all {baseline['count']} M1 test ids (commit {baseline['commit']}) "
-              f"ran and passed in run {record['run_id']}; that run also holds {len(added)} tests "
-              f"added after M1, reported separately; the M1 count stays {baseline['count']}")
         written.pop("M1-02", None)
         wrong = {key: (committed.get(key, ""), text) for key, text in written.items()
                  if committed.get(key, "") != text}

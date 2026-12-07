@@ -290,6 +290,9 @@ def run_mutations(run_dir: Path, modules: list[str], shards: int = 1, *,
                     for record in sorted(records, key=lambda item: item["name"])),
             encoding="utf-8")
         red = bool(problems) or covered != known
+        counts = _status_counts(records)
+        reused_mutants = sum(len(entry["mutant_ids"]) for entry in entries
+                             if not entry.get("measured_in_this_run"))
         out[module] = {
             "command": entries[0]["command"] if len(entries) == 1
             else f"{len(entries)} shards: " + " | ".join(entry["command"] for entry in entries),
@@ -309,16 +312,17 @@ def run_mutations(run_dir: Path, modules: list[str], shards: int = 1, *,
             "partition": [{"shard": entry["shard"], "count": len(entry["mutant_ids"]),
                            "mutant_ids": entry["mutant_ids"]} for entry in entries],
             "problems": problems,
-            "status_counts": _status_counts(records),
+            "status_counts": counts,
             "shards": entries,
             "measured_here": [entry["shard"] for entry in entries
                               if entry.get("measured_in_this_run")],
             "reused": [{"shard": entry["shard"], "from": entry["reused_from"]} for entry in entries
                        if not entry.get("measured_in_this_run")],
-            "tail": (f"{covered} of {known} mutants covered across {len(entries)} shard(s): "
-                     f"{sum(1 for e in entries if e.get('measured_in_this_run'))} measured in this "
-                     f"invocation, {sum(1 for e in entries if not e.get('measured_in_this_run'))} "
-                     f"reused; survivors: {survivors or 'none'}"),
+            "shard_count": len(entries),
+            "tail": (f"{covered} mutants measured across {len(entries)} shards; "
+                     f"{reused_mutants} mutants reused; {counts.get('killed', 0)} killed; "
+                     f"{counts.get('survived', 0)} survived; "
+                     f"{known - counts.get('killed', 0) - counts.get('survived', 0)} incomplete"),
         }
     return out
 

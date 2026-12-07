@@ -1,0 +1,32 @@
+D-43: RETROSPECTIVE EVIDENCE NOTE ON M1-02 CHECKLIST CONSISTENCY
+
+Required by the ck43 ruling, as relayed by the main agent. It is forward-looking and it does
+not rewrite any historical record.
+
+M1-02 checklist consistency was not enforced by the historical blocking gate set. The
+checklist recorded the current run total, while the checker expected the historical baseline
+count. This disagreement was present from bcd9467 onward. Historical battery execution results
+remain recorded; checklist validation is superseded pending correction of the checker and
+addition of the blocking gate.
+
+What that means in this record, stated plainly:
+
+  * The historical batteries were green according to the gates they actually ran. None of
+    those gates ran scripts/m1_checklist_evidence.py --check, so their green says nothing
+    about the checklist agreeing with the run behind it.
+  * The checklist has reported the run's own total since bcd9467 (563 tests then, 576 tests
+    in the leg 3 runs), while fixtures/m1_baseline_tests.json records the 367 test ids of the
+    M1 baseline at commit f29112d. Both numbers were correct about different things, and
+    nothing compared them.
+  * fixtures/m1_baseline_tests.json is kept as it is. It is the inventory of what the M1
+    baseline ran, not a target total, and erasing it would remove the only record of which
+    tests a later run must not silently lose.
+  * No historical battery record was edited to imply the checker passed. The earlier run
+    directories under var/runs keep the results they recorded at the time.
+
+Correction (forward-looking): scripts/m1_checklist_evidence.py --check now validates the
+checklist's M1-02 line against the run's own JUnit report - the total, the failure count and
+the error count - and separately requires every baseline test id to be present in that run.
+It no longer requires the total to equal or begin with the baseline count. The same check is
+now a blocking gate, M1-CHECKLIST, in the gate battery (scripts/m1_gates.py), so a battery
+cannot be green while the checklist disagrees with the run it names.
