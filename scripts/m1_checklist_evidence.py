@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import subprocess
 import sys
 import xml.etree.ElementTree as ET
 from pathlib import Path
@@ -154,6 +155,13 @@ def evidence(record: dict[str, Any], tests: dict[str, int], cov: dict[str, float
 
 
 
+def runner_blob() -> str:
+    """The blob hash of the runner the pipeline runs, which is what a sweep is a sweep of."""
+    finished = subprocess.run(["git", "hash-object", "src/pipe/runner.py"], cwd=ROOT,
+                              capture_output=True, text=True, check=False)
+    return finished.stdout.strip()
+
+
 def runner_sweep(tree_sha256: str) -> dict[str, Any] | None:
     """The runner.py sweep, if one was recorded for this exact tree (M1-09).
 
@@ -166,9 +174,13 @@ def runner_sweep(tree_sha256: str) -> dict[str, Any] | None:
     if not path.exists():
         return None
     summary = json.loads(path.read_text(encoding="utf-8"))
-    if summary.get("tree_sha256") != tree_sha256:
-        return None
-    return summary
+    if summary.get("tree_sha256") == tree_sha256:
+        return summary
+    # The tree hash moves whenever anything in the tree changes, including this checklist,
+    # so a sweep of runner.py is matched on the runner's own blob: same bytes, same sweep.
+    if summary.get("runner_blob") and summary["runner_blob"] == runner_blob():
+        return summary
+    return None
 
 
 def apply_evidence(checklist: list[dict[str, Any]], written: dict[str, str],
