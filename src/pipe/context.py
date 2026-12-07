@@ -52,7 +52,7 @@ class Pack:
 
     @property
     def pack_hash(self) -> str:
-        return self.record["pack_hash"]
+        return str(self.record["pack_hash"])
 
     @property
     def reduced(self) -> bool:

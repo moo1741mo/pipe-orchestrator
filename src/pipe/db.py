@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 import os
-from collections.abc import Iterator, Sequence
+from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
 from typing import Any
 
@@ -12,6 +12,10 @@ from psycopg.types import TypeInfo
 from psycopg.types.string import TextLoader
 
 DEFAULT_DSN_ENV = "PIPE_DSN"
+
+# psycopg takes positional parameters as a sequence and named ones as a mapping, and
+# this codebase uses both, so the helper signature says so.
+Params = Sequence[Any] | Mapping[str, Any] | None
 
 
 def configure(conn: psycopg.Connection[Any]) -> psycopg.Connection[Any]:
@@ -64,24 +68,24 @@ class Database:
                 yield conn
 
 
-def q(conn: psycopg.Connection[Any], sql: str, params: Sequence[Any] | None = None) -> list[dict[str, Any]]:
+def q(conn: psycopg.Connection[Any], sql: str, params: Params = None) -> list[dict[str, Any]]:
     with conn.cursor() as cur:
         cur.execute(sql, params or ())
         return [dict(row) for row in cur.fetchall()]
 
 
-def q1(conn: psycopg.Connection[Any], sql: str, params: Sequence[Any] | None = None) -> dict[str, Any] | None:
+def q1(conn: psycopg.Connection[Any], sql: str, params: Params = None) -> dict[str, Any] | None:
     rows = q(conn, sql, params)
     return rows[0] if rows else None
 
 
-def scalar(conn: psycopg.Connection[Any], sql: str, params: Sequence[Any] | None = None) -> Any:
+def scalar(conn: psycopg.Connection[Any], sql: str, params: Params = None) -> Any:
     row = q1(conn, sql, params)
     if row is None:
         return None
     return next(iter(row.values()))
 
 
-def x(conn: psycopg.Connection[Any], sql: str, params: Sequence[Any] | None = None) -> None:
+def x(conn: psycopg.Connection[Any], sql: str, params: Params = None) -> None:
     with conn.cursor() as cur:
         cur.execute(sql, params or ())

@@ -12,7 +12,7 @@ is waiting for capacity.
 from __future__ import annotations
 
 import hashlib
-from typing import Any
+from typing import Any, cast
 
 import psycopg
 
@@ -127,7 +127,9 @@ def park_ambiguous(conn: psycopg.Connection, attempt_id: str, *,
         """,
         (provider_request_id, error_class, attempt_id),
     )
-    return db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))
+    # the attempt was found and updated above, so this read-back is a row
+    return cast(dict[str, Any],
+                db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,)))
 
 
 def is_unresolved(conn: psycopg.Connection, attempt_id: str) -> bool:
@@ -170,4 +172,6 @@ def resolve(conn: psycopg.Connection, attempt_id: str, *, decision: str,
         "WHERE id = %s",
         (decision, resolved_by, attempt_id),
     )
-    return db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))
+    # the attempt was found and updated above, so this read-back is a row
+    return cast(dict[str, Any],
+                db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,)))

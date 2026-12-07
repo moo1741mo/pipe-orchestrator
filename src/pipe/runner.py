@@ -150,7 +150,7 @@ def _record_gates(conn: psycopg.Connection, store: ArtifactStore, stage: dict[st
     return results
 
 
-def _activation_for(provider_id: str):
+def _activation_for(provider_id: str) -> activation.Activation | None:
     """The owner's activation for one provider, or None when it is dormant.
 
     A dormant provider is the ordinary state until the owner activates one, so this returns None
@@ -215,7 +215,9 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
     if packed is not None:
         db.x(conn, "UPDATE attempt SET pack_hash = %s, reduction_record = %s WHERE id = %s",
              (packed.pack_hash, json.dumps(packed.record), attempt["id"]))
-        attempt = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt["id"],))
+        # the row was just updated, so this read-back is a row
+        attempt = cast(dict[str, Any],
+                       db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt["id"],)))
     _fault_point("attempt")
     if attempt["status"] != "ok":
         # The author's call goes through the routed-call boundary even while it is a stub, so a

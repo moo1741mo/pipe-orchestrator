@@ -6,7 +6,7 @@ cannot serve the stage, the stage does not run on something else; it refuses and
 """
 from __future__ import annotations
 
-from typing import Any
+from typing import Any, cast
 
 import psycopg
 
@@ -138,4 +138,7 @@ def record_decision(conn: psycopg.Connection, *, attempt_id: str | None, stage_k
         """,
         record,
     )
-    return db.q1(conn, "SELECT * FROM routing_decision WHERE id = %s", (record["id"],))
+    # the row was inserted two statements ago and its id is the one inserted here, so the
+    # read-back is a row; the cast says that without pretending a missing row is impossible
+    return cast(dict[str, Any],
+                db.q1(conn, "SELECT * FROM routing_decision WHERE id = %s", (record["id"],)))
