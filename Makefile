@@ -1,7 +1,7 @@
 PY ?= python3
 DSN ?= postgresql://postgres:@/pipe?host=/tmp
 
-.PHONY: install migrate seed paper test typecheck lint coverage mutation verify clean
+.PHONY: install migrate seed paper test typecheck lint coverage mutation canary verify clean
 
 install:
 	$(PY) -m pip install -r requirements-dev.txt
@@ -30,5 +30,12 @@ coverage:
 
 mutation:
 	$(PY) tests/mutation/run_mutations.py
+
+# The real canary: all three scenarios through the production harness, each worker inside
+# `unshare -rn` under `strace`. There is no CI-only variant and no skip path: when unshare, ip
+# or strace is missing, tests/canary_harness.py REQUIRED_TOOLS refuses and names the capability,
+# which fails this target.
+canary:
+	$(PY) -m pytest tests/test_m2_step7_canary.py -v
 
 verify: lint typecheck test coverage mutation
