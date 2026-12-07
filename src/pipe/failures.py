@@ -154,7 +154,8 @@ def classify(error: BaseException, *, resets_at: datetime | None = None,
                           attempt_status="ambiguous", error_class="ambiguous_timeout",
                           reason="the call may have run, so it is reconciled, never retried blind")
         if 500 <= int(status) < 600:
-            return Answer(kind=TRANSIENT, stage_state="waiting_provider",
+            # a retry is still available, so the stage is not sent to a waiting state yet
+            return Answer(kind=TRANSIENT, stage_state="",
                           attempt_status="provider_error", error_class="provider_unavailable",
                           retry_at=moment + timedelta(seconds=backoff(retries_used + 1, rng)),
                           retry_counted=True, retry_number=retries_used + 1,
