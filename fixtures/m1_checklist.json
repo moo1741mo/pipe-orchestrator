@@ -17,7 +17,7 @@
     "id": "M1-03",
     "text": "migrations 0001 to 0003 apply up, down and up again",
     "status": "done",
-    "evidence": "migrations 0001 to 0008 apply up, down and up again (0001 to 0006 at M1 close; 0007 and 0008 added in M2)",
+    "evidence": "migrations 0001 to 0008 apply up, down and up again",
     "reason": ""
   },
   {
