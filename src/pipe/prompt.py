@@ -12,7 +12,7 @@ from typing import Any
 
 import psycopg
 
-from . import artifacts, db, protected
+from . import artifacts, context, db, protected
 from .store import ArtifactStore
 
 AUTHOR_ROLE = """ROLE
@@ -129,6 +129,51 @@ def build_author_prompt(
         protected_paths=", ".join(protected.protected_paths_for(conn, project)),
         known_mistakes=catalog["known_mistakes"].get(stage["stage_key"], ""),
         checklist=checklist or "(no checklist for this stage)",
+    )
+
+
+def packed_author_prompt(
+    conn: psycopg.Connection,
+    store: ArtifactStore,
+    *,
+    project: dict[str, Any],
+    stage: dict[str, Any],
+    catalog: dict[str, Any],
+    upstream_versions: list[dict[str, Any]],
+    budget: int,
+    summarise: Any = None,
+) -> tuple[str, context.Pack]:
+    """The author prompt built through the reduction ladder, with its pack and its record.
+
+    The role, the task and the constraints are P0: they are never dropped, truncated or
+    summarised. The project packs are P1 and share that protection. What gives way, in the ladder's
+    order, is the catalog material (P3) and then the upstream inputs (P2), so a reduced prompt is a
+    smaller context and not a different instruction.
+    """
+    frontend, backend = _packs(conn, project)
+    checklist = "\n".join(
+        f"- {item['id']} {item['text']}" for item in catalog["checklists"].get(stage["stage_key"], [])
+    )
+    items = [
+        context.Item("p1-packs", "P1", f"{frontend}\n{backend}"),
+        context.Item("p2-inputs", "P2", _render_inputs(store, upstream_versions)),
+        context.Item("p3-mistakes", "P3", catalog["known_mistakes"].get(stage["stage_key"], "") or ""),
+        context.Item("p3-checklist", "P3", checklist or "(no checklist for this stage)"),
+    ]
+    packed = context.pack(items, budget=budget, summarise=summarise)
+    kept = {item.key: item.text for item in packed.items}
+    return (
+        AUTHOR_ROLE.format(
+            stage=stage["stage_key"],
+            frontend_pack=frontend,
+            backend_pack=backend,
+            task=f"{stage['title']} (stage {stage['ord']} of 9, tier {stage['tier']})",
+            inputs=kept.get("p2-inputs", "(omitted: the context was reduced to fit)"),
+            protected_paths=", ".join(protected.protected_paths_for(conn, project)),
+            known_mistakes=kept.get("p3-mistakes", "(omitted: the context was reduced to fit)"),
+            checklist=kept.get("p3-checklist", "(omitted: the context was reduced to fit)"),
+        ),
+        packed,
     )
 
 
