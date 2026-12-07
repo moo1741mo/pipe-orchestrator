@@ -35,6 +35,30 @@ def _require(owner: str, reason: str, what: str) -> None:
         raise PolicyError(f"{what} needs a written reason")
 
 
+def provider_availability(conn: psycopg.Connection, data_class: str) -> dict[str, list[str]]:
+    """Which providers could serve this data class, and which of those may not.
+
+    Reading a provider's status to decide a route is a policy decision, so the query lives here
+    and orchestration asks for the classification instead of reading the column itself (the rule
+    test_no_routing_module_decides_on_provider_status enforces). ``active`` are the providers with
+    an enabled model; ``eligible`` are the ones among them allowed to receive this data class.
+    """
+    rows = db.q(
+        conn,
+        """
+        SELECT p.id, p.allowed_data_classes, p.status
+          FROM provider p JOIN model_registry m ON m.provider_id = p.id AND m.enabled
+         GROUP BY p.id, p.allowed_data_classes, p.status
+         ORDER BY p.id
+        """,
+    )
+    active = [row for row in rows if row["status"] == "active"]
+    return {
+        "active": [row["id"] for row in active],
+        "eligible": [row["id"] for row in active if data_class in row["allowed_data_classes"]],
+    }
+
+
 def set_provider_classes(conn: psycopg.Connection, provider_id: str, classes: list[str], *,
                          owner: str, reason: str) -> dict[str, Any]:
     """Widen or narrow which data classes a provider is allowed to see."""

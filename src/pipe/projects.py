@@ -5,11 +5,12 @@ the review and records the approval (plan section 2.5).
 """
 from __future__ import annotations
 
+from dataclasses import dataclass
 from typing import Any
 
 import psycopg
 
-from . import PIPELINE_VERSION, db, events, registry
+from . import PIPELINE_VERSION, db, events, policy, registry
 from .ids import stable_id
 
 
@@ -119,6 +120,61 @@ def stage_row(conn: psycopg.Connection, project_id: str, stage_key: str) -> dict
     return row
 
 
+class ProviderAvailability:
+    """The typed answer to "may any configured provider serve this project's data class".
+
+    The distinction is the point. A registry with active, enabled providers but none allowed to
+    receive this project's data class is a recoverable capacity condition; a registry with no
+    active enabled provider at all is a configuration refusal. Activation is deliberately not
+    consulted here: a provider that is not activated is an authorization problem and must never
+    be reported as capacity.
+    """
+
+    ELIGIBLE = "eligible"
+    NO_PROVIDER_FOR_DATA_CLASS = "no_provider_for_data_class"
+    NO_PROVIDER_CONFIGURED = "no_provider_configured"
+
+
+@dataclass(frozen=True)
+class Availability:
+    """One classification, with the provider ids it was made from."""
+
+    outcome: str
+    data_class: str
+    candidates: tuple[str, ...]
+    eligible: tuple[str, ...]
+
+    @property
+    def is_capacity(self) -> bool:
+        """True only for the recoverable case: providers exist, none may see this data."""
+        return self.outcome == ProviderAvailability.NO_PROVIDER_FOR_DATA_CLASS
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "outcome": self.outcome,
+            "data_class": self.data_class,
+            "candidates": list(self.candidates),
+            "eligible": list(self.eligible),
+        }
+
+
+def availability(conn: psycopg.Connection, project: dict[str, Any]) -> Availability:
+    """Classify whether any configured provider may serve this project's data class."""
+    # The status column is read in policy, not here: which providers count as active is a policy
+    # decision, and this module only turns that answer into a classification.
+    found = policy.provider_availability(conn, project["data_class"])
+    candidates = tuple(found["active"])
+    eligible = tuple(found["eligible"])
+    if eligible:
+        outcome = ProviderAvailability.ELIGIBLE
+    elif candidates:
+        outcome = ProviderAvailability.NO_PROVIDER_FOR_DATA_CLASS
+    else:
+        outcome = ProviderAvailability.NO_PROVIDER_CONFIGURED
+    return Availability(outcome=outcome, data_class=project["data_class"],
+                        candidates=candidates, eligible=eligible)
+
+
 def preconditions(conn: psycopg.Connection, project: dict[str, Any], stage_key: str) -> list[str]:
     """Everything plan section 2.5 requires before a stage may start.
 
@@ -155,18 +211,10 @@ def preconditions(conn: psycopg.Connection, project: dict[str, Any], stage_key: 
         if pack is None or pack["status"] != "available":
             problems.append(f"pack {pack_id} is not available")
 
-    allowed = db.q1(
-        conn,
-        """
-        SELECT p.id, p.name
-          FROM provider p JOIN model_registry m ON m.provider_id = p.id AND m.enabled
-         WHERE %s = ANY (p.allowed_data_classes) AND p.status = 'active'
-         ORDER BY p.id LIMIT 1
-        """,
-        (project["data_class"],),
-    )
-    if allowed is None:
-        # D-29: a provider that is not active is not an allowed provider.
+    # D-29: a provider that is not active is not an allowed provider. The diagnostic line stays
+    # in the problem list for every caller; whether the condition is recoverable capacity or a
+    # configuration refusal is a separate, typed question (see ``availability``).
+    if availability(conn, project).outcome != ProviderAvailability.ELIGIBLE:
         problems.append(
             f"no active enabled provider is allowed for data class {project['data_class']}")
     return problems

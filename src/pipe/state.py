@@ -77,6 +77,24 @@ def _run_preconditions(conn: psycopg.Connection, stage: dict[str, Any], to_state
         raise TransitionRefused(f"{stage['stage_key']}: " + "; ".join(problems))
 
 
+def _capacity_park_justified(conn: psycopg.Connection, stage: dict[str, Any], to_state: str,
+                            ctx: dict[str, Any]) -> None:
+    """Only a classified capacity condition may park a ready stage (M2 step 7).
+
+    The park is a recoverable answer, so it has to be earned: a ready stage may move to
+    waiting_capacity only when active providers exist and none of them may receive this
+    project's data class. A disabled provider, an empty registry or a missing activation is a
+    refusal, not capacity, and it is refused here rather than quietly parked.
+    """
+    project = db.q1(conn, "SELECT * FROM project WHERE id = %s", (stage["project_id"],))
+    assert project is not None
+    result = projects.availability(conn, project)
+    if not result.is_capacity:
+        raise TransitionRefused(
+            f"{stage['stage_key']}: {result.outcome} is not a capacity condition, so it cannot "
+            "park the stage")
+
+
 def _inner_budget_left(conn: psycopg.Connection, stage: dict[str, Any], to_state: str,
                        ctx: dict[str, Any]) -> None:
     if stage["inner_repairs_used"] >= stage["max_inner_repairs"]:
@@ -200,6 +218,8 @@ GUARDS: dict[tuple[str, str], Guard] = {
     ("pending", "ready"): _predecessors_approved,
     ("invalidated", "ready"): _predecessors_approved,
     ("ready", "authoring"): _run_preconditions,
+    ("ready", "waiting_capacity"): _capacity_park_justified,
+    ("waiting_capacity", "ready"): _run_preconditions,
     ("waiting_capacity", "authoring"): _run_preconditions,
     ("gating", "repairing"): _inner_budget_left,
     ("in_review", "passed"): _blocking_gates_pass,

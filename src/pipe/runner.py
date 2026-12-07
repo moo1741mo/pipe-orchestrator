@@ -339,6 +339,30 @@ def _repair(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
     return attempt
 
 
+def _capacity_park(conn: psycopg.Connection, project: dict[str, Any], stage: dict[str, Any],
+                   *, reason: str) -> dict[str, Any] | None:
+    """Park the stage when no configured provider may serve its data class.
+
+    Returns the run result for the park, or ``None`` when the stage may proceed. The decision is
+    the typed classification, never the absence of an activation: a provider that is not
+    activated is an authorization problem and is refused further down, not parked here. A park
+    writes no attempt, so it cannot consume a retry, fabricate output or move the tier.
+    """
+    result = projects.availability(conn, project)
+    if not result.is_capacity:
+        return None
+    parked = state.transition(conn, stage, "waiting_capacity", actor="orchestrator",
+                              reason=reason, ctx={"availability": result.outcome})
+    events.log_event(conn, "orchestrator", "stage.capacity_park",
+                     {"stage": stage["stage_key"], "availability": result.outcome,
+                      "data_class": result.data_class, "candidates": list(result.candidates)},
+                     project_id=project["id"], stage_id=parked["id"])
+    return {"stage": stage["stage_key"], "state": parked["state"], "parked": True,
+            "error_class": failures.CAPACITY_UNKNOWN, "availability": result.as_dict(),
+            "attempt": None, "retry_at": None,
+            "problems": projects.preconditions(conn, project, stage["stage_key"])}
+
+
 def run_stage(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
               stage_key: str, stubs: StubAgents | None = None,
               outdir: str | None = None) -> dict[str, Any]:
@@ -365,7 +389,19 @@ def _run_stage(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
         stage = state.transition(conn, stage, "ready", actor="operator", reason="re-run after invalidation")
     if stage["state"] == "pending":
         stage = state.transition(conn, stage, "ready", actor="orchestrator", reason="predecessors approved")
+    if stage["state"] == "waiting_capacity":
+        # Recovery re-evaluates the condition instead of resuming on a stale decision: while no
+        # provider may serve the data class the stage stays parked, and once one may, the return
+        # edge still runs the preconditions before the stage is ready again.
+        park = _capacity_park(conn, project, stage, reason="capacity re-checked before resuming")
+        if park is not None:
+            return park
+        stage = state.transition(conn, stage, "ready", actor="orchestrator",
+                                 reason="capacity restored: a provider may serve this data class")
     if stage["state"] == "ready":
+        park = _capacity_park(conn, project, stage, reason="no provider may serve this data class")
+        if park is not None:
+            return park
         stage = state.transition(conn, stage, "authoring", actor="operator", reason="run requested")
     if stage["state"] == "authoring":
         # Resumable: a killed run leaves the stage in authoring with its attempt row.

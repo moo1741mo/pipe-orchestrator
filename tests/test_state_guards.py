@@ -35,9 +35,27 @@ def test_can_transition_knows_the_wildcards() -> None:
 
 
 def test_waiting_capacity_parks_and_resumes(conn, project):
+    """A park has to be earned, and the resume has to pass the preconditions again (M2 step 7).
+
+    Before step 7 this test parked a synthetic project with no capacity condition at all, which
+    is exactly what the ready -> waiting_capacity guard now refuses. The park is exercised on a
+    project whose data class no active provider may serve, and the eligible project is kept as
+    the refusal case.
+    """
     stage = projects.stage_row(conn, project["id"], "requirements")
+    with pytest.raises(state.TransitionRefused, match="not a capacity condition"):
+        state.transition(conn, stage, "waiting_capacity", reason="no provider allowed right now")
+
+    secret = projects.create_project(
+        conn, name="confidential-guard", data_class="confidential",
+        frontend_pack_id="frontend-react", backend_pack_id="backend-node",
+    )
+    stage = projects.stage_row(conn, secret["id"], "requirements")
     stage = state.transition(conn, stage, "waiting_capacity", reason="no provider allowed right now")
     assert stage["state"] == "waiting_capacity"
+    # the return edge runs the preconditions again, so recovery needs the condition to have gone
+    db.x(conn, "UPDATE provider SET allowed_data_classes = '{synthetic,public,confidential}' "
+               "WHERE id = 'local-stub'")
     stage = state.transition(conn, stage, "ready", reason="capacity back")
     assert stage["state"] == "ready"
 
