@@ -58,6 +58,9 @@ had chosen the words himself:
 - On that delegation the build side named the owner's private Telegram chat with this
   pipeline, with confidential files kept in his own private workspace and never a public
   place, and wrote that into `docs/00-m0-decisions/01-data-classification.md`, Rule 8.
+- He was then shown that exact line and this section as written, and replied "yes",
+  Telegram message 72176448, 2026-12-07 at 11:02 EET. So the wording is his as well as the
+  choice of who would write it.
 
 So the owner authorized the choice and the channel was named for him. That is what the
 signature rests on, and this record does not say that he picked the channel himself.
