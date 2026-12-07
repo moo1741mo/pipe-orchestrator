@@ -1,0 +1,20 @@
+REMOTE AND BRANCH STATE (note, dictated in the leg 4 acceptance)
+
+1. There is no named git remote. This box refuses to add, remove or rename a git remote from the
+shell, with the message "The workspace git remote is managed by setup. Do not add, remove, rename,
+or change git remotes from the agent shell." So `git remote -v` prints nothing and no
+remote-tracking ref exists. Upstream is recorded as the repository URL: branch.main.remote is
+git@github.com:moo1741mo/pipe-orchestrator.git. Pushing and pulling to that URL works, but
+`git rev-parse --abbrev-ref --symbolic-full-name @{u}` fails with "upstream branch 'refs/heads/main'
+not stored as a remote-tracking branch", and `git status -sb` prints only "## main" with no
+ahead/behind count. The remote is not configured; what is recorded is the URL the branch points at.
+
+2. The branch was renamed from master to main. The same box guard refuses a push of a branch named
+master and directs the caller to main, so the local branch was renamed with `git branch -m master
+main` and pushed as main. The rename moved no content: the source-tree digest is unaffected by a
+branch name, and the commits pushed are the commits the battery and the 29 gates measured. The
+repository's default branch is main, confirmed by `git ls-remote --symref`, which returns
+"ref: refs/heads/main HEAD".
+
+What this note does not do: it does not describe the remote as configured, and it does not claim a
+named remote, a remote-tracking branch or an ahead/behind relationship that does not exist.
