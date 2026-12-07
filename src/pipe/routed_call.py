@@ -21,7 +21,14 @@ class CallRefused(RuntimeError):
     """The call may not be made. Nothing was constructed and nothing was sent."""
 
 
-def _activation_for(provider_id: str) -> Any:
+def authorization_for(provider_id: str) -> Any:
+    """The only way a routed call learns whether it may dial.
+
+    It reads the committed allowlist and the owner's record through ``pipe.activation``. Nothing in
+    this module accepts an authorization from a caller, so there is no path by which a caller can
+    supply one; tests substitute this resolver instead, which leaves the production functions
+    untouched.
+    """
     try:
         return activation_mod.require_activated(paths.ROOT, provider_id)
     except activation_mod.ActivationRefused:
@@ -32,32 +39,15 @@ def execute(conn: psycopg.Connection, *, attempt: dict[str, Any], stage_key: str
             project: dict[str, Any], request: Any = None,
             transport_factory: Callable[[Any], Any] | None = None,
             adapter_build: Callable[..., Any] | None = None) -> dict[str, Any]:
-    """The production entry point. Authorization comes only from the committed allowlist.
+    """Route one call for one attempt, or refuse before anything exists to dial with.
 
-    There is deliberately no parameter that lets a caller supply an authorization: a production
-    call cannot be handed one, so it cannot bypass the check. Tests that need an authorized call
-    use ``_run`` with an authorization built in memory, which is internal and never reachable
-    from the pipeline.
+    The order is the guarantee: authorization, decision, refusal, transport, adapter, call. There is
+    no parameter that carries an authorization, in this function or any other in this module.
     """
     pin_row = pins.pin(conn, stage_key, role)
-    return _run(conn, attempt=attempt, stage_key=stage_key, role=role, project=project,
-                activation=_activation_for(pin_row["provider_id"]), request=request,
-                transport_factory=transport_factory, adapter_build=adapter_build)
-
-
-def _run(conn: psycopg.Connection, *, attempt: dict[str, Any], stage_key: str, role: str,
-         project: dict[str, Any], activation: Any, request: Any = None,
-         transport_factory: Callable[[Any], Any] | None = None,
-         adapter_build: Callable[..., Any] | None = None) -> dict[str, Any]:
-    """One routed call with the authorization already resolved.
-
-    The order is the guarantee: decision, then refusal, then transport, then adapter, then the
-    call. ``transport_factory`` is how a test watches the construction boundary; in production it
-    is a live transport, which itself refuses to exist without a proved activation.
-    """
-    pin_row = pins.pin(conn, stage_key, role)
+    authorization = authorization_for(pin_row["provider_id"])
     decision = pins.record_decision(conn, attempt_id=attempt["id"], stage_key=stage_key,
-                                    role=role, activation=activation, project=project)
+                                    role=role, activation=authorization, project=project)
     if decision["decision"] != "allowed":
         raise CallRefused(
             f"refused before any transport was constructed: {decision['reason']}")
@@ -65,9 +55,9 @@ def _run(conn: psycopg.Connection, *, attempt: dict[str, Any], stage_key: str, r
                       (pin_row["primary_model_id"],))
     if model_row is None:
         raise CallRefused(f"the pinned model {pin_row['primary_model_id']!r} has no registry row")
-    factory = transport_factory or (lambda authorisation: LiveTransport(activation=authorisation))
-    transport = factory(activation)
-    adapter = router.adapter_for(model_row, activation, build=adapter_build, transport=transport)
+    factory = transport_factory or (lambda auth: LiveTransport(activation=auth))
+    transport = factory(authorization)
+    adapter = router.adapter_for(model_row, authorization, build=adapter_build, transport=transport)
     response = adapter.call(request) if request is not None else None
     return {"decision": decision, "adapter": adapter, "transport": transport,
             "response": response, "called": request is not None}

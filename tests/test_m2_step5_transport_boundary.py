@@ -1,19 +1,22 @@
 """M2 step 5: the authorization is settled before a transport exists.
 
 A stage may execute with no live provider; a provider may not execute without authorization. These
-tests prove the order: the decision is written against the attempt, a refusal raises, and no
-transport is constructed and no provider call is made on the refusing paths. The one positive path
-runs in an isolated synthetic configuration and never touches the real allowlist.
+tests prove the order through the production entry point: the decision is written against the
+attempt, a refusal raises, and no transport is constructed and no provider call is made on the
+refusing paths. The positive path substitutes the authorization resolver, so no synthetic
+authorization is ever passed into a production function.
 """
 from __future__ import annotations
 
+import ast
+import inspect
 import json
 from datetime import datetime
 from pathlib import Path
 
 import pytest
 
-from pipe import activation, db, paths, projects, routed_call, runner
+from pipe import activation, adapters, db, paths, projects, routed_call, runner
 from pipe.adapters.base import Request
 from pipe.adapters.transport import FixtureTransport
 from pipe.ids import stable_id
@@ -27,6 +30,7 @@ REQUEST = Request(
                      "required": ["summary"], "additionalProperties": False},
     max_output_tokens=256,
 )
+AUTHORIZATION_PARAMETERS = {"activation", "authorisation", "authorization", "act", "auth"}
 
 
 def _attempt(conn, project) -> dict:
@@ -46,7 +50,6 @@ class _Spy:
     def __init__(self, responses=None):
         self.responses = responses or {}
         self.calls = []
-        self.constructions = 0
 
     def post(self, prepared):
         self.calls.append(prepared)
@@ -54,6 +57,12 @@ class _Spy:
             if prepared.url.startswith(prefix):
                 return answer
         raise AssertionError(f"the spy was dialled with no recorded answer for {prepared.url}")
+
+
+def _wrong_provider_authorization() -> activation.Activation:
+    return activation.Activation(provider="gemini", activated_on="2026-12-07",
+                                 record_path="docs/00-m0-decisions/09-owner-decisions-2026-12-07.md",
+                                 record_sha256="0" * 64, decision_quote="q", commit="deadbeef")
 
 
 def test_a_stub_stage_executes_with_the_allowlist_empty(conn, store, project, tmp_path) -> None:
@@ -69,8 +78,8 @@ def test_a_routed_call_with_no_activation_refuses_before_construction(conn, proj
     built: list = []
     dialled = _Spy()
 
-    def factory(authorisation):
-        built.append(authorisation)
+    def factory(authorization):
+        built.append(authorization)
         return dialled
 
     with pytest.raises(routed_call.CallRefused, match="refused before any transport was constructed"):
@@ -88,31 +97,32 @@ def test_a_missing_activation_entry_is_refused_by_the_allowlist_itself() -> None
         activation.require_activated(paths.ROOT, "gemini")
 
 
-def test_an_authorization_for_another_provider_refuses_before_construction(conn, project) -> None:
+def test_an_authorization_for_another_provider_refuses_before_construction(
+        conn, project, monkeypatch) -> None:
+    """The resolver is substituted, not the production function: nothing is passed in."""
     attempt = _attempt(conn, project)
-    wrong = activation.Activation(provider="gemini", activated_on="2026-12-07",
-                                 record_path="docs/00-m0-decisions/09-owner-decisions-2026-12-07.md",
-                                 record_sha256="0" * 64, decision_quote="q", commit="deadbeef")
     built: list = []
+    monkeypatch.setattr(routed_call, "authorization_for",
+                        lambda provider_id: _wrong_provider_authorization())
 
-    def factory(authorisation):
-        built.append(authorisation)
+    def factory(authorization):
+        built.append(authorization)
         return _Spy()
 
     with pytest.raises(routed_call.CallRefused, match="refused before any transport was constructed"):
-        routed_call._run(conn, attempt=attempt, stage_key="requirements", role="author",
-                         project=project, request=REQUEST, activation=wrong,
-                         transport_factory=factory)
+        routed_call.execute(conn, attempt=attempt, stage_key="requirements", role="author",
+                            project=project, request=REQUEST, transport_factory=factory)
     assert built == []
     decision = db.q1(conn, "SELECT * FROM routing_decision WHERE attempt_id = %s", (attempt["id"],))
     assert decision["decision"] == "refused"
     assert "the pin names 'local-stub'" in decision["reason"]
 
 
-def test_the_authorized_path_dials_once_in_an_isolated_synthetic_configuration(conn, project) -> None:
-    """The only positive path in this file: a synthetic activation, a fixture transport, no network.
+def test_the_authorized_path_dials_once_in_an_isolated_synthetic_configuration(
+        conn, project, monkeypatch) -> None:
+    """The only positive path: the resolver is substituted in this test, nothing else.
 
-    Nothing here writes to the real allowlist, and the activation object is built in memory.
+    The real allowlist is never written, and no authorization is handed to a production function.
     """
     db.x(conn, "INSERT INTO provider (id, name, allowed_data_classes, terms_url, status) "
                "VALUES ('gemini', 'Gemini', '{synthetic,public}', 'https://example.invalid', 'proposed') "
@@ -127,55 +137,56 @@ def test_the_authorized_path_dials_once_in_an_isolated_synthetic_configuration(c
     synthetic = activation.Activation(provider="gemini", activated_on="2026-12-07",
                                       record_path="synthetic-test-record", record_sha256="0" * 64,
                                       decision_quote="synthetic", commit="0" * 40)
+    monkeypatch.setattr(routed_call, "authorization_for", lambda provider_id: synthetic)
     case = json.loads((paths.fixtures_dir() / "adapters" / "gemini.json").read_text())["cases"]["valid"]
-    body = json.dumps(case["body"])
-    probe = FixtureTransport({})
-    from pipe import adapters
-    url = adapters.build("gemini", transport=probe).prepare(REQUEST).url
-    spy = _Spy({url: (case["status"], body)})
+    url = adapters.build("gemini", transport=FixtureTransport({})).prepare(REQUEST).url
+    spy = _Spy({url: (case["status"], json.dumps(case["body"]))})
     constructed: list = []
 
-    def factory(authorisation):
-        constructed.append(authorisation)
+    def factory(authorization):
+        constructed.append(authorization)
         return spy
 
-    outcome = routed_call._run(conn, attempt=attempt, stage_key="requirements", role="author",
-                               project=project, request=REQUEST, activation=synthetic,
-                               transport_factory=factory)
+    outcome = routed_call.execute(conn, attempt=attempt, stage_key="requirements", role="author",
+                                  project=project, request=REQUEST, transport_factory=factory)
     assert len(constructed) == 1, "the authorized path constructs exactly one transport"
     assert len(spy.calls) == 1, "and dials exactly once"
     assert outcome["decision"]["decision"] == "allowed"
     assert outcome["response"].usage is not None
 
 
-def test_the_production_entry_point_cannot_be_handed_an_authorization(conn, project) -> None:
-    """The only way a production call gets authorization is the committed allowlist.
+def test_no_production_callable_accepts_a_caller_supplied_authorization() -> None:
+    """The property, stated as a property rather than one case at a time.
 
-    ``execute`` has no parameter for one, so a caller cannot pass a synthetic or stale
-    authorization into the production path even by mistake.
+    Every function defined in pipe.routed_call is inspected: none may take an authorization from
+    its caller. Only one function in the module constructs a transport, and it is that same
+    ``execute``, so there is no second door into transport construction.
     """
-    import inspect
+    module = inspect.getmodule(routed_call)
+    functions = {name: member for name, member in inspect.getmembers(module, inspect.isfunction)
+                 if member.__module__ == module.__name__}
+    assert functions, "the module defines functions to inspect"
+    for name, function in functions.items():
+        parameters = set(inspect.signature(function).parameters)
+        assert not (parameters & AUTHORIZATION_PARAMETERS), \
+            f"{name} accepts a caller-supplied authorization: {parameters & AUTHORIZATION_PARAMETERS}"
 
+    source = Path(routed_call.__file__).read_text()
+    tree = ast.parse(source)
+    constructing = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.FunctionDef):
+            names = {child.id for child in ast.walk(node) if isinstance(child, ast.Name)}
+            attrs = {child.attr for child in ast.walk(node) if isinstance(child, ast.Attribute)}
+            if {"LiveTransport"} & names or "factory" in names or "adapter_for" in attrs:
+                constructing.append(node.name)
+    assert constructing == ["execute"], constructing
+
+
+def test_the_production_entry_point_cannot_be_handed_an_authorization(conn, project) -> None:
     parameters = set(inspect.signature(routed_call.execute).parameters)
-    assert "activation" not in parameters, parameters
-    assert "authorisation" not in parameters, parameters
+    assert not (parameters & AUTHORIZATION_PARAMETERS), parameters
     attempt = _attempt(conn, project)
     with pytest.raises(TypeError):
         routed_call.execute(conn, attempt=attempt, stage_key="requirements", role="author",
                             project=project, request=REQUEST, activation=object())
-
-
-def test_the_internal_helper_still_refuses_without_an_authorization(conn, project) -> None:
-    """The helper the production path calls refuses exactly as the production path does."""
-    attempt = _attempt(conn, project)
-    built: list = []
-
-    def factory(authorisation):
-        built.append(authorisation)
-        return _Spy()
-
-    with pytest.raises(routed_call.CallRefused, match="no provider is activated"):
-        routed_call._run(conn, attempt=attempt, stage_key="requirements", role="author",
-                         project=project, request=REQUEST, activation=None,
-                         transport_factory=factory)
-    assert built == []
