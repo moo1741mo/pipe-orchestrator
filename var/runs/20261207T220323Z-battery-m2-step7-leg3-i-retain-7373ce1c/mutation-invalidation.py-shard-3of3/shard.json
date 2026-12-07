@@ -1,0 +1,25 @@
+{
+  "module": "invalidation.py",
+  "shard": "3/3",
+  "run_dir": "var/runs/20261207T220323Z-battery-m2-step7-leg3-i-retain-7373ce1c/mutation-invalidation.py-shard-3of3",
+  "command": "/usr/bin/python3 /tmp/work/pipe-orchestrator/tests/mutation/run_mutations.py --module invalidation.py --fresh --results /tmp/work/pipe-orchestrator/var/runs/20261207T220323Z-battery-m2-step7-leg3-i-retain-7373ce1c/mutation-invalidation.py-shard-3of3/invalidation.py.jsonl --shard 3/3",
+  "exit_code": 0,
+  "duration_s": 27.6,
+  "known": 8,
+  "covered": 2,
+  "complete": true,
+  "mutant_ids": [
+    "invalidation.py:boolean:L65:C11",
+    "invalidation.py:comparison:L65:C11"
+  ],
+  "status_counts": {
+    "killed": 2
+  },
+  "survivors": [],
+  "results": "invalidation.py.jsonl",
+  "results_sha256": "96fa5ad82e0ecf9300f26d6561d7798cda88fa615e3e7a2e977a129544f543e2",
+  "tree_sha256": "7373ce1cd54b1bd6733a0c03c64d22457f70c858fd2ad112322b96ac2836067e",
+  "measured_in_this_run": true,
+  "reused_from": null,
+  "tail": "  return Path(self.user_runtime_dir)"
+}
