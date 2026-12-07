@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import re
 import subprocess
 import sys
 import xml.etree.ElementTree as ET
@@ -42,11 +43,35 @@ def sha256_file(path: Path) -> str:
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def latest_run() -> Path:
-    runs = sorted(path for path in (ROOT / "var" / "runs").glob("*") if (path / "run.json").is_file())
-    if not runs:
-        raise RunRefused("there is no run directory under var/runs; run scripts/m1_battery_run.py")
-    return runs[-1]
+POINTER = Path("var") / "delta" / "checklist-run.txt"
+RUN_ID = re.compile(r"^\d{8}T\d{6}Z-[A-Za-z0-9._-]+$")
+
+
+def resolve_pointer(root: Path) -> Path:
+    """The run the committed pointer names, or a refusal that says which way it failed (D-49).
+
+    Fail closed. The checker never picks the newest run, and never the only run present: a pointer
+    that is missing, malformed, or names a directory with no readable run.json is a refusal, and a
+    different run being available is not a substitute for the one the checklist names. Printing OK
+    after failing to resolve is the failure this function exists to prevent.
+    """
+    path = root / POINTER
+    if not path.is_file():
+        raise RunRefused(f"there is no pointer at {POINTER.as_posix()}, so the checklist names no "
+                         "run and nothing can be checked against it")
+    text = path.read_text(encoding="utf-8").strip()
+    if not RUN_ID.match(text) or "\n" in text:
+        raise RunRefused(f"the pointer at {POINTER.as_posix()} is malformed: {text!r} is not a run id")
+    run_dir = root / "var" / "runs" / text
+    if not run_dir.is_dir():
+        others = sorted(path.name for path in (root / "var" / "runs").glob("*") if path.is_dir())
+        raise RunRefused(
+            f"the pointer names {text}, which is not under var/runs; runs present: "
+            f"{', '.join(others) if others else 'none'}. A different run is not the run the "
+            "checklist names")
+    if not (run_dir / "run.json").is_file():
+        raise RunRefused(f"the pointer names {text}, but that directory has no run.json to read")
+    return run_dir
 
 
 def load_run(run_dir: Path, tree_sha256: str) -> dict[str, Any]:
@@ -242,9 +267,9 @@ def main() -> int:
                         help="compare the committed checklist against this run and write nothing")
     args = parser.parse_args()
 
-    run_dir = Path(args.run) if args.run else latest_run()
     tree_sha256 = source_tree(ROOT)["tree_sha256"]
     try:
+        run_dir = Path(args.run) if args.run else resolve_pointer(ROOT)
         record = load_run(run_dir, tree_sha256)
         tests = junit_numbers(run_dir)
         cov = coverage_numbers(run_dir)

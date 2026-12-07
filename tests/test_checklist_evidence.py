@@ -175,3 +175,67 @@ def test_the_checklist_checker_is_a_blocking_gate_in_the_gate_battery(tmp_path):
     gate = {row["id"]: row for row in gates.gates_for(tmp_path)}["M1-CHECKLIST"]
     assert gate["blocking"] is True
     assert gate["cmd"][1:] == ["scripts/m1_checklist_evidence.py", "--check"]
+
+
+# D-49: the checker resolves the committed pointer and fails closed. It never picks the newest run
+# and never the only run present, and it never prints OK after failing to resolve.
+VALID = "20260101T000000Z-battery-test-aaaaaaaa"
+
+
+def _fake_root(tmp_path: Path, pointer: str | None, runs: dict[str, dict | None]) -> Path:
+    root = tmp_path / "root"
+    (root / "var" / "delta").mkdir(parents=True)
+    (root / "var" / "runs").mkdir(parents=True)
+    if pointer is not None:
+        (root / "var" / "delta" / "checklist-run.txt").write_text(pointer, encoding="utf-8")
+    for name, record in runs.items():
+        directory = root / "var" / "runs" / name
+        directory.mkdir()
+        if record is not None:
+            (directory / "run.json").write_text(json.dumps(record), encoding="utf-8")
+    return root
+
+
+def test_the_pointer_resolves_to_the_run_it_names(tmp_path):
+    root = _fake_root(tmp_path, VALID + "\n", {VALID: {"run_id": VALID}})
+    assert evidence.resolve_pointer(root) == root / "var" / "runs" / VALID
+
+
+def test_a_missing_target_with_another_valid_run_present_is_refused(tmp_path):
+    other = "20260102T000000Z-battery-other-bbbbbbbb"
+    root = _fake_root(tmp_path, VALID + "\n", {other: {"run_id": other}})
+    with pytest.raises(evidence.RunRefused) as refusal:
+        evidence.resolve_pointer(root)
+    assert "is not under var/runs" in str(refusal.value)
+    assert other in str(refusal.value), "the refusal names the run it refuses to substitute"
+
+
+def test_a_missing_target_with_no_runs_present_is_refused(tmp_path):
+    root = _fake_root(tmp_path, VALID + "\n", {})
+    with pytest.raises(evidence.RunRefused) as refusal:
+        evidence.resolve_pointer(root)
+    assert "runs present: none" in str(refusal.value)
+
+
+def test_a_malformed_pointer_is_refused(tmp_path):
+    root = _fake_root(tmp_path, "latest\n", {VALID: {"run_id": VALID}})
+    with pytest.raises(evidence.RunRefused) as refusal:
+        evidence.resolve_pointer(root)
+    assert "is malformed" in str(refusal.value)
+
+
+def test_a_missing_pointer_is_refused(tmp_path):
+    root = _fake_root(tmp_path, None, {VALID: {"run_id": VALID}})
+    with pytest.raises(evidence.RunRefused) as refusal:
+        evidence.resolve_pointer(root)
+    assert "there is no pointer" in str(refusal.value)
+
+
+def test_a_target_without_its_evidence_is_refused(tmp_path):
+    record = {"run_id": VALID, "tree_sha256": "0" * 64, "tests": {"exit_code": 0},
+              "files": {"junit.xml": "0" * 64}}
+    root = _fake_root(tmp_path, VALID + "\n", {VALID: record})
+    run_dir = evidence.resolve_pointer(root)
+    with pytest.raises(evidence.RunRefused) as refusal:
+        evidence.load_run(run_dir, "0" * 64)
+    assert "junit.xml" in str(refusal.value) and "gone" in str(refusal.value)
