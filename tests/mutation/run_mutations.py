@@ -47,7 +47,8 @@ TARGETS = {
     # command's limit for a single mutant, so the kill tests here are the two cheaper
     # suites that drive the same code paths. The reduction is recorded in the gate's
     # version reason and in the round-4 summary.
-    "runner.py": ("tests/test_state_and_artifacts.py", "tests/test_rounds.py"),
+    "runner.py": ("tests/test_state_and_artifacts.py", "tests/test_rounds.py",
+                 "tests/test_m2_step5_routing.py"),
 }
 
 # Mutants that cannot be killed because they do not change behaviour, with the reason.
