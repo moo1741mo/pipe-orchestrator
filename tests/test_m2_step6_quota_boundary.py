@@ -2,14 +2,22 @@
 
 The stage keeps its attempt identity, its completed work, its retry state, its tier and its data
 class, and resumption after the boundary duplicates no completed work.
+
+"Completed work is preserved" is checked on the work itself, not on a count: the accepted versions
+are read back by identity, content hash, status, version number and stored bytes, they still parse
+to the object that was written, they are still the latest version of their artifacts, they still
+resolve through ``artifacts.describe``, and the edge between them is still there. That is what
+"structurally valid" means here, and it is asserted twice: after the boundary rolls the window and
+again after the parked stage becomes eligible to run.
 """
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from pipe import db, failures, projects, quota
+from pipe import artifacts, db, failures, projects, quota
 
 PROVIDER, MODEL = "local-stub", "stub-author-v1"
 MOMENT = datetime(2026, 12, 7, 23, 50, tzinfo=timezone.utc)
@@ -42,9 +50,47 @@ def _stage_and_attempt(conn, project) -> tuple[dict, dict]:
     return stage, db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))
 
 
-def test_a_stage_that_hits_the_day_wall_resumes_after_the_reset_without_duplicating_work(conn, project) -> None:
+def _completed_work(conn, store, project, attempt) -> tuple[list[dict], list[dict]]:
+    """Two accepted versions and the edge between them, written through the artifact path."""
+    written = [
+        ("requirements/prd.json", '{"requirements": [{"id": "R-1", "text": "the preserved one"}]}\n'),
+        ("requirements/tech-spec.json", '{"spec": "derived from R-1", "from": "R-1"}\n'),
+    ]
+    versions = []
+    for logical_name, content in written:
+        row = artifacts.create_version(conn, store, project_id=project["id"],
+                                       logical_name=logical_name, content=content,
+                                       attempt_id=attempt["id"], status="approved")
+        versions.append({**row, "content": content})
+    artifacts.add_edge(conn, versions[0]["id"], versions[1]["id"])
+    edges = artifacts.edges_from(conn, [versions[0]["id"]])
+    assert edges, "the edge under test exists before the wall"
+    return versions, edges
+
+
+def _assert_completed_work_intact(conn, store, versions, edges, when) -> None:
+    for version in versions:
+        row = db.q1(conn, "SELECT * FROM artifact_version WHERE id = %s", (version["id"],))
+        assert row is not None, f"the completed version is gone {when}"
+        assert row["content_hash"] == version["content_hash"], f"the content hash changed {when}"
+        assert row["status"] == version["status"], f"an accepted version changed status {when}"
+        assert row["version_no"] == version["version_no"], f"its identity changed {when}"
+        stored = store.get(row["storage_ref"])
+        assert stored == store.get(version["storage_ref"]), f"the stored bytes changed {when}"
+        assert json.loads(stored) == json.loads(version["content"]), (
+            f"the artifact no longer parses to what was written {when}")
+        latest = artifacts.latest_version(conn, row["artifact_id"])
+        assert latest["id"] == row["id"], f"it is no longer the artifact's latest version {when}"
+    described = {row["id"]: row for row in artifacts.describe(conn, [v["id"] for v in versions])}
+    assert set(described) == {v["id"] for v in versions}, f"describe no longer resolves it {when}"
+    assert artifacts.edges_from(conn, [versions[0]["id"]]) == edges, f"the edge changed {when}"
+
+
+def test_a_stage_that_hits_the_day_wall_resumes_after_the_reset_without_duplicating_work(
+        conn, store, project) -> None:
     stage, attempt = _stage_and_attempt(conn, project)
     _day_window(conn, limit=1000, used=1000, resets_at=RESET)
+    versions, edges = _completed_work(conn, store, project, attempt)
     artifacts_before = db.scalar(conn, "SELECT count(*) FROM artifact_version")
 
     with pytest.raises(quota.QuotaExhausted) as refused:
@@ -77,9 +123,19 @@ def test_a_stage_that_hits_the_day_wall_resumes_after_the_reset_without_duplicat
     assert after["id"] == attempt["id"]
     assert after["tier"] == attempt["tier"] == "T1"
     assert after["retry_count"] == attempt["retry_count"] == 0, "a park is not a retry"
-    assert db.scalar(conn, "SELECT count(*) FROM artifact_version") == artifacts_before
+    assert db.scalar(conn, "SELECT count(*) FROM artifact_version") == artifacts_before, (
+        "the boundary duplicated no work")
     assert db.scalar(conn, "SELECT data_class FROM project WHERE id = %s",
                      (project["id"],)) == project["data_class"]
+    _assert_completed_work_intact(conn, store, versions, edges,
+                                  "after the day boundary rolled the window")
+
+    # and again after recovery: the parked stage is eligible, and running it again changes nothing
+    # about the work that was already accepted
+    failures.require_retry_ready(db.q1(conn, "SELECT * FROM stage WHERE id = %s",
+                                       (stage["id"],)), now=RESET + timedelta(minutes=1))
+    _assert_completed_work_intact(conn, store, versions, edges,
+                                  "after the parked stage became eligible to run")
 
 
 def test_a_reservation_before_the_reset_is_not_credited_with_a_new_window(conn) -> None:
