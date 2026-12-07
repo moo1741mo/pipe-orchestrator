@@ -93,6 +93,32 @@ def _state_row(conn: psycopg.Connection, provider_id: str, model_id: str,
     )
 
 
+def roll_window(conn: psycopg.Connection, *, provider_id: str, model_id: str,
+                at: datetime | None = None) -> list[str]:
+    """Start a fresh window for every window whose reset has passed.
+
+    Nothing rolled a window over before this: ``used`` only ever grew, so a stage parked at a
+    reset would find the same wall on the other side of it. A window whose reset has not passed is
+    left exactly as it is, which is what keeps a reservation made mid-window honest.
+    """
+    moment = at or datetime.now(timezone.utc)
+    rolled: list[str] = []
+    for row in db.q(conn, "SELECT * FROM quota_state WHERE provider_id = %s AND model_id = %s",
+                    (provider_id, model_id)):
+        if row["resets_at"] is not None and row["resets_at"] <= moment:
+            db.x(
+                conn,
+                """
+                UPDATE quota_state SET used = 0, reserved = 0, resets_at = %s
+                 WHERE provider_id = %s AND model_id = %s AND window_kind = %s
+                """,
+                (_next_reset(row["window_kind"], moment), provider_id, model_id,
+                 row["window_kind"]),
+            )
+            rolled.append(row["window_kind"])
+    return rolled
+
+
 def reserve(conn: psycopg.Connection, *, provider_id: str, model_id: str, tokens_in: int,
             tokens_out: int, tier: str | None = None, data_class: str | None = None,
             at: datetime | None = None) -> Reservation:
@@ -108,6 +134,8 @@ def reserve(conn: psycopg.Connection, *, provider_id: str, model_id: str, tokens
             f"T1 capacity is reserved for {' and '.join(RESERVED_FOR)} work, not {data_class!r}")
     moment = at or datetime.now(timezone.utc)
     tokens = tokens_in + tokens_out
+    # a reservation made after a reset starts in the new window, not the spent one
+    roll_window(conn, provider_id=provider_id, model_id=model_id, at=moment)
     rows = {window: _state_row(conn, provider_id, model_id, window) for window in WINDOWS}
     for window, row in rows.items():
         if row is None:
