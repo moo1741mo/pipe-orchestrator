@@ -95,6 +95,29 @@ execution creates, holds only files this execution wrote, is named canary-execut
 canary-not-executed, and carries a machine-readable execution-status record stating the status, the
 precheck status, the reason and whether trace evidence was generated.
 
+RUN 7: THE FIRST EXECUTION THAT FAILED HONESTLY (leg 4e, the correction working)
+
+Run 7
+  run id      47947021804
+  url         https://github.com/moo1741mo/pipe-orchestrator/actions/runs/47947021804
+  commit      2b151f9
+  started     2026-12-08 01:42:57 +02:00
+  result      failure, total 28s
+  job canary  (blocking) ran 26s and failed at the capability precheck, same log line:
+              "unshare: write failed /proc/self/uid_map: Operation not permitted"
+  job gates   (blocking) skipped
+  artifact    canary-not-executed, 396 bytes,
+              sha256 5e39a5061eda93e9e613efd7ae7f277215a6272998c2ee3e080639b034f58820
+
+This is the proof that the leg 4e correction works. The workflow validated, so both jobs appear in
+the graph and the Workflow column reads ci again; the job shows the new steps, "record when this
+execution started" before the canary step and "write the execution-status record" and "retain what
+this execution produced" after it. The runner limitation is the same as runs 1 to 5. What changed is
+the artifact: it is named canary-not-executed rather than canary-traces, it is 396 bytes rather than
+279 KB, and it carries the execution-status record for this execution rather than the repository's
+committed evidence. The same runner limitation now produces an artifact that says what actually
+happened.
+
 WORKFLOW VALIDATION FAILURE (run 6, a distinct class from the runs above)
 
 Run 6

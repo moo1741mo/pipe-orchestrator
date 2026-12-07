@@ -1,0 +1,49 @@
+PROVIDER TERMS: CORRECTIONS AND THE RULING THAT SETTLES THE SLOT (note, 8 December 2026)
+
+Why this file exists: the only record we hold of the provider terms must not be the wrong one.
+The corrections below come from the reviewer's own check of the providers' pages on 7 December
+2026, not from this build side. The table itself, docs/00-m0-decisions/02-provider-terms.md, is
+corrected inside the step 8 leg, which moves the tree and carries its own battery; the corrections
+are recorded there as corrections with their date and source page, and the original rows are not
+quietly rewritten as though they had always said this. This note is in var/, outside the
+source-tree digest.
+
+Correction 1: Groq's free-tier numbers.
+The table recorded 30 requests per minute, 1,000 per day, 8,000 tokens per minute and 200,000
+tokens per day as Groq's published per-model limits. Those figures are not on Groq's rate-limits
+page today: that page documents Developer-plan base limits and points to the account's own limits
+page for the exact per-organization limits. The four numbers must not be stated as fact anywhere,
+including in anything derived from this table. What can be said is that Groq publishes a base rate
+limit and that the authoritative figure for an account is on that account's limits page, so any
+quota statement about Groq is unmeasured until it is read from the account at step 10.
+
+Correction 2: OpenRouter's free tier.
+The table said OpenRouter has no free inference quota and that calls require purchased credits with
+a 5 dollar minimum. That is wrong. OpenRouter does have free model variants: 50 free-model requests
+per day without purchased credits, and 1,000 per day once 10 or more credits have been purchased,
+plus a free-models router. Its fees are 5.5 percent on card payments with a minimum of 0.80, unused
+credits can be refunded within 24 hours, and the platform fees are non-refundable. So "no free
+inference at all" is wrong, and the 5 dollar minimum is wrong.
+
+Confirmed word for word, so nothing in the table changes: Groq's prohibition on using Inputs or
+Outputs for training or fine-tuning any model unless the customer grants permission, Groq's
+statement that Customer Data including Inputs and Outputs remains the customer's, and the
+availability of Zero Data Retention in Data Controls.
+
+What the ruling settles, so later legs do not re-litigate it:
+- Exactly one activation slot exists in M2.
+- Groq is selected for it, on contractual grounds rather than quota: no training on inputs or
+  outputs, the customer keeps ownership, and zero data retention is available.
+- Gemini and OpenRouter are not selected. Their adapters stay in the tree, implemented and
+  fixture-tested, and are not activated.
+- Free tier only. Paid capacity is not authorized.
+- Synthetic or public data only.
+- Zero Data Retention eligibility is to be verified in the real account, not assumed from the
+  published terms.
+- No credentials are stored for a dormant provider.
+- Automatic provider fallback is prohibited.
+- On a quota limit, the answer is capacity parking plus a documented limitation. Not a paid
+  upgrade, and not a silent switch to another provider.
+
+Nothing about activation happens until the owner authorizes it. This note records a ruling; it does
+not activate anything, and the activation allowlist stays empty.
