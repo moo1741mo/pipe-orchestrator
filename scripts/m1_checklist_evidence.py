@@ -261,7 +261,13 @@ def apply_evidence(checklist: list[dict[str, Any]], written: dict[str, str],
 
 def main() -> int:
     parser = argparse.ArgumentParser(description="write the M1 checklist evidence from one run")
-    parser.add_argument("--run", default=None, help="a run directory under var/runs (default: the latest)")
+    parser.add_argument(
+        "--run",
+        default=None,
+        help="a run directory under var/runs; the default is the run that "
+             "var/delta/checklist-run.txt names, and a missing, malformed or "
+             "unresolvable pointer is a refusal, never a fallback to another run",
+    )
     parser.add_argument("--dry-run", action="store_true", help="print the evidence without writing it")
     parser.add_argument("--check", action="store_true",
                         help="compare the committed checklist against this run and write nothing")
