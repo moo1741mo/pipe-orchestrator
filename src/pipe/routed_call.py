@@ -106,8 +106,12 @@ def execute(conn: psycopg.Connection, *, attempt: dict[str, Any], stage_key: str
     """
     pin_row = pins.pin(conn, stage_key, role)
     authorization = authorization_for(pin_row["provider_id"])
-    decision = pins.record_decision(conn, attempt_id=attempt["id"], stage_key=stage_key,
-                                    role=role, activation=authorization, project=project)
+    # One decision per attempt: a retry of the same attempt re-reads the decision it already has
+    # rather than writing a second one, so the decision still precedes the transport exactly once.
+    decision = db.q1(conn, "SELECT * FROM routing_decision WHERE attempt_id = %s", (attempt["id"],))
+    if decision is None:
+        decision = pins.record_decision(conn, attempt_id=attempt["id"], stage_key=stage_key,
+                                        role=role, activation=authorization, project=project)
     if decision["decision"] != "allowed":
         raise CallRefused(
             f"refused before any transport was constructed: {decision['reason']}")

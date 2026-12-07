@@ -41,9 +41,13 @@ class TransportError(AdapterError):
     the message.
     """
 
-    def __init__(self, message: str, *, status: int | None = None) -> None:
+    def __init__(self, message: str, *, status: int | None = None,
+                 resets_at: Any = None) -> None:
         super().__init__(message)
         self.status = status
+        # a 429 may name when the window resets (Retry-After, or the provider's own header); with
+        # none the refusal is a capacity_unknown hold rather than a park at a made-up time
+        self.resets_at = resets_at
 
 
 @dataclass(frozen=True)
