@@ -70,6 +70,17 @@ def test_a_stale_terms_record_is_refused_inside_the_window_rules(conn) -> None:
     assert terms.assert_usable(conn, "openrouter", on=date(2026, 12, 7))
 
 
+def test_changing_the_terms_after_review_invalidates_the_approval(conn) -> None:
+    """A reviewed row stops being usable the moment a new, unreviewed row replaces it."""
+    first = _row(conn, owner_review_ref="telegram 72588415", owner_reviewed_on="2026-12-07")
+    assert terms.state(conn, "groq") == "reviewed"
+    db.x(conn, "UPDATE provider_terms SET superseded_on = '2026-12-20' WHERE id = %s", (first,))
+    _row(conn, reviewed_on="2026-12-20")
+    assert terms.state(conn, "groq") == "draft"
+    with pytest.raises(terms.TermsRefused, match="is a draft"):
+        terms.assert_usable(conn, "groq", on=date(2026, 12, 20))
+
+
 def test_only_the_current_row_counts(conn) -> None:
     _row(conn, reviewed_on="2026-06-01", superseded_on="2026-07-01")
     assert terms.state(conn, "groq") == "missing"
@@ -87,7 +98,8 @@ def test_the_document_records_three_providers_their_dates_and_an_honest_review_r
     # the owner's delegation is quoted, and the document says plainly he did not read the terms
     assert "اختار انت دايما بس مع ChatGPT الافضل" in text
     assert "72123069" in text
-    assert "has not read the provider terms himself" in text
+    assert "not a review of the three providers' terms" in text
+    assert "ماشي" in text and "72588415" in text
     # no invented quota figure for the text models
     assert "Unmeasured, read at step 10" in text
     # and the training position of the free tier is stated as the provider states it

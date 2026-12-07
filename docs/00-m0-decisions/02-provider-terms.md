@@ -118,13 +118,42 @@ sets of provider terms, and it must not be read that way later.
 
 - The owner delegated the choice of provider to the build side. His words, on his own channel,
   Telegram message 72123069 at 10:48 EET on 7 December 2026: "اختار انت دايما بس مع ChatGPT الافضل".
+- The terms were retrieved and read on 7 December 2026 by the main agent and by the build agent,
+  from the URLs above. The reviewer reads this table as part of the M2 bundle.
+- On 7 December at 12:44 EET the main agent told him, in Arabic, the points that change a
+  decision: that the free Gemini tier trains on what is sent to it and its terms instruct that
+  nothing confidential or personal be sent; that Groq does not train on inputs or outputs and
+  does not retain them by default; that OpenRouter inherits whatever model terms sit behind it;
+  and that the paid Gemini tier changes the training position, since he has said he will buy a
+  key. He answered "ماشي" (Telegram message 72588415, 12:44 EET).
+- What that answer is: his acknowledgement of those four points, and his agreement that this
+  table stands as the record of them for M2.
+- What that answer is not: it is not a review of the three providers' terms, and it does not
+  choose the provider for the single activation slot. Nobody should read this document later and
+  conclude that he sat and read three sets of terms, and nobody should read "ماشي" as an
+  activation decision.
+- No provider row carries an owner review reference yet, because the review that names a provider
+  has not happened. The terms gate requires owner_review_ref and owner_reviewed_on on the current
+  row before a provider can be activated, so activation stays refused for all three.
+- The build side's lean, recorded as a lean and not a decision, is Groq, on the data terms above.
+  It is settled with the reviewer before step 10.
+
+## The slots in use today
+
+The pipeline runs on the local fixture slots `local-stub` and `local-stub-critic`, which open no
+network connection at all: every M2 test and every stage run so far uses them. The three rows
+above are the vendor providers implemented behind the adapter interface in M2. None of them is
+activated, and the stage pins point at the local slots until the activation decision is made.
+
+## Review record
+
+This table is a draft written by the build side. It is not evidence that the owner read three
+sets of provider terms, and it must not be read that way later.
+
+- The owner delegated the choice of provider to the build side. His words, on his own channel,
+  Telegram message 72123069 at 10:48 EET on 7 December 2026: "اختار انت دايما بس مع ChatGPT الافضل".
 - The terms were retrieved and read by the build agent and by the main agent, on 7 December
   2026, from the URLs above. The reviewer reads this table as part of the M2 bundle.
-- The owner has not read the provider terms himself. He was told, in his own language, the one
-  fact that changes his decision: the free Gemini tier trains on what is sent to it and Google
-  instructs that nothing confidential or personal be sent; Groq does not train and does not
-  retain by default; OpenRouter inherits whatever model terms sit behind it. He was also told
-  that the paid Gemini tier changes the training position.
 - No provider is activated by this document. The single activation slot is undecided: three
   rows, no activation, and the allowlist in fixtures/provider_activation.json stays empty until
   the owner's decision is recorded in the section 3.4 form.
@@ -133,8 +162,9 @@ sets of provider terms, and it must not be read that way later.
 
 ## TODO (open, blocks M2)
 
-- The owner's review of this table is not recorded. The terms gate refuses activation without
-  it, so this is the one thing in the document that still blocks M2.
+- The owner's review of this table is not recorded. He has been told the material points and
+  acknowledged them, but no provider row carries an owner review reference, and the terms gate
+  refuses activation without one.
 - The provider for the single activation slot is undecided: three rows, no activation.
 - The Gemini free-tier text-model quota numbers are unmeasured here and are read at step 10.
 
