@@ -25,6 +25,46 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 
 
+SUBSTITUTION_RECORD = "test://canary/synthetic-activation-substitution"
+SUBSTITUTION_QUOTE = "test-only substitution"
+SUBSTITUTION_COMMIT = "canary-substituted"
+
+
+def synthetic_activation(provider_id: str, activated_on: str) -> Any:
+    """The activation object the canary supplies where production supplies none.
+
+    It is marked as a substitution in every field a record would carry: the record path is a test
+    scheme, the record hash is zeros, the quoted decision says what it is, and the commit is not a
+    commit. Nothing here can be mistaken for an owner's activation, and nothing reads it as one.
+    """
+    from pipe.activation import Activation
+
+    return Activation(provider=provider_id, activated_on=activated_on,
+                      record_path=SUBSTITUTION_RECORD, record_sha256="0" * 64,
+                      decision_quote=SUBSTITUTION_QUOTE, commit=SUBSTITUTION_COMMIT)
+
+
+def substituted_resolver(production: Any, provider_id: str, activated_on: str) -> Any:
+    """The canary's only substitution, as narrow as it can be.
+
+    It asks the production resolver first and returns its answer untouched, so any provider the
+    committed allowlist does answer for is answered by production. Only where production yields
+    nothing, and only for the canary provider, does it supply the activation object a live
+    transport needs to exist. It returns no other provider an activation, and it decides nothing
+    about eligibility, data class, pin or preconditions: those checks run downstream, unchanged.
+    """
+
+    def resolve(requested: str) -> Any:
+        found = production(requested)
+        if found is not None:
+            return found
+        if requested != provider_id:
+            return None
+        return synthetic_activation(provider_id, activated_on)
+
+    return resolve
+
+
 def serve(port: int, record: Path, ready: Path, payload: str) -> int:
     """Answer every POST with a valid provider-shaped body carrying ``payload``, and record it."""
 
@@ -68,7 +108,8 @@ def dial(config_path: Path) -> int:
         "pid": os.getpid(),
         "mode": "dial",
         "ok": False,
-        "authorization": "substituted in this worker for the canary; not resolved from the allowlist",
+        "authorization": ("production resolver first; the canary activation is supplied only where "
+                          "production yields nothing"),
         "endpoint_url": config["endpoint_url"],
     }
     try:
@@ -77,7 +118,6 @@ def dial(config_path: Path) -> int:
         from canary_harness import assert_test_database
 
         from pipe import db, projects, routed_call
-        from pipe.activation import Activation
         from pipe.adapters.base import PreparedRequest, Request
         from pipe.adapters.gemini import GeminiAdapter
         from pipe.adapters.transport import LiveTransport
@@ -89,16 +129,13 @@ def dial(config_path: Path) -> int:
             project = projects.require_project(conn, config["project"])
             attempt = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (config["attempt_id"],))
 
-            # The one substitution: the object the transport constructor requires. It does not
-            # change the pin, the router's eligibility rule or the data-class decision, and it
-            # never touches the committed allowlist.
-            synthetic = Activation(
-                provider=config["provider_id"], activated_on=config["activated_on"],
-                record_path="test://canary/synthetic-activation-substitution",
-                record_sha256="0" * 64, decision_quote="test-only substitution",
-                commit="canary-substituted")
-            routed_call.authorization_for = lambda provider_id: (
-                synthetic if provider_id == config["provider_id"] else None)
+            # The one substitution: production answers first, and only where it yields nothing
+            # does the canary supply the activation object a live transport needs to exist. It
+            # does not change the pin, the router's eligibility rule or the data-class decision,
+            # and it never touches the committed allowlist.
+            production_resolver = routed_call.authorization_for
+            routed_call.authorization_for = substituted_resolver(
+                production_resolver, config["provider_id"], config["activated_on"])
 
             built: list[Any] = []
 

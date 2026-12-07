@@ -20,10 +20,13 @@ from pathlib import Path
 from typing import Any
 
 import canary_harness as harness
+import canary_worker
 import psycopg
 import pytest
 
-from pipe import db, projects, state
+from pipe import activation, db, paths, pins, projects, routed_call, state
+from pipe.adapters.base import DormantAdapter
+from pipe.adapters.transport import LiveTransport
 from pipe.ids import stable_id
 
 WORKER = Path(__file__).resolve().parent / "canary_worker.py"
@@ -361,3 +364,76 @@ def test_the_clean_trace_passes() -> None:
     assert report.violations == ()
     assert harness.verdict(report)["passed"] is True
     assert len(report.internet_calls) == 1
+
+
+def _attempt_for(conn, project, provider_id, label):
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    attempt_id = stable_id("attempt", project["id"], label)
+    db.x(conn, """
+        INSERT INTO attempt (id, stage_id, outer_round, inner_index, kind, tier, provider_id,
+                             model_id, prompt_hash, input_bundle_hash, idempotency_key, status)
+        VALUES (%s, %s, 1, 0, 'author', 'T1', %s, 'canary-synthetic-v1', 'canary', 'canary',
+                %s, 'parked')
+        """,
+         (attempt_id, stage["id"], provider_id, attempt_id))
+    return db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))
+
+
+def test_the_substituted_resolver_changes_only_the_activation_object(conn) -> None:
+    """The canary's substitution supplies an activation object and changes no other answer.
+
+    It asks the production resolver first and returns its answer untouched, so every provider the
+    committed allowlist does answer for is answered by production. Only where production yields
+    nothing, and only for the canary provider, does it hand back the activation object a live
+    transport needs in order to exist. What it hands back is marked as a substitution in every
+    field, it is not in the allowlist, and the pin, capability and data-class checks still run
+    downstream and still refuse what they refused before.
+    """
+    _install_canary_fixture(conn)
+    provider_id = _fixture("provider")["provider"]["id"]
+    production = routed_call.authorization_for
+
+    # the production answer for the canary provider, and for the allowlist itself
+    assert production(provider_id) is None, "the production resolver answers for the canary"
+    with pytest.raises(activation.ActivationRefused):
+        activation.require_activated(paths.ROOT, provider_id)
+    assert activation.entries_at(paths.ROOT) == []
+
+    substituted = canary_worker.substituted_resolver(production, provider_id, "2026-12-07")
+    for other in ("local-stub", "local-stub-critic", "local-escalation-author", "gemini",
+                  provider_id + "-not"):
+        assert substituted(other) == production(other), other
+
+    granted = substituted(provider_id)
+    assert isinstance(granted, activation.Activation), granted
+    assert granted.provider == provider_id
+    assert granted.record_path == canary_worker.SUBSTITUTION_RECORD
+    assert granted.record_path.startswith("test://")
+    assert granted.record_sha256 == "0" * 64
+    assert granted.decision_quote == canary_worker.SUBSTITUTION_QUOTE
+    assert granted.commit == canary_worker.SUBSTITUTION_COMMIT
+    assert granted.provider not in activation.activated(paths.ROOT)
+    # the only thing it unlocks is transport construction, which is what it is for
+    assert LiveTransport(activation=granted).provider_key == provider_id
+    with pytest.raises(DormantAdapter):
+        LiveTransport(activation=None)
+
+    # the real decision still runs, and still refuses a data class the provider may not see
+    secret = projects.create_project(conn, name="canary-proof-confidential", data_class="confidential",
+                                     frontend_pack_id="frontend-react", backend_pack_id="backend-node")
+    # the database refuses the attempt row itself: the substitution opens nothing at the boundary
+    with pytest.raises(psycopg.errors.RaiseException, match="data boundary violation"):
+        _attempt_for(conn, secret, provider_id, "proof-confidential")
+    # and the pin check refuses the same project on the same activation
+    with pytest.raises(pins.PinRefused, match="may not see 'confidential' data"):
+        pins.assert_runnable(conn, stage_key="requirements", role="author",
+                             activation=granted, project=secret)
+
+    # and with a project this provider may serve, the same object is allowed on the same terms
+    open_project = projects.create_project(conn, name="canary-proof-synthetic", data_class="synthetic",
+                                           frontend_pack_id="frontend-react", backend_pack_id="backend-node")
+    open_attempt = _attempt_for(conn, open_project, provider_id, "proof-synthetic")
+    allowed = pins.record_decision(conn, attempt_id=open_attempt["id"], stage_key="requirements",
+                                   role="author", activation=granted, project=open_project)
+    assert allowed["decision"] == "allowed", allowed["reason"]
+
