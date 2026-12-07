@@ -6,7 +6,7 @@ import json
 import psycopg
 import pytest
 
-from pipe import artifacts, db, invalidation, projects, review, runner, state
+from pipe import artifacts, attempts, db, invalidation, projects, review, runner, state
 from pipe.ids import stable_id
 from pipe.store import ArtifactStore
 from pipe.stubs import StubAgents
@@ -150,6 +150,39 @@ def test_artifacts_are_versioned_with_a_parent_and_content_hash(conn, store, pro
     assert second["parent_version_id"] == first["id"]
     assert first["content_hash"] != second["content_hash"]
     assert db.scalar(conn, "SELECT status FROM artifact_version WHERE id = %s", (first["id"],)) == "superseded"
+
+
+def test_the_latest_eligible_version_skips_an_attempt_that_did_not_succeed(conn, store, project):
+    """An attempt that has not succeeded must not have its version served as the latest output.
+
+    The newer row belongs to an attempt that is still parked, so the older accepted version is the
+    artifact's latest eligible output. When that attempt succeeds, its version becomes eligible.
+    """
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    accepted_id = stable_id("t", stage["id"])
+    unfinished_id = stable_id("t2", stage["id"])
+    insert = (
+        "INSERT INTO attempt (id, stage_id, outer_round, inner_index, kind, tier, provider_id,"
+        " model_id, prompt_hash, input_bundle_hash, idempotency_key, status)"
+        " VALUES (%s, %s, 1, %s, 'author', 'T1', 'local-stub', 'stub-author-v1', 'p', 'i', %s, %s)"
+    )
+    conn.execute(insert, (accepted_id, stage["id"], 0, "k-ok", "ok"))
+    conn.execute(insert, (unfinished_id, stage["id"], 1, "k-parked", "parked"))
+    accepted = artifacts.create_version(conn, store, project_id=project["id"], logical_name="doc.md",
+                                        content="one\n", attempt_id=accepted_id, status="approved")
+    unfinished = artifacts.create_version(conn, store, project_id=project["id"], logical_name="doc.md",
+                                          content="two\n", attempt_id=unfinished_id)
+    artifacts.set_status(conn, accepted["id"], "approved")
+
+    def latest_ids() -> list[str]:
+        return [row["id"] for row in artifacts.latest_project_versions(conn, project["id"])]
+
+    assert unfinished["version_no"] > accepted["version_no"], "the unfinished attempt wrote the newer row"
+    assert unfinished["id"] not in latest_ids(), "an unfinished attempt's work is not served"
+    assert latest_ids() == [accepted["id"]], "the accepted version is still the latest eligible one"
+
+    attempts.finish(conn, unfinished_id, status="ok", output_version_ids=[unfinished["id"]])
+    assert latest_ids() == [unfinished["id"]], "a successful attempt makes its version eligible"
 
 
 def test_invalidation_marks_transitive_downstream_versions_stale(conn, store, project, tmp_path):

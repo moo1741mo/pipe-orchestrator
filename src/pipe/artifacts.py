@@ -171,15 +171,20 @@ def versions_of_stage_round(conn: psycopg.Connection, stage_id: str, outer_round
 
 def latest_project_versions(conn: psycopg.Connection, project_id: str,
                             stage_ord_max: int | None = None) -> list[dict[str, Any]]:
-    """Latest version of every artifact in the project, optionally only upstream stages."""
+    """Latest eligible version of every artifact in the project, optionally only upstream stages.
+
+    Only a version written by a successful attempt is eligible. An attempt that is still parked,
+    or that ended failed, ambiguous or interrupted, has not produced accepted work, so its version
+    is not served as the artifact's latest output even when it is the newest row.
+    """
     sql = """
         SELECT DISTINCT ON (a.id) v.*, a.logical_name, a.kind, COALESCE(sd.ord, 0) AS stage_ord
           FROM artifact a
           JOIN artifact_version v ON v.artifact_id = a.id
-          LEFT JOIN attempt at ON at.id = v.produced_by_attempt_id
+          JOIN attempt at ON at.id = v.produced_by_attempt_id
           LEFT JOIN stage s ON s.id = at.stage_id
           LEFT JOIN stage_def sd ON sd.key = s.stage_key
-         WHERE a.project_id = %s
+         WHERE a.project_id = %s AND at.status = 'ok'
          ORDER BY a.id, v.version_no DESC
     """
     rows = db.q(conn, sql, (project_id,))
