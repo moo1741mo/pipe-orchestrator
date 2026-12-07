@@ -287,10 +287,19 @@ def test_the_checklist_evidence_matches_the_artifacts():
         pytest.skip(f"the checklist's run {run_dir.name} is not on disk")
     run = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
     evidence = checklist["M1-09"]["evidence"]
+    sweep_path = ROOT / "var" / "delta" / "evidence" / "runner-sweep-summary.json"
+    sweep = (json.loads(sweep_path.read_text(encoding="utf-8"))
+             if sweep_path.is_file() else None)
+    if sweep is not None and sweep.get("tree_sha256") != run.get("tree_sha256"):
+        sweep = None  # a sweep from another tree is not this run's measurement
     quoted = 0
     for module in ("state.py", "invalidation.py", "runner.py"):
         item = run.get("mutations", {}).get(module)
         if item is None:
+            if sweep is not None and module == "runner.py":
+                assert (f"runner.py {sweep['killed']} of {sweep['total']} mutants killed in "
+                        f"{sweep['shards']} shards on this same tree") in evidence, evidence
+                continue
             assert f"{module} is not mutated in this run" in evidence, evidence
             continue
         records = [json.loads(line) for line in
