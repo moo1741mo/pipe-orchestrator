@@ -1,0 +1,38 @@
+mutants generated: 39 over 1 modules (state.py)
+shard 1/3: 13 of 39 mutants
+killed    state.py:comparison:L74:C11
+killed    state.py:comparison:L100:C7
+killed    state.py:comparison:L149:C7
+killed    state.py:comparison:L185:C7
+killed    state.py:comparison:L252:C7
+killed    state.py:comparison:L309:C7
+killed    state.py:boolean:L353:C11
+killed    state.py:boolean:L373:C12
+killed    state.py:negation:L210:C7
+killed    state.py:negation:L312:C7
+killed    state.py:comparison:L353:C11
+killed    state.py:comparison:L65:C11
+killed    state.py:integer:L266:C29
+elapsed 27s
+mutants generated 13; statuses {"killed": 13}; 0 equivalent excluded; score 100.0% of 13 live mutants
+  class boolean     2/2 killed
+  class comparison  8/8 killed
+  class integer     1/1 killed
+  class negation    2/2 killed
+  module state.py           13/13 killed
+per-mutant results:
+  killed    state.py:boolean:L353:C11                  offset  15902 'to_state in WILDCARD_TARGETS or to_s' -> 'to_state in WILDCARD_TARGETS and to_'
+  killed    state.py:boolean:L373:C12                  offset  16595 'GUARDS.get((from_state, to_state)) o' -> 'GUARDS.get((from_state, to_state)) a'
+  killed    state.py:comparison:L100:C7                offset   4628 'stage["inner_repairs_used"] >= stage' -> 'stage["inner_repairs_used"] < stage['
+  killed    state.py:comparison:L149:C7                offset   6651 'bundle is None' -> 'bundle is not None'
+  killed    state.py:comparison:L185:C7                offset   8189 'stage["outer_round"] >= stage["max_o' -> 'stage["outer_round"] < stage["max_ou'
+  killed    state.py:comparison:L252:C7                offset  11407 'current_round in rounds' -> 'current_round not in rounds'
+  killed    state.py:comparison:L309:C7                offset  13929 'decision not in TAKEOVER_DECISIONS' -> 'decision in TAKEOVER_DECISIONS'
+  killed    state.py:comparison:L353:C11               offset  15902 'to_state in WILDCARD_TARGETS' -> 'to_state not in WILDCARD_TARGETS'
+  killed    state.py:comparison:L65:C11                offset   2874 'other["ord"] < stage["ord"]' -> 'other["ord"] >= stage["ord"]'
+  killed    state.py:comparison:L74:C11                offset   3337 'project is not None' -> 'project is None'
+  killed    state.py:integer:L266:C29                  offset  12054 '1' -> '2'
+  killed    state.py:negation:L210:C7                  offset   9516 'not ctx.get("stale_versions")' -> 'ctx.get("stale_versions")'
+  killed    state.py:negation:L312:C7                  offset  14102 'not actor.strip()' -> 'actor.strip()'
+/usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+  return Path(self.user_runtime_dir)

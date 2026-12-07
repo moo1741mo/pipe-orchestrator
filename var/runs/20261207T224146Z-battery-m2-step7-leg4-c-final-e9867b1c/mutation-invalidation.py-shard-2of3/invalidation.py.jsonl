@@ -1,0 +1,3 @@
+{"name": "invalidation.py:comparison:L132:C7", "file": "invalidation.py", "label": "comparison", "start": 4970, "end": 5001, "old": "stage[\"state\"] != \"invalidated\"", "new": "stage[\"state\"] == \"invalidated\"", "status": "killed"}
+{"name": "invalidation.py:comparison:L104:C15", "file": "invalidation.py", "label": "comparison", "start": 3807, "end": 3824, "old": "stage is not None", "new": "stage is None", "status": "killed"}
+{"name": "invalidation.py:comparison:L97:C32", "file": "invalidation.py", "label": "comparison", "start": 3538, "end": 3580, "old": "row[\"id\"] not in {o[\"id\"] for o in owners}", "new": "row[\"id\"] in {o[\"id\"] for o in owners}", "status": "killed"}
