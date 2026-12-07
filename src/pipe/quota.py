@@ -1,0 +1,219 @@
+"""Quota accounting: an estimate before the call, the provider's usage after it, never merged.
+
+The estimate and the reported usage are stored in different columns and reconciliation is a
+comparison of the two, not a correction of one by the other. A call whose provider reported no
+usage is recorded as unavailable, and unavailable is never a successful reconciliation.
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from datetime import datetime, timedelta, timezone
+from typing import Any
+
+import psycopg
+
+from . import db
+
+WINDOWS = ("minute", "day")
+
+RESERVED_FOR = ("synthetic", "public")
+
+
+class QuotaRefused(RuntimeError):
+    """A reservation that cannot be made, or a tolerance that cannot be set."""
+
+
+class QuotaExhausted(QuotaRefused):
+    """The window has no room left. The caller parks until the reset it names."""
+
+    def __init__(self, message: str, *, window_kind: str, resets_at: datetime | None) -> None:
+        super().__init__(message)
+        self.window_kind = window_kind
+        self.resets_at = resets_at
+
+
+@dataclass(frozen=True)
+class Reservation:
+    provider_id: str
+    model_id: str
+    tokens_in: int
+    tokens_out: int
+    reserved_at: datetime
+
+    @property
+    def tokens(self) -> int:
+        return self.tokens_in + self.tokens_out
+
+
+def tolerance(conn: psycopg.Connection) -> dict[str, Any]:
+    """The tolerance in force, with its source and, when it is measured, the run it came from."""
+    row = db.q1(conn, "SELECT * FROM quota_tolerance ORDER BY set_on DESC, id DESC LIMIT 1")
+    if row is None:
+        raise QuotaRefused("no quota tolerance is recorded, so nothing can be reconciled")
+    return row
+
+
+def set_tolerance(conn: psycopg.Connection, *, tolerance_pct: float, source: str,
+                  measured_from_run: str | None = None, set_on: str | None = None) -> dict[str, Any]:
+    """Record a tolerance. A measured one must name the run that measured it."""
+    if source not in ("proposal", "measured"):
+        raise QuotaRefused(f"a tolerance is a proposal or measured, not {source!r}")
+    if source == "measured" and not measured_from_run:
+        raise QuotaRefused("a measured tolerance must name the run it came from")
+    row_id = f"{source}-{str(tolerance_pct).replace('.', '-')}"
+    db.x(
+        conn,
+        """
+        INSERT INTO quota_tolerance (id, tolerance_pct, source, measured_from_run, set_on)
+        VALUES (%s, %s, %s, %s, COALESCE(%s::date, CURRENT_DATE))
+        ON CONFLICT (id) DO NOTHING
+        """,
+        (row_id, tolerance_pct, source, measured_from_run, set_on),
+    )
+    return tolerance(conn)
+
+
+def _window_start(window_kind: str, at: datetime) -> datetime:
+    if window_kind == "minute":
+        return at.replace(second=0, microsecond=0)
+    return at.replace(hour=0, minute=0, second=0, microsecond=0)
+
+
+def _next_reset(window_kind: str, at: datetime) -> datetime:
+    start = _window_start(window_kind, at)
+    return start + (timedelta(minutes=1) if window_kind == "minute" else timedelta(days=1))
+
+
+def _state_row(conn: psycopg.Connection, provider_id: str, model_id: str,
+               window_kind: str) -> dict[str, Any] | None:
+    return db.q1(
+        conn,
+        "SELECT * FROM quota_state WHERE provider_id = %s AND model_id = %s AND window_kind = %s",
+        (provider_id, model_id, window_kind),
+    )
+
+
+def reserve(conn: psycopg.Connection, *, provider_id: str, model_id: str, tokens_in: int,
+            tokens_out: int, tier: str | None = None, data_class: str | None = None,
+            at: datetime | None = None) -> Reservation:
+    """Hold an estimate in every window before the call is made.
+
+    Every window is checked before any of them is written, so a refusal leaves no half
+    reservation behind.
+    """
+    if tokens_in < 0 or tokens_out < 0:
+        raise QuotaRefused("a reservation cannot be negative")
+    if tier == "T1" and data_class not in RESERVED_FOR:
+        raise QuotaRefused(
+            f"T1 capacity is reserved for {' and '.join(RESERVED_FOR)} work, not {data_class!r}")
+    moment = at or datetime.now(timezone.utc)
+    tokens = tokens_in + tokens_out
+    rows = {window: _state_row(conn, provider_id, model_id, window) for window in WINDOWS}
+    for window, row in rows.items():
+        if row is None:
+            continue
+        limit = row["limit"]
+        if limit is not None and row["used"] + row["reserved"] + tokens > limit:
+            raise QuotaExhausted(
+                f"{provider_id}/{model_id} has no room in its {window} window: "
+                f"{row['used']} used, {row['reserved']} reserved, {limit} allowed",
+                window_kind=window,
+                resets_at=row["resets_at"] or _next_reset(window, moment),
+            )
+    for window, row in rows.items():
+        resets_at = _next_reset(window, moment)
+        if row is None:
+            db.x(
+                conn,
+                """
+                INSERT INTO quota_state (provider_id, model_id, window_kind, used, reserved, resets_at)
+                VALUES (%s, %s, %s, 0, %s, %s)
+                """,
+                (provider_id, model_id, window, tokens, resets_at),
+            )
+        else:
+            db.x(
+                conn,
+                """
+                UPDATE quota_state SET reserved = reserved + %s, resets_at = COALESCE(resets_at, %s)
+                 WHERE provider_id = %s AND model_id = %s AND window_kind = %s
+                """,
+                (tokens, resets_at, provider_id, model_id, window),
+            )
+    return Reservation(provider_id=provider_id, model_id=model_id, tokens_in=tokens_in,
+                       tokens_out=tokens_out, reserved_at=moment)
+
+
+def settle(conn: psycopg.Connection, reservation: Reservation, *, tokens_in: int, tokens_out: int,
+           usage_available: bool = True, at: datetime | None = None) -> None:
+    """Release the estimate and move the counters by what the provider actually reported.
+
+    Missing usage releases the estimate and moves `used` by nothing: the window is left as it
+    was rather than being credited with a number nobody measured.
+    """
+    reported = tokens_in + tokens_out if usage_available else 0
+    for window in WINDOWS:
+        db.x(
+            conn,
+            """
+            UPDATE quota_state
+               SET reserved = GREATEST(reserved - %s, 0), used = used + %s
+             WHERE provider_id = %s AND model_id = %s AND window_kind = %s
+            """,
+            (reservation.tokens, reported, reservation.provider_id, reservation.model_id, window),
+        )
+
+
+def record_estimate(conn: psycopg.Connection, attempt_id: str, *, tokens_in: int,
+                    tokens_out: int) -> dict[str, Any]:
+    db.x(conn, "UPDATE attempt SET tokens_estimated_in = %s, tokens_estimated_out = %s WHERE id = %s",
+         (tokens_in, tokens_out, attempt_id))
+    row = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))
+    assert row is not None
+    return row
+
+
+def record_usage(conn: psycopg.Connection, attempt_id: str, *, tokens_in: int, tokens_out: int,
+                 usage_available: bool = True) -> dict[str, Any]:
+    """Store what the provider reported. No usage means no numbers at all, not zeros that add up."""
+    if not usage_available and (tokens_in or tokens_out):
+        raise QuotaRefused("an attempt with no usage cannot carry token counts")
+    db.x(conn, "UPDATE attempt SET tokens_in = %s, tokens_out = %s, usage_available = %s WHERE id = %s",
+         (tokens_in, tokens_out, usage_available, attempt_id))
+    row = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))
+    assert row is not None
+    return row
+
+
+def reconcile(conn: psycopg.Connection, attempt: dict[str, Any]) -> dict[str, Any]:
+    """Compare the estimate with the reported usage. The tolerance comes from the registry."""
+    tol = float(tolerance(conn)["tolerance_pct"])
+    estimate = (attempt["tokens_estimated_in"] or 0) + (attempt["tokens_estimated_out"] or 0)
+    if not attempt["usage_available"]:
+        return {
+            "status": "unavailable",
+            "counted_as_reconciled": False,
+            "estimate": estimate,
+            "reported": None,
+            "delta": None,
+            "tolerance_pct": tol,
+            "direction": None,
+            "reason": "the provider reported no usage, so there is nothing to reconcile against",
+        }
+    reported = (attempt["tokens_in"] or 0) + (attempt["tokens_out"] or 0)
+    delta = reported - estimate
+    if delta == 0:
+        status = "exact"
+    else:
+        percent = (abs(delta) / estimate * 100) if estimate else 100.0
+        status = "within_tolerance" if percent <= tol else "outside_tolerance"
+    return {
+        "status": status,
+        "counted_as_reconciled": True,
+        "estimate": estimate,
+        "reported": reported,
+        "delta": delta,
+        "tolerance_pct": tol,
+        "direction": "under_reported" if delta < 0 else "over_reported" if delta > 0 else "none",
+        "reason": "a comparison of the two stored numbers",
+    }
