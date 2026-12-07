@@ -76,7 +76,8 @@ Sources held here, hashed as they are on disk:
   carried-over status in the round-4 or delta verdict. Their record is the round-1 and
   round-2 bundles, which are not in this tree. The matrix says so rather than filling
   the gap with a status nobody gave.
-- D-27 to D-31, D-33, D-34 and D-35 had no changelog rows when this matrix was written;
+- D-27 to D-31, D-34 and D-35 had no changelog rows when this matrix was written; D-33 has
+  one now, in fixtures/m1_delta_changelog.json, with the runner sweep recorded beside it;
   their status here is the reviewer's own carried-over sentence from the delta verdict,
   quoted in the status column.
 - Seven closures are the reviewer's: D-02, D-22, D-32, D-36, D-37, D-38 and D-45. Every
