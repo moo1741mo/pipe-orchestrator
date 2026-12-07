@@ -1,0 +1,32 @@
+/usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+  return Path(self.user_runtime_dir)
+pass M1-TESTS                   exit   0   74619 ms  pytest 9.2.0
+pass M1-TYPECHECK               exit   0      80 ms  mypy 2.4.1 (compiled: yes)
+pass M1-LINT                    exit   0      14 ms  ruff 0.17.6
+pass M1-COVERAGE                exit   0   76931 ms  pytest 9.2.0
+pass M1-COVERAGE-STATE          exit   0      21 ms  python 3.10.12
+pass M1-COVERAGE-INVALIDATION   exit   0      22 ms  python 3.10.12
+pass M1-MUTATION-STATE          exit   0   98809 ms  python 3.10.12
+pass M1-MUTATION-INVALIDATION   exit   0   41060 ms  python 3.10.12
+pass M1-MUTATION-RUNNER-S1      exit   0   40699 ms  python 3.10.12
+pass M1-MUTATION-RUNNER-S2      exit   0   48506 ms  python 3.10.12
+pass M1-MUTATION-RUNNER-S3      exit   0   38991 ms  python 3.10.12
+pass M1-MUTATION-RUNNER-S4      exit   0   45304 ms  python 3.10.12
+pass M1-MUTATION-RUNNER-S5      exit   0   33451 ms  python 3.10.12
+pass M1-MUTATION-RUNNER-S6      exit   0   42019 ms  python 3.10.12
+pass M1-MUTATION-RUNNER-S7      exit   0   35158 ms  python 3.10.12
+pass M1-MUTATION-RUNNER-S8      exit   0   39855 ms  python 3.10.12
+pass M1-MUTATION-SELFTEST       exit   0   29463 ms  python 3.10.12
+pass M1-THRESHOLDS              exit   0     364 ms  pytest 9.2.0
+pass M1-INVARIANTS              exit   0    2198 ms  pytest 9.2.0
+pass M1-MIGRATIONS              exit   0     156 ms  python 3.10.12
+pass M1-SCHEMA-EQUALITY         exit   0     205 ms  python 3.10.12
+pass M1-PROTECTED-PATHS         exit   0    1168 ms  pytest 9.2.0
+pass M1-BUNDLE-GOLDEN           exit   0    1577 ms  pytest 9.2.0
+pass M1-RESUME                  exit   0    2626 ms  pytest 9.2.0
+pass M1-CLAIMS                  exit   0     436 ms  python 3.10.12
+pass M1-CHECKLIST               exit   0     110 ms  python 3.10.12
+pass M1-GATE-SET                exit   0      89 ms  python 3.10.12
+pass M1-SELFBUNDLE              exit   0    1876 ms  pytest 9.2.0
+pass M1-ROUNDS                  exit   0    1421 ms  pytest 9.2.0
+gates 29, failed none, tree stable: True
