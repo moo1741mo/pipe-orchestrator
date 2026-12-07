@@ -47,20 +47,20 @@ M2. It is recorded as an exception, not as a signature, and it does not sign the
 
 ## The private channel for confidential work, and how it was chosen
 
-M0.1 is signed only once the owner names the private channel that confidential bundles may be
-pasted into. The provenance of that naming, written the way it happened rather than as if the
-owner had chosen the words himself:
+M0.1 is signed only once the private channel that confidential bundles may be pasted into is
+named. The provenance of that naming, written the way it happened rather than as if the owner
+had chosen the words himself:
 
 - The build side asked him to name the channel.
 - He replied "اختار دايما الافضل" ("always choose the best"), Telegram message 72123069,
   2026-12-07 at 10:48 EET, which delegates the choice to the build side rather than naming a
   channel himself.
-- On that delegation the build side named his own private Telegram chat with this pipeline,
-  Instinct chat chat-01M7YQAFZEK430JEPGDE24P3E, and wrote it into
-  `docs/00-m0-decisions/01-data-classification.md`, Rule 8.
+- On that delegation the build side named the owner's private Telegram chat with this
+  pipeline, with confidential files kept in his own private workspace and never a public
+  place, and wrote that into `docs/00-m0-decisions/01-data-classification.md`, Rule 8.
 
-So the owner authorized the choice and the channel was chosen for him. That is what the
-signature rests on, and this record does not say he picked the channel.
+So the owner authorized the choice and the channel was named for him. That is what the
+signature rests on, and this record does not say that he picked the channel himself.
 
 ## What this record does and does not say
 
