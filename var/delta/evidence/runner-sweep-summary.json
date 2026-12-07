@@ -37,5 +37,10 @@
       "source": "var/runs/20261207T170930Z-runner-sweep-cca89da7",
       "note": "green, but on the tree before the mypy and ruff legs changed runner.py"
     }
-  ]
+  ],
+  "superseded": {
+    "reason": "runner.py changed in M2 step 7; this sweep is evidence about blob b7b5f752789800c947bbbf3931e8537d13e9a974 only and is superseded for the current blob",
+    "superseded_for_runner_blob": "e3866e0afefd78e5c448b143b09a59bdf1e5d8f2",
+    "note": "kept in the record, not deleted; the current runner bytes have no mutation sweep"
+  }
 }
