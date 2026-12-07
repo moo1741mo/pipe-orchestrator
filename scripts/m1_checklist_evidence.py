@@ -231,7 +231,8 @@ def main() -> int:
         written["M1-09"] = written["M1-09"].split("; runner.py is not mutated")[0]
         written["M1-09"] += (
             f"; runner.py {sweep['killed']} of {sweep['total']} mutants killed in {sweep['shards']} "
-            f"shards on this same tree, {sweep['equivalent']} documented equivalent, "
+            f"shards, matched on runner.py's own blob ({sweep['runner_blob'][:12]}), "
+            f"{sweep['equivalent']} documented equivalent, "
             f"{sweep['survivors']} survivors")
         done.add("M1-09")
     unmeasured = {}
