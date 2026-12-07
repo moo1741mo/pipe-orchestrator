@@ -1,7 +1,9 @@
 # M2 execution plan: router, adapters, registry
 
-Revision 3, 7 December 2026. Revision 2 was not approved yet: three changes were required, and
-this revision makes them without reworking anything the reviewer accepted. Revision 2 had already
+Revision 4, 7 December 2026. Revision 3 resolved two of the three outstanding requirements and
+needed two additions to the failure taxonomy; this revision makes those two additions, adds the
+one implementation condition attached to the accepted activation provenance, and reworks nothing
+else. Revision 2 had been the revision that folded in every change required against revision 1. Revision 2 had already
 folded in every change required against revision 1, recorded the three-adapter interpretation and
 recorded the free-quota measurement policy. Approval of the plan is not pre-approval of the
 resulting code: each step's code is reviewed on its own evidence.
@@ -25,6 +27,9 @@ resulting code: each step's code is reviewed on its own evidence.
 | R3-1. Activation provenance: the exact evidence that counts as the owner's decision, how the activation setting is changed, how the decision is linked to the change; no test that only proves a record exists | Section 3.4, step 1 |
 | R3-2. Step 6: separate handling for capacity failures with a known reset, transient failures with bounded retry, ambiguous timeouts, malformed output and context overflow, with chaos tests that assert the distinctions | Step 6 |
 | R3-3. Section 8: step 10 is the only step that makes live provider API calls; step 4 may retrieve and review terms but not activate or test by API, and step 4 preserves M0.1's owner review of the terms | Step 4, section 8 |
+| R4-1. The activation hash gate must read the record from the relevant committed tree, not from a file in the working directory | Section 3.4, step 1 |
+| R4-2. Ambiguous timeout where reconciliation is impossible or inconclusive: keep the attempt ambiguous, no further call for that task, never publish partial output, preserve the attempt and its evidence, and require a defined resolution path before resumption | Section 4.1, step 6 |
+| R4-3. Context-reduction provenance: record what was removed, what was summarised, the resulting pack identity, and whether the run proceeded reduced or failed with context_overflow | Section 4.1, steps 6 and 8 |
 
 ## 1. What M2 is, in the plan's own words
 
@@ -108,8 +113,11 @@ environment variable and no console edit that activates a provider; the code rea
 from the committed file and refuses to start if it is malformed.
 
 How the decision is linked to the change. The entry names the record and pins its sha256. A gate
-recomputes the hash of the referenced record and fails when it differs, so editing the record
-after the fact breaks the link loudly instead of quietly widening an activation. The runtime
+reads the referenced record out of the committed tree at the activation commit - `git show
+<commit>:<path>`, never a file in the working directory - recomputes its hash and fails when it
+differs, so editing the record after the fact breaks the link loudly instead of quietly widening
+an activation. A record that exists only in the worktree, or only in a branch that is not the one
+being activated, does not count: the test asserts the committed-tree read, not a filesystem read. The runtime
 repeats the check at startup and refuses to route when the entry is invalid, when the record is
 missing, or when the quoted line is absent from the record. The bundle carries the entry, the
 record and the gate's hash-check result as activation evidence.
@@ -187,7 +195,15 @@ No check is accepted until it has been seen to fail before the fix and pass afte
    plan 3.3 are not equivalent, and the code must not treat them as one. The taxonomy is section
    4.1, and it is what step 6 implements.
 
-   The stage-level waiting states are added by migration and covered by the same invariant tests as
+   The manual resolution, where reconciliation cannot settle an ambiguous attempt, is a record on
+the attempt: who decided, when, and which of three outcomes - the call is treated as not having
+happened, the ambiguous attempt is closed as ambiguous and the task is retried as a new attempt;
+the call is treated as having succeeded and its quarantined output is adopted only after passing
+the normal gates; or the task is abandoned and the stage fails with the reason. No code path
+retries an ambiguous attempt without that record, and an unsupported reconciliation mechanism is
+never treated as permission to retry.
+
+The stage-level waiting states are added by migration and covered by the same invariant tests as
    the existing state machine; an attempt's error kind is stored on the attempt, so the bundle can
    show which of the five answers a failure got. Checked by: the seven chaos tests from plan 3.3,
    each asserting its own row of the table above rather than a shared "it parked"; a
@@ -207,7 +223,10 @@ No check is accepted until it has been seen to fail before the fix and pass afte
    total context exceeds the budget the packer fails safely: it refuses the call and reports which
    protected content could not fit, rather than truncating protected content. Checked by: packer
    tests at the budget boundary and over it, asserting P0 and P1 content is preserved byte for
-   byte and that an over-budget pack with protected content refuses instead of proceeding.
+   byte and that an over-budget pack with protected content refuses instead of proceeding; and a
+   test that each reduction step writes a record of what it removed or summarised and the pack
+   hash that resulted, that the hash differs from the full-context pack, and that the record
+   reaches the bundle header so a reduced run cannot be read as a full-context run.
 
 9. Deviation flag. Any call served by a model other than the pinned primary sets the flag on the
    stored attempt and is listed in the bundle header. A dormant provider is never the serving
@@ -234,9 +253,9 @@ No check is accepted until it has been seen to fail before the fix and pass afte
 | --- | --- | --- | --- |
 | Rate limit, daily quota exhaustion (a resets_at is known) | Park. No retry before the reset. | waiting_capacity, retry scheduled for the earliest resets_at | the stage parks, the retry is scheduled at the reset, the tier and data class are unchanged, no call is made before the reset |
 | 5xx burst, full provider outage (no known reset) | Bounded retry inside the attempt with exponential backoff and jitter, then the attempt fails as provider_unavailable | waiting_provider, a state distinct from waiting_capacity, with a growing retry interval and the reason recorded | the failure is not parked as capacity, the call count equals the bound and not more, the reason and the bound are recorded, the stage retries later |
-| Timeout, where the remote call may have succeeded | No blind retry. Reconcile first: the recorded request id or idempotency key is used to ask the provider what happened, where the provider supports it | ambiguous: the attempt is recorded as ambiguous and its partial output quarantined; the stage does not advance until reconciliation settles it | exactly one recorded outcome per attempt, no duplicate artifact version, no second call issued for the same task before reconciliation, resumption reconciles before dialling |
+| Timeout, where the remote call may have succeeded | No blind retry. Reconcile first: the recorded request id or idempotency key is used to ask the provider what happened, where the provider supports it. Where the provider supports no such lookup, or answers inconclusively, the attempt stays ambiguous | ambiguous: the attempt is recorded as ambiguous and its partial output quarantined, never published as a completed artifact; the stage does not advance until reconciliation settles it, and where no reliable reconciliation exists it waits for a defined manual resolution | exactly one recorded outcome per attempt, no duplicate artifact version, no second call issued for the same task before reconciliation, resumption reconciles before dialling; and for the unsupported or inconclusive case, a test that no further call is made, no artifact version is published from the quarantined output, the attempt and its evidence survive, and the stage stays put until the recorded manual resolution |
 | Malformed JSON or output that fails its schema | Repair path: re-prompt with the parse or schema error, bounded to two repairs inside the attempt, then the attempt fails as output_invalid | the inner repair loop, then the stage's repair | the repair count is bounded and recorded, the stage never parks, no artifact version is written from unparsable output |
-| Context overflow | Context reduction ladder: drop P3, then P2, then summarise P2 within its budget, and never truncate P0 or P1. If it still does not fit, fail | the attempt fails as context_overflow, or proceeds with a reduced pack that provably kept P0 and P1 | P0 and P1 are byte-identical after reduction, no park, an explicit failure rather than a silent truncation |
+| Context overflow | Context reduction ladder: drop P3, then P2, then summarise P2 within its budget, and never truncate P0 or P1. If it still does not fit, fail. A reduced pack is a materially different input, so every reduction is recorded | the attempt fails as context_overflow, or proceeds with a reduced pack that provably kept P0 and P1 and carries its reduction record | P0 and P1 are byte-identical after reduction, no park, an explicit failure rather than a silent truncation, and for every reduced run a record on the attempt and in the bundle of which content was removed, which was summarised, the resulting context-pack hash, and whether the run proceeded reduced or failed; a test that a reduced run cannot be mistaken for a full-context run because the two carry different pack hashes and different reduction records |
 
 ## 5. The free-quota measurement basis
 
