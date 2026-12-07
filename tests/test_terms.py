@@ -43,6 +43,25 @@ def test_a_provider_with_no_terms_record_is_refused(conn) -> None:
     assert terms.state(conn, "gemini") == "missing"
 
 
+def test_a_current_row_missing_a_review_field_is_refused(conn) -> None:
+    """Each review field missing on its own refuses activation, not only the pair together."""
+    with_ref = _row(conn, owner_review_ref="telegram 72588415", owner_reviewed_on="2026-12-07")
+    assert terms.state(conn, "groq") == "reviewed"
+    db.x(conn, "UPDATE provider_terms SET superseded_on = '2026-12-08' WHERE id = %s", (with_ref,))
+    # a review reference with no date
+    _row(conn, reviewed_on="2026-12-08", owner_review_ref="telegram 72588415",
+         owner_reviewed_on=None)
+    assert terms.state(conn, "groq") != "reviewed"
+    with pytest.raises(terms.TermsRefused):
+        terms.assert_usable(conn, "groq", on=date(2026, 12, 8))
+    # a date with no review reference
+    db.x(conn, "UPDATE provider_terms SET superseded_on = '2026-12-09' WHERE superseded_on IS NULL")
+    _row(conn, reviewed_on="2026-12-09", owner_review_ref=None, owner_reviewed_on="2026-12-09")
+    assert terms.state(conn, "groq") != "reviewed"
+    with pytest.raises(terms.TermsRefused):
+        terms.assert_usable(conn, "groq", on=date(2026, 12, 9))
+
+
 def test_a_drafted_but_unreviewed_terms_table_cannot_be_activated(conn) -> None:
     _row(conn)
     assert terms.state(conn, "groq") == "draft"
@@ -95,9 +114,11 @@ def test_the_document_records_three_providers_their_dates_and_an_honest_review_r
                 "https://openrouter.ai/terms"):
         assert url in text, url
     assert "2026-12-07" in text
-    # the owner's delegation is quoted, and the document says plainly he did not read the terms
-    assert "اختار انت دايما بس مع ChatGPT الافضل" in text
+    # the delegation is recorded by message and time, and its wording is marked unverified rather
+    # than quoted: a quotation would read as authorization the document does not hold
     assert "72123069" in text
+    assert "unverified as a verbatim record" in text
+    assert "اختار انت دايما" not in text
     assert "not a review of the three providers' terms" in text
     assert "ماشي" in text and "72588415" in text
     # no invented quota figure for the text models

@@ -116,8 +116,10 @@ activated, and the stage pins point at the local slots until the activation deci
 This table is a draft written by the build side. It is not evidence that the owner read three
 sets of provider terms, and it must not be read that way later.
 
-- The owner delegated the choice of provider to the build side. His words, on his own channel,
-  Telegram message 72123069 at 10:48 EET on 7 December 2026: "اختار انت دايما بس مع ChatGPT الافضل".
+- The owner delegated the choice of provider to the build side, on his own channel, in a message
+  on 7 December 2026 at 10:48 EET (Telegram message 72123069). The exact wording of that message
+  is not reproduced here and is unverified as a verbatim record; it is not quoted, and it is not
+  authorization for any provider decision.
 - The terms were retrieved and read on 7 December 2026 by the main agent and by the build agent,
   from the URLs above. The reviewer reads this table as part of the M2 bundle.
 - On 7 December at 12:44 EET the main agent told him, in Arabic, the points that change a
@@ -137,28 +139,6 @@ sets of provider terms, and it must not be read that way later.
   row before a provider can be activated, so activation stays refused for all three.
 - The build side's lean, recorded as a lean and not a decision, is Groq, on the data terms above.
   It is settled with the reviewer before step 10.
-
-## The slots in use today
-
-The pipeline runs on the local fixture slots `local-stub` and `local-stub-critic`, which open no
-network connection at all: every M2 test and every stage run so far uses them. The three rows
-above are the vendor providers implemented behind the adapter interface in M2. None of them is
-activated, and the stage pins point at the local slots until the activation decision is made.
-
-## Review record
-
-This table is a draft written by the build side. It is not evidence that the owner read three
-sets of provider terms, and it must not be read that way later.
-
-- The owner delegated the choice of provider to the build side. His words, on his own channel,
-  Telegram message 72123069 at 10:48 EET on 7 December 2026: "اختار انت دايما بس مع ChatGPT الافضل".
-- The terms were retrieved and read by the build agent and by the main agent, on 7 December
-  2026, from the URLs above. The reviewer reads this table as part of the M2 bundle.
-- No provider is activated by this document. The single activation slot is undecided: three
-  rows, no activation, and the allowlist in fixtures/provider_activation.json stays empty until
-  the owner's decision is recorded in the section 3.4 form.
-- The build side's lean, recorded as a lean and not a decision, is Groq, on the data terms
-  above. It is settled with the reviewer before step 10.
 
 ## TODO (open, blocks M2)
 
