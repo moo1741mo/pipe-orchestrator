@@ -1,11 +1,30 @@
 {
-  "tree_sha256": "6f7ce13da4793f928235851821109370b824dbbace368a1cf5b7ae0abf900931",
-  "commit": "486a81511318986b4494edb7d3536948cc6c602c",
-  "total": 43,
-  "killed": 42,
+  "tree_sha256": "cca89da7e5935f65dc35524c56bc3c3ff24ebeae3ff2db695a7af6af2a94d9f3",
+  "commit": "12560bf1aaad8913f676ba02128447455a5e3b90",
+  "total": 49,
+  "killed": 48,
   "equivalent": 1,
   "survivors": 0,
   "shards": 8,
-  "source": "var/runs/20261207T125614Z-runner-sweep-6f7ce13d",
-  "runner_blob": "9e5460de388474d46ba0ead487ace4ec423819ae"
+  "source": "var/runs/20261207T170930Z-runner-sweep-cca89da7",
+  "runner_blob": "7af064f1641347c661a6d87c9ae9192928b2f5a5",
+  "kill_suites": [
+    "tests/test_state_and_artifacts.py",
+    "tests/test_rounds.py",
+    "tests/test_m2_step5_routing.py",
+    "tests/test_db_and_invariants.py",
+    "tests/test_m2_step6_prompt_budget.py",
+    "tests/test_m2_step6_reduced_run.py",
+    "tests/test_m2_step6_chaos_through_the_paths.py",
+    "tests/test_m2_step6_classification_boundary.py",
+    "tests/test_m2_step6_retry_persistence.py"
+  ],
+  "earlier_sweep_on_c6b9fce": {
+    "tree_sha256": "e9e3ba7b6630154411e01e9c8eb5a81341dabaff3fd91749fb7276f5496c2638",
+    "total": 49,
+    "killed": 42,
+    "survivors": 7,
+    "source": "var/runs/20261207T165800Z-runner-sweep-e9e3ba7b",
+    "note": "seven survivors on step-6 code; the kill suites were widened in 12560bf and this run is the one the gate uses"
+  }
 }
