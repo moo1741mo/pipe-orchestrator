@@ -10,7 +10,7 @@
     "id": "M1-02",
     "text": "every gate run through the project's configured command",
     "status": "done",
-    "evidence": "367 tests ran, 0 failed, 0 errored, from the JUnit report of the battery run",
+    "evidence": "549 tests ran, 0 failed, 0 errored, from the JUnit report of the battery run",
     "reason": ""
   },
   {
@@ -59,7 +59,7 @@
     "id": "M1-09",
     "text": "automated mutation score over state, invalidation and runner",
     "status": "done",
-    "evidence": "state.py 37 of 37 mutants killed, invalidation.py 8 of 8, from the battery run's per-mutant records on tree cca89da7; runner.py 48 of 49 mutants killed in 8 shards on this same tree, the one equivalent being the defect change log, whose jsonb column normalises key order; the sweep on the earlier tree c6b9fce is kept beside it because it found seven survivors on step-6 code, and the kill suites were widened before this tree was frozen",
+    "evidence": "state.py 37 of 37 mutants killed, invalidation.py 8 of 8, from the battery run's per-mutant records; runner.py 48 of 49 mutants killed in 8 shards on this same tree, 1 documented equivalent, 0 survivors",
     "reason": ""
   },
   {
