@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import subprocess
 from pathlib import Path
 
@@ -184,11 +185,24 @@ def test_the_activation_gate_reads_no_database_and_no_status() -> None:
 
 
 def test_no_routing_module_decides_on_provider_status() -> None:
+    """Reading a provider row is fine; reading its status to decide a route is not.
+
+    The pin path reads a provider's allowed data classes, which is a data-class decision, not a
+    routing one. This test therefore looks for ``status`` inside a SELECT from the provider
+    table, and allows only the modules that set or seed it.
+    """
     src = Path(activation.__file__).resolve().parent
-    readers = sorted(
-        path.name for path in src.glob("*.py")
-        if "FROM provider" in path.read_text(encoding="utf-8"))
-    assert set(readers) <= {"cli.py", "policy.py", "projects.py", "registry.py"}, readers
+    readers = {}
+    for path in src.glob("*.py"):
+        text = path.read_text(encoding="utf-8")
+        # one SELECT list, up to the FROM that belongs to it: no swallowing of other queries
+        for match in re.finditer(r"SELECT((?:(?!FROM)[\s\S])*?)FROM provider", text, re.I):
+            if "status" in match.group(1).lower():
+                readers.setdefault(path.name, []).append(" ".join(match.group(1).split()))
+    assert set(readers) <= {"cli.py", "policy.py", "registry.py"}, readers
+    pins_text = (src / "pins.py").read_text(encoding="utf-8")
+    assert "allowed_data_classes" in pins_text
+    assert "status" not in pins_text, "the pin path decides on data class, never on status"
 
 
 def test_a_provider_activated_twice_binds_to_the_newest_introduction(tmp_path: Path) -> None:

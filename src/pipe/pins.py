@@ -53,7 +53,7 @@ def assert_runnable(conn: psycopg.Connection, *, stage_key: str, role: str,
         raise PinRefused(
             f"the {role} pin for {stage_key!r} names {row['provider_id']!r}, and the activated "
             f"provider is {activated!r}; a stage does not move to another provider")
-    provider = db.q1(conn, "SELECT allowed_data_classes, status FROM provider WHERE id = %s",
+    provider = db.q1(conn, "SELECT allowed_data_classes FROM provider WHERE id = %s",
                      (row["provider_id"],))
     if provider is None:
         raise PinRefused(f"the pin names provider {row['provider_id']!r}, which has no registry row")
