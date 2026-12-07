@@ -93,15 +93,15 @@
   {
     "id": "M1-14",
     "text": "M0 documents signed by the owner",
-    "status": "not_done",
-    "evidence": "docs/00-m0-decisions/01 to 04 are drafted and pasted in section 7",
-    "reason": "the owner has not signed them; this is ASK 1, and the policy cannot be signed by the author of the code it governs"
+    "status": "done",
+    "evidence": "the owner signed docs/00-m0-decisions/01-data-classification.md (sha256 e52f8bdbe6074babbd452f350fb6609ed46bcb657e4a9b74d324066dd58fde01) and docs/00-m0-decisions/04-repo-and-versions.md (sha256 e33bd298167823b7bb066b3681dae5dc725ad38017c888f9f3e236205f10ff16) on 2026-12-07, recorded in docs/00-m0-decisions/09-owner-decisions-2026-12-07.md",
+    "reason": ""
   },
   {
     "id": "M1-15",
     "text": "production model funding chosen",
-    "status": "not_done",
-    "evidence": "docs/00-m0-decisions/03-funding-decision.md sets out options A, B and C",
-    "reason": "the funding route is the owner's decision; nothing is purchased or signed up, and this is ASK 2"
+    "status": "done",
+    "evidence": "the owner chose to stay on free tiers until real client work needs more, with no paid model and no local-model commitment; recorded in docs/00-m0-decisions/09-owner-decisions-2026-12-07.md",
+    "reason": ""
   }
 ]
