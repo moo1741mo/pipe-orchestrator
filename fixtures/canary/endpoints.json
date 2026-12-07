@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "canary": true,
+  "fixture": true,
+  "fixture_note": "The only two destinations the canary knows. The external one is TEST-NET-1 (RFC 5737), reserved for documentation and never routable, so it cannot reach a real service from anywhere and has no route at all inside the canary's namespace. The loopback one is an echo server the canary starts inside the same namespace, on a port chosen per run.",
+  "external": {
+    "url": "http://192.0.2.1:80/v1/canary",
+    "address": "192.0.2.1",
+    "port": 80,
+    "note": "TEST-NET-1: reserved for documentation, never routed, no service behind it"
+  },
+  "loopback": {
+    "url_template": "http://127.0.0.1:{port}/v1/canary",
+    "address": "127.0.0.1",
+    "path": "/v1/canary",
+    "note": "an echo server the canary starts inside its own namespace; it records every request it answers"
+  }
+}

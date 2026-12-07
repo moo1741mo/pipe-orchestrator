@@ -1,0 +1,15 @@
+{
+  "schema_version": 1,
+  "canary": true,
+  "fixture": true,
+  "terms_placeholder": true,
+  "fixture_note": "Test data for the M2 step 7 boundary canary. It is inserted into a test database only and never into fixtures/registry.json or fixtures/provider_activation.json, and it has never been activated. terms_checked_on is null because no terms review has happened; terms_url is a test scheme so it cannot be mistaken for a page. status active means an enabled synthetic candidate in the test database, never an approval.",
+  "provider": {
+    "id": "canary-free-synthetic",
+    "name": "Synthetic network-capable provider (test data, no account, no terms review)",
+    "allowed_data_classes": ["synthetic", "public"],
+    "terms_url": "test://canary/placeholder-no-terms-review",
+    "terms_checked_on": null,
+    "status": "active"
+  }
+}

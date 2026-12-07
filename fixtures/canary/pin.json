@@ -1,0 +1,26 @@
+{
+  "schema_version": 1,
+  "canary": true,
+  "fixture": true,
+  "fixture_note": "The requirements pins the canary points at its model, applied to a test database only. pinned_on is the date this fixture was written, not a production pin decision, and pinned_by says so in the row. A pin cannot be inserted without a date (migration 0009), and leaving it out would make the routing decision refuse for the wrong reason.",
+  "pins": [
+    {
+      "stage_key": "requirements",
+      "role": "author",
+      "tier": "T1",
+      "primary_model_id": "canary-synthetic-v1",
+      "pinned_on": "2026-12-07",
+      "pinned_by": "canary-fixture (not a production pin decision)",
+      "capabilities": ["json_schema"]
+    },
+    {
+      "stage_key": "requirements",
+      "role": "critic",
+      "tier": "T1",
+      "primary_model_id": "canary-synthetic-v1",
+      "pinned_on": "2026-12-07",
+      "pinned_by": "canary-fixture (not a production pin decision)",
+      "capabilities": ["json_schema"]
+    }
+  ]
+}

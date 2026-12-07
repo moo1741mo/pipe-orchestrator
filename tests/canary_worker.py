@@ -1,0 +1,186 @@
+"""Test-only worker processes for the M2 step 7 boundary canary.
+
+Two modes, both launched inside the canary's network namespace:
+
+``serve``  the loopback echo server for scenario 2b. It records every request it answers, so
+           "a response was received" is provable from the server's side as well as the worker's.
+``dial``   the production routed-call path with the canary fixture: the production adapter's
+           prepare/parse, a real ``LiveTransport``, and a test-only substitution of the
+           authorization resolver. It writes what happened to a result file, so the test asserts
+           on the worker's own account instead of on its own guess.
+
+Nothing in ``src/pipe`` imports this file. It drives the production code; it does not reimplement
+any of it.
+"""
+from __future__ import annotations
+
+import json
+import os
+import sys
+import time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def serve(port: int, record: Path, ready: Path, payload: str) -> int:
+    """Answer every POST with a valid provider-shaped body carrying ``payload``, and record it."""
+
+    class Handler(BaseHTTPRequestHandler):
+        protocol_version = "HTTP/1.1"
+
+        def do_POST(self) -> None:
+            length = int(self.headers.get("content-length") or 0)
+            body = self.rfile.read(length)
+            with record.open("a", encoding="utf-8") as handle:
+                handle.write(json.dumps({"method": "POST", "path": self.path, "bytes": len(body),
+                                         "at": time.time()}, sort_keys=True) + "\n")
+            answer = json.dumps({
+                "candidates": [{"content": {"parts": [{"text": json.dumps({"summary": payload})}]},
+                                "finishReason": "STOP"}],
+                "usageMetadata": {"promptTokenCount": 11, "candidatesTokenCount": 7,
+                                  "totalTokenCount": 18},
+                "responseId": "canary-echo",
+            }).encode("utf-8")
+            self.send_response(200)
+            self.send_header("content-type", "application/json")
+            self.send_header("content-length", str(len(answer)))
+            self.end_headers()
+            self.wfile.write(answer)
+
+        def log_message(self, *args: Any) -> None:
+            pass
+
+    server = ThreadingHTTPServer(("127.0.0.1", port), Handler)
+    ready.write_text(str(os.getpid()), encoding="utf-8")
+    server.serve_forever()
+    return 0
+
+
+def dial(config_path: Path) -> int:
+    """Run the production routed-call path once, against the canary endpoint."""
+    config = json.loads(Path(config_path).read_text(encoding="utf-8"))
+    result_path = Path(config["result_path"])
+    Path(config["pid_path"]).write_text(str(os.getpid()), encoding="utf-8")
+    result: dict[str, Any] = {
+        "pid": os.getpid(),
+        "mode": "dial",
+        "ok": False,
+        "authorization": "substituted in this worker for the canary; not resolved from the allowlist",
+        "endpoint_url": config["endpoint_url"],
+    }
+    try:
+        import psycopg
+        import psycopg.rows
+        from canary_harness import assert_test_database
+
+        from pipe import db, projects, routed_call
+        from pipe.activation import Activation
+        from pipe.adapters.base import PreparedRequest, Request
+        from pipe.adapters.gemini import GeminiAdapter
+        from pipe.adapters.transport import LiveTransport
+
+        with psycopg.connect(config["dsn"], row_factory=psycopg.rows.dict_row,
+                             autocommit=True) as conn:
+            db.configure(conn)
+            assert_test_database(conn, config["nonce"])
+            project = projects.require_project(conn, config["project"])
+            attempt = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (config["attempt_id"],))
+
+            # The one substitution: the object the transport constructor requires. It does not
+            # change the pin, the router's eligibility rule or the data-class decision, and it
+            # never touches the committed allowlist.
+            synthetic = Activation(
+                provider=config["provider_id"], activated_on=config["activated_on"],
+                record_path="test://canary/synthetic-activation-substitution",
+                record_sha256="0" * 64, decision_quote="test-only substitution",
+                commit="canary-substituted")
+            routed_call.authorization_for = lambda provider_id: (
+                synthetic if provider_id == config["provider_id"] else None)
+
+            built: list[Any] = []
+
+            class CanaryAdapter(GeminiAdapter):
+                """The production wire shape and parser, pointed at the canary endpoint."""
+
+                def __init__(self, base_url: str) -> None:
+                    super().__init__()
+                    self.base_url = base_url
+                    self.prepared_url = ""
+
+                def prepare(self, request: Request) -> PreparedRequest:
+                    prepared = super().prepare(request)
+                    self.prepared_url = self.base_url
+                    return PreparedRequest(self.base_url, prepared.headers, prepared.body)
+
+            def build_adapter(key: str, *, activation: Any = None, transport: Any = None,
+                              live: bool = False) -> Any:
+                adapter = CanaryAdapter(config["endpoint_url"])
+                adapter.transport = transport
+                built.append(adapter)
+                return adapter
+
+            request = Request(
+                model_id=config["model_id"],
+                system_prompt="You are a stage author. Answer only in the given schema.",
+                context='{"prd": "a synthetic requirements document for the canary"}',
+                response_schema={"type": "object",
+                                 "properties": {"summary": {"type": "string"}},
+                                 "required": ["summary"], "additionalProperties": False},
+                max_output_tokens=64,
+            )
+            try:
+                outcome = routed_call.execute(
+                    conn, attempt=attempt, stage_key=config["stage_key"], role="author",
+                    project=project, request=request,
+                    transport_factory=lambda auth: LiveTransport(activation=auth,
+                                                                timeout_seconds=15),
+                    adapter_build=build_adapter)
+                response = outcome["response"]
+                result.update({
+                    "ok": True,
+                    "decision": outcome["decision"]["decision"],
+                    "decision_reason": outcome["decision"]["reason"],
+                    "prepared_url": built[-1].prepared_url if built else None,
+                    "response_text": response.text,
+                    "parsed": response.parsed,
+                    "usage": response.usage.status,
+                    "provider_request_id": response.provider_request_id,
+                })
+            except routed_call.CallFailed as failed:
+                answer = failed.outcome["answer"]
+                result.update({
+                    "ok": False,
+                    "error": str(failed),
+                    "error_class": answer.error_class,
+                    "attempt_status": answer.attempt_status,
+                    "stage_state": answer.stage_state,
+                    "prepared_url": built[-1].prepared_url if built else None,
+                })
+            except Exception as exc:
+                result.update({"ok": False, "unexpected": True,
+                               "error": f"{type(exc).__name__}: {exc}",
+                               "prepared_url": built[-1].prepared_url if built else None})
+    except Exception as exc:
+        result.update({"ok": False, "refused": True, "error": f"{type(exc).__name__}: {exc}"})
+    result_path.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+    return 0
+
+
+def main(argv: list[str]) -> int:
+    if not argv:
+        print("usage: canary_worker.py serve <port> <record> <ready> <payload> | dial <config>",
+              file=sys.stderr)
+        return 2
+    if argv[0] == "serve":
+        return serve(int(argv[1]), Path(argv[2]), Path(argv[3]), argv[4])
+    if argv[0] == "dial":
+        return dial(Path(argv[1]))
+    print(f"unknown mode {argv[0]!r}", file=sys.stderr)
+    return 2
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(sys.argv[1:]))

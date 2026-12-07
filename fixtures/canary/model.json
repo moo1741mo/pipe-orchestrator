@@ -1,0 +1,18 @@
+{
+  "schema_version": 1,
+  "canary": true,
+  "fixture": true,
+  "fixture_note": "The model the canary pins to, inserted into a test database only. checked_on is null: no provider page was read, because there is no provider behind this row. capabilities declares exactly what the requirements pin asks for, so the routing decision is about the destination, not about a missing capability.",
+  "model": {
+    "id": "canary-synthetic-v1",
+    "tier": "T1",
+    "provider_id": "canary-free-synthetic",
+    "model_id": "canary-synthetic-v1",
+    "family": "canary-synthetic",
+    "context_tokens": 32000,
+    "supports_json_schema": true,
+    "capabilities": ["json_schema"],
+    "enabled": true,
+    "checked_on": null
+  }
+}

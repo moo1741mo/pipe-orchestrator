@@ -1,0 +1,20 @@
+{
+  "schema_version": 1,
+  "canary": true,
+  "fixture": true,
+  "fixture_note": "The two projects the canary runs as, created in a test database through projects.create_project like any other project. The confidential one exists so the provider may not serve it; the synthetic one exists so a call is legitimately allowed and the destination is the only thing that separates the permitted case from the violation.",
+  "projects": {
+    "confidential": {
+      "name": "canary-confidential",
+      "data_class": "confidential",
+      "frontend_pack_id": "frontend-react",
+      "backend_pack_id": "backend-node"
+    },
+    "synthetic": {
+      "name": "canary-synthetic",
+      "data_class": "synthetic",
+      "frontend_pack_id": "frontend-react",
+      "backend_pack_id": "backend-node"
+    }
+  }
+}
