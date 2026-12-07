@@ -136,6 +136,11 @@
       "id": "M1-MUTATION-RUNNER",
       "kind": "restored",
       "reason": "the removed whole-tree runner gate comes back as the eight M1-MUTATION-RUNNER-S* shards; the removal note is superseded by D-33"
+    },
+    {
+      "id": "M1-CHECKLIST",
+      "change": "added (the set grows from 28 to 29 gates)",
+      "reason": "D-43, on the ck43 ruling: the checklist evidence checker becomes a blocking gate. The 28-gate battery could be green while scripts/m1_checklist_evidence.py --check was red, which meant the gate set did not enforce checklist consistency. This is a deliberate gate-set change, not a fixture repair: the reviewer ruled that the gate count may go above 28 and that 28 is not a target. The earlier 28-gate set and the round-3 set of 13 gates stay in the record as they were measured."
     }
   ]
 }
