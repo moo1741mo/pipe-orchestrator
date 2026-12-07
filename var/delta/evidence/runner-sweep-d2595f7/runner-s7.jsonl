@@ -1,0 +1,5 @@
+{"name": "runner.py:boolean:L279:C12", "file": "runner.py", "label": "boolean", "start": 12247, "end": 12268, "old": "stubs or StubAgents()", "new": "stubs and StubAgents()", "status": "killed"}
+{"name": "runner.py:comparison:L355:C7", "file": "runner.py", "label": "comparison", "start": 17057, "end": 17073, "old": "artifact is None", "new": "artifact is not None", "status": "killed"}
+{"name": "runner.py:integer:L126:C23", "file": "runner.py", "label": "integer", "start": 4646, "end": 4648, "old": "40", "new": "41", "status": "killed"}
+{"name": "runner.py:comparison:L138:C27", "file": "runner.py", "label": "comparison", "start": 5145, "end": 5161, "old": "status == \"pass\"", "new": "status != \"pass\"", "status": "killed"}
+{"name": "runner.py:integer:L96:C47", "file": "runner.py", "label": "integer", "start": 3374, "end": 3375, "old": "2", "new": "3", "status": "killed"}

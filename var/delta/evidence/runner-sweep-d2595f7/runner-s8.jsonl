@@ -1,0 +1,5 @@
+{"name": "runner.py:comparison:L284:C7", "file": "runner.py", "label": "comparison", "start": 12423, "end": 12451, "old": "stage[\"state\"] == \"approved\"", "new": "stage[\"state\"] != \"approved\"", "status": "killed"}
+{"name": "runner.py:comparison:L358:C7", "file": "runner.py", "label": "comparison", "start": 17229, "end": 17243, "old": "latest is None", "new": "latest is not None", "status": "killed"}
+{"name": "runner.py:negation:L241:C15", "file": "runner.py", "label": "negation", "start": 10345, "end": 10371, "old": "not brief.get(\"review_id\")", "new": "brief.get(\"review_id\")", "status": "killed"}
+{"name": "runner.py:integer:L138:C22", "file": "runner.py", "label": "integer", "start": 5140, "end": 5141, "old": "0", "new": "1", "status": "killed"}
+{"name": "runner.py:constant:L96:C60", "file": "runner.py", "label": "constant", "start": 3387, "end": 3391, "old": "True", "new": "False", "status": "killed"}

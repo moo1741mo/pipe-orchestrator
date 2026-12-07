@@ -1,0 +1,5 @@
+{"name": "runner.py:comparison:L169:C7", "file": "runner.py", "label": "comparison", "start": 6454, "end": 6479, "old": "attempt[\"status\"] != \"ok\"", "new": "attempt[\"status\"] == \"ok\"", "status": "killed"}
+{"name": "runner.py:comparison:L290:C7", "file": "runner.py", "label": "comparison", "start": 12853, "end": 12880, "old": "stage[\"state\"] == \"pending\"", "new": "stage[\"state\"] != \"pending\"", "status": "killed"}
+{"name": "runner.py:comparison:L299:C9", "file": "runner.py", "label": "comparison", "start": 13510, "end": 13539, "old": "stage[\"state\"] == \"repairing\"", "new": "stage[\"state\"] != \"repairing\"", "status": "killed"}
+{"name": "runner.py:comparison:L316:C24", "file": "runner.py", "label": "comparison", "start": 14396, "end": 14452, "old": "stage[\"inner_repairs_used\"] < stage[\"max_inner_repairs\"]", "new": "stage[\"inner_repairs_used\"] >= stage[\"max_inner_repairs\"]", "status": "killed"}
+{"name": "runner.py:negation:L333:C58", "file": "runner.py", "label": "negation", "start": 15698, "end": 15710, "old": "not failures", "new": "failures", "status": "killed"}
