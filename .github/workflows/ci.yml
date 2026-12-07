@@ -13,11 +13,9 @@ permissions:
 # checkout, and holds only files this execution wrote. The repository carries committed run and
 # evidence directories under var/; uploading those as if this run had produced them would attribute
 # one run's outputs to another, which is what the artifact names and the status records exist to
-# prevent.
-env:
-  CANARY_ARTIFACT_DIR: ${{ runner.temp }}/canary-artifacts
-  GATE_ARTIFACT_DIR: ${{ runner.temp }}/gate-artifacts
-
+# prevent. The directory is a path this workflow creates at the root of the checkout, relative and
+# literal: the runner context is not available at workflow or job level, and referring to it there
+# makes the whole workflow file invalid rather than merely failing a step.
 jobs:
   canary:
     name: canary (blocking)
@@ -26,6 +24,8 @@ jobs:
     # downgrades the canary when a capability is missing.
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 30
+    env:
+      CANARY_ARTIFACT_DIR: ci-artifacts/canary
     steps:
       - uses: actions/checkout@v4
       - name: record when this execution started
@@ -79,9 +79,11 @@ jobs:
           else
             reason="the canary executed and passed"
           fi
-          mkdir -p "$CANARY_ARTIFACT_DIR/traces"
           trace_evidence=not_generated
+          # The traces directory is created only when there is something to put in it: an empty
+          # directory would suggest traces were produced and are simply missing.
           while IFS= read -r dir; do
+            mkdir -p "$CANARY_ARTIFACT_DIR/traces"
             cp -a "$dir" "$CANARY_ARTIFACT_DIR/traces/"
             trace_evidence=generated
           done < <(find var/runs -mindepth 1 -maxdepth 1 -type d -newer "$CANARY_ARTIFACT_DIR/.started" 2>/dev/null || true)
@@ -116,6 +118,8 @@ jobs:
     needs: canary
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 60
+    env:
+      GATE_ARTIFACT_DIR: ci-artifacts/gates
     steps:
       - uses: actions/checkout@v4
       - name: record when this execution started

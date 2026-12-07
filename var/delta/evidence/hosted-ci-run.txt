@@ -95,6 +95,36 @@ execution creates, holds only files this execution wrote, is named canary-execut
 canary-not-executed, and carries a machine-readable execution-status record stating the status, the
 precheck status, the reason and whether trace evidence was generated.
 
+WORKFLOW VALIDATION FAILURE (run 6, a distinct class from the runs above)
+
+Run 6
+  run id      47946690737
+  url         https://github.com/moo1741mo/pipe-orchestrator/actions/runs/47946690737
+  commit      0b7e26d
+  result      failure, no duration reported
+  jobs        none created
+  artifacts   none
+  annotation  "Invalid workflow file: .github/workflows/ci.yml#L1 (Line: 18, Col: 24):
+              Unrecognized named-value: 'runner'", repeated at line 19
+
+This is not a runner-capability failure and is not part of that section. No job was created, so
+no runner was ever asked for anything, the capability precheck never ran, the canary never ran and
+no artifact was produced. The file itself did not validate.
+
+Cause. Leg 4e set the artifact directories in a workflow-level `env:` block using the `runner`
+context. That context does not exist above a job, so the whole workflow file was invalid and GitHub
+created nothing. The correction sets a literal relative path inside each job instead, and the
+artifact directory is created by the step that uses it.
+
+What the local proof missed, stated plainly. The local proof parsed the YAML and ran the status
+step's own script under bash in three cases. That proved the script and the artifact logic, not the
+workflow: YAML parses an expression that GitHub will refuse, so the proof sat one layer below the
+thing that broke, and only the hosted run caught it. The answer is not more care; it is a check
+that would have caught it. Every push from this commit on is preceded by actionlint 1.7.7, fetched
+from its release page, which checks expression contexts and not only YAML. It fails on 0b7e26d at
+exactly those two lines with `context "runner" is not allowed here. available contexts are "github",
+"inputs", "secrets", "vars"`, and passes on the corrected file.
+
 Consequence, and where this record stops. The workflow deliberately has no path filters, so every
 push to main triggers a run, and every such run will fail at the capability precheck until a
 runner that permits unprivileged user namespaces is authorized. This record therefore enumerates
