@@ -1,0 +1,114 @@
+{
+  "cases": {
+    "valid": {
+      "status": 200,
+      "body": {
+        "id": "req-1",
+        "choices": [
+          {
+            "message": {
+              "role": "assistant",
+              "content": "{\"summary\": \"ok\"}"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 900,
+          "completion_tokens": 60,
+          "total_tokens": 960
+        }
+      }
+    },
+    "missing_usage": {
+      "status": 200,
+      "body": {
+        "id": "req-1",
+        "choices": [
+          {
+            "message": {
+              "role": "assistant",
+              "content": "{\"summary\": \"ok\"}"
+            },
+            "finish_reason": "stop"
+          }
+        ]
+      }
+    },
+    "malformed": {
+      "status": 200,
+      "body": {
+        "id": "req-1",
+        "choices": [
+          {
+            "message": {
+              "role": "assistant",
+              "content": "{\"summary\": \"ok\""
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 900,
+          "completion_tokens": 60,
+          "total_tokens": 960
+        }
+      }
+    },
+    "impossible_negative": {
+      "status": 200,
+      "body": {
+        "id": "req-1",
+        "choices": [
+          {
+            "message": {
+              "role": "assistant",
+              "content": "{\"summary\": \"ok\"}"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 900,
+          "completion_tokens": -60,
+          "total_tokens": 840
+        }
+      }
+    },
+    "impossible_total": {
+      "status": 200,
+      "body": {
+        "id": "req-1",
+        "choices": [
+          {
+            "message": {
+              "role": "assistant",
+              "content": "{\"summary\": \"ok\"}"
+            },
+            "finish_reason": "stop"
+          }
+        ],
+        "usage": {
+          "prompt_tokens": 900,
+          "completion_tokens": 60,
+          "total_tokens": 100
+        }
+      }
+    },
+    "no_choices": {
+      "status": 200,
+      "body": {
+        "id": "req-1",
+        "choices": []
+      }
+    },
+    "http_error": {
+      "status": 429,
+      "body": {
+        "error": {
+          "message": "rate limited"
+        }
+      }
+    }
+  }
+}

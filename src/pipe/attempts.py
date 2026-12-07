@@ -90,3 +90,84 @@ def attempts_for_round(conn: psycopg.Connection, stage_id: str, outer_round: int
         "SELECT * FROM attempt WHERE stage_id = %s AND outer_round = %s ORDER BY inner_index, kind",
         (stage_id, outer_round),
     )
+
+
+class UnresolvedAttempt(RuntimeError):
+    """An ambiguous attempt may not be retried or published before someone reconciles it."""
+
+
+RESOLUTIONS = {
+    "counted_as_failed": "the call is treated as a failure and the stage repairs",
+    "counted_as_ok": "the provider's answer is accepted as the attempt's result",
+    "abandoned": "the attempt is dropped and the work is re-issued under a new attempt",
+}
+
+
+def park_ambiguous(conn: psycopg.Connection, attempt_id: str, *,
+                   provider_request_id: str | None = None,
+                   error_class: str = "ambiguous_timeout") -> dict[str, Any]:
+    """Close an attempt whose outcome nobody can know. No resolution is written here.
+
+    The row keeps its idempotency key, so a retry finds this same attempt rather than
+    starting a fresh one beside it. Nothing is published and nothing is retried until a
+    person or a recorded reconciliation writes a resolution.
+    """
+    row = db.q1(conn, "SELECT id FROM attempt WHERE id = %s", (attempt_id,))
+    if row is None:
+        raise UnresolvedAttempt(f"no attempt {attempt_id} to park")
+    db.x(
+        conn,
+        """
+        UPDATE attempt
+           SET status = 'ambiguous',
+               finished_at = COALESCE(finished_at, now()),
+               provider_request_id = COALESCE(%s, provider_request_id),
+               error_class = COALESCE(error_class, %s)
+         WHERE id = %s
+        """,
+        (provider_request_id, error_class, attempt_id),
+    )
+    return db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))
+
+
+def is_unresolved(conn: psycopg.Connection, attempt_id: str) -> bool:
+    row = db.q1(conn, "SELECT status, resolution_decision FROM attempt WHERE id = %s",
+                (attempt_id,))
+    if row is None:
+        return False
+    return row["status"] == "ambiguous" and row["resolution_decision"] is None
+
+
+def require_resolved(conn: psycopg.Connection, attempt_id: str) -> dict[str, Any]:
+    """The gate every retry and every publication passes through."""
+    row = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))
+    if row is None:
+        raise UnresolvedAttempt(f"no attempt {attempt_id}")
+    if row["status"] == "ambiguous" and row["resolution_decision"] is None:
+        raise UnresolvedAttempt(
+            f"attempt {attempt_id} is ambiguous and unresolved: the call may have run, so it is "
+            "not retried and its output is not published until a resolution is recorded")
+    return row
+
+
+def resolve(conn: psycopg.Connection, attempt_id: str, *, decision: str,
+            resolved_by: str) -> dict[str, Any]:
+    """Record the decision once. The database refuses a second, different one."""
+    if decision not in RESOLUTIONS:
+        raise UnresolvedAttempt(f"unknown resolution {decision!r}; choose from {sorted(RESOLUTIONS)}")
+    if not resolved_by.strip():
+        raise UnresolvedAttempt("a resolution needs who decided")
+    row = db.q1(conn, "SELECT status, resolution_decision FROM attempt WHERE id = %s",
+                (attempt_id,))
+    if row is None:
+        raise UnresolvedAttempt(f"no attempt {attempt_id}")
+    if row["resolution_decision"] is not None:
+        raise UnresolvedAttempt(
+            f"attempt {attempt_id} already carries the resolution {row['resolution_decision']!r}")
+    db.x(
+        conn,
+        "UPDATE attempt SET resolution_decision = %s, resolved_by = %s, resolved_at = now() "
+        "WHERE id = %s",
+        (decision, resolved_by, attempt_id),
+    )
+    return db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))

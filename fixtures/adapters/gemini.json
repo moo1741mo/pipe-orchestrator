@@ -1,0 +1,124 @@
+{
+  "cases": {
+    "valid": {
+      "status": 200,
+      "body": {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "text": "{\"summary\": \"ok\"}"
+                }
+              ]
+            },
+            "finishReason": "STOP"
+          }
+        ],
+        "responseId": "gem-req-1",
+        "usageMetadata": {
+          "promptTokenCount": 1200,
+          "candidatesTokenCount": 80,
+          "totalTokenCount": 1280
+        }
+      }
+    },
+    "missing_usage": {
+      "status": 200,
+      "body": {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "text": "{\"summary\": \"ok\"}"
+                }
+              ]
+            },
+            "finishReason": "STOP"
+          }
+        ],
+        "responseId": "gem-req-1"
+      }
+    },
+    "malformed": {
+      "status": 200,
+      "body": {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "text": "{\"summary\": \"ok\""
+                }
+              ]
+            },
+            "finishReason": "STOP"
+          }
+        ],
+        "responseId": "gem-req-1",
+        "usageMetadata": {
+          "promptTokenCount": 10,
+          "candidatesTokenCount": 2,
+          "totalTokenCount": 12
+        }
+      }
+    },
+    "impossible_negative": {
+      "status": 200,
+      "body": {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "text": "{\"summary\": \"ok\"}"
+                }
+              ]
+            },
+            "finishReason": "STOP"
+          }
+        ],
+        "responseId": "gem-req-1",
+        "usageMetadata": {
+          "promptTokenCount": -5,
+          "candidatesTokenCount": 2,
+          "totalTokenCount": -3
+        }
+      }
+    },
+    "impossible_total": {
+      "status": 200,
+      "body": {
+        "candidates": [
+          {
+            "content": {
+              "parts": [
+                {
+                  "text": "{\"summary\": \"ok\"}"
+                }
+              ]
+            },
+            "finishReason": "STOP"
+          }
+        ],
+        "responseId": "gem-req-1",
+        "usageMetadata": {
+          "promptTokenCount": 100,
+          "candidatesTokenCount": 20,
+          "totalTokenCount": 30
+        }
+      }
+    },
+    "no_candidates": {
+      "status": 200,
+      "body": {
+        "usageMetadata": {
+          "promptTokenCount": 1,
+          "candidatesTokenCount": 1,
+          "totalTokenCount": 2
+        }
+      }
+    }
+  }
+}

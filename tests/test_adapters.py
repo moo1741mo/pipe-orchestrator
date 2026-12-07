@@ -1,0 +1,251 @@
+"""M2 step 2: the adapter contract, the three adapters, and what a dormant one cannot do.
+
+The recorded answers in fixtures/adapters/ are built to each provider's documented shape.
+They are not captured from a live call: step 10 is the only step that may call a provider,
+and nothing in this file opens a socket.
+"""
+from __future__ import annotations
+
+import hashlib
+import importlib
+import json
+import socket
+import sys
+from dataclasses import dataclass
+from pathlib import Path
+from types import ModuleType
+
+import pytest
+
+from pipe import adapters, router
+from pipe.adapters import (AdapterError, DormantAdapter, FixtureTransport, ImpossibleUsage,
+                           LiveTransport, MalformedResponse, Request, TransportError, Usage)
+
+ROOT = Path(__file__).resolve().parents[1]
+PROVIDERS = ["gemini", "groq", "openrouter"]
+
+REQUEST = Request(
+    model_id="test-model-v1",
+    system_prompt="You are a stage author. Answer only in the given schema.",
+    context='{"prd": "a synthetic requirements document"}',
+    response_schema={"type": "object", "properties": {"summary": {"type": "string"}},
+                     "required": ["summary"], "additionalProperties": False},
+    max_output_tokens=256,
+)
+
+
+@dataclass(frozen=True)
+class FakeActivation:
+    provider: str
+    commit: str = "0" * 40
+
+
+def _case(provider: str, case: str) -> tuple[int, str]:
+    data = json.loads((ROOT / "fixtures" / "adapters" / f"{provider}.json").read_text())
+    answer = data["cases"][case]
+    body = answer["body"]
+    return int(answer["status"]), body if isinstance(body, str) else json.dumps(body)
+
+
+def _adapter_with(provider: str, case: str) -> tuple[adapters.Adapter, str]:
+    """An adapter whose transport answers the recorded case for the URL it would really use."""
+    adapter = adapters.build(provider, transport=FixtureTransport({}))
+    url = adapter.prepare(REQUEST).url
+    status, body = _case(provider, case)
+    adapter.transport = FixtureTransport({url: (status, body)})
+    return adapter, url
+
+
+# --- the contract -------------------------------------------------------------
+
+def _strings(value):
+    """Every string anywhere in the request body, so an escaped copy still counts."""
+    if isinstance(value, str):
+        yield value
+    elif isinstance(value, dict):
+        for item in value.values():
+            yield from _strings(item)
+    elif isinstance(value, list):
+        for item in value:
+            yield from _strings(item)
+
+
+@pytest.mark.parametrize("provider", PROVIDERS)
+def test_each_adapter_sends_the_schema_the_system_prompt_and_the_context(provider: str) -> None:
+    prepared = adapters.build(provider, transport=FixtureTransport({})).prepare(REQUEST)
+    body = prepared.body_json()
+    carried = list(_strings(body))
+    assert REQUEST.system_prompt in carried
+    assert REQUEST.context in carried
+    assert any("summary" in text for text in carried), "the response schema must travel"
+    assert provider in prepared.url or "openai" in prepared.url or "googleapis" in prepared.url
+
+
+@pytest.mark.parametrize("provider", PROVIDERS)
+def test_a_valid_answer_is_parsed_and_its_usage_is_valid(provider: str) -> None:
+    adapter, _ = _adapter_with(provider, "valid")
+    response = adapter.call(REQUEST)
+    assert response.parsed == {"summary": "ok"}
+    assert response.usage.status == Usage.VALID
+    assert response.usage.input_tokens and response.usage.output_tokens
+    assert response.provider_request_id
+
+
+@pytest.mark.parametrize("provider", PROVIDERS)
+def test_the_context_pack_hash_is_the_hash_of_the_bytes_the_transport_received(
+        provider: str) -> None:
+    adapter, _ = _adapter_with(provider, "valid")
+    response = adapter.call(REQUEST)
+    sent = adapter.transport.calls[0]
+    assert hashlib.sha256(sent.body).hexdigest() == response.context_pack_hash
+    assert sent.body == adapter.prepare(REQUEST).body, "the hash covers the body that was sent"
+
+
+@pytest.mark.parametrize("provider", PROVIDERS)
+def test_a_change_in_the_context_changes_the_hash(provider: str) -> None:
+    adapter = adapters.build(provider, transport=FixtureTransport({}))
+    first = adapter.prepare(REQUEST).context_pack_hash
+    other = Request(model_id=REQUEST.model_id, system_prompt=REQUEST.system_prompt,
+                    context=REQUEST.context + " ", response_schema=REQUEST.response_schema)
+    assert adapter.prepare(other).context_pack_hash != first
+
+
+@pytest.mark.parametrize("provider", PROVIDERS)
+def test_a_malformed_answer_is_refused(provider: str) -> None:
+    adapter, _ = _adapter_with(provider, "malformed")
+    with pytest.raises(MalformedResponse):
+        adapter.call(REQUEST)
+
+
+@pytest.mark.parametrize("provider", PROVIDERS)
+def test_an_answer_with_no_usage_is_missing_not_zero(provider: str) -> None:
+    adapter, _ = _adapter_with(provider, "missing_usage")
+    response = adapter.call(REQUEST)
+    assert response.usage.status == Usage.MISSING
+    assert response.usage.input_tokens is None and response.usage.output_tokens is None
+    assert response.parsed == {"summary": "ok"}, "a missing report does not spoil the answer"
+
+
+@pytest.mark.parametrize("provider", PROVIDERS)
+@pytest.mark.parametrize("case", ["impossible_negative", "impossible_total"])
+def test_impossible_usage_is_refused_and_the_answer_is_not_returned(provider: str,
+                                                                    case: str) -> None:
+    adapter, _ = _adapter_with(provider, case)
+    with pytest.raises(ImpossibleUsage):
+        adapter.call(REQUEST)
+
+
+def test_an_answer_with_no_candidate_or_choice_is_malformed() -> None:
+    for provider, case in (("gemini", "no_candidates"), ("groq", "no_choices"),
+                           ("openrouter", "no_choices")):
+        adapter, _ = _adapter_with(provider, case)
+        with pytest.raises(MalformedResponse):
+            adapter.call(REQUEST)
+
+
+def test_an_http_error_is_a_transport_error_not_a_malformed_answer() -> None:
+    adapter, _ = _adapter_with("groq", "http_error")
+    with pytest.raises(TransportError):
+        adapter.call(REQUEST)
+
+
+def test_usage_that_is_not_valid_cannot_carry_counts() -> None:
+    with pytest.raises(ValueError):
+        Usage(status=Usage.MISSING, input_tokens=0)
+    with pytest.raises(ValueError):
+        Usage(status=Usage.VALID, input_tokens=None, output_tokens=3)
+
+
+# --- dormancy ----------------------------------------------------------------
+
+@pytest.mark.parametrize("provider", PROVIDERS)
+def test_a_dormant_adapter_has_no_transport_and_refuses_to_dial(provider: str,
+                                                                monkeypatch) -> None:
+    adapter = adapters.build(provider)
+    assert adapter.transport is None
+
+    def refuse(*args, **kwargs):  # a dial would land here
+        raise AssertionError("a dormant adapter opened a network call")
+
+    monkeypatch.setattr(socket, "socket", refuse)
+    monkeypatch.setattr("urllib.request.urlopen", refuse)
+    with pytest.raises(DormantAdapter):
+        adapter.call(REQUEST)
+
+
+def test_a_live_transport_cannot_be_constructed_without_an_activation() -> None:
+    with pytest.raises(DormantAdapter):
+        LiveTransport(activation=None)
+
+
+def test_an_activation_for_another_provider_does_not_authorise_this_adapter() -> None:
+    with pytest.raises(AdapterError):
+        adapters.build("groq", activation=FakeActivation(provider="gemini"), live=True)
+
+
+def test_an_activated_provider_can_construct_a_live_transport_without_dialling() -> None:
+    adapter = adapters.build("gemini", activation=FakeActivation(provider="gemini"), live=True)
+    assert isinstance(adapter.transport, LiveTransport)
+    assert adapter.transport.provider_key == "gemini"
+
+
+# --- orchestration independence ----------------------------------------------
+
+def test_the_router_imports_and_routes_with_the_adapter_package_emptied(monkeypatch) -> None:
+    empty = ModuleType("pipe.adapters")
+    monkeypatch.setitem(sys.modules, "pipe.adapters", empty)
+    reloaded = importlib.reload(importlib.import_module("pipe.router"))
+    try:
+        routed = []
+        result = reloaded.adapter_for({"provider_id": "gemini"},
+                                      FakeActivation(provider="gemini"),
+                                      build=lambda key, **kwargs: routed.append(key) or "adapter")
+        assert routed == ["gemini"]
+        assert result == "adapter"
+    finally:
+        monkeypatch.undo()
+        importlib.reload(importlib.import_module("pipe.router"))
+
+
+def test_no_provider_name_appears_in_orchestration_modules() -> None:
+    source = Path(__file__).resolve().parents[1] / "src" / "pipe"
+    offenders = {}
+    for path in sorted(source.glob("*.py")):
+        text = path.read_text(encoding="utf-8").lower()
+        hits = [name for name in PROVIDERS if name in text]
+        if hits:
+            offenders[path.name] = hits
+    assert offenders == {}, f"provider names in orchestration: {offenders}"
+
+
+def test_disabling_one_adapter_leaves_the_others_routable(monkeypatch) -> None:
+    without_groq = {key: value for key, value in adapters.IMPLEMENTED.items() if key != "groq"}
+    monkeypatch.setattr(adapters, "IMPLEMENTED", without_groq)
+    with pytest.raises(AdapterError):
+        adapters.build("groq", transport=FixtureTransport({}))
+    for provider in ("gemini", "openrouter"):
+        adapter = router.adapter_for({"provider_id": provider},
+                                     FakeActivation(provider=provider),
+                                     transport=FixtureTransport({}))
+        assert adapter.provider_key == provider
+
+
+def test_the_router_refuses_a_provider_that_is_not_the_activated_one() -> None:
+    with pytest.raises(router.RoutingRefused):
+        router.adapter_for({"provider_id": "groq"}, FakeActivation(provider="gemini"))
+    with pytest.raises(router.RoutingRefused):
+        router.adapter_for({"provider_id": "groq"}, None)
+    with pytest.raises(router.RoutingRefused):
+        router.adapter_for({"provider_id": ""}, FakeActivation(provider="groq"))
+
+
+def test_the_whole_suite_in_this_file_runs_without_a_socket(monkeypatch) -> None:
+    """Every provider, the valid case, with sockets forbidden: the fixtures are the network."""
+    def refuse(*args, **kwargs):
+        raise AssertionError("the test suite opened a socket")
+
+    monkeypatch.setattr(socket, "socket", refuse)
+    monkeypatch.setattr("urllib.request.urlopen", refuse)
+    for provider in PROVIDERS:
+        adapter, _ = _adapter_with(provider, "valid")
+        assert adapter.call(REQUEST).parsed == {"summary": "ok"}

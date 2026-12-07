@@ -1,0 +1,60 @@
+"""Gemini, through generateContent with a response schema."""
+from __future__ import annotations
+
+import json
+import os
+from dataclasses import dataclass
+from typing import Any
+
+from .base import (Adapter, MalformedResponse, PreparedRequest, Request, Response,
+                   TransportError, require_object, usage_from)
+
+BASE = "https://generativelanguage.googleapis.com/v1beta/models"
+
+
+@dataclass
+class GeminiAdapter(Adapter):
+    provider_key: str = "gemini"
+    credential_env: str = "GEMINI_API_KEY"
+
+    def prepare(self, request: Request) -> PreparedRequest:
+        body: dict[str, Any] = {
+            "systemInstruction": {"parts": [{"text": request.system_prompt}]},
+            "contents": [{"role": "user", "parts": [{"text": request.context}]}],
+            "generationConfig": {
+                "responseMimeType": "application/json",
+                "responseSchema": request.response_schema,
+                "maxOutputTokens": request.max_output_tokens,
+                "temperature": request.temperature,
+            },
+        }
+        headers = {"content-type": "application/json"}
+        key = os.environ.get(self.credential_env)
+        if key:
+            headers["x-goog-api-key"] = key
+        return PreparedRequest(f"{BASE}/{request.model_id}:generateContent", headers,
+                               json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8"))
+
+    def parse(self, prepared: PreparedRequest, status: int, raw: str) -> Response:
+        if status >= 400:
+            raise TransportError(f"gemini: HTTP {status}: {raw[:400]}")
+        data = require_object(raw, what="gemini response")
+        candidates = data.get("candidates")
+        if not isinstance(candidates, list) or not candidates:
+            raise MalformedResponse("gemini: no candidates in the response")
+        first = candidates[0]
+        if not isinstance(first, dict):
+            raise MalformedResponse("gemini: the candidate is not an object")
+        content = first.get("content")
+        parts = content.get("parts") if isinstance(content, dict) else None
+        if not isinstance(parts, list) or not parts:
+            raise MalformedResponse("gemini: the candidate carries no parts")
+        text = "".join(part.get("text", "") for part in parts if isinstance(part, dict))
+        parsed = require_object(text, what="gemini answer") if text.strip() else None
+        usage = usage_from(data.get("usageMetadata"), input_key="promptTokenCount",
+                           output_key="candidatesTokenCount", total_key="totalTokenCount")
+        request_id = data.get("responseId")
+        return Response(text=text, parsed=parsed, usage=usage,
+                        provider_request_id=request_id if isinstance(request_id, str) else None,
+                        context_pack_hash=prepared.context_pack_hash, raw=raw,
+                        finish_reason=first.get("finishReason"))
