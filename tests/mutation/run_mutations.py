@@ -43,12 +43,19 @@ TARGETS = {
     "state.py": ("tests/test_state_guards.py", "tests/test_rounds.py",
                  "tests/test_takeover.py"),
     "invalidation.py": ("tests/test_state_guards.py",),
-    # runner.py is exercised by the paper run too, but that suite takes longer than one
-    # command's limit for a single mutant, so the kill tests here are the two cheaper
-    # suites that drive the same code paths. The reduction is recorded in the gate's
-    # version reason and in the round-4 summary.
+    # runner.py is exercised by the paper run too, but the whole paper suite is slower than
+    # the per-mutant budget, so the kill tests here are the suites that drive runner's own
+    # paths: the state/artifact suites, the routing suite, the invariants (which run the
+    # author path end to end), and the M2 step-6 suites that exercise the packed prompt, the
+    # reduction, the classification boundary and the persisted retry count. What is left out
+    # is the paper run itself; the reduction is recorded in the gate's version reason and in
+    # the step-6 sweep summary.
     "runner.py": ("tests/test_state_and_artifacts.py", "tests/test_rounds.py",
-                 "tests/test_m2_step5_routing.py"),
+                 "tests/test_m2_step5_routing.py", "tests/test_db_and_invariants.py",
+                 "tests/test_m2_step6_prompt_budget.py", "tests/test_m2_step6_reduced_run.py",
+                 "tests/test_m2_step6_chaos_through_the_paths.py",
+                 "tests/test_m2_step6_classification_boundary.py",
+                 "tests/test_m2_step6_retry_persistence.py"),
 }
 
 # Mutants that cannot be killed because they do not change behaviour, with the reason.
@@ -63,7 +70,7 @@ EQUIVALENT: dict[str, str] = {
     # D-33. The defect change log is inserted into a jsonb column, and jsonb does not keep
     # key order: it parses the document and stores it in its own normal form, so sorting the
     # keys before the insert changes no stored value and nothing a read can tell apart.
-    "runner.py:constant:L276:C99":
+    "runner.py:constant:L329:C99":
         "the entry is inserted into a jsonb column, which normalises key order, "
         "so sort_keys=True and sort_keys=False store the same value",
 }
