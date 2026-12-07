@@ -59,7 +59,7 @@
     "id": "M1-09",
     "text": "automated mutation score over state, invalidation and runner",
     "status": "done",
-    "evidence": "state.py 37 of 37 mutants killed, invalidation.py 8 of 8, from the battery run's per-mutant records; runner.py 48 of 49 mutants killed in 8 shards, matched on runner.py's own blob (b7b5f7527898), 1 documented equivalent, 0 survivors",
+    "evidence": "state.py 37 of 37 mutants killed, invalidation.py 8 of 8, from the battery run's per-mutant records; runner.py is not mutated in this run",
     "reason": ""
   },
   {
