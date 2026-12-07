@@ -1,0 +1,53 @@
+HOSTED CI: FAILED HOSTED EXECUTIONS ON ubuntu-latest (record, dictated in the leg 4 acceptance)
+
+Facts below were gathered by inspecting the repository's Actions history and relayed by main.
+Nothing here was measured on this box, and nothing here was configured from it.
+
+Two workflow runs exist. Both are workflow ci, both were triggered by a push to main, both failed,
+and neither reached the canary. Both are recorded as failed hosted executions.
+
+Run 1
+  run id      47939854733
+  url         https://github.com/moo1741mo/pipe-orchestrator/actions/runs/47939854733
+  commit      772030d
+  started     2026-12-08 00:59:45 +02:00
+  result      failure, total 23s
+  job canary  (blocking) failed in 20s
+  job gates   (blocking) skipped
+  artifact    canary-traces, 209 KB, sha256 b9fa459b049582d1c78f3e903a753c6751a7b27b0a8c48a80d735dd1ff986be2
+
+Run 2
+  run id      47944872124
+  url         https://github.com/moo1741mo/pipe-orchestrator/actions/runs/47944872124
+  commit      92a1069
+  started     2026-12-08 01:29:35 +02:00
+  result      failure, total 28s
+  job canary  (blocking) failed in 24s
+  job gates   (blocking) skipped
+  artifact    canary-traces, 279 KB, sha256 3488fec9fce54ed2b40f1074603d5e5dec7cf1f466b83735e9fae40ee9f59fed
+
+Cause, identical in both runs. The failing step is "canary capabilities present (fails, never
+skips)" with exit 1, and the log line it printed is:
+
+  unshare: write failed /proc/self/uid_map: Operation not permitted
+
+The step's missing-tools branch never fired, so unshare, ip and strace were all present on the
+runner. What failed is the check's own `unshare -rn true`, which means the hosted runner does not
+permit unprivileged user namespaces. The step "canary - all three scenarios through the production
+harness" shows 0s and never executed, and the gates job never started because it needs the canary.
+
+This is a runner-capability failure, not the canary failing. The capability precheck refused
+rather than skipped, which is the design working as specified: the precheck fails, it never skips,
+and a runner that cannot run the canary cannot let the gates run either.
+
+Warning, not a defect: both run pages carry a Node.js 20 deprecation warning for
+actions/checkout@v4, actions/setup-python@v5 and actions/upload-artifact@v4.
+
+Runner conclusion, from evidence rather than prediction: hosted ubuntu-latest cannot run this
+canary, so the capable-runner requirement is a self-hosted runner on a machine that permits
+unprivileged user namespaces, or another runner that demonstrably does. Nothing was configured to
+make hosted work, no workflow was changed to weaken or skip the precheck, and no repository
+setting was touched.
+
+What this record does not do: it does not claim a hosted run of the canary or of the gates ever
+happened, and it does not turn a runner-capability failure into evidence about the canary.
