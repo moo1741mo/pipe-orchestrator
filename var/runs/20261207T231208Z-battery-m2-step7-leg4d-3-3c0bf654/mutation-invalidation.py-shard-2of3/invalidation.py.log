@@ -1,0 +1,15 @@
+mutants generated: 8 over 1 modules (invalidation.py)
+shard 2/3: 3 of 8 mutants
+killed    invalidation.py:comparison:L132:C7
+killed    invalidation.py:comparison:L104:C15
+killed    invalidation.py:comparison:L97:C32
+elapsed 6s
+mutants generated 3; statuses {"killed": 3}; 0 equivalent excluded; score 100.0% of 3 live mutants
+  class comparison  3/3 killed
+  module invalidation.py    3/3 killed
+per-mutant results:
+  killed    invalidation.py:comparison:L104:C15        offset   3807 'stage is not None' -> 'stage is None'
+  killed    invalidation.py:comparison:L132:C7         offset   4970 'stage["state"] != "invalidated"' -> 'stage["state"] == "invalidated"'
+  killed    invalidation.py:comparison:L97:C32         offset   3538 'row["id"] not in {o["id"] for o in o' -> 'row["id"] in {o["id"] for o in owner'
+/usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+  return Path(self.user_runtime_dir)
