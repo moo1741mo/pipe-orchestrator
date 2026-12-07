@@ -3,8 +3,8 @@ HOSTED CI: FAILED HOSTED EXECUTIONS ON ubuntu-latest (record, dictated in the le
 Facts below were gathered by inspecting the repository's Actions history and relayed by main.
 Nothing here was measured on this box, and nothing here was configured from it.
 
-Four workflow runs exist. All four are workflow ci, all were triggered by a push to main, all
-failed, and none reached the canary. All four are recorded as failed hosted executions.
+Five workflow runs exist. All five are workflow ci, all were triggered by a push to main, all
+failed, and none reached the canary. All five are recorded as failed hosted executions.
 
 Run 1
   run id      47939854733
@@ -48,7 +48,18 @@ Run 4
   job gates   (blocking) skipped
   artifact    canary-traces, 279 KB, sha256 72bd22c2e1d003045306b194f43c5353236ff840f30586205791ea3f0df73fff
 
-Cause, identical in all four runs. The failing step is "canary capabilities present (fails, never
+Run 5
+  run id      47945983459
+  url         https://github.com/moo1741mo/pipe-orchestrator/actions/runs/47945983459
+  title       "evidence: enumerate hosted runs 1 to 4 and close the enumeration #5"
+  commit      7767074
+  started     2026-12-08 01:36:21 +02:00
+  result      failure, total 29s
+  job canary  (blocking) failed in 26s
+  job gates   (blocking) skipped
+  artifact    canary-traces, 279 KB, sha256 15fde0fd2f4392f059400e279abd37f830ec283b7f613a867af43b4d8ed33717
+
+Cause, identical in all five runs. The failing step is "canary capabilities present (fails, never
 skips)" with exit 1, and the log line it printed is:
 
   unshare: write failed /proc/self/uid_map: Operation not permitted
@@ -62,7 +73,7 @@ This is a runner-capability failure, not the canary failing. The capability prec
 rather than skipped, which is the design working as specified: the precheck fails, it never skips,
 and a runner that cannot run the canary cannot let the gates run either.
 
-Warning, not a defect: all four run pages carry a Node.js 20 deprecation warning for
+Warning, not a defect: all five run pages carry a Node.js 20 deprecation warning for
 actions/checkout@v4, actions/setup-python@v5 and actions/upload-artifact@v4.
 
 Runner conclusion, from evidence rather than prediction: hosted ubuntu-latest cannot run this
@@ -71,15 +82,30 @@ unprivileged user namespaces, or another runner that demonstrably does. Nothing 
 make hosted work, no workflow was changed to weaken or skip the precheck, and no repository
 setting was touched.
 
+The artifact was not what its name said (found by inspecting run 5's artifact, and the reason
+leg 4e exists). Every one of these runs uploaded an artifact named canary-traces of 279 KB, on runs
+where the canary step never executed and the only thing that happened was the capability precheck
+failing in about 20 seconds. The upload step was if: always() with path var/runs/, and the job
+checks the repository out first, while the repository carries committed run directories under
+var/runs/ as part of evidence retention. So the artifact was the checked-out committed evidence,
+not traces from that execution, wearing a name that says a canary ran and produced traces: the
+workflow attributing one run's outputs to a different run. That also explains why the size was
+constant across runs 2 to 5. Leg 4e corrects it: each artifact is now built in a directory this
+execution creates, holds only files this execution wrote, is named canary-executed or
+canary-not-executed, and carries a machine-readable execution-status record stating the status, the
+precheck status, the reason and whether trace evidence was generated.
+
 Consequence, and where this record stops. The workflow deliberately has no path filters, so every
 push to main triggers a run, and every such run will fail at the capability precheck until a
 runner that permits unprivileged user namespaces is authorized. This record therefore enumerates
-runs 1 to 4 and stops there by design. Any later run before that authorization is expected to be
+runs 1 to 5, the fifth being the run this record's own push produced, and stops there by design. Any later run before that authorization is expected to be
 identical, and enumerating them one by one would be a loop that generates the evidence it records.
 Adding path filters to silence the red was considered and rejected: a push that skips the canary is
 worse than a red run that says why. The one run created by pushing this record is accepted as the
 last enumerated-by-design exception, and no further pushes to main are made until that
-authorization exists.
+authorization exists. The one run created by the leg 4e push is the next execution, and its
+artifact is the proof the correction works: it should be named not-executed and carry the status
+record. It is not enumerated here by id because this record was written before it ran.
 
 What this record does not do: it does not claim a hosted run of the canary or of the gates ever
 happened, and it does not turn a runner-capability failure into evidence about the canary.

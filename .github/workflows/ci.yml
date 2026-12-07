@@ -9,6 +9,15 @@ on:
 permissions:
   contents: read
 
+# Every artifact this workflow uploads is built in a directory this execution creates, outside the
+# checkout, and holds only files this execution wrote. The repository carries committed run and
+# evidence directories under var/; uploading those as if this run had produced them would attribute
+# one run's outputs to another, which is what the artifact names and the status records exist to
+# prevent.
+env:
+  CANARY_ARTIFACT_DIR: ${{ runner.temp }}/canary-artifacts
+  GATE_ARTIFACT_DIR: ${{ runner.temp }}/gate-artifacts
+
 jobs:
   canary:
     name: canary (blocking)
@@ -19,6 +28,10 @@ jobs:
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
+      - name: record when this execution started
+        run: |
+          mkdir -p "$CANARY_ARTIFACT_DIR"
+          touch "$CANARY_ARTIFACT_DIR/.started"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.10"
@@ -28,6 +41,7 @@ jobs:
           python -m pip install -r requirements.txt -r requirements-dev.txt
           python -m pip install -e .
       - name: canary capabilities present (fails, never skips)
+        id: precheck
         run: |
           missing=""
           for tool in unshare ip strace; do
@@ -40,14 +54,60 @@ jobs:
           unshare -rn true
           echo "unprivileged user namespaces: ok"
       - name: canary - all three scenarios through the production harness
+        id: canary
         run: make canary
-      - name: retain traces and run records
+      # The status record is written whatever happened above, including when the precheck refused
+      # and the canary never ran. It is the artifact's own statement of what this execution did.
+      - name: write the execution-status record
+        if: always()
+        env:
+          PRECHECK: ${{ steps.precheck.outcome }}
+          CANARY: ${{ steps.canary.outcome }}
+        run: |
+          set -u
+          case "$CANARY" in
+            success) status=passed ;;
+            failure) status=failed ;;
+            *) status=not_executed ;;
+          esac
+          precheck=failed
+          [ "$PRECHECK" = "success" ] && precheck=passed
+          if [ "$status" = "not_executed" ]; then
+            reason="the canary step did not execute because the capability precheck refused; see the precheck step log for the tool or namespace it named"
+          elif [ "$status" = "failed" ]; then
+            reason="the canary executed and failed; see the canary step log"
+          else
+            reason="the canary executed and passed"
+          fi
+          mkdir -p "$CANARY_ARTIFACT_DIR/traces"
+          trace_evidence=not_generated
+          while IFS= read -r dir; do
+            cp -a "$dir" "$CANARY_ARTIFACT_DIR/traces/"
+            trace_evidence=generated
+          done < <(find var/runs -mindepth 1 -maxdepth 1 -type d -newer "$CANARY_ARTIFACT_DIR/.started" 2>/dev/null || true)
+          cat > "$CANARY_ARTIFACT_DIR/execution-status.json" <<JSON
+          {
+            "workflow": "ci",
+            "job": "canary",
+            "run_id": "${GITHUB_RUN_ID}",
+            "run_attempt": "${GITHUB_RUN_ATTEMPT}",
+            "commit": "${GITHUB_SHA}",
+            "status": "${status}",
+            "precheck": "${precheck}",
+            "canary_step": "${CANARY}",
+            "reason": "${reason}",
+            "trace_evidence": "${trace_evidence}"
+          }
+          JSON
+          cat "$CANARY_ARTIFACT_DIR/execution-status.json"
+      - name: retain what this execution produced
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: canary-traces
-          path: |
-            var/runs/
+          # The name states what happened. A run whose precheck refused uploads a record named
+          # not-executed; it never uploads a file named as though the canary had run.
+          name: canary-${{ steps.canary.outcome == 'skipped' && 'not-executed' || 'executed' }}
+          path: ${{ env.CANARY_ARTIFACT_DIR }}
           if-no-files-found: error
           retention-days: 30
 
@@ -58,6 +118,10 @@ jobs:
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v4
+      - name: record when this execution started
+        run: |
+          mkdir -p "$GATE_ARTIFACT_DIR"
+          touch "$GATE_ARTIFACT_DIR/.started"
       - uses: actions/setup-python@v5
         with:
           python-version: "3.10"
@@ -67,14 +131,50 @@ jobs:
           python -m pip install -r requirements.txt -r requirements-dev.txt
           python -m pip install -e .
       - name: 29-gate battery
+        id: gates
         run: python scripts/m1_gates.py --out var/m1ev/evidence.json
-      - name: retain the gate evidence
+      - name: write the execution-status record
+        if: always()
+        env:
+          GATES: ${{ steps.gates.outcome }}
+        run: |
+          set -u
+          case "$GATES" in
+            success) status=passed ;;
+            failure) status=failed ;;
+            *) status=not_executed ;;
+          esac
+          if [ "$status" = "not_executed" ]; then
+            reason="the gate battery step did not execute"
+          elif [ "$status" = "failed" ]; then
+            reason="the gate battery executed and failed; see the gate step log"
+          else
+            reason="the gate battery executed and passed"
+          fi
+          evidence=not_generated
+          while IFS= read -r file; do
+            cp -a "$file" "$GATE_ARTIFACT_DIR/"
+            evidence=generated
+          done < <(find var/m1ev -maxdepth 1 -type f -newer "$GATE_ARTIFACT_DIR/.started" 2>/dev/null || true)
+          cat > "$GATE_ARTIFACT_DIR/execution-status.json" <<JSON
+          {
+            "workflow": "ci",
+            "job": "gates",
+            "run_id": "${GITHUB_RUN_ID}",
+            "run_attempt": "${GITHUB_RUN_ATTEMPT}",
+            "commit": "${GITHUB_SHA}",
+            "status": "${status}",
+            "gates_step": "${GATES}",
+            "reason": "${reason}",
+            "trace_evidence": "${evidence}"
+          }
+          JSON
+          cat "$GATE_ARTIFACT_DIR/execution-status.json"
+      - name: retain what this execution produced
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: gate-evidence
-          path: |
-            var/m1ev/evidence.json
-            var/m1ev/mutations-*.jsonl
+          name: gate-evidence-${{ steps.gates.outcome == 'skipped' && 'not-executed' || 'executed' }}
+          path: ${{ env.GATE_ARTIFACT_DIR }}
           if-no-files-found: error
           retention-days: 30
