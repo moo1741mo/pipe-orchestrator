@@ -1,32 +1,150 @@
-# M0.2 Provider terms table
+# 02 - Provider terms: what they say about data, retention and quota
 
-Status: **draft.** No provider account exists yet, so no terms have been read and
-no provider is enabled. Every row below is a placeholder to be filled by hand
-from the provider's live terms page before that provider is switched on.
+M0.2 item, completed in M2 step 4. Three providers are implemented behind the adapter
+interface. This document records what each provider's own published terms say about the data
+that would be sent to it, what it retains, and what it limits. Nothing here activates a
+provider: the activation allowlist stays empty until the owner names one, and this table is a
+draft until his review is recorded (see the review record at the end).
 
-The rule from section 3.4: free tiers are `[synthetic, public]` only; a provider
-may see `confidential` only under a paid no-training / zero-retention agreement or
-when self-hosted.
+Read on 7 December 2026, from the public pages listed, with no API call, no account and no key.
+Quotations are verbatim from those pages. Where a figure is not published in readable form, the
+cell says so rather than carrying a number nobody can check.
 
-| Provider id | Kind | allowed_data_classes | terms_url | terms_checked_on | status |
-| --- | --- | --- | --- | --- | --- |
-| `gemini_free` | free tier | synthetic, public | TODO | TODO | not enabled |
-| `groq_free` | free tier | synthetic, public | TODO | TODO | not enabled |
-| `openrouter_free` | free tier | synthetic, public | TODO | TODO | not enabled |
-| `paid_primary` | paid API, no-training terms | synthetic, public, confidential | TODO | TODO | not enabled |
-| `selfhosted` | local weights | synthetic, public, confidential | n/a | TODO | not enabled |
+## The three rows
 
-`registry.json` in this repo seeds the local stub slots the pipeline actually uses:
-provider `local-stub` with model `stub-author-v1`, provider `local-stub-critic` with
-model `stub-critic-v1`, and provider `local-escalation-author` with model
-`escalation-author-r4` (the M1 escalation author). Each row is marked
-`"fixture": true` and carries a note saying no terms were read and no certification
-run happened. They make no network calls; they replay recorded outputs from
-`fixtures/stubs/`.
+| | Gemini API | Groq | OpenRouter |
+| --- | --- | --- | --- |
+| Terms read | https://ai.google.dev/gemini-api/terms | https://console.groq.com/docs/legal/services-agreement and https://console.groq.com/docs/your-data | https://openrouter.ai/terms |
+| Date read | 2026-12-07 | 2026-12-07 | 2026-12-07 |
+| Allowed data classes in M2 | synthetic, public. Free tier only, and their own instruction is not to send anything confidential or personal. | synthetic, public. The terms do not forbid more, but M0.3 keeps M2 on free capacity. | synthetic, public. Model terms vary and are not OpenRouter's to promise. |
+| Training on submitted content | Free tier: yes. "Google uses the content you submit to the Services and any generated responses to provide, improve, and develop Google products and services and machine learning technologies". Paid tier: no. "Google doesn't use your prompts ... or responses to improve our products". | No. Groq "is not permitted to use Inputs or Outputs for training or fine-tuning any AI Model Services or other models, unless explicitly granted permission or instructed by Customer". | Depends on the model behind it. "Some Models may store or train on your Inputs ... Where possible, OpenRouter has opted out of model training", and OpenRouter disclaims liability for errors in the model terms. |
+| Human review of content | Free tier: yes. "human reviewers may read, annotate, and process your API input and output". Paid tier: prompts and responses are logged only to detect prohibited-use violations. | Not stated as a review of content. Temporary logs may be kept for reliability and abuse monitoring, and Zero Data Retention can be enabled to stop that. | Per model terms; OpenRouter's own terms do not promise review or its absence. |
+| Retention | Paid: logged "for a limited period of time, solely for detecting and preventing violations of the Prohibited Use Policy". Grounding with Google Search stores prompts, context and output for 30 days; that feature is not used here. | Inference requests are not retained by default. Batch inputs and outputs 30 days, fine-tuning data until deleted, temporary logs up to 30 days; Zero Data Retention available to all customers. Customer data deleted within 30 days of termination. | Varies by feature and model; zero data retention and prompt logging are account settings. Uploaded files are kept until deleted or the account closes. |
+| Quota and limits | "Rate limits depend on a variety of factors (such as your usage tier) and can be viewed in Google AI Studio"; the published tables cover the Live API and Decisions API models, not the text models. **Unmeasured, read at step 10**: the text-model free-tier RPM, TPM and RPD are shown in AI Studio for the project, not on the public page. | Published per model: `openai/gpt-oss-120b` 30 RPM, 1K RPD, 8K TPM, 200K TPD; `openai/gpt-oss-20b` the same; `qwen/qwen3.8-27b` 30 RPM, 1K RPD, 8K TPM, 200K TPD. The page states these are the base limits and that the exact per-organization limits are on the account's limits page. | No free inference quota: prepaid credits only, minimum $5 and maximum $25,000 per transaction, refunds of unused credits within 24 hours, platform fees non-refundable, cryptocurrency never refundable. |
+| Who carries the risk of the output | The service is provided as is; the customer is responsible for its use. | "Customer ... are solely responsible for all use of the Outputs"; the customer indemnifies Groq for its Customer Data. | The customer indemnifies OpenRouter; output ownership follows the model terms. |
+| Ownership of what comes back | Google's terms do not assign ownership of responses; they describe use, not title. | "Outputs are Customer Data" and the customer "retains all Intellectual Property Rights in Customer Data (including in Inputs and Outputs)". | "Your ownership rights in the Output are set forth in the Model Terms for each Model you use." |
 
-TODO (open, blocks M2): every `terms_url` and `terms_checked_on` above is still
-`TODO`. Nothing in this table was read from a live page, and the stub providers in
-`registry.json` are fixture rows, not cleared providers. Before any provider is
-switched on: read its live terms, record the URL and the date, set
-`allowed_data_classes`, and write the one-paragraph summary of the no-training and
-retention clause into this file. Not needed until M2 enables a provider.
+## The clauses, as they are written
+
+Quoted from the pages above on 7 December 2026. Nothing in this section is paraphrased.
+
+Gemini API, unpaid quota:
+
+> "When you use Unpaid Services, including, for example, Google AI Studio and the unpaid quota
+> on Gemini API, Google uses the content you submit to the Services and any generated responses
+> to provide, improve, and develop Google products and services and machine learning
+> technologies, including Google's enterprise features, products, and services, consistent with
+> our Privacy Policy."
+
+> "To help with quality and improve our products, human reviewers may read, annotate, and
+> process your API input and output. Google takes steps to protect your privacy as part of this
+> process. ... Do not submit sensitive, confidential, or personal information to the Unpaid Services."
+
+Gemini API, paid quota:
+
+> "When you use Paid Services, including, for example, the paid quota of the Gemini API, Google
+> doesn't use your prompts (including associated system instructions, cached content, and files
+> such as images, videos, or documents) or responses to improve our products, and will process
+> your prompts and responses in accordance with the Data Processing Addendum for Products Where
+> Google is a Data Processor."
+
+Gemini API, price changes:
+
+> "Google may make changes to this pricing from time to time, effective 30 days after they are
+> posted unless otherwise specified".
+
+Groq, GroqCloud Services Agreement 4.2:
+
+> "Groq does not access, use, store, or retain Inputs or Outputs except as necessary to provide
+> the Cloud Services, in accordance with the Customer's permission or instruction, comply with
+> applicable law, ensure the reliable operation of the Cloud Services, or confirm Customer's
+> compliance with the AUP. ... For clarity, Groq is not permitted to use Inputs or Outputs for
+> training or fine-tuning any AI Model Services or other models, unless explicitly granted
+> permission or instructed by Customer."
+
+Groq, Your Data in GroqCloud:
+
+> "By default, Groq does not retain customer data for inference requests."
+
+> "All customers may enable Zero Data Retention (ZDR) in Data Controls settings."
+
+Groq, Services Agreement 8.1:
+
+> "Customer retains all Intellectual Property Rights in Customer Data (including in Inputs and
+> Outputs)".
+
+OpenRouter, User Content:
+
+> "Some Models may store or train on your Inputs for improving their own large language models
+> and may allow you to opt-out of model training, as described in their Model Terms. Where
+> possible, OpenRouter has opted out of model training with the Models it uses. ... You are
+> encouraged to review Model Terms yourself as needed."
+
+OpenRouter, fees and credits:
+
+> "Currently, OpenRouter requires users to purchase Credits to make API calls and access the
+> Service, with a minimum and maximum purchase amount of $5 and $25,000 per transaction,
+> respectively. Once purchased, refunds for unused Credits may be requested within twenty-four
+> (24) hours from the time the transaction was processed. ... the platform fees are
+> non-refundable. Cryptocurrency payments are never refundable."
+
+## What this means, without softening it
+
+1. The free Gemini tier is not a neutral free tier. What is sent to it becomes training data
+   and may be read by a person, and Google's own instruction is not to send anything
+   confidential or personal. For this project that means synthetic and public data only, which
+   is already M0.3's rule; it is now also the provider's own condition rather than only ours.
+2. Groq is the only one of the three whose published terms say the model is not trained on the
+   inputs and that inference requests are not retained by default, with a zero-retention switch
+   available.
+3. OpenRouter does not publish terms for the models it routes. Activating OpenRouter means
+   accepting the terms of whichever model is behind it, which can change without OpenRouter's
+   consent or ours. That is a governance problem, not only a legal one.
+4. The paid Gemini tier changes the training position completely. That is relevant to the paid
+   key the owner has said he will buy, and it is why the paid tier is a different decision from
+   the free one rather than a bigger version of it.
+
+## The slots in use today
+
+The pipeline runs on the local fixture slots `local-stub` and `local-stub-critic`, which open no
+network connection at all: every M2 test and every stage run so far uses them. The three rows
+above are the vendor providers implemented behind the adapter interface in M2. None of them is
+activated, and the stage pins point at the local slots until the activation decision is made.
+
+## Review record
+
+This table is a draft written by the build side. It is not evidence that the owner read three
+sets of provider terms, and it must not be read that way later.
+
+- The owner delegated the choice of provider to the build side. His words, on his own channel,
+  Telegram message 72123069 at 10:48 EET on 7 December 2026: "اختار انت دايما بس مع ChatGPT الافضل".
+- The terms were retrieved and read by the build agent and by the main agent, on 7 December
+  2026, from the URLs above. The reviewer reads this table as part of the M2 bundle.
+- The owner has not read the provider terms himself. He was told, in his own language, the one
+  fact that changes his decision: the free Gemini tier trains on what is sent to it and Google
+  instructs that nothing confidential or personal be sent; Groq does not train and does not
+  retain by default; OpenRouter inherits whatever model terms sit behind it. He was also told
+  that the paid Gemini tier changes the training position.
+- No provider is activated by this document. The single activation slot is undecided: three
+  rows, no activation, and the allowlist in fixtures/provider_activation.json stays empty until
+  the owner's decision is recorded in the section 3.4 form.
+- The build side's lean, recorded as a lean and not a decision, is Groq, on the data terms
+  above. It is settled with the reviewer before step 10.
+
+## TODO (open, blocks M2)
+
+- The owner's review of this table is not recorded. The terms gate refuses activation without
+  it, so this is the one thing in the document that still blocks M2.
+- The provider for the single activation slot is undecided: three rows, no activation.
+- The Gemini free-tier text-model quota numbers are unmeasured here and are read at step 10.
+
+## What would make this table wrong
+
+- A provider changing its terms after 7 December 2026. The freshness window in the code is 90
+  days: an activation whose terms record is older than that is refused until the terms are read
+  again.
+- A model whose terms differ from the provider's. This applies to OpenRouter by design, and to
+  any model a provider adds later.
+- The quota figures: the Gemini free-tier text-model numbers are unmeasured here and are read
+  at step 10, and Groq's page says the published table is the base and the account's own limits
+  page is authoritative.

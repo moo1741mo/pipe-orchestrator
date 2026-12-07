@@ -1,0 +1,95 @@
+"""M2 step 4: the terms table is a record, and activation depends on it being a reviewed one."""
+from __future__ import annotations
+
+from datetime import date, timedelta
+from pathlib import Path
+
+import pytest
+
+from pipe import db, terms
+from pipe.ids import stable_id
+
+ROOT = Path(__file__).resolve().parents[1]
+DOC = ROOT / "docs" / "00-m0-decisions" / "02-provider-terms.md"
+
+
+@pytest.fixture(autouse=True)
+def _providers(conn):
+    for provider_id in ("gemini", "groq", "openrouter"):
+        db.x(conn, "INSERT INTO provider (id, name, allowed_data_classes, terms_url, status) "
+                   "VALUES (%s, %s, '{synthetic,public}', 'https://example.invalid', 'proposed') "
+                   "ON CONFLICT (id) DO NOTHING", (provider_id, provider_id.title()))
+
+
+def _row(conn, *, provider="groq", reviewed_on="2026-12-07", owner_review_ref=None,
+         owner_reviewed_on=None, superseded_on=None) -> str:
+    row_id = stable_id("terms", provider, reviewed_on, str(superseded_on))
+    db.x(conn, """
+        INSERT INTO provider_terms (id, provider_id, terms_url, reviewed_on, reviewed_by,
+                                    allowed_data_classes, training_terms, retention_terms,
+                                    quota_terms, record_path, record_commit, record_sha256,
+                                    owner_review_ref, owner_reviewed_on, superseded_on)
+        VALUES (%s, %s, 'https://console.groq.com/docs/legal/services-agreement', %s, 'build-side',
+                '{synthetic,public}', 'no training on inputs or outputs', 'not retained by default',
+                '30 RPM, 1K RPD, 8K TPM for gpt-oss-120b', %s, %s, %s, %s, %s, %s)
+        """, (row_id, provider, reviewed_on, "docs/00-m0-decisions/02-provider-terms.md",
+              "0" * 40, "f" * 64, owner_review_ref, owner_reviewed_on, superseded_on))
+    return row_id
+
+
+def test_a_provider_with_no_terms_record_is_refused(conn) -> None:
+    with pytest.raises(terms.TermsRefused, match="no terms review is recorded"):
+        terms.assert_usable(conn, "gemini", on=date(2026, 12, 7))
+    assert terms.state(conn, "gemini") == "missing"
+
+
+def test_a_drafted_but_unreviewed_terms_table_cannot_be_activated(conn) -> None:
+    _row(conn)
+    assert terms.state(conn, "groq") == "draft"
+    with pytest.raises(terms.TermsRefused, match="is a draft"):
+        terms.assert_usable(conn, "groq", on=date(2026, 12, 7))
+
+
+def test_a_reviewed_record_inside_the_window_is_usable(conn) -> None:
+    _row(conn, owner_review_ref="telegram 72123069", owner_reviewed_on="2026-12-07")
+    assert terms.state(conn, "groq") == "reviewed"
+    row = terms.assert_usable(conn, "groq", on=date(2026, 12, 7))
+    assert row["provider_id"] == "groq"
+    assert row["owner_review_ref"] == "telegram 72123069"
+
+
+def test_a_stale_terms_record_is_refused_inside_the_window_rules(conn) -> None:
+    old = (date(2026, 12, 7) - timedelta(days=terms.FRESHNESS_DAYS + 1)).isoformat()
+    _row(conn, reviewed_on=old, owner_review_ref="telegram 72123069", owner_reviewed_on=old)
+    with pytest.raises(terms.TermsRefused, match="outside the 90-day window"):
+        terms.assert_usable(conn, "groq", on=date(2026, 12, 7))
+    # and a record exactly at the edge still passes
+    edge = (date(2026, 12, 7) - timedelta(days=terms.FRESHNESS_DAYS)).isoformat()
+    _row(conn, reviewed_on=edge, owner_review_ref="telegram 72123069", owner_reviewed_on=edge,
+         provider="openrouter")
+    assert terms.assert_usable(conn, "openrouter", on=date(2026, 12, 7))
+
+
+def test_only_the_current_row_counts(conn) -> None:
+    _row(conn, reviewed_on="2026-06-01", superseded_on="2026-07-01")
+    assert terms.state(conn, "groq") == "missing"
+    with pytest.raises(terms.TermsRefused):
+        terms.assert_usable(conn, "groq", on=date(2026, 12, 7))
+
+
+def test_the_document_records_three_providers_their_dates_and_an_honest_review_record() -> None:
+    text = DOC.read_text(encoding="utf-8")
+    for url in ("https://ai.google.dev/gemini-api/terms",
+                "https://console.groq.com/docs/legal/services-agreement",
+                "https://openrouter.ai/terms"):
+        assert url in text, url
+    assert "2026-12-07" in text
+    # the owner's delegation is quoted, and the document says plainly he did not read the terms
+    assert "اختار انت دايما بس مع ChatGPT الافضل" in text
+    assert "72123069" in text
+    assert "has not read the provider terms himself" in text
+    # no invented quota figure for the text models
+    assert "Unmeasured, read at step 10" in text
+    # and the training position of the free tier is stated as the provider states it
+    assert "Do not submit sensitive, confidential, or personal information" in text
+    assert "not permitted to use Inputs or Outputs for training" in text
