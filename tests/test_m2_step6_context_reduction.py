@@ -12,6 +12,13 @@ def _items(*sizes):
             for n, (p, size) in enumerate(sizes)]
 
 
+def test_the_pack_hash_covers_the_items_and_is_kept_alongside_the_input_hash() -> None:
+    items = _items(("P0", 10), ("P1", 10))
+    packed = context.pack(items, budget=1000)
+    assert packed.record["items_hash"] == packed.record["pack_hash"]
+    assert packed.pack_hash == context.pack_hash(items)
+
+
 def test_a_pack_that_fits_is_untouched_and_not_marked_reduced() -> None:
     items = _items(("P0", 10), ("P1", 10), ("P3", 10))
     packed = context.pack(items, budget=100)
@@ -40,13 +47,17 @@ def test_p2_goes_only_when_dropping_p3_was_not_enough() -> None:
     assert packed.tokens <= 25
 
 
-def test_p2_is_summarised_when_dropping_it_would_take_protected_content_with_it() -> None:
+def test_p2_is_summarised_within_its_own_budget_before_it_is_dropped() -> None:
     items = _items(("P0", 10), ("P1", 10), ("P2", 10))
-    packed = context.pack(items, budget=28, summarise=lambda item: item.text[:8 * 4])
+    original = items[2]
+    packed = context.pack(items, budget=28, summarise=lambda item: item.text)  # a lazy summariser
     assert packed.record["summarised"] == ["P2-2"]
-    assert packed.record["removed"] == []
+    assert packed.record["removed"] == [], "the rung summarises before anything is dropped"
     assert packed.tokens <= 28
-    assert [i.text for i in packed.items if i.priority == "P2"][0] == "x" * (8 * 4)
+    summarised = [i.text for i in packed.items if i.priority == "P2"][0]
+    assert len(summarised) == context.summarise_budget(original) * 4, (
+        "the ladder enforces the budget rather than trusting the summariser")
+    assert context.summarise_budget(original) == max(1, int(original.tokens * 0.25))
 
 
 def test_a_reduced_pack_cannot_be_mistaken_for_a_full_one() -> None:

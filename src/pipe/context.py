@@ -20,6 +20,11 @@ from .failures import ContextOverflow
 PRIORITIES = ("P0", "P1", "P2", "P3")
 PROTECTED = ("P0", "P1")
 
+# The summarisation budget for one P2 item: a quarter of what it cost, and never less than a token.
+# A summary that is allowed to grow is not a reduction, so the ladder enforces this rather than
+# trusting whatever the summariser returns.
+SUMMARISE_SHARE = 0.25
+
 
 @dataclass(frozen=True)
 class Item:
@@ -66,10 +71,17 @@ def _fits(items: Iterable[Item], budget: int) -> bool:
     return sum(item.tokens for item in items) <= budget
 
 
+def summarise_budget(item: Item) -> int:
+    """The tokens a P2 summary of this item may use."""
+    return max(1, int(item.tokens * SUMMARISE_SHARE))
+
+
 def _record(items: list[Item], *, removed: list[str], summarised: list[str],
             reduced: bool) -> dict[str, Any]:
+    items_hash = pack_hash(items)
     return {
-        "pack_hash": pack_hash(items),
+        "pack_hash": items_hash,
+        "items_hash": items_hash,
         "reduced": reduced,
         "removed": sorted(removed),
         "summarised": sorted(summarised),
@@ -104,7 +116,9 @@ def pack(items: list[Item], *, budget: int,
         rewritten: list[Item] = []
         for item in current:
             if item.priority == "P2":
-                rewritten.append(Item(key=item.key, priority="P2", text=summarise(item)))
+                allowed = summarise_budget(item) * 4
+                rewritten.append(Item(key=item.key, priority="P2",
+                                      text=summarise(item)[:allowed]))
                 summarised.append(item.key)
             else:
                 rewritten.append(item)

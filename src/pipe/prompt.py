@@ -13,6 +13,7 @@ from typing import Any
 import psycopg
 
 from . import artifacts, context, db, protected
+from .hashing import sha256_text
 from .store import ArtifactStore
 
 AUTHOR_ROLE = """ROLE
@@ -162,8 +163,7 @@ def packed_author_prompt(
     ]
     packed = context.pack(items, budget=budget, summarise=summarise)
     kept = {item.key: item.text for item in packed.items}
-    return (
-        AUTHOR_ROLE.format(
+    text = (AUTHOR_ROLE.format(
             stage=stage["stage_key"],
             frontend_pack=frontend,
             backend_pack=backend,
@@ -172,9 +172,11 @@ def packed_author_prompt(
             protected_paths=", ".join(protected.protected_paths_for(conn, project)),
             known_mistakes=kept.get("p3-mistakes", "(omitted: the context was reduced to fit)"),
             checklist=kept.get("p3-checklist", "(omitted: the context was reduced to fit)"),
-        ),
-        packed,
-    )
+        ))
+    # The hash that identifies the pack is taken over the bytes that are actually sent to the
+    # adapter, not over the item list: two different serialised inputs must not share a hash.
+    record = dict(packed.record, pack_hash=sha256_text(text), input_sha256=sha256_text(text))
+    return text, context.Pack(items=packed.items, record=record)
 
 
 def build_critic_prompt(

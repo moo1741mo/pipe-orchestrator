@@ -17,8 +17,8 @@ rounds_so_far: 1 of 3
 round_source: outer_round is derived from the review rows for this stage (one row per review, highest round + 1 for the next bundle), not from a counter
 attempts:
 --- context reduction ---
-- attempt=4d17b7ee-59ae-5f05-ad0e-5cb0273d0d28 pack=f969bbf205ef reduced=no tokens=4053 removed=- summarised=- kept_protected=p1-packs
-- id=4d17b7ee-59ae-5f05-ad0e-5cb0273d0d28 kind=author round=1 inner=0 tier=T2 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=f969bbf205ef deviation=no prompt_hash=6bacc70c6985 input_bundle_hash=35d2165153d3
+- attempt=4d17b7ee-59ae-5f05-ad0e-5cb0273d0d28 pack=6bacc70c6985 reduced=no tokens=4053 removed=- summarised=- kept_protected=p1-packs
+- id=4d17b7ee-59ae-5f05-ad0e-5cb0273d0d28 kind=author round=1 inner=0 tier=T2 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=6bacc70c6985 deviation=no prompt_hash=6bacc70c6985 input_bundle_hash=35d2165153d3
 --- routing decision ---
 attempt 4d17b7ee-59ae-5f05-ad0e-5cb0273d0d28 role author: refused
   pin model: stub-author-v1, provider: local-stub, pinned on: 2026-12-05
