@@ -50,12 +50,17 @@ TARGETS = {
     # reduction, the classification boundary and the persisted retry count. What is left out
     # is the paper run itself; the reduction is recorded in the gate's version reason and in
     # the step-6 sweep summary.
+    # D-46: the step 7 capacity suites are in this list because they are the tests that pin
+    # _capacity_park's payload and the resume edge's re-check. Without them the runner sweep
+    # was blind to both: "parked": True could be flipped and "park is not None" could be
+    # inverted without a single test noticing, which is how those two mutants survived.
     "runner.py": ("tests/test_state_and_artifacts.py", "tests/test_rounds.py",
                  "tests/test_m2_step5_routing.py", "tests/test_db_and_invariants.py",
                  "tests/test_m2_step6_prompt_budget.py", "tests/test_m2_step6_reduced_run.py",
                  "tests/test_m2_step6_chaos_through_the_paths.py",
                  "tests/test_m2_step6_classification_boundary.py",
-                 "tests/test_m2_step6_retry_persistence.py"),
+                 "tests/test_m2_step6_retry_persistence.py",
+                 "tests/test_m2_step7_capacity.py"),
 }
 
 # Mutants that cannot be killed because they do not change behaviour, with the reason.
