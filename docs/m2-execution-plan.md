@@ -1,0 +1,210 @@
+# M2 execution plan: router, adapters, registry
+
+Revision 2, 7 December 2026. Revision 1 was approved with required changes; this revision folds
+every one of them in, records the three-adapter interpretation the reviewer confirmed, and
+records the free-quota measurement policy. Approval of the plan is not pre-approval of the
+resulting code: each step's code is reviewed on its own evidence.
+
+## 0. The required changes, and where each one now lives
+
+| Required change | Where it is answered |
+| --- | --- |
+| 1. Explicit provider activation state; implemented, configured and activated kept distinct; tests that a dormant provider cannot be selected and that a provider with missing or stale terms cannot be activated; a non-null terms date is not sufficient | Section 3, and step 1 |
+| 2. All three adapters kept; tests that the router depends only on the interface, that disabling one adapter does not break unrelated routing, that dormant adapters cannot open network calls, that no provider code leaks into orchestration, and that malformed or usage-less responses are handled safely | Section 3, and step 2 |
+| 3. A stage cannot run unless its pinned model belongs to the activated provider and meets the capability and data-class restrictions; no automatic provider selection | Step 3 |
+| 4. Terms table per provider with URL, date actually reviewed, allowed data classes, training and retention conditions, and quota and usage restrictions; only the selected provider may proceed to activation | Step 4 |
+| 5. The 15 percent tolerance is an initial proposal only; estimated and reported tokens kept separate; missing usage recorded as unavailable and never counted as a successful reconciliation; tests for under-reporting, over-reporting and missing usage | Step 5 |
+| 6. Quota exhaustion across a day boundary preserves attempt identity, completed tasks, artifact integrity, retry state and the original tier and data class, and resumption duplicates no completed work | Step 6 |
+| 7. Zero outbound connection attempts proven at the network layer; logs are not sufficient | Step 7 |
+| 8. Explicit P0/P1 preservation tests when the total context exceeds budget; fail safely rather than truncate protected content | Step 8 |
+| 9. A dormant provider cannot become an implicit fallback; every deviation is recorded in the attempt and the bundle | Step 9 |
+| 11. The bundle carries activation evidence, dormant-isolation evidence, terms-review evidence, quota-wall parking and resumption evidence, and explicit unmeasured or incomplete results | Step 11 |
+| Three built, one activated | Section 3 |
+| Free-quota measurement basis | Section 5 |
+
+## 1. What M2 is, in the plan's own words
+
+Delivers: adapters for Gemini, Groq and OpenRouter, the model registry and stage pins, quota
+accounting, circuit breakers, the context packer, the deviation flag, the waiting_capacity
+parking behavior, and the confidential worker pool with its egress allowlist. Runs on synthetic
+input only.
+
+Definition of done: every chaos test in plan 3.3 passes; the boundary canary passes with zero
+outbound calls verified at the network layer; context packer tests show P0 and P1 are never
+truncated; token estimates reconcile with provider-reported usage within a recorded tolerance;
+the model bake-off assigns T1, T2 and T3 from measured gate pass rates with the date and model
+IDs recorded; capacity measurement records tokens per stage as the first cost model.
+
+Gates: chaos suite, canary, adapter fixture tests, egress allowlist test, and the same
+code-quality gates as M1.
+
+## 2. The conditions this plan sits inside, and where each one bites
+
+| Condition | Where it bites |
+| --- | --- |
+| Provider code stays behind a single adapter | Step 2: one interface; a test imports the router with the adapter package emptied and requires it to import cleanly, and a test fails if any provider name appears in orchestration code. |
+| Three built, one activated; no second provider without a new owner decision | Section 3 and step 2: all three adapters exist and are fixture-tested; exactly one is activated; storing credentials for the dormant two, calling them live, including them in the bake-off, or activating a second is refused by the activation allowlist. |
+| The exception expires at the end of M2 | Section 7: M0.2 is signed on documented terms or replaced by a new decision before M2 closes; the exception does not carry into M3. |
+| No provider activation or integration until that provider's current terms are read and documented | Steps 1 and 4 gate activation. A provider cannot be activated without a terms record whose date is inside the freshness window and whose content matches the current terms. |
+| No confidential data to an uncleared provider or to any free-tier service | Steps 3 and 7: free tiers carry [synthetic, public] only, a stage pin is checked against the data class before the call, and the canary proves a confidential project parks with zero outbound attempts. |
+| M2 authorizes neither confidential pilot operation nor any waiver of M10 | Section 7. |
+
+## 3. The activation model: implemented, configured, activated
+
+Three distinct states, stored distinctly and never inferred from one another.
+
+- Implemented: an adapter module exists in the tree and passes its fixture tests. Implementation
+  alone makes a provider usable for nothing.
+- Configured: a registry row exists with the provider's terms record, capability flags, allowed
+  data classes and quota limits. A registry row alone also makes a provider usable for nothing.
+- Activated: the provider is named in the activation allowlist, a single explicit setting with
+  one entry in M2. Only an activated provider may be selected by the router.
+
+Rules the code must enforce, each with its own test:
+
+1. The router selects only from the activation allowlist. A provider that is implemented and
+   configured but not activated cannot be selected by any code path.
+2. Activation requires a terms record that is present and fresh: the date actually reviewed is
+   inside the freshness window (90 days, the policy the reviewer named) and the record carries the
+   URL, the allowed data classes, the training and retention conditions and the quota and usage
+   restrictions. A non-null date is not sufficient: a stale date refuses activation, and a terms
+   change recorded against the provider also refuses activation until it is re-read.
+3. Activation requires the owner decision that covers the provider. Activating a second provider
+   is a code change plus a recorded owner decision, and neither alone is enough.
+4. A dormant adapter cannot open a network call: its transport is not constructed unless the
+   provider is activated, and a test asserts that a dormant adapter attempting a call raises
+   rather than dials. Credentials for dormant providers are not stored at all in M2.
+5. No implicit fallback: the router never moves a call to a provider outside the allowlist, and
+   never treats a dormant provider as a candidate when the activated one is exhausted. When
+   capacity is exhausted the stage parks; it does not switch providers.
+6. No automatic provider selection: the pin names a model, the model names its provider, and the
+   provider must be the activated one. There is no scoring, ranking or "best available" path.
+7. Disabling an adapter leaves unrelated routing intact: a test disables one adapter and asserts
+   that the other stages' pins and the allowlist are unaffected and that nothing else fails to
+   import.
+
+## 4. Steps, each with what it produces and how it is checked
+
+Every step ends with a commit, the M1 code-quality gates unchanged, and a one-line checkpoint.
+No check is accepted until it has been seen to fail before the fix and pass after it.
+
+1. Registry schema, migrations and the activation allowlist. Tables for provider, provider terms,
+   model, stage pin, quota counter and attempt-level model record; allowed_data_classes and the
+   terms fields on the provider terms row; an explicit activation setting with a single entry.
+   Checked by: migrations up/down/up; the immutability triggers; a test that a dormant provider
+   cannot be selected; a test that a provider with a missing, stale or terms-changed record cannot
+   be activated; a test that activation without a recorded owner decision is refused.
+
+2. Adapter interface and the three adapters. One interface for schema-constrained output, system
+   prompts and usage reporting; Gemini, Groq and OpenRouter behind it. Checked by: fixture tests
+   against recorded request and response pairs, including a malformed JSON response, a response
+   with no usage block, and a response that reports impossible usage; a test that the router
+   imports and routes with the adapter package emptied; a test that no provider name appears in
+   orchestration modules; a test that disabling one adapter does not disturb unrelated routing;
+   a test that a dormant adapter cannot open a network call. No live network in the suite.
+
+3. Registry seed and stage pins. Tiers T1, T2, T3 pinned per stage with capability flags, and the
+   date and model IDs recorded when a pin is made. Checked by: a test that a pin without a date is
+   refused; a test that a stage refuses to run when its pinned model's provider is not the
+   activated provider; a test that a pin whose model cannot meet the project's data class or the
+   stage's capability requirement refuses to run; a test that no code path selects a provider
+   automatically.
+
+4. Provider terms table, the M0.2 item completed in M2, written to
+   docs/00-m0-decisions/02-provider-terms.md. One entry per provider with: the terms URL, the date
+   actually reviewed, the allowed data classes, the training and retention conditions, and the
+   quota and usage restrictions. Only the selected provider proceeds to activation. Checked by:
+   the activation tests from step 1, and a review of the document itself.
+
+5. Quota accounting. A pre-call estimate and the provider-reported usage are stored in separate
+   columns and never merged; counters per provider and model per minute and per day; the T1
+   reservation for synthetic and public work. Reconciliation is a comparison of the two stored
+   numbers. Missing usage is recorded as unavailable and is never counted as a successful
+   reconciliation, and a stage whose usage is unavailable is reported as such. The tolerance is a
+   proposal until the first measurement sets it: 15 percent to start, and the measured figure
+   written into the registry with the run it came from. Checked by: unit tests on the counters;
+   reconciliation tests for exact, under-reported, over-reported and missing usage; a test that a
+   missing-usage attempt cannot be counted as reconciled.
+
+6. Circuit breakers, parking and the day boundary. Rate limit, daily quota exhaustion, 5xx burst,
+   timeout, malformed JSON, context overflow and full outage all end in the same place: the
+   attempt is parked, the stage becomes waiting_capacity, and a retry is scheduled for the
+   earliest resets_at. Checked by: the seven chaos tests from plan 3.3; a quota-exhaustion test
+   that crosses a day boundary and asserts the attempt keeps its identity, the completed tasks are
+   not redone, the finished artifacts stay structurally valid, the retry state is preserved, and
+   the original tier and data class are unchanged; and a test that a park never downgrades tier or
+   data class to make progress.
+
+7. Boundary canary and egress allowlist. A confidential project with only free providers enabled
+   must end in waiting_capacity with zero outbound connection attempts, proven at the network
+   layer: the worker runs behind an egress allowlist and the test asserts the connection was never
+   attempted. A log line saying so is not evidence and is not accepted. Checked by: the canary in
+   CI on every router change, plus a negative control that a permitted call does register.
+
+8. Context packer. P0 and P1 are never truncated, with a documented budget per tier. When the
+   total context exceeds the budget the packer fails safely: it refuses the call and reports which
+   protected content could not fit, rather than truncating protected content. Checked by: packer
+   tests at the budget boundary and over it, asserting P0 and P1 content is preserved byte for
+   byte and that an over-budget pack with protected content refuses instead of proceeding.
+
+9. Deviation flag. Any call served by a model other than the pinned primary sets the flag on the
+   stored attempt and is listed in the bundle header. A dormant provider is never the serving
+   provider, because it is never a candidate. Checked by: a test that forces a fallback inside the
+   activated provider and reads the flag from the attempt row and the rendered bundle; a test that
+   a fallback attempt naming a dormant provider is impossible by construction.
+
+10. Live bake-off and capacity measurement. Runs the golden project's tasks across candidate
+    models of the one activated provider, assigns T1, T2 and T3 from measured gate pass rates, and
+    records tokens per stage. Checked by: the recorded table in the registry with its date, and
+    the cost model written from the measurements under section 5. Cannot start before step 4.
+
+11. M2 gate bundle. The same route as M1, produced by the bundle writer, carrying: the chaos
+    results, the canary result, the adapter fixture results, the egress allowlist result, the
+    activation evidence (the allowlist, the terms record, the freshness check), the
+    dormant-isolation evidence, the terms-review evidence with dates, the quota-wall parking and
+    resumption evidence, the bake-off table, the capacity numbers, and an explicit list of
+    anything unmeasured or incomplete with the reason. The code-quality gates from M1 are
+    unchanged and appear with their own exit codes.
+
+## 5. The free-quota measurement basis
+
+The bake-off and the capacity measurement run on free tiers, on the golden synthetic project,
+inside free daily quotas. Buying capacity to make the benchmark easier would violate the project
+constraints, so it is not an option and is not proposed.
+
+- A run may cross several free-quota days. It parks at the wall, resumes after the reset, and
+  accumulates without double counting: the tests in step 6 are what make that safe.
+- Every stage reports one of three outcomes: measured, partially measured (with the fraction
+  stated), or unmeasurable (with the reason). A partially measured stage is never presented as
+  measured.
+- The cost model keeps three columns: measured, estimated from the measurements, and unknown.
+  Nothing is interpolated into a measured column, and no result is invented to fill a missing
+  entry. An unmeasurable stage stays unmeasurable and goes into the bundle as a finding.
+
+## 6. Where the free-tier and terms constraints bite
+
+- Step 10 cannot start until step 4 records that provider's terms, the date they were read, the
+  data classes allowed and the retention conditions. There is no trial call and no "just to test
+  the adapter" call: adapters are proven against recorded fixtures.
+- Free tiers are recorded as [synthetic, public] only, so the bake-off and the capacity numbers
+  come from the golden synthetic project.
+- With no paid model, the bake-off lives inside free daily quotas, so the numbers accumulate
+  across days as section 5 describes.
+
+## 7. What M2 does not do
+
+- It operates no confidential project. No client data above public enters the pipeline in M2.
+- It waives nothing in M10. The production-model re-run stays in M10.
+- It activates one provider only, stores no credentials for the other two, and signs no provider
+  terms table on the owner's behalf.
+- It does not carry the M0.2 exception past its own end. Before M2 closes, M0.2 is signed on
+  documented terms or replaced by a new owner decision, and that is recorded in the bundle.
+
+## 8. Order and checkpoints
+
+Steps 1 to 3, then 4, then 5 to 9, then 10, then 11. Steps 5 to 9 are independent of each other
+once 1 to 3 are in, and each is a checkpoint with its own evidence. Step 10 is the only step that
+touches the outside world, and it comes last so nothing before it depends on a provider being
+reachable.
+
+No implementation begins until this revision is available for review.
