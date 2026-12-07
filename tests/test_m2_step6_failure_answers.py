@@ -3,7 +3,9 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 
+import psycopg
 import pytest
+from psycopg.rows import dict_row
 
 from pipe import db, failures, projects, state
 from pipe.adapters.base import MalformedResponse, TransportError
@@ -241,3 +243,46 @@ def test_no_failed_edge_was_added_to_the_state_machine() -> None:
     assert "failed" not in state.ALLOWED["repairing"]
     assert "failed" not in state.ALLOWED["authoring"] | state.ALLOWED["gating"]
     assert "failed" in state.ALLOWED["in_review"], "the one accepted edge is unchanged"
+
+
+# Ruling item 5: the persisted retry state is a fact, and a caller cannot talk past it.
+
+def test_a_retry_cannot_run_before_the_time_it_was_scheduled_for(conn, project) -> None:
+    stage, attempt = _stage_and_attempt(conn, project)
+    reset = MOMENT + timedelta(hours=3)
+    outcome = failures.apply(conn, stage=stage, attempt=attempt,
+                             answer=failures.classify(
+                                 QuotaExhausted("no room", window_kind="day", resets_at=reset),
+                                 now=MOMENT), now=MOMENT)
+    with pytest.raises(failures.RetryNotDue, match="not before"):
+        failures.require_retry_ready(outcome["stage"], now=MOMENT + timedelta(hours=1))
+    failures.require_retry_ready(outcome["stage"], now=reset)
+    failures.require_retry_ready(outcome["stage"], now=reset + timedelta(seconds=1))
+
+
+def test_a_hold_with_no_automatic_retry_refuses_a_retry_at_any_time(conn, project) -> None:
+    stage, attempt = _stage_and_attempt(conn, project)
+    outcome = failures.apply(conn, stage=stage, attempt=attempt,
+                             answer=failures.classify(
+                                 QuotaExhausted("no room", window_kind="day", resets_at=None),
+                                 now=MOMENT), now=MOMENT)
+    with pytest.raises(failures.RetryNotDue, match="no automatic retry"):
+        failures.require_retry_ready(outcome["stage"], now=MOMENT + timedelta(days=30))
+
+
+def test_the_retry_count_is_persisted_and_cannot_go_negative(conn, project) -> None:
+    stage, attempt = _stage_and_attempt(conn, project)
+    for expected in (1, 2):
+        outcome = failures.apply(conn, stage=stage, attempt=attempt,
+                                 answer=failures.classify(TransportError("503", status=503),
+                                                          now=MOMENT), now=MOMENT)
+        assert outcome["attempt"]["retry_count"] == expected, "incremented transactionally on the row"
+        stage, attempt = outcome["stage"], db.q1(conn, "SELECT * FROM attempt WHERE id = %s",
+                                                 (attempt["id"],))
+    # a restart is a new connection: the count is read back, not held in memory
+    with psycopg.connect(conn.info.dsn, row_factory=dict_row) as fresh:
+        db.configure(fresh)
+        assert db.q1(fresh, "SELECT retry_count FROM attempt WHERE id = %s",
+                     (attempt["id"],))["retry_count"] == 2
+        with pytest.raises(psycopg.errors.CheckViolation):
+            db.x(fresh, "UPDATE attempt SET retry_count = -1 WHERE id = %s", (attempt["id"],))

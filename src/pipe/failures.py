@@ -64,6 +64,29 @@ def exhaustion_disposition(stage: dict[str, Any]) -> dict[str, Any]:
             "reason": f"a stage repair is still allowed at round {outer} of {limit}"}
 
 
+class RetryNotDue(RuntimeError):
+    """A stage whose retry was scheduled for later cannot be retried now."""
+
+
+def require_retry_ready(stage: dict[str, Any], now: datetime | None = None) -> None:
+    """The gate every retry passes through: not before the recorded time, never for a hold.
+
+    A capacity park names the reset it waits for, and a capacity_unknown hold names nothing at all,
+    so neither can be retried by a caller that decides to try again. Only a stage with no scheduled
+    time, or one whose time has come, may be retried.
+    """
+    moment = now or datetime.now(timezone.utc)
+    reason = (stage.get("waiting_reason") or "")
+    scheduled = stage.get("next_attempt_at")
+    if scheduled is None:
+        if "no automatic retry" in reason:
+            raise RetryNotDue(f"{stage['stage_key']}: held with no automatic retry: {reason}")
+        return
+    if moment < scheduled:
+        raise RetryNotDue(
+            f"{stage['stage_key']}: the retry is scheduled for {scheduled.isoformat()}, not before")
+
+
 def _stage_row(conn: psycopg.Connection, stage_id: Any) -> dict[str, Any]:
     row = db.q1(
         conn,
