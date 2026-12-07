@@ -380,11 +380,15 @@ def _header(conn: psycopg.Connection, store: ArtifactStore, bundle: dict[str, An
     )
     if not attempts:
         lines.append("- <none>")
+    if stage.get("waiting_reason"):
+        lines.append(f"- stage disposition: state={stage['state']} repairs_used="
+                     f"{stage['inner_repairs_used']} reason={stage['waiting_reason']}")
     for attempt in attempts:
         lines.append(
             f"- id={attempt['id']} kind={attempt['kind']} round={attempt['outer_round']} "
             f"inner={attempt['inner_index']} tier={attempt['tier']} provider={attempt['provider_id']} "
             f"model={attempt['model_id']} family={attempt['family']} status={attempt['status']} "
+            f"error_class={attempt['error_class'] or '-'} retries={attempt['retry_count']} "
             f"deviation={'yes' if attempt['deviation'] else 'no'} "
             f"prompt_hash={attempt['prompt_hash'][:12]} "
             f"input_bundle_hash={attempt['input_bundle_hash'][:12]}"
