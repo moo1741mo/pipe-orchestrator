@@ -47,7 +47,7 @@ class OpenAICompatible(Adapter):
 
     def parse(self, prepared: PreparedRequest, status: int, raw: str) -> Response:
         if status >= 400:
-            raise TransportError(f"{self.provider_key}: HTTP {status}: {raw[:400]}")
+            raise TransportError(f"{self.provider_key}: HTTP {status}: {raw[:400]}", status=status)
         data = require_object(raw, what=f"{self.provider_key} response")
         choices = data.get("choices")
         if not isinstance(choices, list) or not choices:

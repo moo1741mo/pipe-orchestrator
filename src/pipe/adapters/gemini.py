@@ -37,7 +37,7 @@ class GeminiAdapter(Adapter):
 
     def parse(self, prepared: PreparedRequest, status: int, raw: str) -> Response:
         if status >= 400:
-            raise TransportError(f"gemini: HTTP {status}: {raw[:400]}")
+            raise TransportError(f"gemini: HTTP {status}: {raw[:400]}", status=status)
         data = require_object(raw, what="gemini response")
         candidates = data.get("candidates")
         if not isinstance(candidates, list) or not candidates:

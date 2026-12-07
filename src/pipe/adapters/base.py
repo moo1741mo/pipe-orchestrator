@@ -34,7 +34,16 @@ class ImpossibleUsage(AdapterError):
 
 
 class TransportError(AdapterError):
-    """The call did not produce a usable HTTP response."""
+    """The call did not produce a usable HTTP response.
+
+    ``status`` is the HTTP status when there was one. It is what separates a provider that is out
+    (5xx) from a call that may have run (no status at all), so it is a field rather than a word in
+    the message.
+    """
+
+    def __init__(self, message: str, *, status: int | None = None) -> None:
+        super().__init__(message)
+        self.status = status
 
 
 @dataclass(frozen=True)
