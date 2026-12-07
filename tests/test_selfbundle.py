@@ -8,6 +8,7 @@ passed in with the gates rendered (D-21), and evidence was accepted from anywher
 from __future__ import annotations
 
 import json
+import subprocess
 from pathlib import Path
 
 import pytest
@@ -291,7 +292,13 @@ def test_the_checklist_evidence_matches_the_artifacts():
     sweep = (json.loads(sweep_path.read_text(encoding="utf-8"))
              if sweep_path.is_file() else None)
     if sweep is not None and sweep.get("tree_sha256") != run.get("tree_sha256"):
-        sweep = None  # a sweep from another tree is not this run's measurement
+        # The tree hash moves whenever anything in the tree changes, including this checklist, so
+        # a sweep of runner.py is matched on the runner's own blob, exactly as the gate matches it:
+        # same bytes, same sweep. A sweep of different runner bytes is still refused.
+        blob = subprocess.run(["git", "hash-object", "src/pipe/runner.py"], cwd=ROOT,
+                              capture_output=True, text=True, check=False).stdout.strip()
+        if not (sweep.get("runner_blob") and sweep["runner_blob"] == blob):
+            sweep = None  # a sweep of another tree's runner is not this run's measurement
     quoted = 0
     for module in ("state.py", "invalidation.py", "runner.py"):
         item = run.get("mutations", {}).get(module)
