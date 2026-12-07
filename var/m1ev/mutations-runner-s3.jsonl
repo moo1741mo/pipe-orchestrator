@@ -1,0 +1,7 @@
+{"name": "runner.py:comparison:L182:C7", "file": "runner.py", "label": "comparison", "start": 6926, "end": 6937, "old": "pin is None", "new": "pin is not None", "status": "killed"}
+{"name": "runner.py:negation:L352:C7", "file": "runner.py", "label": "negation", "start": 16357, "end": 16379, "old": "not result.is_capacity", "new": "result.is_capacity", "status": "killed"}
+{"name": "runner.py:comparison:L406:C7", "file": "runner.py", "label": "comparison", "start": 19553, "end": 19582, "old": "stage[\"state\"] == \"authoring\"", "new": "stage[\"state\"] != \"authoring\"", "status": "killed"}
+{"name": "runner.py:comparison:L397:C11", "file": "runner.py", "label": "comparison", "start": 19040, "end": 19056, "old": "park is not None", "new": "park is None", "status": "killed"}
+{"name": "runner.py:negation:L320:C15", "file": "runner.py", "label": "negation", "start": 14581, "end": 14594, "old": "not defect_id", "new": "defect_id", "status": "killed"}
+{"name": "runner.py:integer:L142:C22", "file": "runner.py", "label": "integer", "start": 5197, "end": 5198, "old": "0", "new": "1", "status": "killed"}
+{"name": "runner.py:constant:L100:C60", "file": "runner.py", "label": "constant", "start": 3444, "end": 3448, "old": "True", "new": "False", "status": "killed"}

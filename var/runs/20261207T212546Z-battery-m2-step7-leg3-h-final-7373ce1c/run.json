@@ -1,0 +1,416 @@
+{
+  "run_id": "20261207T212546Z-battery-m2-step7-leg3-h-final-7373ce1c",
+  "label": "battery-m2-step7-leg3-h-final",
+  "tree_sha256": "7373ce1cd54b1bd6733a0c03c64d22457f70c858fd2ad112322b96ac2836067e",
+  "commit": "bbfd64433f4f2b3115d36dda6acc26d6d4b7bf8e",
+  "commit_kind": "git",
+  "working_tree_clean": true,
+  "started_at": "2026-12-07T21:25:46+00:00",
+  "tools": {
+    "python": "3.10.12",
+    "pytest": "9.2.0",
+    "pytest-cov": "7.1.0",
+    "coverage": "7.16.2"
+  },
+  "files": {
+    "junit.xml": "88050007ea2dbb13edf1b696db2d9f7fc5947d9b7baefe4a76ef1c6a4e3d8c9f",
+    "coverage.xml": "4d3dad8e2a69e62e3deea5e725672d21775b602f1ea02dd153e8c6260e153cf8",
+    "coverage.json": "38cf6093f97c3b5c698d773d091df0bae95ab8e890d34f553b2241a008c60664"
+  },
+  "tests": {
+    "command": "/usr/bin/python3 -m pytest -q -p no:cacheprovider --junitxml=/tmp/work/pipe-orchestrator/var/runs/20261207T212546Z-battery-m2-step7-leg3-h-final-7373ce1c/junit.xml --cov=pipe --cov-report=xml:/tmp/work/pipe-orchestrator/var/runs/20261207T212546Z-battery-m2-step7-leg3-h-final-7373ce1c/coverage.xml --cov-report=json:/tmp/work/pipe-orchestrator/var/runs/20261207T212546Z-battery-m2-step7-leg3-h-final-7373ce1c/coverage.json --cov-report=term-missing",
+    "exit_code": 0,
+    "duration_s": 150.6,
+    "stdout_tail": "580 passed, 1 warning in 149.81s (0:02:29)"
+  },
+  "mutations": {
+    "state.py": {
+      "command": "3 shards: /usr/bin/python3 /tmp/work/pipe-orchestrator/tests/mutation/run_mutations.py --module state.py --fresh --results /tmp/work/pipe-orchestrator/var/runs/20261207T212546Z-battery-m2-step7-leg3-h-final-7373ce1c/mutation-state.py-shard-1of3/state.py.jsonl --shard 1/3 | /usr/bin/python3 /tmp/work/pipe-orchestrator/tests/mutation/run_mutations.py --module state.py --fresh --results /tmp/work/pipe-orchestrator/var/runs/20261207T212546Z-battery-m2-step7-leg3-h-final-7373ce1c/mutation-state.py-shard-2of3/state.py.jsonl --shard 2/3 | /usr/bin/python3 /tmp/work/pipe-orchestrator/tests/mutation/run_mutations.py --module state.py --fresh --results /tmp/work/pipe-orchestrator/var/runs/20261207T212546Z-battery-m2-step7-leg3-h-final-7373ce1c/mutation-state.py-shard-3of3/state.py.jsonl --shard 3/3",
+      "exit_code": 0,
+      "duration_s": 268.4,
+      "results": "state.py.jsonl",
+      "results_sha256": "eaf013f410d096507cdcfe98d296a1236056707a406fb375e1162f170d092ba2",
+      "commit": "bbfd64433f4f2b3115d36dda6acc26d6d4b7bf8e",
+      "tree_sha256": "7373ce1cd54b1bd6733a0c03c64d22457f70c858fd2ad112322b96ac2836067e",
+      "module_path": "src/pipe/state.py",
+      "known": 39,
+      "covered": 39,
+      "complete": true,
+      "survivors": [],
+      "canonical": {
+        "count": 39,
+        "digest": "74223c1e74799a0275a684ec496b7ed633a9bcf96f16740b07a2cbb3ddc28e1e",
+        "mutant_ids": [
+          "state.py:comparison:L74:C11",
+          "state.py:comparison:L90:C11",
+          "state.py:negation:L92:C7",
+          "state.py:comparison:L100:C7",
+          "state.py:comparison:L113:C7",
+          "state.py:negation:L132:C7",
+          "state.py:comparison:L149:C7",
+          "state.py:comparison:L160:C7",
+          "state.py:comparison:L169:C7",
+          "state.py:comparison:L185:C7",
+          "state.py:negation:L188:C7",
+          "state.py:boolean:L210:C7",
+          "state.py:comparison:L252:C7",
+          "state.py:comparison:L267:C7",
+          "state.py:comparison:L305:C7",
+          "state.py:comparison:L309:C7",
+          "state.py:boolean:L312:C7",
+          "state.py:comparison:L335:C7",
+          "state.py:boolean:L353:C11",
+          "state.py:comparison:L369:C7",
+          "state.py:negation:L371:C7",
+          "state.py:boolean:L373:C12",
+          "state.py:comparison:L374:C7",
+          "state.py:boolean:L65:C11",
+          "state.py:negation:L210:C7",
+          "state.py:negation:L210:C41",
+          "state.py:integer:L254:C44",
+          "state.py:negation:L312:C7",
+          "state.py:negation:L312:C28",
+          "state.py:negation:L312:C56",
+          "state.py:comparison:L353:C11",
+          "state.py:comparison:L353:C43",
+          "state.py:boolean:L366:C15",
+          "state.py:comparison:L65:C11",
+          "state.py:comparison:L65:C43",
+          "state.py:integer:L254:C26",
+          "state.py:integer:L266:C29",
+          "state.py:integer:L266:C70",
+          "state.py:integer:L163:C38"
+        ]
+      },
+      "partition": [
+        {
+          "shard": "1/3",
+          "count": 13,
+          "mutant_ids": [
+            "state.py:comparison:L74:C11",
+            "state.py:comparison:L100:C7",
+            "state.py:comparison:L149:C7",
+            "state.py:comparison:L185:C7",
+            "state.py:comparison:L252:C7",
+            "state.py:comparison:L309:C7",
+            "state.py:boolean:L353:C11",
+            "state.py:boolean:L373:C12",
+            "state.py:negation:L210:C7",
+            "state.py:negation:L312:C7",
+            "state.py:comparison:L353:C11",
+            "state.py:comparison:L65:C11",
+            "state.py:integer:L266:C29"
+          ]
+        },
+        {
+          "shard": "2/3",
+          "count": 13,
+          "mutant_ids": [
+            "state.py:comparison:L90:C11",
+            "state.py:comparison:L113:C7",
+            "state.py:comparison:L160:C7",
+            "state.py:negation:L188:C7",
+            "state.py:comparison:L267:C7",
+            "state.py:boolean:L312:C7",
+            "state.py:comparison:L369:C7",
+            "state.py:comparison:L374:C7",
+            "state.py:negation:L210:C41",
+            "state.py:negation:L312:C28",
+            "state.py:comparison:L353:C43",
+            "state.py:comparison:L65:C43",
+            "state.py:integer:L266:C70"
+          ]
+        },
+        {
+          "shard": "3/3",
+          "count": 13,
+          "mutant_ids": [
+            "state.py:negation:L92:C7",
+            "state.py:negation:L132:C7",
+            "state.py:comparison:L169:C7",
+            "state.py:boolean:L210:C7",
+            "state.py:comparison:L305:C7",
+            "state.py:comparison:L335:C7",
+            "state.py:negation:L371:C7",
+            "state.py:boolean:L65:C11",
+            "state.py:integer:L254:C44",
+            "state.py:negation:L312:C56",
+            "state.py:boolean:L366:C15",
+            "state.py:integer:L254:C26",
+            "state.py:integer:L163:C38"
+          ]
+        }
+      ],
+      "problems": [],
+      "status_counts": {
+        "killed": 39
+      },
+      "shards": [
+        {
+          "module": "state.py",
+          "shard": "1/3",
+          "run_dir": "var/runs/20261207T212546Z-battery-m2-step7-leg3-h-final-7373ce1c/mutation-state.py-shard-1of3",
+          "command": "/usr/bin/python3 /tmp/work/pipe-orchestrator/tests/mutation/run_mutations.py --module state.py --fresh --results /tmp/work/pipe-orchestrator/var/runs/20261207T212546Z-battery-m2-step7-leg3-h-final-7373ce1c/mutation-state.py-shard-1of3/state.py.jsonl --shard 1/3",
+          "exit_code": 0,
+          "duration_s": 86.6,
+          "known": 39,
+          "covered": 13,
+          "complete": true,
+          "mutant_ids": [
+            "state.py:comparison:L74:C11",
+            "state.py:comparison:L100:C7",
+            "state.py:comparison:L149:C7",
+            "state.py:comparison:L185:C7",
+            "state.py:comparison:L252:C7",
+            "state.py:comparison:L309:C7",
+            "state.py:boolean:L353:C11",
+            "state.py:boolean:L373:C12",
+            "state.py:negation:L210:C7",
+            "state.py:negation:L312:C7",
+            "state.py:comparison:L353:C11",
+            "state.py:comparison:L65:C11",
+            "state.py:integer:L266:C29"
+          ],
+          "status_counts": {
+            "killed": 13
+          },
+          "survivors": [],
+          "results": "state.py.jsonl",
+          "results_sha256": "4a4d7a65fcf0554e8958556970a401cdf5cd1d10940a44ed05af0c00e5b1e74b",
+          "tree_sha256": "7373ce1cd54b1bd6733a0c03c64d22457f70c858fd2ad112322b96ac2836067e",
+          "measured_in_this_run": true,
+          "reused_from": null,
+          "tail": "  return Path(self.user_runtime_dir)"
+        },
+        {
+          "module": "state.py",
+          "shard": "2/3",
+          "run_dir": "var/runs/20261207T212546Z-battery-m2-step7-leg3-h-final-7373ce1c/mutation-state.py-shard-2of3",
+          "command": "/usr/bin/python3 /tmp/work/pipe-orchestrator/tests/mutation/run_mutations.py --module state.py --fresh --results /tmp/work/pipe-orchestrator/var/runs/20261207T212546Z-battery-m2-step7-leg3-h-final-7373ce1c/mutation-state.py-shard-2of3/state.py.jsonl --shard 2/3",
+          "exit_code": 0,
+          "duration_s": 80.6,
+          "known": 39,
+          "covered": 13,
+          "complete": true,
+          "mutant_ids": [
+            "state.py:comparison:L90:C11",
+            "state.py:comparison:L113:C7",
+            "state.py:comparison:L160:C7",
+            "state.py:negation:L188:C7",
+            "state.py:comparison:L267:C7",
+            "state.py:boolean:L312:C7",
+            "state.py:comparison:L369:C7",
+            "state.py:comparison:L374:C7",
+            "state.py:negation:L210:C41",
+            "state.py:negation:L312:C28",
+            "state.py:comparison:L353:C43",
+            "state.py:comparison:L65:C43",
+            "state.py:integer:L266:C70"
+          ],
+          "status_counts": {
+            "killed": 13
+          },
+          "survivors": [],
+          "results": "state.py.jsonl",
+          "results_sha256": "252b325a5f27216cb7bc36eccd94dd80406d1c0fe0f7a1771cc4c4af6b324b54",
+          "tree_sha256": "7373ce1cd54b1bd6733a0c03c64d22457f70c858fd2ad112322b96ac2836067e",
+          "measured_in_this_run": true,
+          "reused_from": null,
+          "tail": "  return Path(self.user_runtime_dir)"
+        },
+        {
+          "module": "state.py",
+          "shard": "3/3",
+          "run_dir": "var/runs/20261207T212546Z-battery-m2-step7-leg3-h-final-7373ce1c/mutation-state.py-shard-3of3",
+          "command": "/usr/bin/python3 /tmp/work/pipe-orchestrator/tests/mutation/run_mutations.py --module state.py --fresh --results /tmp/work/pipe-orchestrator/var/runs/20261207T212546Z-battery-m2-step7-leg3-h-final-7373ce1c/mutation-state.py-shard-3of3/state.py.jsonl --shard 3/3",
+          "exit_code": 0,
+          "duration_s": 101.2,
+          "known": 39,
+          "covered": 13,
+          "complete": true,
+          "mutant_ids": [
+            "state.py:negation:L92:C7",
+            "state.py:negation:L132:C7",
+            "state.py:comparison:L169:C7",
+            "state.py:boolean:L210:C7",
+            "state.py:comparison:L305:C7",
+            "state.py:comparison:L335:C7",
+            "state.py:negation:L371:C7",
+            "state.py:boolean:L65:C11",
+            "state.py:integer:L254:C44",
+            "state.py:negation:L312:C56",
+            "state.py:boolean:L366:C15",
+            "state.py:integer:L254:C26",
+            "state.py:integer:L163:C38"
+          ],
+          "status_counts": {
+            "killed": 13
+          },
+          "survivors": [],
+          "results": "state.py.jsonl",
+          "results_sha256": "53d9c0ea65f27b81dec02941df6a65f83d52c057644c5c33b41ebe85276e2b31",
+          "tree_sha256": "7373ce1cd54b1bd6733a0c03c64d22457f70c858fd2ad112322b96ac2836067e",
+          "measured_in_this_run": true,
+          "reused_from": null,
+          "tail": "  return Path(self.user_runtime_dir)"
+        }
+      ],
+      "measured_here": [
+        "1/3",
+        "2/3",
+        "3/3"
+      ],
+      "reused": [],
+      "shard_count": 3,
+      "tail": "39 mutants measured across 3 shards; 0 mutants reused; 39 killed; 0 survived; 0 incomplete"
+    },
+    "invalidation.py": {
+      "command": "3 shards: /usr/bin/python3 /tmp/work/pipe-orchestrator/tests/mutation/run_mutations.py --module invalidation.py --fresh --results /tmp/work/pipe-orchestrator/var/runs/20261207T212546Z-battery-m2-step7-leg3-h-final-7373ce1c/mutation-invalidation.py-shard-1of3/invalidation.py.jsonl --shard 1/3 | /usr/bin/python3 /tmp/work/pipe-orchestrator/tests/mutation/run_mutations.py --module invalidation.py --fresh --results /tmp/work/pipe-orchestrator/var/runs/20261207T212546Z-battery-m2-step7-leg3-h-final-7373ce1c/mutation-invalidation.py-shard-2of3/invalidation.py.jsonl --shard 2/3 | /usr/bin/python3 /tmp/work/pipe-orchestrator/tests/mutation/run_mutations.py --module invalidation.py --fresh --results /tmp/work/pipe-orchestrator/var/runs/20261207T212546Z-battery-m2-step7-leg3-h-final-7373ce1c/mutation-invalidation.py-shard-3of3/invalidation.py.jsonl --shard 3/3",
+      "exit_code": 0,
+      "duration_s": 168.0,
+      "results": "invalidation.py.jsonl",
+      "results_sha256": "f55511b964fa63714ebdb5942d82fc351e2e3440eef330d7e83d719275923a66",
+      "commit": "bbfd64433f4f2b3115d36dda6acc26d6d4b7bf8e",
+      "tree_sha256": "7373ce1cd54b1bd6733a0c03c64d22457f70c858fd2ad112322b96ac2836067e",
+      "module_path": "src/pipe/invalidation.py",
+      "known": 8,
+      "covered": 8,
+      "complete": true,
+      "survivors": [],
+      "canonical": {
+        "count": 8,
+        "digest": "63d2e0eef9c52dde2b07f098bc13698f2d3c58cc5400de3b3e905fba8379c961",
+        "mutant_ids": [
+          "invalidation.py:boolean:L117:C7",
+          "invalidation.py:comparison:L132:C7",
+          "invalidation.py:boolean:L65:C11",
+          "invalidation.py:comparison:L101:C11",
+          "invalidation.py:comparison:L104:C15",
+          "invalidation.py:comparison:L65:C11",
+          "invalidation.py:comparison:L65:C30",
+          "invalidation.py:comparison:L97:C32"
+        ]
+      },
+      "partition": [
+        {
+          "shard": "1/3",
+          "count": 3,
+          "mutant_ids": [
+            "invalidation.py:boolean:L117:C7",
+            "invalidation.py:comparison:L101:C11",
+            "invalidation.py:comparison:L65:C30"
+          ]
+        },
+        {
+          "shard": "2/3",
+          "count": 3,
+          "mutant_ids": [
+            "invalidation.py:comparison:L132:C7",
+            "invalidation.py:comparison:L104:C15",
+            "invalidation.py:comparison:L97:C32"
+          ]
+        },
+        {
+          "shard": "3/3",
+          "count": 2,
+          "mutant_ids": [
+            "invalidation.py:boolean:L65:C11",
+            "invalidation.py:comparison:L65:C11"
+          ]
+        }
+      ],
+      "problems": [],
+      "status_counts": {
+        "killed": 8
+      },
+      "shards": [
+        {
+          "module": "invalidation.py",
+          "shard": "1/3",
+          "run_dir": "var/runs/20261207T212546Z-battery-m2-step7-leg3-h-final-7373ce1c/mutation-invalidation.py-shard-1of3",
+          "command": "/usr/bin/python3 /tmp/work/pipe-orchestrator/tests/mutation/run_mutations.py --module invalidation.py --fresh --results /tmp/work/pipe-orchestrator/var/runs/20261207T212546Z-battery-m2-step7-leg3-h-final-7373ce1c/mutation-invalidation.py-shard-1of3/invalidation.py.jsonl --shard 1/3",
+          "exit_code": 0,
+          "duration_s": 50.8,
+          "known": 8,
+          "covered": 3,
+          "complete": true,
+          "mutant_ids": [
+            "invalidation.py:boolean:L117:C7",
+            "invalidation.py:comparison:L101:C11",
+            "invalidation.py:comparison:L65:C30"
+          ],
+          "status_counts": {
+            "killed": 3
+          },
+          "survivors": [],
+          "results": "invalidation.py.jsonl",
+          "results_sha256": "6c9a96db6f51353d4aee5303c7f83271d8d98ae89e0ac9524af0254638c4bb22",
+          "tree_sha256": "7373ce1cd54b1bd6733a0c03c64d22457f70c858fd2ad112322b96ac2836067e",
+          "measured_in_this_run": true,
+          "reused_from": null,
+          "tail": "  return Path(self.user_runtime_dir)"
+        },
+        {
+          "module": "invalidation.py",
+          "shard": "2/3",
+          "run_dir": "var/runs/20261207T212546Z-battery-m2-step7-leg3-h-final-7373ce1c/mutation-invalidation.py-shard-2of3",
+          "command": "/usr/bin/python3 /tmp/work/pipe-orchestrator/tests/mutation/run_mutations.py --module invalidation.py --fresh --results /tmp/work/pipe-orchestrator/var/runs/20261207T212546Z-battery-m2-step7-leg3-h-final-7373ce1c/mutation-invalidation.py-shard-2of3/invalidation.py.jsonl --shard 2/3",
+          "exit_code": 0,
+          "duration_s": 56.9,
+          "known": 8,
+          "covered": 3,
+          "complete": true,
+          "mutant_ids": [
+            "invalidation.py:comparison:L132:C7",
+            "invalidation.py:comparison:L104:C15",
+            "invalidation.py:comparison:L97:C32"
+          ],
+          "status_counts": {
+            "killed": 3
+          },
+          "survivors": [],
+          "results": "invalidation.py.jsonl",
+          "results_sha256": "cb489782775a6a4779c2bd4fbf8d8fc547e24b1052a2d0db55fb737dce139a44",
+          "tree_sha256": "7373ce1cd54b1bd6733a0c03c64d22457f70c858fd2ad112322b96ac2836067e",
+          "measured_in_this_run": true,
+          "reused_from": null,
+          "tail": "  return Path(self.user_runtime_dir)"
+        },
+        {
+          "module": "invalidation.py",
+          "shard": "3/3",
+          "run_dir": "var/runs/20261207T212546Z-battery-m2-step7-leg3-h-final-7373ce1c/mutation-invalidation.py-shard-3of3",
+          "command": "/usr/bin/python3 /tmp/work/pipe-orchestrator/tests/mutation/run_mutations.py --module invalidation.py --fresh --results /tmp/work/pipe-orchestrator/var/runs/20261207T212546Z-battery-m2-step7-leg3-h-final-7373ce1c/mutation-invalidation.py-shard-3of3/invalidation.py.jsonl --shard 3/3",
+          "exit_code": 0,
+          "duration_s": 60.3,
+          "known": 8,
+          "covered": 2,
+          "complete": true,
+          "mutant_ids": [
+            "invalidation.py:boolean:L65:C11",
+            "invalidation.py:comparison:L65:C11"
+          ],
+          "status_counts": {
+            "killed": 2
+          },
+          "survivors": [],
+          "results": "invalidation.py.jsonl",
+          "results_sha256": "96fa5ad82e0ecf9300f26d6561d7798cda88fa615e3e7a2e977a129544f543e2",
+          "tree_sha256": "7373ce1cd54b1bd6733a0c03c64d22457f70c858fd2ad112322b96ac2836067e",
+          "measured_in_this_run": true,
+          "reused_from": null,
+          "tail": "  return Path(self.user_runtime_dir)"
+        }
+      ],
+      "measured_here": [
+        "1/3",
+        "2/3",
+        "3/3"
+      ],
+      "reused": [],
+      "shard_count": 3,
+      "tail": "8 mutants measured across 3 shards; 0 mutants reused; 8 killed; 0 survived; 0 incomplete"
+    }
+  },
+  "finished_at": "2026-12-07T21:35:34+00:00"
+}
