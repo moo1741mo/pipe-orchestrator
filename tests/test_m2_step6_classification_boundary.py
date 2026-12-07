@@ -1,0 +1,146 @@
+"""M2 step 6, R8-2: transport failures are classified at the routed-call boundary, applied once.
+
+These tests prove the boundary itself: a known failure becomes a written answer exactly once, an
+unexpected error is left alone, ambiguity survives the catch, and the author path reaches the same
+boundary. They are not the adapter-injected chaos tests, which drive each of the seven faults
+through a real adapter.
+"""
+from __future__ import annotations
+
+import json
+
+import pytest
+
+from pipe import db, projects, routed_call, runner
+from pipe.adapters.base import TransportError
+from pipe.quota import QuotaExhausted
+
+
+def _stage_and_attempt(conn, project) -> tuple[dict, dict]:
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    db.x(conn, "UPDATE stage SET state = 'authoring' WHERE id = %s", (stage["id"],))
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    attempt_id = "00000000-0000-0000-0000-00000000e001"
+    db.x(conn, """
+        INSERT INTO attempt (id, stage_id, outer_round, inner_index, kind, tier, provider_id,
+                             model_id, prompt_hash, input_bundle_hash, idempotency_key, status)
+        VALUES (%s, %s, 1, 0, 'author', 'T1', 'local-stub', 'stub-author-v1', 'p', 'i', %s, 'parked')
+        """, (attempt_id, stage["id"], attempt_id))
+    return stage, db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))
+
+
+def test_a_known_transport_failure_is_classified_and_applied_once(conn, project) -> None:
+    stage, attempt = _stage_and_attempt(conn, project)
+
+    def call():
+        raise TransportError("upstream 503", status=503)
+
+    with pytest.raises(routed_call.CallFailed) as failed:
+        routed_call.call_classified(conn, attempt=attempt, stage=stage, call=call)
+    assert isinstance(failed.value.__cause__, TransportError), "the original error is chained"
+    assert failed.value.__cause__.status == 503, "and its HTTP status is preserved"
+    row = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt["id"],))
+    assert row["error_class"] == "provider_unavailable"
+    assert row["retry_count"] == 1, "applied exactly once"
+    after = projects.stage_row(conn, project["id"], "requirements")
+    assert after["state"] == "authoring", "a retry is available, so the stage is not parked"
+
+
+def test_an_unexpected_error_is_not_turned_into_a_provider_failure(conn, project) -> None:
+    stage, attempt = _stage_and_attempt(conn, project)
+
+    def call():
+        raise ValueError("a bug in the caller")
+
+    with pytest.raises(ValueError):
+        routed_call.call_classified(conn, attempt=attempt, stage=stage, call=call)
+    row = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt["id"],))
+    assert row["error_class"] is None, "a programming error is not a provider failure"
+    assert row["retry_count"] == 0
+
+
+def test_a_timeout_stays_ambiguous_at_the_boundary(conn, project) -> None:
+    stage, attempt = _stage_and_attempt(conn, project)
+
+    def call():
+        raise TransportError("read timed out")
+
+    with pytest.raises(routed_call.CallFailed):
+        routed_call.call_classified(conn, attempt=attempt, stage=stage, call=call)
+    row = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt["id"],))
+    assert row["status"] == "ambiguous"
+    assert row["retry_count"] == 0, "a timeout is not a retry because it was caught here"
+    after = projects.stage_row(conn, project["id"], "requirements")
+    assert after["state"] == "waiting_reconciliation"
+    assert after["next_attempt_at"] is None
+
+
+def test_a_quota_refusal_keeps_the_reset_it_names(conn, project) -> None:
+    from datetime import datetime, timedelta, timezone
+    stage, attempt = _stage_and_attempt(conn, project)
+    reset = datetime(2026, 12, 8, 0, 0, tzinfo=timezone.utc)
+
+    def call():
+        raise QuotaExhausted("no room", window_kind="day", resets_at=reset)
+
+    with pytest.raises(routed_call.CallFailed):
+        routed_call.call_classified(conn, attempt=attempt, stage=stage, call=call)
+    after = projects.stage_row(conn, project["id"], "requirements")
+    assert after["state"] == "waiting_capacity"
+    assert after["next_attempt_at"] == reset
+
+
+def test_execute_classifies_a_failing_adapter_after_the_decision_is_recorded(
+        conn, project, monkeypatch) -> None:
+    from pipe import activation
+    stage, attempt = _stage_and_attempt(conn, project)
+    db.x(conn, "INSERT INTO provider (id, name, allowed_data_classes, terms_url, status) "
+               "VALUES ('gemini', 'Gemini', '{synthetic,public}', 'https://example.invalid', 'proposed') "
+               "ON CONFLICT (id) DO NOTHING")
+    db.x(conn, "INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens, "
+               "supports_json_schema, capabilities, enabled, checked_on) VALUES "
+               "('gemini-test-v1', 'T1', 'gemini', 'gemini-test-v1', 'gemini', 32000, true, "
+               "'{json_schema}', true, '2026-12-07') ON CONFLICT (id) DO NOTHING")
+    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = 'gemini-test-v1', pinned_on = '2026-12-07' "
+               "WHERE stage_key = 'requirements' AND role = 'author'")
+    synthetic = activation.Activation(provider="gemini", activated_on="2026-12-07",
+                                      record_path="synthetic-test-record", record_sha256="0" * 64,
+                                      decision_quote="synthetic", commit="0" * 40)
+    monkeypatch.setattr(routed_call, "authorization_for", lambda provider_id: synthetic)
+
+    class FailingAdapter:
+        def call(self, request):
+            raise TransportError("gemini: HTTP 503: upstream unavailable", status=503)
+
+    with pytest.raises(routed_call.CallFailed):
+        routed_call.execute(conn, attempt=attempt, stage_key="requirements", role="author",
+                            project=project, request=object(),
+                            transport_factory=lambda auth: object(),
+                            adapter_build=lambda *a, **k: FailingAdapter())
+    decision = db.q1(conn, "SELECT * FROM routing_decision WHERE attempt_id = %s", (attempt["id"],))
+    assert decision is not None, "the decision was written before the transport existed"
+    assert decision["decision"] == "allowed"
+    row = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt["id"],))
+    assert row["error_class"] == "provider_unavailable"
+    assert row["retry_count"] == 1
+
+
+def test_the_author_path_reaches_the_boundary_and_applies_once(conn, store, project, tmp_path,
+                                                              monkeypatch) -> None:
+    from pipe.stubs import StubAgents
+    stub = StubAgents()
+
+    def failing(stage_key: str):
+        raise TransportError("upstream 503", status=503)
+
+    monkeypatch.setattr(stub, "author_output", failing)
+    with pytest.raises(runner.RunRefused, match="bounded retry"):
+        runner.run_stage(conn, store, project["name"], "requirements", stubs=stub,
+                         outdir=str(tmp_path))
+    row = db.q1(conn, "SELECT * FROM attempt WHERE kind = 'author'")
+    assert row["error_class"] == "provider_unavailable"
+    assert row["retry_count"] == 1, "the runner did not apply the same failure a second time"
+    after = projects.stage_row(conn, project["id"], "requirements")
+    assert after["state"] == "authoring", "a retry is available"
+    assert "provider" in (after["waiting_reason"] or "")
+    assert db.scalar(conn, "SELECT count(*) FROM artifact_version") == 0

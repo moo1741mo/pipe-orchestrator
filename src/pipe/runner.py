@@ -29,6 +29,7 @@ from . import (
     protected,
     pins,
     registry,
+    routed_call,
     state,
 )
 from .hashing import canonical_hash, sha256_text
@@ -217,7 +218,20 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
         attempt = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt["id"],))
     _fault_point("attempt")
     if attempt["status"] != "ok":
-        output = stubs.author_output(stage["stage_key"])
+        # The author's call goes through the routed-call boundary even while it is a stub, so a
+        # transport failure is classified where every other call is classified and applied exactly
+        # once. A caller that catches CallFailed reports it and does not apply it again.
+        try:
+            output = routed_call.call_classified(
+                conn, attempt=attempt, stage=stage,
+                call=lambda: stubs.author_output(stage["stage_key"]))
+        except routed_call.CallFailed as failed:
+            events.log_event(conn, "author", "attempt.failed",
+                             {"stage": stage["stage_key"],
+                              "error_class": failed.outcome["answer"].error_class,
+                              "reason": str(failed)},
+                             project_id=project["id"], stage_id=stage["id"])
+            raise RunRefused(f"{stage['stage_key']}: {failed}") from failed
         violations = protected.check_project(conn, project, output["files"], stage["stage_key"])
         if violations:
             # The attempt fails and the stage records its disposition through the one place that
