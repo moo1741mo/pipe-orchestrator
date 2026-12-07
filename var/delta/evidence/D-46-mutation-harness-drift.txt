@@ -1,0 +1,12 @@
+D-46: MUTATION HARNESS DRIFT (historical note, dictated in the ck44 ruling)
+
+Mutation harness drift: stale kill-suite composition excluded existing Leg 2 behavioural tests
+from the runner mutation sweep. Corrected in commit a5faa43; both previously surviving mutants
+killed.
+
+What this note does not do: it does not rewrite the leg 2 acceptance as though the sweep had been
+complete, and it does not claim the original evidence was stronger than it was. The leg 2 capacity
+implementation and its tests were accepted on their own evidence; what was wrong was the sweep's
+composition, which meant the runner mutation gate could not see those behaviours. The gate battery
+on tree 7373ce1c shows both previously surviving mutants killed: runner.py:constant:L360:C77 and
+runner.py:comparison:L397:C11, in shards 2 and 3 of 8.
