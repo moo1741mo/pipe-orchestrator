@@ -30,7 +30,7 @@ def parked(conn, project):
 
 
 def test_a_parked_attempt_is_ambiguous_closed_and_unresolved(parked) -> None:
-    attempt_id, row = parked
+    _, row = parked
     assert row["status"] == "ambiguous"
     assert row["finished_at"] is not None
     assert row["resolution_decision"] is None

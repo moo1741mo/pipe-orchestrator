@@ -7,7 +7,7 @@ artifact version exists.
 """
 from __future__ import annotations
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timezone
 
 import pytest
 
@@ -32,19 +32,20 @@ class FailingAdapter:
 
 
 FAULTS = {
-    "rate_limit": dict(error=lambda: TransportError("429", status=429, resets_at=RESET),
-                       status="parked",
-                       state="waiting_capacity", retries=0, resets_at=RESET),
-    "daily_quota": dict(error=lambda: QuotaExhausted("empty", window_kind="day", resets_at=RESET),
-                        status="parked", state="waiting_capacity", retries=0, resets_at=RESET),
-    "five_hundred_burst": dict(error=lambda: TransportError("503", status=503),
-                               status="provider_error", state="authoring", retries=1),
-    "timeout": dict(error=lambda: TransportError("read timed out"), status="ambiguous",
-                    state="waiting_reconciliation", retries=0),
-    "malformed_output": dict(error=lambda: MalformedResponse("not json"), status="invalid_output",
-                             state="authoring", retries=0),
-    "context_overflow": dict(error=lambda: ContextOverflow("did not fit"), status="context_overflow",
-                             state="authoring", retries=0),
+    "rate_limit": {"error": lambda: TransportError("429", status=429, resets_at=RESET),
+                   "status": "parked", "state": "waiting_capacity", "retries": 0,
+                   "resets_at": RESET},
+    "daily_quota": {"error": lambda: QuotaExhausted("empty", window_kind="day", resets_at=RESET),
+                    "status": "parked", "state": "waiting_capacity", "retries": 0,
+                    "resets_at": RESET},
+    "five_hundred_burst": {"error": lambda: TransportError("503", status=503),
+                           "status": "provider_error", "state": "authoring", "retries": 1},
+    "timeout": {"error": lambda: TransportError("read timed out"), "status": "ambiguous",
+                "state": "waiting_reconciliation", "retries": 0},
+    "malformed_output": {"error": lambda: MalformedResponse("not json"),
+                         "status": "invalid_output", "state": "authoring", "retries": 0},
+    "context_overflow": {"error": lambda: ContextOverflow("did not fit"),
+                         "status": "context_overflow", "state": "authoring", "retries": 0},
 }
 
 
@@ -82,7 +83,7 @@ def test_each_fault_reaches_classification_through_the_routed_call(conn, project
                                                                   fault) -> None:
     spec = FAULTS[fault]
     _authorize_gemini(conn, monkeypatch)
-    stage, attempt = _attempt(conn, project)
+    _, attempt = _attempt(conn, project)
     adapter = FailingAdapter(spec["error"])
     with pytest.raises(routed_call.CallFailed):
         routed_call.execute(conn, attempt=attempt, stage_key="requirements", role="author",

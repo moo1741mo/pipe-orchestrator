@@ -37,7 +37,7 @@ class Activation:
     commit: str
 
     @classmethod
-    def from_entry(cls, entry: dict[str, Any], commit: str) -> "Activation":
+    def from_entry(cls, entry: dict[str, Any], commit: str) -> Activation:
         return cls(
             provider=str(entry["provider"]),
             activated_on=str(entry["activated_on"]),

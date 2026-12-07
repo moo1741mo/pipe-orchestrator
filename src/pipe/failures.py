@@ -9,9 +9,10 @@ it is one place, so a caller cannot invent a sixth answer.
 from __future__ import annotations
 
 import random
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
-from typing import Any, Callable
+from typing import Any
 
 import psycopg
 

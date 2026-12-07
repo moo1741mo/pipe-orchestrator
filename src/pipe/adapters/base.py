@@ -162,13 +162,13 @@ class Adapter:
     transport: Any = None
     transport_factory: Any = field(default=None, repr=False)
 
-    def prepare(self, request: "Request") -> PreparedRequest:  # pragma: no cover - overridden
+    def prepare(self, request: Request) -> PreparedRequest:  # pragma: no cover - overridden
         raise NotImplementedError
 
     def parse(self, prepared: PreparedRequest, status: int, raw: str) -> Response:
         raise NotImplementedError
 
-    def call(self, request: "Request") -> Response:
+    def call(self, request: Request) -> Response:
         """Send one request, or refuse without dialling.
 
         The transport is checked before the request is even built, so a dormant adapter does

@@ -64,7 +64,8 @@ class LiveTransport:
 
 def fixture_answers(path: str) -> dict[str, tuple[int, str]]:
     """Load a recorded pair file: ``{"answers": {"<url prefix>": {"status": 200, "body": ...}}}``."""
-    data = json.loads(open(path, encoding="utf-8").read())
+    with open(path, encoding="utf-8") as handle:
+        data = json.loads(handle.read())
     answers: dict[str, tuple[int, str]] = {}
     for prefix, answer in data["answers"].items():
         body = answer["body"]

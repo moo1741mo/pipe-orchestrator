@@ -18,8 +18,17 @@ from types import ModuleType
 import pytest
 
 from pipe import adapters, router
-from pipe.adapters import (AdapterError, DormantAdapter, FixtureTransport, ImpossibleUsage,
-                           LiveTransport, MalformedResponse, Request, TransportError, Usage)
+from pipe.adapters import (
+    AdapterError,
+    DormantAdapter,
+    FixtureTransport,
+    ImpossibleUsage,
+    LiveTransport,
+    MalformedResponse,
+    Request,
+    TransportError,
+    Usage,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 PROVIDERS = ["gemini", "groq", "openrouter"]

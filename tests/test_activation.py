@@ -81,7 +81,7 @@ def _activated_repo(tmp_path: Path, **overrides) -> tuple[Path, dict, str]:
 
 
 def test_a_valid_entry_passes_and_names_the_commit_that_introduced_it(tmp_path: Path) -> None:
-    repo, entry, commit = _activated_repo(tmp_path)
+    repo, _, commit = _activated_repo(tmp_path)
     live = activation.activated(repo)
     assert set(live) == {"gemini"}
     assert live["gemini"].commit == commit
@@ -109,13 +109,13 @@ def test_a_record_that_lives_only_in_the_working_directory_is_refused(tmp_path: 
 
 
 def test_a_hash_that_does_not_match_the_committed_record_is_refused(tmp_path: Path) -> None:
-    repo, entry, _ = _activated_repo(tmp_path, record_sha256="0" * 64)
+    repo, _, _ = _activated_repo(tmp_path, record_sha256="0" * 64)
     with pytest.raises(activation.ActivationRefused):
         activation.activated(repo)
 
 
 def test_a_quote_that_is_not_in_the_record_is_refused(tmp_path: Path) -> None:
-    repo, entry, _ = _activated_repo(tmp_path, decision_quote="a sentence he never wrote")
+    repo, _, _ = _activated_repo(tmp_path, decision_quote="a sentence he never wrote")
     with pytest.raises(activation.ActivationRefused):
         activation.activated(repo)
 
@@ -160,7 +160,7 @@ def test_a_configured_but_dormant_provider_is_refused(tmp_path: Path) -> None:
 
 
 def test_reactivation_is_bound_to_the_later_commit(tmp_path: Path) -> None:
-    repo, entry, first = _activated_repo(tmp_path)
+    repo, _, first = _activated_repo(tmp_path)
     _write(repo, activation.ALLOWLIST_PATH, _allowlist([]))
     _commit(repo, "remove the activation")
     text = _record_text() + "\nA second decision, on a later date.\n"

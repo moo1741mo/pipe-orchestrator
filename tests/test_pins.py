@@ -6,7 +6,7 @@ import json
 import psycopg
 import pytest
 
-from pipe import db, pins, projects, registry
+from pipe import db, pins, projects
 from pipe.ids import stable_id
 
 
@@ -184,7 +184,7 @@ def test_an_empty_allowlist_refuses_a_pin_that_names_a_provider(conn, project) -
 def test_a_quota_failure_does_not_switch_providers(conn, project, monkeypatch) -> None:
     """An exhausted or failing provider is a parked stage, never a second provider."""
     from pipe import router
-    from pipe.adapters import FixtureTransport, Request, TransportError
+    from pipe.adapters import Request, TransportError
 
     adapter = _adapter_for_quota_test()
     built = []

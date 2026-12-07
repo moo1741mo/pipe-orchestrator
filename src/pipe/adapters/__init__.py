@@ -8,8 +8,18 @@ from __future__ import annotations
 
 from typing import Any
 
-from .base import (Adapter, AdapterError, DormantAdapter, ImpossibleUsage, MalformedResponse,
-                   PreparedRequest, Request, Response, TransportError, Usage)
+from .base import (
+    Adapter,
+    AdapterError,
+    DormantAdapter,
+    ImpossibleUsage,
+    MalformedResponse,
+    PreparedRequest,
+    Request,
+    Response,
+    TransportError,
+    Usage,
+)
 from .gemini import GeminiAdapter
 from .groq import GroqAdapter
 from .openrouter import OpenRouterAdapter

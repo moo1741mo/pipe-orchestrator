@@ -12,8 +12,9 @@ reduced. The record is what makes a reduced run impossible to mistake for a full
 from __future__ import annotations
 
 import hashlib
+from collections.abc import Callable, Iterable
 from dataclasses import dataclass
-from typing import Any, Callable, Iterable
+from typing import Any
 
 from .failures import ContextOverflow
 
@@ -63,7 +64,7 @@ def pack_hash(items: Iterable[Item]) -> str:
     """The identity of a pack: its items in a fixed order, with priority and text."""
     digest = hashlib.sha256()
     for item in sorted(items, key=lambda i: (i.priority, i.key)):
-        digest.update(f"{item.priority}\x00{item.key}\x00{item.text}\x00".encode("utf-8"))
+        digest.update(f"{item.priority}\x00{item.key}\x00{item.text}\x00".encode())
     return digest.hexdigest()
 
 

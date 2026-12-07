@@ -54,7 +54,7 @@ def test_p2_is_summarised_within_its_own_budget_before_it_is_dropped() -> None:
     assert packed.record["summarised"] == ["P2-2"]
     assert packed.record["removed"] == [], "the rung summarises before anything is dropped"
     assert packed.tokens <= 28
-    summarised = [i.text for i in packed.items if i.priority == "P2"][0]
+    summarised = next(i.text for i in packed.items if i.priority == "P2")
     assert len(summarised) == context.summarise_budget(original) * 4, (
         "the ladder enforces the budget rather than trusting the summariser")
     assert context.summarise_budget(original) == max(1, int(original.tokens * 0.25))

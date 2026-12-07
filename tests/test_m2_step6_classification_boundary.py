@@ -7,8 +7,6 @@ through a real adapter.
 """
 from __future__ import annotations
 
-import json
-
 import pytest
 
 from pipe import db, projects, routed_call, runner
@@ -76,7 +74,7 @@ def test_a_timeout_stays_ambiguous_at_the_boundary(conn, project) -> None:
 
 
 def test_a_quota_refusal_keeps_the_reset_it_names(conn, project) -> None:
-    from datetime import datetime, timedelta, timezone
+    from datetime import datetime, timezone
     stage, attempt = _stage_and_attempt(conn, project)
     reset = datetime(2026, 12, 8, 0, 0, tzinfo=timezone.utc)
 
@@ -93,7 +91,7 @@ def test_a_quota_refusal_keeps_the_reset_it_names(conn, project) -> None:
 def test_execute_classifies_a_failing_adapter_after_the_decision_is_recorded(
         conn, project, monkeypatch) -> None:
     from pipe import activation
-    stage, attempt = _stage_and_attempt(conn, project)
+    _, attempt = _stage_and_attempt(conn, project)
     db.x(conn, "INSERT INTO provider (id, name, allowed_data_classes, terms_url, status) "
                "VALUES ('gemini', 'Gemini', '{synthetic,public}', 'https://example.invalid', 'proposed') "
                "ON CONFLICT (id) DO NOTHING")

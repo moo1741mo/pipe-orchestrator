@@ -78,7 +78,7 @@ def test_a_timeout_is_ambiguous_and_is_never_retried_blind(conn, project) -> Non
 
 
 def test_malformed_output_repairs_twice_and_then_fails_the_stage(conn, project) -> None:
-    stage, attempt = _stage_and_attempt(conn, project)
+    _, _ = _stage_and_attempt(conn, project)
     first = failures.classify(MalformedResponse("not json"), repairs_used=0)
     assert first.kind == failures.INVALID_OUTPUT and first.repair is True
     assert first.stage_state == "repairing"
@@ -225,7 +225,7 @@ def test_recovery_is_still_possible_after_an_exhausted_repair_budget(conn, proje
 
 
 def test_exhaustion_hands_the_decision_to_the_existing_escalation(conn, project) -> None:
-    stage, attempt = _stage_and_attempt(conn, project)
+    stage, _ = _stage_and_attempt(conn, project)
     db.x(conn, "UPDATE stage SET outer_round = (SELECT max_outer_rounds + 1 FROM stage_def d "
                "WHERE d.key = stage.stage_key) WHERE id = %s", (stage["id"],))
     db.x(conn, "UPDATE stage SET state = 'repairing' WHERE id = %s", (stage["id"],))

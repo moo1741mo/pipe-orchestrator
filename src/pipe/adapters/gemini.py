@@ -6,8 +6,16 @@ import os
 from dataclasses import dataclass
 from typing import Any
 
-from .base import (Adapter, MalformedResponse, PreparedRequest, Request, Response,
-                   TransportError, require_object, usage_from)
+from .base import (
+    Adapter,
+    MalformedResponse,
+    PreparedRequest,
+    Request,
+    Response,
+    TransportError,
+    require_object,
+    usage_from,
+)
 
 BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 
