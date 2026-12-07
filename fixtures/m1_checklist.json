@@ -1,107 +1,107 @@
 [
- {
-  "id": "M1-01",
-  "text": "project directory with code, tests and README",
-  "status": "done",
-  "evidence": "project directory, code, tests, README",
-  "reason": ""
- },
- {
-  "id": "M1-02",
-  "text": "every gate run through the project's configured command",
-  "status": "done",
-  "evidence": "367 tests ran, 0 failed, 0 errored, from the JUnit report of the battery run",
-  "reason": ""
- },
- {
-  "id": "M1-03",
-  "text": "migrations 0001 to 0003 apply up, down and up again",
-  "status": "done",
-  "evidence": "migrations 0001 to 0014 apply up, down and up again",
-  "reason": ""
- },
- {
-  "id": "M1-04",
-  "text": "state machine: both loops, every guard, illegal transitions refused",
-  "status": "done",
-  "evidence": "state machine: both loops, every guard, illegal transitions refused",
-  "reason": ""
- },
- {
-  "id": "M1-05",
-  "text": "invalidation is recursive and includes the producing stage",
-  "status": "done",
-  "evidence": "invalidation is recursive and includes the producing stage",
-  "reason": ""
- },
- {
-  "id": "M1-06",
-  "text": "bundle writer matches the goldens, checked by an independent 4.2 parser",
-  "status": "done",
-  "evidence": "bundle writer matches ten goldens, checked by an independent 4.2 parser",
-  "reason": ""
- },
- {
-  "id": "M1-07",
-  "text": "review verdict, approval and repair brief per 4.3 and 4.5",
-  "status": "done",
-  "evidence": "review verdict, approval and repair brief per 4.3 and 4.5",
-  "reason": ""
- },
- {
-  "id": "M1-08",
-  "text": "state and invalidation line coverage at 90% or more, enforced by a gate",
-  "status": "done",
-  "evidence": "state.py 96% and invalidation.py 100% line coverage, measured by the battery run",
-  "reason": ""
- },
- {
-  "id": "M1-09",
-  "text": "automated mutation score over state, invalidation and runner",
-  "status": "done",
-  "evidence": "state.py 37 of 37 mutants killed, invalidation.py 8 of 8, from the battery run's per-mutant records on tree 43c48758; runner.py is not mutated in this run because runner.py changed after that battery and the eight-shard sweep is re-run on the final tree before submission",
-  "reason": ""
- },
- {
-  "id": "M1-10",
-  "text": "SIGKILL resume matrix with no duplicate attempts or versions",
-  "status": "done",
-  "evidence": "tests/test_kill_matrix.py: a real SIGKILL at attempt, artifacts and gates, plus a random point and moment, each resumed with no duplicate attempt, version or gate result",
-  "reason": ""
- },
- {
-  "id": "M1-11",
-  "text": "protected paths: one test per Appendix G.2 class",
-  "status": "done",
-  "evidence": "tests/test_protected.py: every Appendix G.2 class at the root, nested, with ./, with a/../, plus escapes and empty paths",
-  "reason": ""
- },
- {
-  "id": "M1-12",
-  "text": "seven original gate gaps and four review gaps recorded in the catalog",
-  "status": "done",
-  "evidence": "18 gate gaps, 13 closed, 5 open: GG-01, GG-02, GG-03, GG-08, GG-09",
-  "reason": ""
- },
- {
-  "id": "M1-13",
-  "text": "source tree artifact and header commit recorded in the bundle",
-  "status": "done",
-  "evidence": "m1_gate/source_tree.json is an artifact version inside the bundle and the header prints source_commit and source_tree; tests/test_selfbundle.py::test_the_source_tree_artifact_covers_code_and_moves_with_it",
-  "reason": ""
- },
- {
-  "id": "M1-14",
-  "text": "M0 documents signed by the owner",
-  "status": "done",
-  "evidence": "the owner approved and signed docs/00-m0-decisions/01-data-classification.md, with the private channel named, and docs/00-m0-decisions/04-repo-and-versions.md on 2026-12-07; the decisions, the delegation of the channel choice and their provenance are recorded in docs/00-m0-decisions/09-owner-decisions-2026-12-07.md",
-  "reason": ""
- },
- {
-  "id": "M1-15",
-  "text": "production model funding chosen",
-  "status": "done",
-  "evidence": "the owner chose to stay on free tiers until real client work needs more, with no paid model and no local-model commitment; recorded in docs/00-m0-decisions/09-owner-decisions-2026-12-07.md",
-  "reason": ""
- }
+  {
+    "id": "M1-01",
+    "text": "project directory with code, tests and README",
+    "status": "done",
+    "evidence": "project directory, code, tests, README",
+    "reason": ""
+  },
+  {
+    "id": "M1-02",
+    "text": "every gate run through the project's configured command",
+    "status": "done",
+    "evidence": "367 tests ran, 0 failed, 0 errored, from the JUnit report of the battery run",
+    "reason": ""
+  },
+  {
+    "id": "M1-03",
+    "text": "migrations 0001 to 0003 apply up, down and up again",
+    "status": "done",
+    "evidence": "migrations 0001 to 0014 apply up, down and up again",
+    "reason": ""
+  },
+  {
+    "id": "M1-04",
+    "text": "state machine: both loops, every guard, illegal transitions refused",
+    "status": "done",
+    "evidence": "state machine: both loops, every guard, illegal transitions refused",
+    "reason": ""
+  },
+  {
+    "id": "M1-05",
+    "text": "invalidation is recursive and includes the producing stage",
+    "status": "done",
+    "evidence": "invalidation is recursive and includes the producing stage",
+    "reason": ""
+  },
+  {
+    "id": "M1-06",
+    "text": "bundle writer matches the goldens, checked by an independent 4.2 parser",
+    "status": "done",
+    "evidence": "bundle writer matches ten goldens, checked by an independent 4.2 parser",
+    "reason": ""
+  },
+  {
+    "id": "M1-07",
+    "text": "review verdict, approval and repair brief per 4.3 and 4.5",
+    "status": "done",
+    "evidence": "review verdict, approval and repair brief per 4.3 and 4.5",
+    "reason": ""
+  },
+  {
+    "id": "M1-08",
+    "text": "state and invalidation line coverage at 90% or more, enforced by a gate",
+    "status": "done",
+    "evidence": "state.py 96% and invalidation.py 100% line coverage, measured by the battery run",
+    "reason": ""
+  },
+  {
+    "id": "M1-09",
+    "text": "automated mutation score over state, invalidation and runner",
+    "status": "done",
+    "evidence": "state.py 37 of 37 mutants killed, invalidation.py 8 of 8, from the battery run's per-mutant records on tree cca89da7; runner.py 48 of 49 mutants killed in 8 shards on this same tree, the one equivalent being the defect change log, whose jsonb column normalises key order; the sweep on the earlier tree c6b9fce is kept beside it because it found seven survivors on step-6 code, and the kill suites were widened before this tree was frozen",
+    "reason": ""
+  },
+  {
+    "id": "M1-10",
+    "text": "SIGKILL resume matrix with no duplicate attempts or versions",
+    "status": "done",
+    "evidence": "tests/test_kill_matrix.py: a real SIGKILL at attempt, artifacts and gates, plus a random point and moment, each resumed with no duplicate attempt, version or gate result",
+    "reason": ""
+  },
+  {
+    "id": "M1-11",
+    "text": "protected paths: one test per Appendix G.2 class",
+    "status": "done",
+    "evidence": "tests/test_protected.py: every Appendix G.2 class at the root, nested, with ./, with a/../, plus escapes and empty paths",
+    "reason": ""
+  },
+  {
+    "id": "M1-12",
+    "text": "seven original gate gaps and four review gaps recorded in the catalog",
+    "status": "done",
+    "evidence": "18 gate gaps, 13 closed, 5 open: GG-01, GG-02, GG-03, GG-08, GG-09",
+    "reason": ""
+  },
+  {
+    "id": "M1-13",
+    "text": "source tree artifact and header commit recorded in the bundle",
+    "status": "done",
+    "evidence": "m1_gate/source_tree.json is an artifact version inside the bundle and the header prints source_commit and source_tree; tests/test_selfbundle.py::test_the_source_tree_artifact_covers_code_and_moves_with_it",
+    "reason": ""
+  },
+  {
+    "id": "M1-14",
+    "text": "M0 documents signed by the owner",
+    "status": "done",
+    "evidence": "the owner approved and signed docs/00-m0-decisions/01-data-classification.md, with the private channel named, and docs/00-m0-decisions/04-repo-and-versions.md on 2026-12-07; the decisions, the delegation of the channel choice and their provenance are recorded in docs/00-m0-decisions/09-owner-decisions-2026-12-07.md",
+    "reason": ""
+  },
+  {
+    "id": "M1-15",
+    "text": "production model funding chosen",
+    "status": "done",
+    "evidence": "the owner chose to stay on free tiers until real client work needs more, with no paid model and no local-model commitment; recorded in docs/00-m0-decisions/09-owner-decisions-2026-12-07.md",
+    "reason": ""
+  }
 ]
