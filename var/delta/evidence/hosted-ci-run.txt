@@ -3,8 +3,8 @@ HOSTED CI: FAILED HOSTED EXECUTIONS ON ubuntu-latest (record, dictated in the le
 Facts below were gathered by inspecting the repository's Actions history and relayed by main.
 Nothing here was measured on this box, and nothing here was configured from it.
 
-Two workflow runs exist. Both are workflow ci, both were triggered by a push to main, both failed,
-and neither reached the canary. Both are recorded as failed hosted executions.
+Four workflow runs exist. All four are workflow ci, all were triggered by a push to main, all
+failed, and none reached the canary. All four are recorded as failed hosted executions.
 
 Run 1
   run id      47939854733
@@ -26,7 +26,29 @@ Run 2
   job gates   (blocking) skipped
   artifact    canary-traces, 279 KB, sha256 3488fec9fce54ed2b40f1074603d5e5dec7cf1f466b83735e9fae40ee9f59fed
 
-Cause, identical in both runs. The failing step is "canary capabilities present (fails, never
+Run 3
+  run id      47945483018
+  url         https://github.com/moo1741mo/pipe-orchestrator/actions/runs/47945483018
+  title       "note: remote and branch state, recorded outside the source tree #3"
+  commit      ff40a88
+  started     2026-12-08 01:33:19 +02:00
+  result      failure, total 32s
+  job canary  (blocking) failed in 28s
+  job gates   (blocking) skipped
+  artifact    canary-traces, 279 KB, sha256 03cac861f63e592030f805743a594f1dc2752aaf0750375f84724fb40ef2804b
+
+Run 4
+  run id      47945768892
+  url         https://github.com/moo1741mo/pipe-orchestrator/actions/runs/47945768892
+  title       "evidence: hosted CI runs failed on runner capability, not on the canary #4"
+  commit      5d3fd55
+  started     2026-12-08 01:35:04 +02:00
+  result      failure, total 24s
+  job canary  (blocking) failed in 21s
+  job gates   (blocking) skipped
+  artifact    canary-traces, 279 KB, sha256 72bd22c2e1d003045306b194f43c5353236ff840f30586205791ea3f0df73fff
+
+Cause, identical in all four runs. The failing step is "canary capabilities present (fails, never
 skips)" with exit 1, and the log line it printed is:
 
   unshare: write failed /proc/self/uid_map: Operation not permitted
@@ -40,7 +62,7 @@ This is a runner-capability failure, not the canary failing. The capability prec
 rather than skipped, which is the design working as specified: the precheck fails, it never skips,
 and a runner that cannot run the canary cannot let the gates run either.
 
-Warning, not a defect: both run pages carry a Node.js 20 deprecation warning for
+Warning, not a defect: all four run pages carry a Node.js 20 deprecation warning for
 actions/checkout@v4, actions/setup-python@v5 and actions/upload-artifact@v4.
 
 Runner conclusion, from evidence rather than prediction: hosted ubuntu-latest cannot run this
@@ -48,6 +70,16 @@ canary, so the capable-runner requirement is a self-hosted runner on a machine t
 unprivileged user namespaces, or another runner that demonstrably does. Nothing was configured to
 make hosted work, no workflow was changed to weaken or skip the precheck, and no repository
 setting was touched.
+
+Consequence, and where this record stops. The workflow deliberately has no path filters, so every
+push to main triggers a run, and every such run will fail at the capability precheck until a
+runner that permits unprivileged user namespaces is authorized. This record therefore enumerates
+runs 1 to 4 and stops there by design. Any later run before that authorization is expected to be
+identical, and enumerating them one by one would be a loop that generates the evidence it records.
+Adding path filters to silence the red was considered and rejected: a push that skips the canary is
+worse than a red run that says why. The one run created by pushing this record is accepted as the
+last enumerated-by-design exception, and no further pushes to main are made until that
+authorization exists.
 
 What this record does not do: it does not claim a hosted run of the canary or of the gates ever
 happened, and it does not turn a runner-capability failure into evidence about the canary.
