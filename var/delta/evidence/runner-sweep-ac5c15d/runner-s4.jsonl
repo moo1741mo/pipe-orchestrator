@@ -1,0 +1,5 @@
+{"name": "runner.py:negation:L200:C7", "file": "runner.py", "label": "negation", "start": 8314, "end": 8328, "old": "not change_log", "new": "change_log", "status": "killed"}
+{"name": "runner.py:comparison:L292:C7", "file": "runner.py", "label": "comparison", "start": 12998, "end": 13023, "old": "stage[\"state\"] == \"ready\"", "new": "stage[\"state\"] != \"ready\"", "status": "killed"}
+{"name": "runner.py:comparison:L312:C11", "file": "runner.py", "label": "comparison", "start": 14139, "end": 14154, "old": "attempt is None", "new": "attempt is not None", "status": "killed"}
+{"name": "runner.py:integer:L121:C47", "file": "runner.py", "label": "integer", "start": 4492, "end": 4494, "old": "55", "new": "56", "status": "killed"}
+{"name": "runner.py:comparison:L138:C55", "file": "runner.py", "label": "comparison", "start": 5173, "end": 5190, "old": "status == \"error\"", "new": "status != \"error\"", "status": "killed"}
