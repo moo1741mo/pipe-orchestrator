@@ -305,7 +305,8 @@ def test_the_checklist_evidence_matches_the_artifacts():
         if item is None:
             if sweep is not None and module == "runner.py":
                 assert (f"runner.py {sweep['killed']} of {sweep['total']} mutants killed in "
-                        f"{sweep['shards']} shards on this same tree") in evidence, evidence
+                        f"{sweep['shards']} shards, matched on runner.py's own blob "
+                        f"({sweep['runner_blob'][:12]})") in evidence, evidence
                 continue
             assert f"{module} is not mutated in this run" in evidence, evidence
             continue
