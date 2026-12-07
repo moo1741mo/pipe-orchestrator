@@ -16,7 +16,9 @@ inner_repairs_used: 0 of 3
 rounds_so_far: 1 of 3
 round_source: outer_round is derived from the review rows for this stage (one row per review, highest round + 1 for the next bundle), not from a counter
 attempts:
-- id=24dd4759-de8b-5aeb-9478-73b711d570d7 kind=author round=1 inner=0 tier=T1 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 deviation=no prompt_hash=888721fd2674 input_bundle_hash=1d38667c0cc6
+--- context reduction ---
+- attempt=24dd4759-de8b-5aeb-9478-73b711d570d7 pack=801791657405 reduced=no tokens=2414 removed=- summarised=- kept_protected=p1-packs
+- id=24dd4759-de8b-5aeb-9478-73b711d570d7 kind=author round=1 inner=0 tier=T1 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=801791657405 deviation=no prompt_hash=888721fd2674 input_bundle_hash=1d38667c0cc6
 --- routing decision ---
 attempt 24dd4759-de8b-5aeb-9478-73b711d570d7 role author: refused
   pin model: stub-author-v1, provider: local-stub, pinned on: 2026-12-05

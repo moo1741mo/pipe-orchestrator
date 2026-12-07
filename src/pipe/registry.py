@@ -296,7 +296,7 @@ def model_pin(conn: psycopg.Connection, stage_key: str, role: str) -> dict[str, 
     return db.q1(
         conn,
         """
-        SELECT p.*, m.provider_id, m.model_id, m.family, m.tier AS model_tier
+        SELECT p.*, m.provider_id, m.model_id, m.family, m.context_tokens, m.tier AS model_tier
           FROM stage_model_pin p JOIN model_registry m ON m.id = p.primary_model_id
          WHERE p.stage_key = %s AND p.role = %s
         """,

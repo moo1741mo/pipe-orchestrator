@@ -380,6 +380,19 @@ def _header(conn: psycopg.Connection, store: ArtifactStore, bundle: dict[str, An
     )
     if not attempts:
         lines.append("- <none>")
+    reductions = [a for a in attempts if a.get("reduction_record")]
+    if reductions:
+        lines.append("--- context reduction ---")
+        for attempt in reductions:
+            record = attempt["reduction_record"]
+            if isinstance(record, str):
+                record = json.loads(record)
+            lines.append(
+                f"- attempt={attempt['id']} pack={record['pack_hash'][:12]} "
+                f"reduced={'yes' if record['reduced'] else 'no'} tokens={record['tokens']} "
+                f"removed={','.join(record['removed']) or '-'} "
+                f"summarised={','.join(record['summarised']) or '-'} "
+                f"kept_protected={','.join(record['kept_protected']) or '-'}")
     if stage.get("waiting_reason"):
         lines.append(f"- stage disposition: state={stage['state']} repairs_used="
                      f"{stage['inner_repairs_used']} reason={stage['waiting_reason']}")
@@ -389,6 +402,7 @@ def _header(conn: psycopg.Connection, store: ArtifactStore, bundle: dict[str, An
             f"inner={attempt['inner_index']} tier={attempt['tier']} provider={attempt['provider_id']} "
             f"model={attempt['model_id']} family={attempt['family']} status={attempt['status']} "
             f"error_class={attempt['error_class'] or '-'} retries={attempt['retry_count']} "
+            f"pack={(attempt['pack_hash'] or '-')[:12]} "
             f"deviation={'yes' if attempt['deviation'] else 'no'} "
             f"prompt_hash={attempt['prompt_hash'][:12]} "
             f"input_bundle_hash={attempt['input_bundle_hash'][:12]}"

@@ -161,15 +161,39 @@ def _activation_for(provider_id: str):
         return None
 
 
+def _context_budget(pin: dict[str, Any]) -> int | None:
+    """The tokens the prompt may use: the model's window less a reserve for its answer.
+
+    No window in the registry means no budget, and then the prompt is built whole rather than
+    guessed at. The reserve is a quarter of the window, which is the same proportion the plan's
+    free-quota measurement basis uses for an answer it does not measure.
+    """
+    window = pin.get("context_tokens")
+    if not window:
+        return None
+    return max(int(window) - int(window) // 4, 1)
+
+
 def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, Any],
             stage: dict[str, Any], stubs: StubAgents, catalog: dict[str, Any]) -> dict[str, Any]:
     upstream = prompt.upstream_versions(conn, project, stage)
     pin = registry.model_pin(conn, stage["stage_key"], "author")
     if pin is None:
         raise RunRefused(f"no author model pinned for {stage['stage_key']}")
-    prompt_text = prompt.build_author_prompt(
-        conn, store, project=project, stage=stage, catalog=catalog, upstream_versions=upstream
-    )
+    # The pack is built against the pinned model's context window when the registry knows it, and
+    # the record of that pack is written on the attempt: a reduced prompt is a materially different
+    # input, so it is never silent (R4-3).
+    budget = _context_budget(pin)
+    packed = None
+    if budget is None:
+        prompt_text = prompt.build_author_prompt(
+            conn, store, project=project, stage=stage, catalog=catalog, upstream_versions=upstream
+        )
+    else:
+        prompt_text, packed = prompt.packed_author_prompt(
+            conn, store, project=project, stage=stage, catalog=catalog,
+            upstream_versions=upstream, budget=budget
+        )
     attempt, _created = attempts.get_or_create(
         conn,
         stage=stage,
@@ -187,6 +211,10 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
         pins.record_decision(conn, attempt_id=attempt["id"], stage_key=stage["stage_key"],
                              role="author", activation=_activation_for(pin["provider_id"]),
                              project=project)
+    if packed is not None:
+        db.x(conn, "UPDATE attempt SET pack_hash = %s, reduction_record = %s WHERE id = %s",
+             (packed.pack_hash, json.dumps(packed.record), attempt["id"]))
+        attempt = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt["id"],))
     _fault_point("attempt")
     if attempt["status"] != "ok":
         output = stubs.author_output(stage["stage_key"])
