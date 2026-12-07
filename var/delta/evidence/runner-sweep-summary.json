@@ -1,13 +1,13 @@
 {
-  "tree_sha256": "cca89da7e5935f65dc35524c56bc3c3ff24ebeae3ff2db695a7af6af2a94d9f3",
-  "commit": "12560bf1aaad8913f676ba02128447455a5e3b90",
+  "tree_sha256": "0ed5446ac7612b410468d44fc93cac6cba4f1edf78d4f5f9219786bab6df2eae",
+  "commit": "05bc5c29ad21dbe349e94e95df46111a559a48e4",
   "total": 49,
   "killed": 48,
   "equivalent": 1,
   "survivors": 0,
   "shards": 8,
-  "source": "var/runs/20261207T170930Z-runner-sweep-cca89da7",
-  "runner_blob": "7af064f1641347c661a6d87c9ae9192928b2f5a5",
+  "source": "var/runs/20261207T180100Z-runner-sweep-0ed5446a",
+  "runner_blob": "b7b5f752789800c947bbbf3931e8537d13e9a974",
   "kill_suites": [
     "tests/test_state_and_artifacts.py",
     "tests/test_rounds.py",
@@ -19,12 +19,23 @@
     "tests/test_m2_step6_classification_boundary.py",
     "tests/test_m2_step6_retry_persistence.py"
   ],
-  "earlier_sweep_on_c6b9fce": {
-    "tree_sha256": "e9e3ba7b6630154411e01e9c8eb5a81341dabaff3fd91749fb7276f5496c2638",
-    "total": 49,
-    "killed": 42,
-    "survivors": 7,
-    "source": "var/runs/20261207T165800Z-runner-sweep-e9e3ba7b",
-    "note": "seven survivors on step-6 code; the kill suites were widened in 12560bf and this run is the one the gate uses"
-  }
+  "earlier_sweeps": [
+    {
+      "tree_sha256": "e9e3ba7b6630154411e01e9c8eb5a81341dabaff3fd91749fb7276f5496c2638",
+      "total": 49,
+      "killed": 42,
+      "survivors": 7,
+      "source": "var/runs/20261207T165800Z-runner-sweep-e9e3ba7b",
+      "note": "seven survivors on step-6 code, before the kill suites were widened"
+    },
+    {
+      "tree_sha256": "cca89da7e5935f65dc35524c56bc3c3ff24ebeae3ff2db695a7af6af2a94d9f3",
+      "total": 49,
+      "killed": 48,
+      "equivalent": 1,
+      "survivors": 0,
+      "source": "var/runs/20261207T170930Z-runner-sweep-cca89da7",
+      "note": "green, but on the tree before the mypy and ruff legs changed runner.py"
+    }
+  ]
 }
