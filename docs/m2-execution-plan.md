@@ -1,8 +1,9 @@
 # M2 execution plan: router, adapters, registry
 
-Revision 2, 7 December 2026. Revision 1 was approved with required changes; this revision folds
-every one of them in, records the three-adapter interpretation the reviewer confirmed, and
-records the free-quota measurement policy. Approval of the plan is not pre-approval of the
+Revision 3, 7 December 2026. Revision 2 was not approved yet: three changes were required, and
+this revision makes them without reworking anything the reviewer accepted. Revision 2 had already
+folded in every change required against revision 1, recorded the three-adapter interpretation and
+recorded the free-quota measurement policy. Approval of the plan is not pre-approval of the
 resulting code: each step's code is reviewed on its own evidence.
 
 ## 0. The required changes, and where each one now lives
@@ -21,6 +22,9 @@ resulting code: each step's code is reviewed on its own evidence.
 | 11. The bundle carries activation evidence, dormant-isolation evidence, terms-review evidence, quota-wall parking and resumption evidence, and explicit unmeasured or incomplete results | Step 11 |
 | Three built, one activated | Section 3 |
 | Free-quota measurement basis | Section 5 |
+| R3-1. Activation provenance: the exact evidence that counts as the owner's decision, how the activation setting is changed, how the decision is linked to the change; no test that only proves a record exists | Section 3.4, step 1 |
+| R3-2. Step 6: separate handling for capacity failures with a known reset, transient failures with bounded retry, ambiguous timeouts, malformed output and context overflow, with chaos tests that assert the distinctions | Step 6 |
+| R3-3. Section 8: step 10 is the only step that makes live provider API calls; step 4 may retrieve and review terms but not activate or test by API, and step 4 preserves M0.1's owner review of the terms | Step 4, section 8 |
 
 ## 1. What M2 is, in the plan's own words
 
@@ -83,6 +87,47 @@ Rules the code must enforce, each with its own test:
    that the other stages' pins and the allowlist are unaffected and that nothing else fails to
    import.
 
+### 3.4 Activation provenance: what counts as the owner's decision
+
+The code cannot verify who sent a message or who typed a commit, and this plan does not pretend
+otherwise. What follows is what the mechanism does prove, and what it leaves to the owner's own
+channel.
+
+What counts as the owner decision. The owner's own message on his channel, quoted verbatim, with
+the date it was sent, recorded in a numbered document under docs/00-m0-decisions/. That is the
+same standard M0.1 and the four M0 decisions were held to. Nothing else counts: not the build
+side's summary of a conversation, not a row in a table, not an entry in a registry, and not a
+statement that the owner "has been told".
+
+How the activation setting is changed. The activation allowlist is a committed file,
+fixtures/provider_activation.json, with exactly one entry in M2. An entry carries: the provider
+key, the activation date, the path of the decision record, the sha256 of that record at the time
+of the commit, and the quoted decision line itself. The only way to activate a provider is a
+commit that adds or updates the record and the entry together. There is no runtime command, no
+environment variable and no console edit that activates a provider; the code reads the allowlist
+from the committed file and refuses to start if it is malformed.
+
+How the decision is linked to the change. The entry names the record and pins its sha256. A gate
+recomputes the hash of the referenced record and fails when it differs, so editing the record
+after the fact breaks the link loudly instead of quietly widening an activation. The runtime
+repeats the check at startup and refuses to route when the entry is invalid, when the record is
+missing, or when the quoted line is absent from the record. The bundle carries the entry, the
+record and the gate's hash-check result as activation evidence.
+
+What this proves and what it does not. It proves that an activation is bound to one specific
+committed record, that either side changing breaks the binding, that no activation can happen
+without the record appearing in the same commit, and that the bundle shows the owner's words next
+to the setting they authorised. It does not prove the owner's identity, and it is not access
+control: the authority comes from his message on his channel, which the code never sees. The
+mechanism is a binding and a tripwire, and the plan says so rather than dressing a row-exists
+check as authorisation.
+
+The tests follow that. No test asserts merely that a row or a file entry exists. They assert the
+binding (a record whose hash no longer matches the entry fails), the refusals (an entry with no
+record, an entry whose quoted line is not in the record, an entry whose record is not committed),
+and the visibility (the bundle's activation evidence contains the entry, the record and the check
+result).
+
 ## 4. Steps, each with what it produces and how it is checked
 
 Every step ends with a commit, the M1 code-quality gates unchanged, and a one-line checkpoint.
@@ -93,7 +138,10 @@ No check is accepted until it has been seen to fail before the fix and pass afte
    terms fields on the provider terms row; an explicit activation setting with a single entry.
    Checked by: migrations up/down/up; the immutability triggers; a test that a dormant provider
    cannot be selected; a test that a provider with a missing, stale or terms-changed record cannot
-   be activated; a test that activation without a recorded owner decision is refused.
+   be activated; a test that activation without the owner's record in the same commit is refused;
+   a test that editing the record after the commit breaks the hash binding and the router refuses
+   to start; a test that an entry whose quoted decision line is not in the record is refused. The
+   mechanism and its limits are section 3.4.
 
 2. Adapter interface and the three adapters. One interface for schema-constrained output, system
    prompts and usage reporting; Gemini, Groq and OpenRouter behind it. Checked by: fixture tests
@@ -113,8 +161,17 @@ No check is accepted until it has been seen to fail before the fix and pass afte
 4. Provider terms table, the M0.2 item completed in M2, written to
    docs/00-m0-decisions/02-provider-terms.md. One entry per provider with: the terms URL, the date
    actually reviewed, the allowed data classes, the training and retention conditions, and the
-   quota and usage restrictions. Only the selected provider proceeds to activation. Checked by:
-   the activation tests from step 1, and a review of the document itself.
+   quota and usage restrictions. The build side drafts this table by retrieving and reading the
+   providers' published terms; it does not call a provider API, does not activate anything and
+   does not test an adapter against a live provider. The table is a draft until the owner has
+   reviewed it, and that review is a separate recorded act, in the same form as section 3.4: his
+   own message, quoted, with its date. M0.1's requirement is preserved exactly here, because a
+   builder writing a terms table is not, by itself, evidence that the owner reviewed those terms,
+   and activation refuses until the owner's review record exists. Only the selected provider
+   proceeds to activation. Checked by: the activation tests from step 1 and section 3.4; a test
+   that a provider with a drafted but unreviewed terms table cannot be activated; a test that the
+   terms URL in the table resolves to the terms text the table describes at review time; and a
+   review of the document itself.
 
 5. Quota accounting. A pre-call estimate and the provider-reported usage are stored in separate
    columns and never merged; counters per provider and model per minute and per day; the T1
@@ -126,14 +183,19 @@ No check is accepted until it has been seen to fail before the fix and pass afte
    reconciliation tests for exact, under-reported, over-reported and missing usage; a test that a
    missing-usage attempt cannot be counted as reconciled.
 
-6. Circuit breakers, parking and the day boundary. Rate limit, daily quota exhaustion, 5xx burst,
-   timeout, malformed JSON, context overflow and full outage all end in the same place: the
-   attempt is parked, the stage becomes waiting_capacity, and a retry is scheduled for the
-   earliest resets_at. Checked by: the seven chaos tests from plan 3.3; a quota-exhaustion test
-   that crosses a day boundary and asserts the attempt keeps its identity, the completed tasks are
-   not redone, the finished artifacts stay structurally valid, the retry state is preserved, and
-   the original tier and data class are unchanged; and a test that a park never downgrades tier or
-   data class to make progress.
+6. Failure handling: five kinds of failure, five different answers. The seven chaos faults from
+   plan 3.3 are not equivalent, and the code must not treat them as one. The taxonomy is section
+   4.1, and it is what step 6 implements.
+
+   The stage-level waiting states are added by migration and covered by the same invariant tests as
+   the existing state machine; an attempt's error kind is stored on the attempt, so the bundle can
+   show which of the five answers a failure got. Checked by: the seven chaos tests from plan 3.3,
+   each asserting its own row of the table above rather than a shared "it parked"; a
+   quota-exhaustion test that crosses a day boundary and asserts the attempt keeps its identity,
+   completed tasks are not redone, finished artifacts stay structurally valid, the retry state is
+   preserved and the original tier and data class are unchanged; a test that a park never
+   downgrades tier or data class; and a test that an ambiguous timeout is never retried before it
+   is reconciled.
 
 7. Boundary canary and egress allowlist. A confidential project with only free providers enabled
    must end in waiting_capacity with zero outbound connection attempts, proven at the network
@@ -165,6 +227,16 @@ No check is accepted until it has been seen to fail before the fix and pass afte
     resumption evidence, the bake-off table, the capacity numbers, and an explicit list of
     anything unmeasured or incomplete with the reason. The code-quality gates from M1 are
     unchanged and appear with their own exit codes.
+
+### 4.1 The five failure answers (step 6)
+
+| Fault | Handling | Where it ends | What the test asserts |
+| --- | --- | --- | --- |
+| Rate limit, daily quota exhaustion (a resets_at is known) | Park. No retry before the reset. | waiting_capacity, retry scheduled for the earliest resets_at | the stage parks, the retry is scheduled at the reset, the tier and data class are unchanged, no call is made before the reset |
+| 5xx burst, full provider outage (no known reset) | Bounded retry inside the attempt with exponential backoff and jitter, then the attempt fails as provider_unavailable | waiting_provider, a state distinct from waiting_capacity, with a growing retry interval and the reason recorded | the failure is not parked as capacity, the call count equals the bound and not more, the reason and the bound are recorded, the stage retries later |
+| Timeout, where the remote call may have succeeded | No blind retry. Reconcile first: the recorded request id or idempotency key is used to ask the provider what happened, where the provider supports it | ambiguous: the attempt is recorded as ambiguous and its partial output quarantined; the stage does not advance until reconciliation settles it | exactly one recorded outcome per attempt, no duplicate artifact version, no second call issued for the same task before reconciliation, resumption reconciles before dialling |
+| Malformed JSON or output that fails its schema | Repair path: re-prompt with the parse or schema error, bounded to two repairs inside the attempt, then the attempt fails as output_invalid | the inner repair loop, then the stage's repair | the repair count is bounded and recorded, the stage never parks, no artifact version is written from unparsable output |
+| Context overflow | Context reduction ladder: drop P3, then P2, then summarise P2 within its budget, and never truncate P0 or P1. If it still does not fit, fail | the attempt fails as context_overflow, or proceeds with a reduced pack that provably kept P0 and P1 | P0 and P1 are byte-identical after reduction, no park, an explicit failure rather than a silent truncation |
 
 ## 5. The free-quota measurement basis
 
@@ -203,8 +275,9 @@ constraints, so it is not an option and is not proposed.
 ## 8. Order and checkpoints
 
 Steps 1 to 3, then 4, then 5 to 9, then 10, then 11. Steps 5 to 9 are independent of each other
-once 1 to 3 are in, and each is a checkpoint with its own evidence. Step 10 is the only step that
-touches the outside world, and it comes last so nothing before it depends on a provider being
-reachable.
+once 1 to 3 are in, and each is a checkpoint with its own evidence. Step 10 is the only step that makes live
+provider API calls, and it comes last so nothing before it depends on a provider being reachable.
+Step 4 does reach the outside world, but only to retrieve and read the providers' published terms:
+it makes no provider API call, activates nothing and tests no adapter against a live provider.
 
 No implementation begins until this revision is available for review.
