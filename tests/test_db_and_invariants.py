@@ -15,13 +15,13 @@ from pipe.store import ArtifactStore
 
 def test_migrations_apply_down_and_up_again(conn, dsn):
     assert migrate.status(conn)[0]["state"] == "applied"
-    assert migrate.down(conn, steps=6) == ["0006", "0005", "0004", "0003", "0002", "0001"]
+    assert migrate.down(conn, steps=8) == ["0008", "0007", "0006", "0005", "0004", "0003", "0002", "0001"]
     assert all(row["state"] == "pending" for row in migrate.status(conn))
-    assert migrate.up(conn) == ["0001", "0002", "0003", "0004", "0005", "0006"]
+    assert migrate.up(conn) == ["0001", "0002", "0003", "0004", "0005", "0006", "0007", "0008"]
     tables = {row["tablename"] for row in conn.execute(
         "SELECT tablename FROM pg_tables WHERE schemaname = 'public'").fetchall()}
     assert {"project", "stage", "attempt", "artifact_version", "bundle", "gate_result",
-            "finding", "review", "approval", "event_log"} <= tables
+            "finding", "review", "approval", "event_log", "provider_terms"} <= tables
 
 
 def test_migration_checksum_is_enforced(conn, tmp_path):
@@ -251,11 +251,11 @@ def test_a_tampered_down_file_is_refused(conn, tmp_path):
     copy.mkdir()
     for path in source.glob("*.sql"):
         (copy / path.name).write_text(path.read_text())
-    assert migrate.down(conn, migrations_dir=copy, steps=1) == ["0006"]
+    assert migrate.down(conn, migrations_dir=copy, steps=1) == ["0008"]
     (copy / "0001_init.down.sql").write_text(
         (copy / "0001_init.down.sql").read_text() + "\n-- edited after it was applied\n")
     with pytest.raises(RuntimeError, match="down file changed after it was applied"):
-        migrate.down(conn, migrations_dir=copy, steps=5)
+        migrate.down(conn, migrations_dir=copy, steps=7)
 
 
 def test_the_schema_is_identical_after_down_and_up(dsn):

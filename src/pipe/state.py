@@ -27,20 +27,30 @@ class TransitionRefused(RuntimeError):
 
 ALLOWED: dict[str, set[str]] = {
     "pending": {"ready", "waiting_capacity", "invalidated"},
-    "ready": {"authoring", "waiting_capacity", "invalidated"},
-    "authoring": {"gating", "waiting_capacity", "invalidated"},
+    "ready": {"authoring", "waiting_capacity", "waiting_provider", "waiting_reconciliation",
+              "invalidated"},
+    "authoring": {"gating", "waiting_capacity", "waiting_provider", "waiting_reconciliation",
+                  "invalidated"},
     "gating": {"repairing", "in_review", "waiting_capacity", "invalidated"},
-    "repairing": {"gating", "waiting_capacity", "invalidated"},
+    "repairing": {"gating", "waiting_capacity", "waiting_provider", "waiting_reconciliation",
+                  "invalidated"},
     "in_review": {"passed", "failed", "escalated", "waiting_capacity", "invalidated"},
     "passed": {"awaiting_approval", "approved", "waiting_capacity", "invalidated"},
     "awaiting_approval": {"approved", "waiting_capacity", "invalidated"},
-    "failed": {"repairing", "waiting_capacity", "invalidated"},
+    "failed": {"repairing", "waiting_capacity", "waiting_provider", "waiting_reconciliation",
+               "invalidated"},
     "escalated": {"human_takeover", "rerun_on_higher_tier", "waiting_capacity", "invalidated"},
     "human_takeover": {"waiting_capacity", "invalidated"},
-    "rerun_on_higher_tier": {"ready", "waiting_capacity", "invalidated"},
+    "rerun_on_higher_tier": {"ready", "waiting_capacity", "waiting_provider",
+                             "waiting_reconciliation", "invalidated"},
     "approved": {"invalidated"},
     "invalidated": {"ready", "invalidated"},
-    "waiting_capacity": {"ready", "authoring", "invalidated"},
+    "waiting_capacity": {"ready", "authoring", "waiting_provider", "waiting_reconciliation",
+                         "invalidated"},
+    # M2 step 1: a provider that cannot serve the call parks the stage without spending
+    # a repair; an ambiguous call parks it until someone reconciles the usage.
+    "waiting_provider": {"ready", "authoring", "waiting_capacity", "invalidated"},
+    "waiting_reconciliation": {"ready", "authoring", "waiting_capacity", "invalidated"},
 }
 
 # Transitions the plan allows from any state.

@@ -1,0 +1,5 @@
+{
+  "schema_version": 1,
+  "note": "The only way to activate a provider. Each entry is bound to the commit that contains it and to the owner decision record it quotes; src/pipe/activation.py validates both.",
+  "entries": []
+}
