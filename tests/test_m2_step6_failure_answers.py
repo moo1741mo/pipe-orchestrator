@@ -5,7 +5,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from pipe import db, failures, projects
+from pipe import db, failures, projects, state
 from pipe.adapters.base import MalformedResponse, TransportError
 from pipe.quota import QuotaExhausted
 
@@ -164,3 +164,80 @@ def test_the_repair_budget_is_read_from_the_stage_row_not_from_the_caller(conn, 
 def test_an_error_outside_the_taxonomy_is_refused_rather_than_guessed(conn) -> None:
     with pytest.raises(failures.FailureRefused, match="no place in the five answers"):
         failures.classify(ValueError("something else"))
+
+
+# R7-1: a failed execution is evidence about an attempt, not a terminal decision about the stage.
+
+def test_malformed_output_never_moves_a_gating_stage_to_failed(conn, project) -> None:
+    stage, attempt = _stage_and_attempt(conn, project)
+    db.x(conn, "UPDATE stage SET state = 'gating' WHERE id = %s", (stage["id"],))
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    outcome = failures.apply(conn, stage=stage, attempt=attempt,
+                             answer=failures.classify(MalformedResponse("bad"), repairs_used=0),
+                             now=MOMENT)
+    assert outcome["stage"]["state"] == "repairing", "the stage repairs, it does not fail"
+    assert outcome["stage"]["state"] != "failed"
+    assert outcome["attempt"]["status"] == "invalid_output"
+    assert outcome["attempt"]["error_class"] == "output_invalid"
+    assert outcome["stage"]["waiting_reason"], "the stage records why it moved"
+
+
+def test_malformed_output_does_not_move_an_authoring_stage_to_failed_either(conn, project) -> None:
+    stage, attempt = _stage_and_attempt(conn, project)
+    assert stage["state"] == "authoring"
+    outcome = failures.apply(conn, stage=stage, attempt=attempt,
+                             answer=failures.classify(MalformedResponse("bad"), repairs_used=0),
+                             now=MOMENT)
+    assert outcome["stage"]["state"] == "authoring", "no illegal edge was taken and nothing was invented"
+    assert "next legal move" in outcome["stage"]["waiting_reason"], "and the disposition is recorded"
+    assert outcome["attempt"]["status"] == "invalid_output"
+
+
+def test_context_overflow_never_moves_a_stage_to_failed(conn, project) -> None:
+    stage, attempt = _stage_and_attempt(conn, project)
+    outcome = failures.apply(conn, stage=stage, attempt=attempt,
+                             answer=failures.classify(failures.ContextOverflow("did not fit")),
+                             now=MOMENT)
+    assert outcome["stage"]["state"] == "authoring"
+    assert outcome["stage"]["state"] != "failed"
+    assert outcome["attempt"]["status"] == "context_overflow"
+    assert outcome["attempt"]["error_class"] == "context_overflow"
+    assert outcome["stage"]["waiting_reason"]
+
+
+def test_recovery_is_still_possible_after_an_exhausted_repair_budget(conn, project) -> None:
+    stage, attempt = _stage_and_attempt(conn, project)
+    db.x(conn, "UPDATE stage SET state = 'gating' WHERE id = %s", (stage["id"],))
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    db.x(conn, "UPDATE stage SET inner_repairs_used = %s WHERE id = %s",
+         (failures.REPAIRS_ALLOWED, stage["id"]))
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    outcome = failures.apply(conn, stage=stage, attempt=attempt,
+                             answer=failures.classify(MalformedResponse("bad"), repairs_used=0),
+                             now=MOMENT)
+    assert outcome["stage"]["inner_repairs_used"] == failures.REPAIRS_ALLOWED, "no budget reset"
+    assert outcome["stage"]["state"] == "repairing"
+    moved = state.transition(conn, outcome["stage"], "gating", actor="orchestrator",
+                             reason="the stage repaired and came back to its gates")
+    assert moved["state"] == "gating", "the stage is not stuck: the existing recovery still runs"
+
+
+def test_exhaustion_hands_the_decision_to_the_existing_escalation(conn, project) -> None:
+    stage, attempt = _stage_and_attempt(conn, project)
+    db.x(conn, "UPDATE stage SET outer_round = (SELECT max_outer_rounds + 1 FROM stage_def d "
+               "WHERE d.key = stage.stage_key) WHERE id = %s", (stage["id"],))
+    db.x(conn, "UPDATE stage SET state = 'repairing' WHERE id = %s", (stage["id"],))
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    disposition = failures.exhaustion_disposition(stage)
+    assert disposition["next_legal"] == "escalated"
+    assert "human_takeover" in disposition["reason"], "a round-four failure ends in human takeover"
+    fresh = dict(stage, outer_round=1, max_outer_rounds=4)
+    assert failures.exhaustion_disposition(fresh)["next_legal"] == "repairing"
+
+
+def test_no_failed_edge_was_added_to_the_state_machine() -> None:
+    assert "failed" not in state.ALLOWED["authoring"]
+    assert "failed" not in state.ALLOWED["gating"]
+    assert "failed" not in state.ALLOWED["repairing"]
+    assert "failed" not in state.ALLOWED["authoring"] | state.ALLOWED["gating"]
+    assert "failed" in state.ALLOWED["in_review"], "the one accepted edge is unchanged"

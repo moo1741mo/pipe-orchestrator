@@ -45,6 +45,25 @@ def backoff(retry_number: int, rng: Callable[[], float] | None = None) -> float:
     return base * (0.5 + draw)
 
 
+def exhaustion_disposition(stage: dict[str, Any]) -> dict[str, Any]:
+    """Where a stage goes when a budget is spent, without inventing a state.
+
+    The state machine reaches failed only from in_review, and R7-1 says a failed execution is
+    evidence about an attempt, not a terminal decision about the stage. So exhaustion hands the
+    decision to the policy that already exists: a spent inner budget means a stage repair, and a
+    spent outer budget means the next review escalates, where a round-four failure ends in
+    human_takeover rather than a fifth round.
+    """
+    outer = int(stage.get("outer_round") or 1)
+    limit = int(stage.get("max_outer_rounds") or 1)
+    if outer > limit:
+        return {"next_legal": "escalated",
+                "reason": f"the outer budget is spent at round {outer} of {limit}: the next review "
+                          "escalates, and a round-four failure ends in human_takeover"}
+    return {"next_legal": "repairing",
+            "reason": f"a stage repair is still allowed at round {outer} of {limit}"}
+
+
 def _stage_row(conn: psycopg.Connection, stage_id: Any) -> dict[str, Any]:
     row = db.q1(
         conn,
@@ -189,7 +208,16 @@ def apply(conn: psycopg.Connection, *, stage: dict[str, Any], attempt: dict[str,
          (answer.reason, answer.retry_at, stage["id"]))
     current = _stage_row(conn, stage["id"])
     if answer.stage_state and current["state"] != answer.stage_state:
-        current = state.transition(conn, current, answer.stage_state, actor="orchestrator",
-                                   reason=answer.reason)
+        try:
+            current = state.transition(conn, current, answer.stage_state, actor="orchestrator",
+                                       reason=answer.reason)
+        except state.TransitionRefused as refused:
+            # no illegal edge is invented and the stage is not left silent: the attempt keeps its
+            # classification and the stage records the disposition it will follow
+            disposition = exhaustion_disposition(current)
+            db.x(conn, "UPDATE stage SET waiting_reason = %s WHERE id = %s",
+                 (f"{answer.reason}; {refused}; next legal move: {disposition['next_legal']} "
+                  f"({disposition['reason']})", current["id"]))
+            current = _stage_row(conn, stage["id"])
     return {"answer": answer, "attempt": db.q1(conn, "SELECT * FROM attempt WHERE id = %s",
                                                (attempt["id"],)), "stage": current}
