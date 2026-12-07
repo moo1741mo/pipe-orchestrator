@@ -17,6 +17,14 @@ rounds_so_far: 1 of 3
 round_source: outer_round is derived from the review rows for this stage (one row per review, highest round + 1 for the next bundle), not from a counter
 attempts:
 - id=4e44f98f-83dd-520b-a16f-e94c1a3e0924 kind=author round=1 inner=0 tier=T3 provider=local-stub model=stub-author-v1 family=stub-author status=ok deviation=no prompt_hash=1e3e34e388af input_bundle_hash=464d5ab9db87
+--- routing decision ---
+attempt 4e44f98f-83dd-520b-a16f-e94c1a3e0924 role author: refused
+  pin model: stub-author-v1, provider: local-stub, pinned on: 2026-12-05
+  capabilities required: ['json_schema'], model declares: ['json_schema'], capability ok: True
+  data class: synthetic, provider allows: ['synthetic', 'public'], data class ok: True
+  activated provider: None
+  reason: no provider is activated
+
 2. GATE SUMMARY TABLE
 gate_id | blocking | status | blocker | major | minor | duration_ms | gate_def_version
 G8-01 | yes | pass | 0 | 0 | 0 | 40 | 1

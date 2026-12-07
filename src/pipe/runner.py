@@ -13,6 +13,7 @@ from typing import Any, cast
 import psycopg
 
 from . import (
+    activation,
     artifacts,
     attempts,
     bundles,
@@ -25,6 +26,7 @@ from . import (
     projects,
     prompt,
     protected,
+    pins,
     registry,
     state,
 )
@@ -146,6 +148,18 @@ def _record_gates(conn: psycopg.Connection, store: ArtifactStore, stage: dict[st
     return results
 
 
+def _activation_for(provider_id: str):
+    """The owner's activation for one provider, or None when it is dormant.
+
+    A dormant provider is the ordinary state until the owner activates one, so this returns None
+    rather than raising; the routing decision records the refusal and its reason.
+    """
+    try:
+        return activation.require_activated(paths.ROOT, provider_id)
+    except activation.ActivationRefused:
+        return None
+
+
 def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, Any],
             stage: dict[str, Any], stubs: StubAgents, catalog: dict[str, Any]) -> dict[str, Any]:
     upstream = prompt.upstream_versions(conn, project, stage)
@@ -165,6 +179,13 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
         input_bundle_hash=_input_bundle_hash(upstream),
         input_version_ids=[v["id"] for v in upstream],
     )
+    # The routing decision is written for every author attempt, whether it may proceed or not, and
+    # it is written here rather than by the caller: a stage that runs leaves a decision on the
+    # record, and a refusal is evidence too. Nothing on this path activates a provider.
+    if db.q1(conn, "SELECT id FROM routing_decision WHERE attempt_id = %s", (attempt["id"],)) is None:
+        pins.record_decision(conn, attempt_id=attempt["id"], stage_key=stage["stage_key"],
+                             role="author", activation=_activation_for(pin["provider_id"]),
+                             project=project)
     _fault_point("attempt")
     if attempt["status"] != "ok":
         output = stubs.author_output(stage["stage_key"])

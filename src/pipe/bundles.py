@@ -638,6 +638,56 @@ def _asks(conn: psycopg.Connection, store: ArtifactStore, stage: dict[str, Any])
     return lines
 
 
+def _as_list(value: Any) -> list[Any]:
+    """A column that may arrive as a Python list or as a Postgres array literal."""
+    if value is None:
+        return []
+    if isinstance(value, (list, tuple)):
+        return list(value)
+    if isinstance(value, str):
+        inner = value.strip()
+        if inner.startswith("{") and inner.endswith("}"):
+            return [item.strip().strip('"') for item in inner[1:-1].split(",") if item.strip()]
+        return [inner] if inner else []
+    return [value]
+
+
+def _routing_section(conn: psycopg.Connection, bundle: dict[str, Any],
+                     stage: dict[str, Any]) -> list[str]:
+    """What the router decided for this round's attempts, refusals included.
+
+    The decision is rendered inside the bundle text and therefore inside its render hash, so a
+    bundle cannot be read without the decision that produced it, and a refusal shows in the
+    artifact the reviewer reads rather than only in a database row.
+    """
+    rows = db.q(
+        conn,
+        """
+        SELECT d.* FROM routing_decision d JOIN attempt a ON a.id = d.attempt_id
+         WHERE a.stage_id = %s AND a.outer_round = %s
+         ORDER BY a.started_at, a.inner_index
+        """,
+        (stage["id"], stage["outer_round"]),
+    )
+    if not rows:
+        return ["--- routing decision ---",
+                "none recorded for this round: no attempt in this round reached the router", ""]
+    lines = ["--- routing decision ---"]
+    for row in rows:
+        lines.append(f"attempt {row['attempt_id']} role {row['role']}: {row['decision']}")
+        lines.append(f"  pin model: {row['pin_model_id']}, provider: {row['provider_id']}, "
+                     f"pinned on: {row['pinned_on']}")
+        lines.append(f"  capabilities required: {_as_list(row['capabilities_required'])}, "
+                     f"model declares: {_as_list(row['capabilities_model'])}, "
+                     f"capability ok: {row['capability_ok']}")
+        lines.append(f"  data class: {row['data_class']}, provider allows: "
+                     f"{_as_list(row['allowed_data_classes'])}, data class ok: {row['data_class_ok']}")
+        lines.append(f"  activated provider: {row['activated_provider']}")
+        lines.append(f"  reason: {row['reason']}")
+    lines.append("")
+    return lines
+
+
 def render_bundle(conn: psycopg.Connection, store: ArtifactStore, bundle_id: str,
                   catalog: dict[str, Any] | None = None) -> str:
     bundle = db.q1(conn, "SELECT * FROM bundle WHERE id = %s", (bundle_id,))
@@ -670,6 +720,7 @@ def render_bundle(conn: psycopg.Connection, store: ArtifactStore, bundle_id: str
 
     lines: list[str] = ["=== REVIEW BUNDLE ==="]
     lines += _header(conn, store, bundle, stage, project)
+    lines += _routing_section(conn, bundle, stage)
     lines += _gate_summary(conn, bundle)
     lines += _waivers(conn, project)
     lines += _raw_output(conn, store, bundle)
