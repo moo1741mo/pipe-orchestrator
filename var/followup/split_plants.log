@@ -1,0 +1,31 @@
+PLANT-PROOF LOG, the split suite, 2026-12-08
+sha256 before the plants: 74b72da263e438a9
+
+P7 the coverage command loses its coverage flags (reduced coverage)
+  test: test_the_split_suite_records_both_commands_and_which_file_each_produced
+  exit: 1
+  E       AssertionError: assert '--cov=pipe' in '/usr/bin/python3 -m pytest -q -p no:cacheprovider'
+  FAILED tests/test_battery_split_suite.py::test_the_split_suite_records_both_commands_and_which_file_each_produced
+  1 failed in 0.04s
+  reverted, sha256 back to 74b72da263e438a9: True
+  verdict: RED as required
+
+P8 the split record summarises one command's exit code from the other
+  test: test_a_red_second_command_makes_the_split_suite_red_and_names_it
+  exit: 1
+  E       assert 0 == 1
+  FAILED tests/test_battery_split_suite.py::test_a_red_second_command_makes_the_split_suite_red_and_names_it
+  1 failed in 0.04s
+  reverted, sha256 back to 74b72da263e438a9: True
+  verdict: RED as required
+
+P9 both commands get a test selection (a marker filter added to one of them)
+  test: test_both_commands_select_exactly_the_same_tests
+  exit: 1
+  E           AssertionError: assert not ['-m']
+  FAILED tests/test_battery_split_suite.py::test_both_commands_select_exactly_the_same_tests
+  1 failed in 0.04s
+  reverted, sha256 back to 74b72da263e438a9: True
+  verdict: RED as required
+
+plants that did not bite: 0

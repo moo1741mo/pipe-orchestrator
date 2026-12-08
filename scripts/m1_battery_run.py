@@ -63,24 +63,56 @@ def run_dir_for(label: str, tree_sha256: str) -> Path:
     return ROOT / "var" / "runs" / f"{stamp}-{label}-{tree_sha256[:8]}"
 
 
-def run_pytest(run_dir: Path) -> dict[str, Any]:
-    command = [
-        sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
-        f"--junitxml={run_dir / 'junit.xml'}",
-        "--cov=pipe",
-        f"--cov-report=xml:{run_dir / 'coverage.xml'}",
-        f"--cov-report=json:{run_dir / 'coverage.json'}",
-        "--cov-report=term-missing",
-    ]
+def _measured(command: list[str], log_path: Path) -> dict[str, Any]:
+    """Run one command, keep its whole output beside the run, and record what it measured."""
     started = time.monotonic()
     finished = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False)
     duration = time.monotonic() - started
-    (run_dir / "pytest.log").write_text(finished.stdout + finished.stderr, encoding="utf-8")
+    log_path.write_text(finished.stdout + finished.stderr, encoding="utf-8")
     return {
         "command": " ".join(command),
         "exit_code": finished.returncode,
         "duration_s": round(duration, 1),
         "stdout_tail": finished.stdout.strip().splitlines()[-1] if finished.stdout.strip() else "",
+    }
+
+
+def run_pytest(run_dir: Path, split: bool = False) -> dict[str, Any]:
+    """The suite once, or as two measured commands when one command is too long to finish.
+
+    Split mode runs the suite twice: once for the JUnit report and once for coverage. Each command
+    keeps its own log, exit code and duration, and the record names which command produced which
+    file, so nothing is assembled by hand and a red command stays red. It exists because a single
+    command carrying both can outlast the shell limit a run is executed under, and a run that is
+    killed part way leaves no usable record at all.
+    """
+    junit_command = [
+        sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
+        f"--junitxml={run_dir / 'junit.xml'}",
+    ]
+    coverage_command = [
+        sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
+        "--cov=pipe",
+        f"--cov-report=xml:{run_dir / 'coverage.xml'}",
+        f"--cov-report=json:{run_dir / 'coverage.json'}",
+        "--cov-report=term-missing",
+    ]
+    if not split:
+        command = junit_command + coverage_command[3:]
+        return _measured(command, run_dir / "pytest.log")
+    junit = _measured(junit_command, run_dir / "pytest-junit.log")
+    coverage = _measured(coverage_command, run_dir / "pytest-coverage.log")
+    return {
+        "command": f"{junit['command']} ; then ; {coverage['command']}",
+        "split": True,
+        "commands": [
+            {**junit, "produces": ["junit.xml"]},
+            {**coverage, "produces": ["coverage.xml", "coverage.json"]},
+        ],
+        # the run is red if either command was red, and the record keeps both codes
+        "exit_code": junit["exit_code"] or coverage["exit_code"],
+        "duration_s": round(junit["duration_s"] + coverage["duration_s"], 1),
+        "stdout_tail": (junit if junit["exit_code"] else coverage)["stdout_tail"],
     }
 
 
@@ -347,6 +379,11 @@ def main() -> int:
                         help="split each mutated module's mutants across this many shard runs, "
                              "each retained in its own directory with its own record (D-33); the "
                              "module result is composed from the shard records")
+    parser.add_argument("--split-suite", action="store_true",
+                        help="run the suite as two measured commands, one for the JUnit report and "
+                             "one for coverage, recording both exit codes and durations; for a "
+                             "suite whose single tests-and-coverage command outlasts the shell "
+                             "limit the run is executed under")
     parser.add_argument("--skip-tests", action="store_true",
                         help="record a run whose tests were already run (junit and coverage must exist)")
     parser.add_argument("--reuse", default=None,
@@ -434,7 +471,7 @@ def main() -> int:
         record["tests"] = {"command": "skipped", "exit_code": 0, "duration_s": 0.0,
                            "stdout_tail": "skipped"}
     else:
-        record["tests"] = run_pytest(run_dir)
+        record["tests"] = run_pytest(run_dir, split=args.split_suite)
 
     if args.mutations:
         record.setdefault("mutations", {}).update(

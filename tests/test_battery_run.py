@@ -123,7 +123,7 @@ def test_a_killed_attempt_leaves_a_record_that_says_it_was_interrupted(
     monkeypatch.setattr(battery.subprocess, "run",
                         lambda *args, **kwargs: subprocess.CompletedProcess([], 0, "", ""))
     monkeypatch.setattr(battery, "run_pytest",
-                        lambda path: (_ for _ in ()).throw(KeyboardInterrupt()))
+                        lambda path, **kwargs: (_ for _ in ()).throw(KeyboardInterrupt()))
     monkeypatch.setattr(battery.sys, "argv", ["m1_battery_run.py", "--label", "killed"])
 
     with pytest.raises(KeyboardInterrupt):
@@ -145,8 +145,8 @@ def test_a_finished_attempt_replaces_the_interrupted_record_with_a_complete_one(
     monkeypatch.setattr(battery.subprocess, "run",
                         lambda *args, **kwargs: subprocess.CompletedProcess([], 0, "", ""))
     monkeypatch.setattr(battery, "run_pytest",
-                        lambda path: {"command": "pytest", "exit_code": 0, "duration_s": 0.1,
-                                      "stdout_tail": "1 passed"})
+                        lambda path, **kwargs: {"command": "pytest", "exit_code": 0,
+                                                "duration_s": 0.1, "stdout_tail": "1 passed"})
     monkeypatch.setattr(battery.sys, "argv", ["m1_battery_run.py", "--label", "finished"])
 
     assert battery.main() == 0
