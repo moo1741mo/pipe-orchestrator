@@ -197,3 +197,50 @@ recorded for runs 13, 14, 15, 16 and 17.
 The digest is unchanged by this addendum: measured after committing it, still
 c131c9d28ff2e608896b745cd5089e70a43ad732fdd32d38e3a29c279cd5de78, because var/ is outside the
 measured set of both definitions.
+
+15. THE HOSTED RUNS OF THIS LEG, ONE BY ONE
+
+Each run is listed separately. They share a shape, but a shared shape is not a reason to write
+one line for three runs: each has its own identifier, its own commit and its own artifact bytes.
+None of these runs was re-run, cancelled or edited to change a result.
+
+RUN 16
+  run id            47990667044
+  commit            662bcf4569c33e01f8dc63ab4020a1b0d33ec345
+  workflow result   failure (canary job failed, gates job skipped)
+  install           11 s, passed
+  workflow-lint     passed in 1 s; actionlint 1.7.7 fetched and run, no findings
+  precheck          refused: "unshare: write failed /proc/self/uid_map: Operation not permitted",
+                    step exit 1
+  canary            NOT EXECUTED
+  artifact          canary-not-executed, 396 bytes,
+                    sha256 d0029c4e734a3029b4b4de62af8ebc15b107eb3108549d139e0e28774403db7f
+
+RUN 17
+  run id            47990842834
+  commit            a368e485b3f2e181b256f8a112b09807a66b2492
+  workflow result   failure (canary job failed, gates job skipped)
+  install           passed
+  workflow-lint     passed in 1 s; actionlint 1.7.7, no findings
+  precheck          refused: same unshare uid_map error, step exit 1
+  canary            NOT EXECUTED
+  artifact          canary-not-executed, 397 bytes,
+                    sha256 f1752a0f23b6651c20519dd87b86d48e19172b38491f065f8e0e78ac13c54ff6
+
+RUN 18
+  run id            47990979052
+  commit            10a840b5d975074414499ffe048e2e43eb7c3bb5
+  workflow result   failure (canary job failed, gates job skipped)
+  install           11 s, passed
+  workflow-lint     passed in 2 s; actionlint 1.7.7, no findings
+  precheck          refused: same unshare uid_map error, step exit 1
+  canary            NOT EXECUTED
+  artifact          canary-not-executed, 395 bytes,
+                    sha256 fa1d479188816cb1047685bcddcac7fee3721f16d9f10002233b3daa32128ee1
+
+The three artifacts differ in size and digest because the execution-status record inside them
+names its own run id and commit. The same artifact name is not the same evidence.
+
+Record-only pushes after run 18 are not part of this leg's evidence. They carry the same workflow
+at the same measured tree, so they are reported to the reviewer by id instead of being written
+back into this file, which would produce another run and never converge.
