@@ -1055,3 +1055,97 @@ contain the paragraph that describes it, so the chain is written down here:
   a28a7453a33b163f9c763ac96ac4a592361cecf7. It contains sections 13 and 14 and the cleanup above; it
   cannot contain this paragraph, which lands one commit later. That is the only difference between it
   and a bundle cut at the head of the branch.
+
+15. ROUND 13: THE FINAL HEAD ANCHORED, AND THE SCRATCH DIRECTORY ANSWERED
+
+Round 13 accepted the artifact binding, the checker-path correction and the truncated-hash treatment,
+and left two things: anchor the final HEAD inside an independently verifiable chain, and demonstrate
+rather than assert that the postgres scratch directory was outside both identities. It also asked one
+question that had to be answered before another bundle left this workspace, about what that directory
+contained. That answer comes first, because it decides whether cutting another bundle is safe.
+
+15.1 WHAT THE SCRATCH DIRECTORY CONTAINED, AND WHETHER ANYTHING IN IT IS SENSITIVE
+
+Nothing sensitive was found. This was answered in words to the reviewer before a bundle was cut, and
+the finding and its limits are recorded here.
+
+  what it is      a postgres data directory a gate fixture starts, at var/m1ev/followup/parts/pg
+  authentication pg_hba.conf, active lines only: local all all trust, host all all 127.0.0.1/32 trust,
+                  host all all ::1/128 trust, and the two replication equivalents. Trust means no
+                  password is ever sent or stored; the file's own mentions of password methods are in
+                  its commented documentation block, not in an active rule.
+  connection      the only DSN-shaped strings anywhere in the tree are
+  strings         postgresql://postgres:@/pipe?host=/tmp (Makefile line 2, src/pipe/cli.py line 32, and
+                  a copy inside var/delta/m1-delta-bundle.txt). User postgres, empty password, unix
+                  socket in /tmp: there is no credential in them. They appear in the history in
+                  bbff74d and 1ee594d as the same local test default, added and never carrying a
+                  secret.
+  data            databases 1, 4, 5 and 70876 under base/ (the first three are the cluster's own
+                  templates); no server log content; .handle_pids.json holds a process id list. A scan
+                  of the data files for email-shaped strings found none, so no address, name or client
+                  identifier surfaced in the readable bytes.
+  credentials     no private keys, no AKIA-style keys, no password= literals, no user:password@ host
+                  strings anywhere in the tracked tree (searched for each shape; the only hits are the
+                  empty-password socket DSNs above).
+  the limit of    this is a pattern-based scan of configs, tracked text and the readable bytes of the
+  this answer     data files, not a full enumeration of every catalog page inside a binary cluster. I
+                  did not start a server on that directory to list tables, because starting one writes
+                  to it. So the claim is what was checked, not a claim that nothing anywhere could
+                  exist: no credentials, tokens, connection strings or real client information were
+                  found in the directory, in the configuration that governed it, or elsewhere in the
+                  history I searched.
+
+15.2 THE PATH, AND THE COMMITS THAT TRACKED AND UNTRACKED IT
+
+  path            var/m1ev/followup/parts/pg
+  first tracked   e9e6531 (the commit that added var/m1ev/followup/parts wholesale, 1537 files under
+                  this path). Before that commit the path was untracked.
+  untracked       a28a745, "parts: stop tracking the postgres runtime directory", which removed all
+                  1537 paths from the index and left the directory on disk. git show --stat a28a745
+                  begins with var/m1ev/followup/parts/pg/.handle_pids.json, .s.PGSQL.5432.lock,
+                  PG_VERSION and base/1/112, each "Bin 8192 -> 0 bytes" for the data files.
+  what was in it  the tracked files were the cluster's own internals: extensionless data files under
+                  base/, global/ and pg_wal/, plus 4 .conf, 5 .map, 2 .init, one .pid, one .opts, one
+                  .lock and one .json. There is no .py, .sh, .js or .sql file among the 1537, so the
+                  directory contributed no executable input to anything.
+
+15.3 WHY IT WAS OUTSIDE BOTH IDENTITIES, SHOWN FROM THE DEFINITIONS
+
+Not from the word parts, and not from the word var, but from the two definitions themselves:
+
+  v2-workflows    include: src, tests, migrations, fixtures, scripts, docs, Makefile, pyproject.toml,
+                  requirements.txt, requirements-dev.txt, README.md, .github. exclude_parts includes
+                  var. A path under var/ cannot enter the source manifest whatever it contains, and
+                  the source manifest confirms it: 242 files, zero entries beginning var/, zero
+                  entries containing m1ev.
+  tooling-v1      by rule: scripts/ and tests/ Python files, src/pipe/selfbundle.py, and var/followup/
+                  Python files. var/m1ev is not any of those, and the record confirms it: 100 files,
+                  zero entries containing m1ev and zero containing /pg/.
+
+15.4 THE DIGESTS BEFORE AND AFTER, COMPUTED RATHER THAN ARGUED
+
+Both commits were checked out into their own temporary worktrees, so each digest is computed from that
+commit's bytes rather than inferred from the previous one:
+
+  at a28a745^ (the directory tracked)     v2-workflows 866771accf4d24d73e37f10c9cedc05707b9106ef81395596fccf701f25c599e
+                                          tooling-v1   5972f8239eb147d5cbb00e909b55f62968d4f3516adee25e6ce44b612ac7f318, 100 files
+  at a28a745  (the directory untracked)   v2-workflows 866771accf4d24d73e37f10c9cedc05707b9106ef81395596fccf701f25c599e
+                                          tooling-v1   5972f8239eb147d5cbb00e909b55f62968d4f3516adee25e6ce44b612ac7f318, 100 files
+  identical, which is the claim and not a rounding of it.
+
+15.5 THE FINAL HEAD, AND WHETHER IT IS A RECORD-ONLY AMENDMENT
+
+The commit that carried section 14 (3edb336) changed six files and every one of them is under var/:
+the closure text, the tooling record, check_gate_artifacts.py, gates_merge.py, the plants log and
+evidence.json. The commit that carried 14.6 (97e663b) changed exactly one file, this closure text,
+20 insertions and nothing else. The source digest at 3edb336 and at 97e663b is the same value,
+866771accf4d24d7..., computed in a temporary worktree at each commit, so both are record-and-tooling
+amendments and neither moves the measured tree.
+
+The commit that carries this section is the anchor for the final bundle. A bundle cannot contain the
+hash of itself, so the procedure is fixed here and the numbers are reported with it: cut the bundle at
+the commit carrying this section, record its sha256 and byte size, run git bundle verify and
+git bundle list-heads, then clone a fresh repository from that bundle alone, check out exactly that
+commit with a clean worktree, and verify in that clone the source digest, the tooling digest, the
+runner bytes against RUNNER_PIN and a gates_merge.py --check run. Those four results are reported in
+the accompanying message with full hashes.
