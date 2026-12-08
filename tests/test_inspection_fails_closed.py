@@ -142,3 +142,39 @@ def test_an_uninventoried_file_fails_closed(tmp_path) -> None:
     result = _run(clone)
     assert result.returncode == 1
     assert "untracked python" in result.stdout or "not in the inventory" in result.stdout
+
+
+def test_a_second_construction_without_a_reservation_fails_the_authorization_clause(tmp_path) -> None:
+    """The universal form, on the case that separates it from the existential one.
+
+    The original authorized construction stays exactly as it is, and a second construction is added
+    in the same production file without a reservation. The existential predicate this replaces
+    would have passed, because one site still carried both arguments. The universal one must fail,
+    must fail at the construction-authorization clause, and must name the site that failed.
+    """
+    clone = tmp_path / "planted-second-construction"
+    made = subprocess.run(["git", "clone", "-q", "--no-hardlinks", str(ROOT), str(clone)],
+                          capture_output=True, text=True)
+    assert made.returncode == 0, made.stderr
+    planted = clone / "src" / "pipe" / "execution.py"
+    original = planted.read_text(encoding="utf-8")
+    assert 'LiveTransport(activation=authorization, reservation=held["reservation"])' in original
+    planted.write_text(original + '''
+
+def _second_construction(activation=None):
+    """A second production construction, without a reservation. The inspection must refuse it."""
+    return LiveTransport(activation=activation)
+''', encoding="utf-8")
+    result = _run(clone)
+    assert result.returncode == 1, "a second construction without a reservation passed"
+    assert "the composite: false" in result.stdout
+    clause_line = next((line for line in result.stdout.splitlines()
+                        if line.startswith("  [FAIL] every production transport construction")), "")
+    assert clause_line, "the composite did not fail at the construction-authorization clause"
+    assert "_second_construction" in clause_line, (
+        "the clause did not name the site that failed")
+    failing = [line for line in result.stdout.splitlines() if line.startswith("  [FAIL] ")]
+    assert len(failing) == 1, f"the composite failed somewhere else as well: {failing}"
+    # and the original, authorized construction is still there and still passing its own clause
+    assert "the transport is constructed on one production boundary only: ['src/pipe/execution.py']" \
+        in result.stdout

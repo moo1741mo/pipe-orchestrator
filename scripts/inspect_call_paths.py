@@ -241,6 +241,7 @@ class Site:
     function: str
     line: int
     detail: str
+    keywords: tuple[str, ...] = ()
 
 
 def git(*args: str) -> str:
@@ -392,9 +393,10 @@ def scan_file(path: str, text: str) -> dict[str, list[Site]]:
                 qualified = _qualified(child.func, names, modules)
                 called = qualified.rsplit(".", 1)[-1]
                 if called == "LiveTransport" or qualified.endswith("transport.LiveTransport"):
-                    keywords = ",".join(keyword.arg or "**" for keyword in child.keywords)
+                    keywords = tuple(keyword.arg or "**" for keyword in child.keywords)
                     found["live_transport"].append(
-                        Site(path, name, child.lineno, f"constructs({keywords})"))
+                        Site(path, name, child.lineno, f"constructs({','.join(keywords)})",
+                             keywords))
                 if isinstance(child.func, ast.Attribute) and child.func.attr == "post":
                     found["post"].append(Site(path, name, child.lineno, qualified))
                 if qualified.endswith("adapters.build") or (
@@ -503,12 +505,22 @@ def boundary_clauses(found: dict[str, list[Site]], inventory: dict[str, str],
     clause("the transport is constructed on one production boundary only",
            construction <= ONE_LIVE_CONSTRUCTION and bool(construction),
            f"{sorted(construction) or 'nothing'} vs allowed {sorted(ONE_LIVE_CONSTRUCTION)}")
-    reserved = [site for site in found["live_transport"]
-                if class_of(site.path, inventory) != "test-only"
-                and "activation" in site.detail and "reservation" in site.detail]
-    clause("the transport is constructed with an activation and a reservation",
-           bool(reserved),
-           f"{[f'{site.path}:{site.line} {site.detail}' for site in reserved] or 'no site passes both'}")
+    # Universal over production construction sites, not existential: with one site the two
+    # predicates are indistinguishable, and the weaker one would let a second construction added
+    # without a reservation pass. The decision is taken from the parsed keyword arguments of each
+    # call, not from the text of the detail string, and a failure names the site that failed.
+    production_sites = [site for site in found["live_transport"]
+                        if class_of(site.path, inventory) == "production"]
+    unauthorized = [site for site in production_sites
+                    if not {"activation", "reservation"} <= set(site.keywords)]
+    clause("every production transport construction passes an activation and a reservation",
+           bool(production_sites) and not unauthorized,
+           (f"{len(production_sites)} production site(s), every one passing both: "
+            + ", ".join(f"{site.path}:{site.line} in {site.function}" for site in production_sites))
+           if not unauthorized else
+           "missing on " + "; ".join(
+               f"{site.path}:{site.line} in {site.function} "
+               f"(keywords {list(site.keywords) or 'none'})" for site in unauthorized))
     sockets = production("network_import") | production("alternate_client")
     clause("the network is imported by one production module only",
            sockets <= ONE_SOCKET_MODULE and bool(sockets),
