@@ -1,0 +1,195 @@
+M2 STEP 9 - DEVIATION FLAG AND ATTEMPT PROVENANCE. CLOSURE RECORD.
+Written 2026-12-08. Tree 42b66aa17d4542372e4d9daf5580f280ad3efe5890acc00f6c78890d8893dc52
+under digest definition v2-workflows, at commit 3c50548fbb6d352e977bb2db48ebf8f838ebc7f9.
+
+1. TWO DEVIATIONS, STATED FIRST
+
+1.1 THE NUMBERS COME FROM A CHAIN OF COMMANDS ON ONE TREE, NOT FROM ONE INVOCATION.
+A single command in this environment is killed at about two minutes. The suite under coverage takes
+134 s and state.py's mutation sweep takes 169 s, so the two invocations that would normally produce
+this evidence (scripts/m1_battery_run.py once, scripts/m1_gates.py once) cannot run here. What was
+done instead: every measurement is a command recorded in var/step9/chain/commands.jsonl with its own
+argv, exit code, tool version, duration, the sha256 of every file it produced and the tree hash it
+ran on; the chain refuses to continue if the tree or commit moves. What would have been different
+with a single invocation: one payload written by the gates script and one run record written by the
+battery script, instead of 26 gate payloads assembled into one file plus one battery record whose
+test line names the two commands it reused. What is not different: no number is computed here. The
+combinations use the tools' own mechanisms and nothing else - pytest --cov-append on both suite
+halves and one coverage report generated from the combined data file, the two JUnit reports
+concatenated under one <testsuites> root, the mutation harness's own --shard, and the battery's own
+--reuse and --resume-from. var/step9/gates_merge.py assembles the gates and refuses a payload whose
+source_tree_hash or source_commit is not this tree's, refuses a gate that appears twice, refuses a
+gate that gates_for() defines with no measurement, and refuses a gate gates_for() does not define.
+
+1.2 A DEFERRED FOLLOW-UP: THE CHECKLIST WRITER'S BOOTSTRAP. NOT LANDED IN THIS LEG.
+The checklist writer refuses a run whose test command exited non-zero, and the only test that can
+make a run non-zero after a new migration is the test that verifies the checklist itself, which
+cannot pass until the checklist has been rewritten. This leg hit that cycle and broke it with the
+one-line edit described in section 5. The fix - admit a run whose only failures are that named
+test, record the admission, and refuse every other failure - is NOT in this leg: it is an unrelated
+change to the checklist writer, and step 9 has already been measured on this tree. It is a named
+follow-up leg, and the ordering rule that must go with it is: an admitted red run exists only to
+produce a checklist; the suite then runs green on that tree; and the committed pointer names the
+green run, with its regeneration a no-op. Until that lands, a new migration still needs the one-line
+edit of section 5, and it must be recorded the same way.
+
+2. WHAT THE LEG CHANGED, AND WHERE EACH ACCEPTANCE CRITERION IS MET
+
+2.1 The attempt row is the authoritative, immutable record. Migration 0015 adds pinned_model_id,
+pinned_provider_id, serving_model_id, serving_provider_id, deviation_reason, pin_revision and
+serving_transport. is_deviation must equal (serving_model_id IS DISTINCT FROM pinned_model_id), by
+CHECK attempt_deviation_matches_ids, and must be false when no serving model exists, so "different
+models with the flag false" and "identical models with the flag true" cannot be stored at all. CHECK
+attempt_completed_has_serving_model refuses a completed attempt that names no serving model.
+Trigger attempt_provenance_immutable refuses any later edit to the pinned facts, to the serving
+model and provider, to the transport, and to the reason.
+Criterion "attempt-level persistence read from the row": tests/test_m2_step9_deviation_provenance.py
+reads the row back after every write and asserts the stored values, not the caller's arguments.
+
+2.2 The pin is captured when the attempt is constructed. attempts.get_or_create writes the pinned
+model, provider and a pin_revision hash of the pin in force. Criterion "pin-at-call-time": one test
+constructs an attempt, changes stage_model_pin, constructs a second, and asserts the first keeps its
+pin and revision, the second records the new one, the first finishes with is_deviation false because
+its serving model equals its own pin, and the second finishes with is_deviation true when the old
+model answers. The pin cannot be rewritten afterwards: the trigger refuses it.
+
+2.3 Provider eligibility is enforced at the attempt boundary. src/pipe/eligibility.py checks the
+registry row and then the committed allowlist through activation.require_activated, and names which
+of the two failed. attempts.finish calls it for live transport, so a router bug, another caller or a
+future fallback cannot produce a valid attempt naming a dormant provider. Criterion "dormant-provider
+refusal at the real enforcement boundary, with the test shown to fail before the fix": the test calls
+attempts.finish directly with no router in the picture; the plant that removes the require_eligible
+call makes it red, which is recorded in section 4.
+
+2.4 Bundles enumerate and never compute. bundles.py renders a deviations section from the attempt
+rows: the served counts split live and stub, the deviating counts split live and stub, one line per
+deviating served call with attempt id, stage key, pinned model and provider, serving model and
+provider, transport and reason, and an explicit zero-deviation statement when there are none.
+Criterion "bundle rendering read from the rendered bundle": the tests render bundles with
+bundles.render_bundle and read the text.
+
+2.5 Deviation and reduced context are independent. Criterion "all four combinations": one test
+inserts the four combinations into one round and asserts each appears where it belongs in one
+rendered bundle, that a deviation is not listed as reduced context, and that a reduced-context
+attempt that did not deviate is not listed as a deviation.
+
+2.6 No live provider call, no activation, no allowlist change, no bake-off, no model selection
+policy. fixtures/provider_activation.json still has no entries, and a test asserts it before and
+after exercising the isolated authorization fixture.
+
+3. THE THREE QUESTIONS THE COORDINATOR ASKED, AND THEIR ANSWERS (design record D9-6, D9-7, D9-8)
+
+3.1 Why the stub exemption cannot become the bypass: the row records its transport and cannot be
+relabelled afterwards (the trigger refuses it); no module under src/ can pass a resolver, held by a
+test that parses every module; every src/ call site that completes an attempt must state its
+transport, held by a test that parses the calls; and a stub with no serving ids records the pinned
+model as serving, so it cannot silently claim another. What would reopen it is named in the record:
+a src/ path passing 'live' for a call that never dialled, a resolver supplied from src/, the
+transport guard removed, or a reader counting stub rows as live.
+Answering this found a real hole in the first cut: serving_transport was not covered by the
+immutability trigger, so a stub row could have been relabelled a live call to escape the eligibility
+check. The trigger now refuses that.
+
+3.2 How a stub is treated downstream: included, with transport=stub on every line and the counts
+split live and stub rather than summed, so a stub deviation can never be counted, rendered or
+aggregated as a served live deviation without the reader seeing it was a stub. A completed row with
+no serving facts is printed as pre-step-9 provenance and is neither counted as served nor used as
+evidence of zero deviation.
+
+3.3 NOT VALID on attempt_completed_has_serving_model is deliberate, and what it leaves unchecked is
+measured rather than asserted: the migration backfills the pin from the model_id and provider_id the
+row already recorded, so every pre-existing completed attempt has a pin and no serving facts. The
+constraint grandfathers exactly those rows - every attempt row that existed before this migration
+with status 'ok'. A test applies migrations to 0014, inserts an old-shape completed attempt, applies
+0015, and then asserts the backfilled pin, the null serving model, convalidated = false, exactly one
+row in that state, that VALIDATE CONSTRAINT fails on it, that a new completed insert without serving
+facts is refused, and that the historical row cannot be completed later because the trigger refuses
+the write. is_deviation is a plain NOT NULL boolean held to the ids by CHECK rather than a GENERATED
+column: the column already exists with a NOT NULL default and history, so a generated column would
+mean dropping and re-adding it in both directions, and the CHECK makes a disagreeing row equally
+unrepresentable while also covering updates.
+
+4. TESTS AND PLANTS
+tests/test_m2_step9_deviation_provenance.py, 12 tests, all green. Six plants, each applied, run and
+reverted, each red as required: the eligibility check removed from finish; the transport guard
+removed from the trigger; the deviations section not rendered; the zero-deviation statement dropped;
+the flag taken on trust from the caller; a stub deviation counted as live.
+Golden bundle files regenerated with scripts/update_goldens.py. The whole diff across all ten files
+is the three deviation lines; no other line of any golden moved. tests/test_bundles_and_review.py 24
+passed.
+Two lint findings in the new code, both fixed: Callable imported from typing instead of
+collections.abc, and an unused unpacked variable. ruff reports All checks passed.
+
+5. THE CHECKLIST BOOTSTRAP: EXACTLY WHAT WAS EDITED AND WHY IT IS PROVABLY EQUIVALENT
+Edited: one value, on one line, fixtures/m1_checklist.json M1-03's evidence, from
+"migrations 0001 to 0014" to "migrations 0001 to 0015".
+Why the cycle could not be broken otherwise: the test that verifies M1-03 compares the committed
+checklist against the migrations directory, so with migration 0015 added every run of the suite is
+red; the checklist writer refuses a red run; so the writer could not be the thing that made the
+suite green.
+Why the edit is provably equivalent to the writer's own output, not merely consistent with it: the
+value is derivable from the migrations directory alone - the sorted names of migrations/*.up.sql,
+first and last - independently of the writer, and the writer's next run reproduced the whole file
+byte-identically (git shows no change to fixtures/m1_checklist.json after the regeneration from
+battery run 20261208T054833Z-battery-step9-42b66aa1).
+
+6. THE BATTERY RUN AND ITS NUMBERS
+Run 20261208T054833Z-battery-step9-42b66aa1, tree 42b66aa1, commit 305b348. Its test line names the
+run it reused on the same tree: 20261208T054239Z-step9-chain-42b66aa1, whose tests are two measured
+commands - 315 passed in 34.1 s and 315 passed in 98.5 s, merged JUnit 630 tests 0 failed 0 errored
+0 skipped. Coverage from the combined data file: state.py 96%, invalidation.py 100%. Mutations, from
+the per-mutant records in the run: state.py 39 of 39 killed across 2 shards, 0 survived, 0
+incomplete; invalidation.py 8 of 8 killed, 0 survived, 0 incomplete. The 630 count is 12 higher than
+the pre-leg 618 because the golden parametrisation grew when the goldens were regenerated, not
+because tests were added twice.
+Checklist regenerated from that run: 630 tests ran 0 failed, migrations 0001 to 0015, state.py 96%
+and invalidation.py 100% coverage, 18 gate gaps 13 closed 5 open (GG-01, GG-02, GG-03, GG-08, GG-09),
+state.py 39 of 39 and invalidation.py 8 of 8 mutants killed. Regenerating it a second time from the
+same run left the file byte-identical, so the tree did not move and the pointer at
+var/delta/checklist-run.txt names a run on the tree it describes. M1-CHECKLIST passes on this tree.
+
+7. THE 29 GATES
+29 of 29 pass on tree 42b66aa1. Assembled by var/step9/gates_merge.py from 26 per-batch payloads,
+in the gates script's own order, each gate keeping its own exit code, tool version and duration.
+Three gates were measured by more than one command and say so in their own records:
+  M1-TESTS and M1-COVERAGE - the two suite halves (133.7 s together, pytest 9.2.0), combined with
+  pytest --cov-append and one coverage report from the combined data file; the threshold gates
+  M1-COVERAGE-STATE and M1-COVERAGE-INVALIDATION read that combined report, and M1-CLAIMS reads the
+  merged JUnit, both copied into the gate workdir;
+  M1-MUTATION-STATE - state.py's 39 mutants as the harness's own two shards (204.5 s together),
+  39 killed, 0 survived.
+Durations: M1-MUTATION-RUNNER-S1 68.6 s, S2 80.4 s, S3 63.1 s, S4 74.0 s, S5 54.8 s, S6 69.3 s,
+S7 59.9 s, S8 65.1 s; M1-MUTATION-INVALIDATION 68.0 s; M1-MUTATION-SELFTEST 43.2 s; M1-RESUME 4.6 s;
+M1-INVARIANTS 3.7 s; M1-SELFBUNDLE 3.4 s; M1-BUNDLE-GOLDEN 2.8 s; M1-ROUNDS 2.4 s; M1-PROTECTED-PATHS
+1.9 s; M1-THRESHOLDS 570 ms; M1-CLAIMS 663 ms; M1-SCHEMA-EQUALITY 326 ms; M1-MIGRATIONS 233 ms;
+M1-GATE-SET 145 ms; M1-CHECKLIST 166 ms; M1-COVERAGE-STATE 32 ms; M1-COVERAGE-INVALIDATION 32 ms;
+M1-LINT 21 ms; M1-TYPECHECK 161 ms.
+
+8. COMMITS
+Checkpoint: 94846fa (the plan, var/delta/evidence/m2-step9-plan.txt).
+Source: 305b348 (migration 0015, src/pipe/eligibility.py, attempts, bundles, 12 tests, goldens, the
+regenerated checklist).
+Evidence: 8c631c5 (the chain, its command log, the checklist pointer, the plan's run log) and
+3c50548 (the 29 gates and the assembler).
+Pushed 163ab3b..3c50548 to main.
+
+9. DIGEST
+42b66aa17d4542372e4d9daf5580f280ad3efe5890acc00f6c78890d8893dc52, under v2-workflows, definition
+unchanged. The definition is not redefined by this leg: it is the same v1 plus .github, and the name
+must never be read as meaning only workflow files.
+
+10. HOSTED RUN: TRIGGERED, NOT INSPECTED
+The push to 3c50548 triggers the workflow, but this sandbox cannot read the run. The repository is
+private, gh is not authenticated, and there is no GH_TOKEN or GITHUB_TOKEN in the environment or in
+git's configuration; the unauthenticated API returns Not Found for the repository. So no run id, no
+lint result, no capability-precheck result and no artifact digest is claimed here for this push.
+Earlier legs' runs 13 to 18 were inspected when a credential was available; that credential is not
+available now. This is reported rather than papered over, and the run inspection is the one closure
+item this record does not carry.
+
+11. NOT PROVED, AND OPEN
+- The hosted run of this push: see section 10.
+- No live provider call has ever been made: every attempt in every run is transport=stub, and the
+  eligibility boundary refuses every provider because the allowlist has no entries.
+- The checklist-writer follow-up of section 1.2 is deferred, not done.
+- This leg does not judge whether a deviating model was a good choice, which is step 10's work.
