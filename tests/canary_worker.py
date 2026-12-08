@@ -11,6 +11,14 @@ Two modes, both launched inside the canary's network namespace:
 
 Nothing in ``src/pipe`` imports this file. It drives the production code; it does not reimplement
 any of it.
+
+What ``dial`` proves, exactly: an adapter registered in this process can be driven through a real
+``LiveTransport`` under strace in a network namespace, so the transport boundary holds for a
+provider key that was not shipped. What it does not prove, and must not be read as proving, is the
+row property: it adds that key to ``adapters.IMPLEMENTED`` inside the process, which is a mutation
+of a production object, so it says nothing about whether a provider can be switched by changing
+registry and activation data alone. ``tests/test_m2_step10_provider_rows.py`` is where the row
+property is shown, with two shipped providers and no mutation.
 """
 from __future__ import annotations
 

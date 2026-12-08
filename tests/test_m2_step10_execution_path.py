@@ -265,15 +265,20 @@ def test_a_pin_on_an_implemented_provider_with_no_activation_stops_the_run(
     assert built == [] and wire.calls == []
 
 
-def test_a_second_provider_is_a_row_not_a_change_to_the_execution_path(conn, project,
+def test_a_provider_this_build_does_not_ship_can_be_driven_through_the_path_in_process(
+        conn, project,
                                                                      monkeypatch) -> None:
-    """A provider this build does not ship can serve a call without editing src/.
+    """What this proves, and what it does not.
 
-    The owner's requirement is that the provider is a row rather than a commitment: if the first
-    free provider turns out to be blocked, the answer is a different allowlist entry and a different
-    pin, not a rebuild. This proves the execution path has no provider in it: the key below appears
-    nowhere in src/, the path serves it because it is in the implemented set and the pin names it,
-    and the reservation, the transport and the settlement are the same ones every call gets.
+    It proves the execution path has no provider in it: the key below appears nowhere in src/, the
+    path serves it because the pin names it and the key is in the implemented set, and the
+    reservation, the transport and the settlement are the same ones every call gets.
+
+    It does not prove the row property, and ck66 is right that it cannot: it adds the key to
+    ``adapters.IMPLEMENTED`` inside this process, which is a mutation of a production object, so it
+    shows that the path can be driven with an extra adapter registered in-process, not that a
+    provider can be switched by changing registry and activation data alone. The row property is
+    shown in ``tests/test_m2_step10_provider_rows.py``, with two shipped providers and no mutation.
     """
     _pin_to_gemini(conn)
     db.x(conn, "INSERT INTO provider (id, name, allowed_data_classes, terms_url, status) "

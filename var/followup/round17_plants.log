@@ -1,3 +1,5 @@
 PLANT [build gains transport=] -> FAILED tests/test_m2_step10_signature_contract.py::test_no_production_entry_point_names_a_wire_authorization_adapter_or_reservation
 PLANT [adapter_for gains **kwargs] -> FAILED tests/test_m2_step10_signature_contract.py::test_no_production_entry_point_can_be_handed_an_unnamed_argument
 PLANT [build gains a benignly named channel=] -> FAILED tests/test_m2_step10_signature_contract.py::test_the_four_named_signatures_are_exactly_what_the_ruling_requires
+PLANT [router ignores the registry row and always builds groq] -> ERROR tests/test_m2_step10_provider_rows.py::test_the_two_runs_differ_only_by_the_rows_that_named_them
+PLANT [the reservation is minted for a fixed provider] -> ERROR tests/test_m2_step10_provider_rows.py::test_the_two_runs_differ_only_by_the_rows_that_named_them
