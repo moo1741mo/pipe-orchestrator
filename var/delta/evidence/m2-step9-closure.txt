@@ -178,14 +178,45 @@ Pushed 163ab3b..3c50548 to main.
 unchanged. The definition is not redefined by this leg: it is the same v1 plus .github, and the name
 must never be read as meaning only workflow files.
 
-10. HOSTED RUN: TRIGGERED, NOT INSPECTED
-The push to 3c50548 triggers the workflow, but this sandbox cannot read the run. The repository is
-private, gh is not authenticated, and there is no GH_TOKEN or GITHUB_TOKEN in the environment or in
-git's configuration; the unauthenticated API returns Not Found for the repository. So no run id, no
-lint result, no capability-precheck result and no artifact digest is claimed here for this push.
-Earlier legs' runs 13 to 18 were inspected when a credential was available; that credential is not
-available now. This is reported rather than papered over, and the run inspection is the one closure
-item this record does not carry.
+10. HOSTED RUNS: TWO, INSPECTED IN THE SIGNED-IN BROWSER
+The push to 3c50548 and the push to 083a418 each triggered the ci workflow, and both were inspected
+in the signed-in cloud browser on the repository's Actions pages. The REST API is not usable from
+here: the repository is private and api.github.com does not accept cookie authentication, so it
+returns Not Found. Nothing below is inferred from the workflow file; it is read from the run pages
+and the job logs.
+
+RUN A - 47999944031 ("step 9 closure: the two deviations first, the numbers, the commits, t... #21")
+  commit            083a418fe7c9e4097b7a47e6afc9952ee5a72fc4
+  workflow result   Failure, total duration 31 s
+  jobs              canary (blocking) failed in 28 s; gates (blocking) skipped
+  steps             Set up job 0 s, checkout 2 s, record when this execution started 0 s,
+                    setup-python 7 s, install 11 s, workflow-lint 2 s,
+                    canary capabilities present (fails, never skips) 0 s
+  capability precheck  refused, step exit 1: log line 21 "unshare: write failed
+                    /proc/self/uid_map: Operation not permitted", line 22 "Error: Process completed
+                    with exit code 1."
+  lint              the workflow-lint step (scripts/workflow_lint.py) ran for 2 s and did not fail:
+                    the job proceeded past it to the precheck step. actionlint is not run hosted; it
+                    is the local half of make workflow-lint, at 1.7.7 in the local gate run, and is
+                    not claimed here.
+  canary            NOT EXECUTED. The canary step is listed at 0 s and never ran.
+  artifact          canary-not-executed, 394 Bytes,
+                    sha256 bad1a6027272e02387c9718f58010de8486c1de8ad4eef90401d29bfc45c2fef
+
+RUN B - 47999859245 ("step 9 evidence: the 29 gates on tree 42b66aa1, assembled from measur... #20")
+  commit            3c50548fbb6d352e977bb2db48ebf8f838ebc7f9
+  workflow result   Failure; canary (blocking) failed in 25 s; gates (blocking) skipped
+  steps             install 9 s, workflow-lint 1 s, canary capabilities present 0 s
+  capability precheck  refused, step exit 1: same unshare uid_map error, same two log lines
+  lint              the workflow-lint step ran for 1 s and did not fail
+  canary            NOT EXECUTED
+  artifact          canary-not-executed, 395 Bytes,
+                    sha256 98728a109c1e9acff0c1a5fc04b6bb49bdfcd7d3f0c8f5ec5c4415a1f50b14ff
+
+Both runs fail at the same capability precheck, for the same reason as runs 13 to 18: the hosted
+runner cannot create a user namespace, so the canary refuses rather than pretending it ran. Neither
+run is evidence that the canary passed, and neither is claimed to be. The two artifacts differ in
+size and digest because the execution-status record inside each names its own run id and commit.
 
 11. NOT PROVED, AND OPEN
 - The hosted run of this push: see section 10.
