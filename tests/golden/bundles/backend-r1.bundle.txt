@@ -18,7 +18,11 @@ round_source: outer_round is derived from the review rows for this stage (one ro
 attempts:
 --- context reduction ---
 - attempt=4d17b7ee-59ae-5f05-ad0e-5cb0273d0d28 pack=6bacc70c6985 reduced=no tokens=4053 removed=- summarised=- kept_protected=p1-packs
-- id=4d17b7ee-59ae-5f05-ad0e-5cb0273d0d28 kind=author round=1 inner=0 tier=T2 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=6bacc70c6985 deviation=no prompt_hash=6bacc70c6985 input_bundle_hash=35d2165153d3
+--- model deviations ---
+served calls in this round: 1 (live 0, stub 1)
+deviating served calls: 0 (live 0, stub 0)
+zero-deviation statement: no attempt in this round served a model other than the one it was pinned to, so there is no deviating served call to enumerate.
+- id=4d17b7ee-59ae-5f05-ad0e-5cb0273d0d28 kind=author round=1 inner=0 tier=T2 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=6bacc70c6985 pinned=stub-author-v1@local-stub serving=stub-author-v1@local-stub transport=stub deviation=no prompt_hash=6bacc70c6985 input_bundle_hash=35d2165153d3
 --- routing decision ---
 attempt 4d17b7ee-59ae-5f05-ad0e-5cb0273d0d28 role author: refused
   pin model: stub-author-v1, provider: local-stub, pinned on: 2026-12-05

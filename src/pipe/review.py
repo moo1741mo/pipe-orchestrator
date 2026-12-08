@@ -90,7 +90,7 @@ def _record_review(
             input_bundle_hash=bundle["bundle_hash"],
             input_version_ids=list(bundle["version_ids"]),
         )
-        attempts.finish(conn, attempt["id"], status="ok")
+        attempts.finish(conn, attempt["id"], status="ok", serving_transport="stub")
 
     # Which round is this review? The round that already reviewed this bundle, or the
     # next one. A re-run after an invalidation produces a new bundle in the same stage,

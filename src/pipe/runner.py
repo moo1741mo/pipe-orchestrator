@@ -259,7 +259,8 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
         _link_edges(conn, upstream, version_ids)
         _fault_point("artifacts")
         attempt = attempts.finish(conn, attempt["id"], status="ok", output_version_ids=version_ids,
-                                  tokens_in=len(prompt_text) // 4, tokens_out=400)
+                                  tokens_in=len(prompt_text) // 4, tokens_out=400,
+                                  serving_transport="stub")
         events.log_event(conn, "author", "attempt.completed",
                          {"stage": stage["stage_key"], "kind": "author", "versions": len(version_ids)},
                          project_id=project["id"], stage_id=stage["id"])
@@ -332,7 +333,8 @@ def _repair(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
                  defect_id, stage["id"]),
             )
         attempt = attempts.finish(conn, attempt["id"], status="ok", output_version_ids=version_ids,
-                                  tokens_in=len(prompt_text) // 4, tokens_out=400)
+                                  tokens_in=len(prompt_text) // 4, tokens_out=400,
+                                  serving_transport="stub")
         events.log_event(conn, "author", "attempt.completed",
                          {"stage": stage["stage_key"], "kind": "repair", "versions": len(version_ids)},
                          project_id=project["id"], stage_id=stage["id"])

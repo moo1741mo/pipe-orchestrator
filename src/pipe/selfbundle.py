@@ -504,7 +504,8 @@ def build(conn: psycopg.Connection, store: ArtifactStore, *, evidence: list[dict
             content=content, attempt_id=attempt["id"],
         )
         output_ids.append(doc["id"])
-    attempts.finish(conn, attempt["id"], status="ok", output_version_ids=output_ids)
+    attempts.finish(conn, attempt["id"], status="ok", output_version_ids=output_ids,
+                    serving_transport="stub")
     gate_count = record_evidence(conn, store, attempt["id"], evidence, tree["tree_sha256"])
 
     stage = projects.stage_row(conn, project["id"], STAGE_KEY)

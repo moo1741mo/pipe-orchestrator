@@ -12,18 +12,42 @@ is waiting for capacity.
 from __future__ import annotations
 
 import hashlib
+import json
 from typing import Any, cast
 
 import psycopg
 
-from . import db
+from . import db, eligibility
 from .ids import stable_id
+
+
+class AttemptInvalid(RuntimeError):
+    """The attempt's provenance would be wrong, so the row is not written."""
 
 
 def idempotency_key(project_id: str, stage_key: str, outer_round: int, inner_index: int,
                     kind: str, input_bundle_hash: str) -> str:
     raw = "|".join([project_id, stage_key, str(outer_round), str(inner_index), kind, input_bundle_hash])
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
+
+
+def pin_revision(pin: dict[str, Any]) -> str:
+    """A hash over the pin facts that governed this attempt.
+
+    A pin can change; an attempt cannot. Storing the revision at construction means a later pin
+    edit produces a different revision for later attempts and leaves this one exactly as it was,
+    and a reader can tell which pin an attempt was made under without trusting the current one.
+    """
+    facts = {
+        "stage_key": pin.get("stage_key"),
+        "role": pin.get("role"),
+        "pinned_model_id": pin.get("primary_model_id") or pin.get("model_id"),
+        "pinned_provider_id": pin.get("provider_id"),
+        "pinned_on": str(pin.get("pinned_on") or ""),
+        "pinned_by": pin.get("pinned_by") or "",
+        "capabilities": sorted(pin.get("capabilities") or []),
+    }
+    return hashlib.sha256(json.dumps(facts, sort_keys=True, separators=(",", ":")).encode("utf-8")).hexdigest()
 
 
 def get_or_create(
@@ -47,11 +71,13 @@ def get_or_create(
         conn,
         """
         INSERT INTO attempt (id, stage_id, outer_round, inner_index, kind, tier, provider_id, model_id,
+                             pinned_model_id, pinned_provider_id, pin_revision,
                              prompt_hash, input_bundle_hash, input_version_ids, idempotency_key, status)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'parked')
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'parked')
         """,
         (attempt_id, stage["id"], stage["outer_round"], inner_index, kind, pin["tier"],
-         pin["provider_id"], pin["model_id"], prompt_hash, input_bundle_hash, input_version_ids, key),
+         pin["provider_id"], pin["model_id"], pin["model_id"], pin["provider_id"],
+         pin_revision(pin), prompt_hash, input_bundle_hash, input_version_ids, key),
     )
     row = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))
     assert row is not None
@@ -67,21 +93,70 @@ def finish(
     error_class: str | None = None,
     tokens_in: int = 0,
     tokens_out: int = 0,
-    deviation: bool = False,
+    serving_model_id: str | None = None,
+    serving_provider_id: str | None = None,
+    serving_transport: str | None = None,
+    deviation_reason: str | None = None,
+    is_deviation: bool | None = None,
+    resolver: Any = None,
 ) -> dict[str, Any]:
+    """Close an attempt, recording what served it and whether that was a deviation.
+
+    The flag is derived from the ids, never taken on trust: a caller that asserts the opposite of
+    what the ids say is refused, and the database refuses a row where they disagree at all. A
+    completed attempt must name what served it, and a live call must name a provider that is
+    eligible right now, so a router bug or a second caller cannot record a valid attempt that says
+    a dormant provider served it. A stub is recorded as a stub: it is not a provider.
+    """
+    row = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))
+    if row is None:
+        raise AttemptInvalid(f"there is no attempt {attempt_id} to finish")
+    if serving_transport == "stub" and serving_model_id is None and serving_provider_id is None:
+        serving_model_id = row["pinned_model_id"]
+        serving_provider_id = row["pinned_provider_id"]
+    if serving_model_id is None or serving_provider_id is None:
+        if is_deviation:
+            raise AttemptInvalid(
+                "an attempt that served nothing cannot be a deviation: there is no serving model")
+        if status == "ok":
+            raise AttemptInvalid(
+                "a completed attempt must name the model and provider that served it")
+        derived = False
+        serving_transport = None
+    else:
+        if serving_transport not in ("live", "stub"):
+            raise AttemptInvalid(
+                "a served attempt must say which transport served it: 'live' or 'stub'")
+        derived = serving_model_id != row["pinned_model_id"]
+        if is_deviation is not None and bool(is_deviation) != derived:
+            raise AttemptInvalid(
+                f"is_deviation={bool(is_deviation)} disagrees with the ids: pinned "
+                f"{row['pinned_model_id']!r}, serving {serving_model_id!r}")
+        if derived and not str(deviation_reason or "").strip():
+            raise AttemptInvalid(
+                f"attempt {attempt_id} deviated from {row['pinned_model_id']!r} to "
+                f"{serving_model_id!r} and must say why")
+        if serving_transport == "live":
+            eligibility.require_eligible(conn, serving_provider_id, resolver=resolver)
     db.x(
         conn,
         """
         UPDATE attempt
            SET status = %s, output_version_ids = COALESCE(%s, output_version_ids),
-               error_class = %s, tokens_in = %s, tokens_out = %s, deviation = %s, finished_at = now()
+               error_class = %s, tokens_in = %s, tokens_out = %s, finished_at = now(),
+               serving_model_id = COALESCE(serving_model_id, %s),
+               serving_provider_id = COALESCE(serving_provider_id, %s),
+               serving_transport = COALESCE(serving_transport, %s),
+               deviation_reason = COALESCE(deviation_reason, %s),
+               is_deviation = %s
          WHERE id = %s
         """,
-        (status, output_version_ids, error_class, tokens_in, tokens_out, deviation, attempt_id),
+        (status, output_version_ids, error_class, tokens_in, tokens_out, serving_model_id,
+         serving_provider_id, serving_transport, deviation_reason, derived, attempt_id),
     )
-    row = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))
-    assert row is not None
-    return row
+    finished = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))
+    assert finished is not None
+    return finished
 
 
 def attempts_for_round(conn: psycopg.Connection, stage_id: str, outer_round: int) -> list[dict[str, Any]]:

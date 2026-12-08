@@ -10,14 +10,14 @@
     "id": "M1-02",
     "text": "every gate run through the project's configured command",
     "status": "done",
-    "evidence": "618 tests ran, 0 failed, 0 errored, from the JUnit report of the battery run",
+    "evidence": "630 tests ran, 0 failed, 0 errored, from the JUnit report of the battery run",
     "reason": ""
   },
   {
     "id": "M1-03",
     "text": "migrations 0001 to 0003 apply up, down and up again",
     "status": "done",
-    "evidence": "migrations 0001 to 0014 apply up, down and up again",
+    "evidence": "migrations 0001 to 0015 apply up, down and up again",
     "reason": ""
   },
   {

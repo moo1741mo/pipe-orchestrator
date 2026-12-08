@@ -393,6 +393,7 @@ def _header(conn: psycopg.Connection, store: ArtifactStore, bundle: dict[str, An
                 f"removed={','.join(record['removed']) or '-'} "
                 f"summarised={','.join(record['summarised']) or '-'} "
                 f"kept_protected={','.join(record['kept_protected']) or '-'}")
+    lines.extend(_deviation_section(stage, attempts))
     if stage.get("waiting_reason"):
         lines.append(f"- stage disposition: state={stage['state']} repairs_used="
                      f"{stage['inner_repairs_used']} reason={stage['waiting_reason']}")
@@ -403,10 +404,52 @@ def _header(conn: psycopg.Connection, store: ArtifactStore, bundle: dict[str, An
             f"model={attempt['model_id']} family={attempt['family']} status={attempt['status']} "
             f"error_class={attempt['error_class'] or '-'} retries={attempt['retry_count']} "
             f"pack={(attempt['pack_hash'] or '-')[:12]} "
-            f"deviation={'yes' if attempt['deviation'] else 'no'} "
+            f"pinned={attempt['pinned_model_id'] or '-'}@{attempt['pinned_provider_id'] or '-'} "
+            f"serving={(attempt['serving_model_id'] or '-')}@{attempt['serving_provider_id'] or '-'} "
+            f"transport={attempt['serving_transport'] or '-'} "
+            f"deviation={'yes' if attempt['is_deviation'] else 'no'} "
             f"prompt_hash={attempt['prompt_hash'][:12]} "
             f"input_bundle_hash={attempt['input_bundle_hash'][:12]}"
         )
+    return lines
+
+
+def _deviation_section(stage: dict[str, Any], attempts: list[dict[str, Any]]) -> list[str]:
+    """Every deviating served call by name, and an explicit zero-deviation statement.
+
+    An absent section is not evidence that nothing deviated, so the section is written even when
+    there is nothing to enumerate. The rows are read and never recomputed: the attempt row is the
+    authoritative record of what served it, and the bundle represents that row. Each line carries
+    the transport, so a stub attempt can never be read as a live call that deviated, and the
+    counts separate the two rather than adding them together.
+    """
+    lines = ["--- model deviations ---"]
+    served = [a for a in attempts if a.get("serving_model_id") is not None]
+    deviating = [a for a in served if a.get("is_deviation")]
+    unrecorded = [a for a in attempts
+                  if a.get("status") == "ok" and a.get("serving_model_id") is None]
+    lines.append(
+        f"served calls in this round: {len(served)} "
+        f"(live {sum(1 for a in served if a.get('serving_transport') == 'live')}, "
+        f"stub {sum(1 for a in served if a.get('serving_transport') == 'stub')})")
+    lines.append(
+        f"deviating served calls: {len(deviating)} "
+        f"(live {sum(1 for a in deviating if a.get('serving_transport') == 'live')}, "
+        f"stub {sum(1 for a in deviating if a.get('serving_transport') == 'stub')})")
+    for attempt in deviating:
+        lines.append(
+            f"- attempt={attempt['id']} stage={stage['stage_key']} "
+            f"pinned={attempt.get('pinned_model_id') or '-'}@{attempt.get('pinned_provider_id') or '-'} "
+            f"serving={attempt['serving_model_id']}@{attempt.get('serving_provider_id') or '-'} "
+            f"transport={attempt.get('serving_transport') or '-'} "
+            f"reason={attempt.get('deviation_reason') or '<none recorded>'}")
+    if not deviating:
+        lines.append("zero-deviation statement: no attempt in this round served a model other than "
+                     "the one it was pinned to, so there is no deviating served call to enumerate.")
+    if unrecorded:
+        lines.append(f"pre-step-9 provenance: {len(unrecorded)} completed attempt(s) in this round "
+                     "carry no serving facts, so they are neither counted as served calls nor "
+                     "counted as evidence of zero deviation.")
     return lines
 
 

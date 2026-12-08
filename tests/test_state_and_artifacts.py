@@ -163,11 +163,14 @@ def test_the_latest_eligible_version_skips_an_attempt_that_did_not_succeed(conn,
     unfinished_id = stable_id("t2", stage["id"])
     insert = (
         "INSERT INTO attempt (id, stage_id, outer_round, inner_index, kind, tier, provider_id,"
-        " model_id, prompt_hash, input_bundle_hash, idempotency_key, status)"
-        " VALUES (%s, %s, 1, %s, 'author', 'T1', 'local-stub', 'stub-author-v1', 'p', 'i', %s, %s)"
+        " model_id, pinned_model_id, pinned_provider_id, serving_model_id, serving_provider_id,"
+        " serving_transport, prompt_hash, input_bundle_hash, idempotency_key, status)"
+        " VALUES (%s, %s, 1, %s, 'author', 'T1', 'local-stub', 'stub-author-v1', 'stub-author-v1',"
+        " 'local-stub', %s, %s, %s, 'p', 'i', %s, %s)"
     )
-    conn.execute(insert, (accepted_id, stage["id"], 0, "k-ok", "ok"))
-    conn.execute(insert, (unfinished_id, stage["id"], 1, "k-parked", "parked"))
+    conn.execute(insert, (accepted_id, stage["id"], 0, "stub-author-v1", "local-stub", "stub",
+                          "k-ok", "ok"))
+    conn.execute(insert, (unfinished_id, stage["id"], 1, None, None, None, "k-parked", "parked"))
     accepted = artifacts.create_version(conn, store, project_id=project["id"], logical_name="doc.md",
                                         content="one\n", attempt_id=accepted_id, status="approved")
     unfinished = artifacts.create_version(conn, store, project_id=project["id"], logical_name="doc.md",
@@ -181,7 +184,8 @@ def test_the_latest_eligible_version_skips_an_attempt_that_did_not_succeed(conn,
     assert unfinished["id"] not in latest_ids(), "an unfinished attempt's work is not served"
     assert latest_ids() == [accepted["id"]], "the accepted version is still the latest eligible one"
 
-    attempts.finish(conn, unfinished_id, status="ok", output_version_ids=[unfinished["id"]])
+    attempts.finish(conn, unfinished_id, status="ok", output_version_ids=[unfinished["id"]],
+                    serving_transport="stub")
     assert latest_ids() == [unfinished["id"]], "a successful attempt makes its version eligible"
 
 
