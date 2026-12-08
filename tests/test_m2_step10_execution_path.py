@@ -21,9 +21,9 @@ from datetime import datetime, timedelta, timezone
 from pathlib import Path
 
 import pytest
-
 import wire_harness
-from pipe import activation, adapters, db, execution, paths, projects, quota, runner
+
+from pipe import activation, db, execution, paths, projects, quota, runner
 from pipe.adapters import transport as transport_mod
 from pipe.adapters.base import Request, TransportError
 from pipe.adapters.transport import DormantAdapter, LiveTransport, PreparedRequest
@@ -141,7 +141,7 @@ def test_a_live_transport_refuses_without_a_reservation() -> None:
 
 def test_a_caller_cannot_mint_its_own_reservation() -> None:
     """The reservation carries a token only the quota module holds, so a hand-made one is refused."""
-    with pytest.raises(quota.QuotaRefused, match="minted by quota.reserve"):
+    with pytest.raises(quota.QuotaRefused, match=r"minted by quota\.reserve"):
         quota.Reservation(provider_id="groq", model_id="m", tokens_in=1, tokens_out=1,
                           reserved_at=datetime.now(timezone.utc))
 

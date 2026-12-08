@@ -24,7 +24,6 @@ from . import (
     gates,
     invalidation,
     paths,
-    pins,
     projects,
     prompt,
     protected,

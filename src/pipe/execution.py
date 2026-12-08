@@ -29,7 +29,7 @@ from typing import Any
 
 import psycopg
 
-from . import adapters, db, events, pins, prompt, quota, router, routed_call
+from . import adapters, db, events, pins, prompt, quota, routed_call, router
 from .adapters.transport import LiveTransport
 from .stubs import StubAgents
 

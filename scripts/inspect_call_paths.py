@@ -176,7 +176,9 @@ def main(argv: list[str]) -> int:
           if args.rev is None else f"  commit: {commit} (inspected as committed)")
     print(f"  tree digest (sha256 over `git ls-tree -r --full-tree`): {digest}")
     print(f"  tracked files: {len(files)}")
-    print(f"  inspected: {sum(1 for f in files if f.endswith('.py') and any(f.startswith(d + '/') for d in SOURCE_DIRS))} python files under {', '.join(SOURCE_DIRS)}")
+    inspected = sum(1 for f in files if f.endswith(".py")
+                    and any(f.startswith(d + "/") for d in SOURCE_DIRS))
+    print(f"  inspected: {inspected} python files under {', '.join(SOURCE_DIRS)}")
     print()
 
     found = scan(_sources(args.rev, files))

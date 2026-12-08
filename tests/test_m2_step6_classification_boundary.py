@@ -8,12 +8,11 @@ through a real adapter.
 from __future__ import annotations
 
 import pytest
-
 import wire_harness
+
 from pipe import db, execution, projects, routed_call, runner
 from pipe.adapters.base import TransportError
 from pipe.quota import QuotaExhausted
-
 
 PROMPT = "ROLE\nYou are a stage author. Answer only in the given schema.\n"
 
