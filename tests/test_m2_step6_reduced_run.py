@@ -80,3 +80,109 @@ def test_no_window_means_no_budget_and_the_prompt_is_built_whole(conn, store, pr
     runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
     attempt = _author_attempt(conn, project)
     assert attempt["pack_hash"] is None and attempt["reduction_record"] is None
+
+
+# --- the output budget the runner hands to the execution path (S4, S5, S7) ----------------
+#
+# Four mutants survived the runner sweep on two lines: the inverted condition and the one-token
+# change to the default on the author call, and the same pair on the repair call. Nothing could
+# see them, because the stub path answers from a fixture without building a request, so the
+# number the runner passes as ``max_output_tokens`` never became an observable. These tests watch
+# the boundary the runner owns: they record the arguments of its call into ``execution.run`` and
+# assert the exact budget, so each of the four is a failing test rather than an unobserved
+# difference. The call is still made for real: the spy hands the same arguments to the same
+# function, so what is asserted is what the path used, not a rehearsal of it.
+
+WINDOW = 8192
+PINNED_BUDGET = WINDOW - WINDOW // 4  # the window less the answer reserve, 6144
+DEFAULT_BUDGET = 1024  # what a pin without a window sends
+
+
+def _watch_the_call(monkeypatch):
+    """Record every call into the execution path, then make the same call it would have made."""
+    from pipe import execution
+
+    seen: list[dict] = []
+    real = execution.run
+
+    def spy(conn, **kwargs):
+        seen.append(kwargs)
+        return real(conn, **kwargs)
+
+    monkeypatch.setattr(execution, "run", spy)
+    return seen
+
+
+def _author_calls(seen: list[dict]) -> list[dict]:
+    return [call for call in seen if "defects" not in call]
+
+
+def _repair_calls(seen: list[dict]) -> list[dict]:
+    return [call for call in seen if "defects" in call]
+
+
+def _to_repairing(conn, store, project, tmp_path):
+    """A stage that has been reviewed and rejected, which is the state a repair runs in."""
+    from pipe import review
+
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    review.record_review(
+        conn, store, stage, verdict="fail",
+        defects=[{"id": "D1", "severity": "blocker", "location": "requirements/prd.json",
+                  "description": "no deletion story", "required_fix": "add a deletion story"}],
+    )
+    return projects.stage_row(conn, project["id"], "requirements")
+
+
+def test_the_author_call_carries_the_pinned_window_budget(conn, store, project, tmp_path,
+                                                          monkeypatch) -> None:
+    _set_window(conn, WINDOW)
+    seen = _watch_the_call(monkeypatch)
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+
+    calls = _author_calls(seen)
+    assert len(calls) == 1, "one author call, so the value asserted below is the one that ran"
+    assert calls[0]["max_output_tokens"] == PINNED_BUDGET
+    assert calls[0]["max_output_tokens"] != DEFAULT_BUDGET, (
+        "a pinned window sends its own budget, not the default")
+
+
+def test_the_author_call_falls_back_to_the_default_budget_with_no_window(conn, store, project,
+                                                                        tmp_path, monkeypatch) -> None:
+    _set_window(conn, None)
+    seen = _watch_the_call(monkeypatch)
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+
+    calls = _author_calls(seen)
+    assert len(calls) == 1
+    assert calls[0]["max_output_tokens"] == DEFAULT_BUDGET, (
+        "with no window the call carries the default, and the default is exactly 1024")
+
+
+def test_the_repair_call_carries_the_pinned_window_budget(conn, store, project, tmp_path,
+                                                          monkeypatch) -> None:
+    _to_repairing(conn, store, project, tmp_path)
+    _set_window(conn, WINDOW)
+    seen = _watch_the_call(monkeypatch)
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+
+    calls = _repair_calls(seen)
+    assert calls, "the repair call was made"
+    assert all(call["max_output_tokens"] == PINNED_BUDGET for call in calls), (
+        "every repair call a pinned window sends carries its own budget")
+    assert all(call["max_output_tokens"] != DEFAULT_BUDGET for call in calls), (
+        "a pinned window sends its own budget on the repair call too")
+
+
+def test_the_repair_call_falls_back_to_the_default_budget_with_no_window(conn, store, project,
+                                                                        tmp_path, monkeypatch) -> None:
+    _to_repairing(conn, store, project, tmp_path)
+    _set_window(conn, None)
+    seen = _watch_the_call(monkeypatch)
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+
+    calls = _repair_calls(seen)
+    assert calls, "the repair call was made"
+    assert all(call["max_output_tokens"] == DEFAULT_BUDGET for call in calls), (
+        "a repair with no window carries the default, and the default is exactly 1024")
