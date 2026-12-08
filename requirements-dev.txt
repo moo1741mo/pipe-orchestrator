@@ -7,4 +7,6 @@ pgserver==0.1.4
 # scripts/workflow_lint.py parses workflows, and tests/test_workflow_validator.py reads one. Both
 # import yaml. It is declared here because the hosted install is what surfaced its absence: the
 # build sandbox happened to have it, the runner did not, and run 10 failed on it.
-PyYAML==5.4.1
+# Pinned to 6.0.2, not 5.4.1: 5.4.1 has no wheel for this interpreter on the hosted runner and its
+# source build fails against current setuptools, which is how run 11 failed at the install step.
+PyYAML==6.0.2
