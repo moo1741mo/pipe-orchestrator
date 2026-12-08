@@ -164,65 +164,92 @@ def _test_files() -> list[str]:
     return files
 
 
-def _split(state: dict[str, Any]) -> tuple[list[str], list[str]]:
-    """Split the suite by file, balanced on the number of tests each file holds."""
-    if "split" in state:
-        return state["split"]["a"], state["split"]["b"]
-    counts: dict[str, int] = {name: 0 for name in _test_files()}
+CHUNK_LETTERS = ("a", "b", "c", "d", "e", "f")
+CHUNKS = 4
+
+
+def _weights() -> tuple[dict[str, float], str]:
+    """Balance weight per test file: measured seconds from the newest junit report, else counts."""
+    files = _test_files()
+    weights: dict[str, float] = {name: 0.0 for name in files}
+    reports = sorted(RUN_ROOT.glob("*/junit.xml"), key=lambda p: p.stat().st_mtime)
+    if reports:
+        weighed = 0
+        for case in ET.parse(reports[-1]).getroot().iter("testcase"):
+            name = case.get("file") or ""
+            if name in weights:
+                weights[name] += float(case.get("time") or 0.0)
+                weighed += 1
+        if weighed:
+            return weights, f"measured seconds from {reports[-1].relative_to(ROOT)}"
+    counts = {name: 0.0 for name in files}
     listing = subprocess.run([PYTHON, "-m", "pytest", "--collect-only", "-q"],
                              cwd=ROOT, capture_output=True, text=True, timeout=110)
     for line in listing.stdout.splitlines():
-        if "::" not in line:
-            continue
-        name = line.split("::", 1)[0].strip()
-        if name in counts:
-            counts[name] += 1
-    first: list[str] = []
-    second: list[str] = []
-    total_a = total_b = 0
-    for name in sorted(counts, key=lambda n: -counts[n]):
-        if total_a <= total_b:
-            first.append(name)
-            total_a += counts[name]
-        else:
-            second.append(name)
-            total_b += counts[name]
-    state["split"] = {"a": sorted(first), "b": sorted(second), "counts": counts}
+        if "::" in line:
+            name = line.split("::", 1)[0].strip()
+            if name in counts:
+                counts[name] += 1.0
+    return counts, "test counts per file (no junit report to weigh with)"
+
+
+def _split(state: dict[str, Any]) -> dict[str, list[str]]:
+    """Split the suite by file into balanced chunks, longest-measured file placed first."""
+    if "split" in state:
+        return state["split"]["chunks"]
+    weights, source = _weights()
+    bins: list[list[str]] = [[] for _ in range(CHUNKS)]
+    totals = [0.0] * CHUNKS
+    for name in sorted(weights, key=lambda n: -weights[n]):
+        lightest = totals.index(min(totals))
+        bins[lightest].append(name)
+        totals[lightest] += weights[name]
+    letters = CHUNK_LETTERS[:CHUNKS]
+    chunks = {letter: sorted(names) for letter, names in zip(letters, bins)}
+    state["split"] = {"chunks": chunks, "balance_source": source,
+                      "chunk_weights": {l: round(t, 1) for l, t in zip(letters, totals)}}
     save_state(state)
-    print(f"split: half a {len(first)} files / {total_a} tests, half b {len(second)} files / {total_b} tests")
-    return sorted(first), sorted(second)
+    print(f"split into {CHUNKS} chunks on {source}: " + ", ".join(
+        f"{l}={len(chunks[l])} files/{round(t, 1)}s" for l, t in zip(letters, totals)))
+    return chunks
 
 
-def step_tests(state: dict[str, Any], half: str) -> dict[str, Any]:
+def step_tests(state: dict[str, Any], chunk: str) -> dict[str, Any]:
     require_tree(state)
     target = run_dir(state)
-    files = _split(state)[0 if half == "a" else 1]
-    if half == "a":
+    chunks = _split(state)
+    letters = sorted(chunks)
+    files = chunks[chunk]
+    if chunk == letters[0]:
         for name in (".coverage", f".coverage.{os.getpid()}"):
             path = ROOT / name
             if path.exists():
                 path.unlink()
-        junit = target / "junit-a.xml"
-        reports = ["--cov-report="]
-    else:
-        junit = target / "junit-b.xml"
+    junit = target / f"junit-{chunk}.xml"
+    if chunk == letters[-1]:
         reports = [f"--cov-report=xml:{target / 'coverage.xml'}",
                    f"--cov-report=json:{target / 'coverage.json'}", "--cov-report=term-missing"]
+    else:
+        reports = ["--cov-report="]
     argv = [PYTHON, "-m", "pytest", *files, "-q", "-p", "no:cacheprovider",
             f"--junitxml={junit}", "--cov=pipe", "--cov-append", *reports]
-    entry = run(argv, step=f"tests:{half}", outputs=[junit])
-    state["steps"][f"tests:{half}"] = entry
+    entry = run(argv, step=f"tests:{chunk}", outputs=[junit])
+    state["steps"][f"tests:{chunk}"] = entry
     save_state(state)
     return entry
 
 
 def step_tests_combine(state: dict[str, Any]) -> dict[str, Any]:
-    """Merge the two JUnit reports mechanically into the one report a battery run holds."""
+    """Merge the chunk JUnit reports mechanically into the one report a battery run holds."""
     require_tree(state)
     target = run_dir(state)
+    parts = sorted(target.glob("junit-*.xml"))
+    if len(parts) < 2:
+        raise SystemExit(f"REFUSED: expected at least two chunk reports, found {len(parts)}")
     merged = ET.Element("testsuites")
     total = failures = errors = skipped = 0
-    for name in ("junit-a.xml", "junit-b.xml"):
+    for part in parts:
+        name = part.name
         root = ET.parse(target / name).getroot()
         suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
         for suite in suites:
@@ -237,10 +264,11 @@ def step_tests_combine(state: dict[str, Any]) -> dict[str, Any]:
     merged.set("skipped", str(skipped))
     out = target / "junit.xml"
     ET.ElementTree(merged).write(out, encoding="utf-8", xml_declaration=True)
-    for name in ("junit-a.xml", "junit-b.xml"):
-        (target / name).unlink()
+    names = [part.name for part in parts]
+    for part in parts:
+        part.unlink()
     state["tests"] = {"tests": total, "failures": failures, "errors": errors, "skipped": skipped,
-                      "merged_from": ["junit-a.xml", "junit-b.xml"]}
+                      "merged_from": names}
     save_state(state)
     print(f"junit merged: {total} tests, {failures} failed, {errors} errored, {skipped} skipped")
     return state
@@ -287,9 +315,9 @@ def step_record(state: dict[str, Any]) -> dict[str, Any]:
     target = run_dir(state)
     commands = [json.loads(line) for line in COMMANDS.read_text(encoding="utf-8").splitlines()
                 if line.strip()]
-    tests = [c for c in commands if c["step"] in ("tests:a", "tests:b")]
-    if len(tests) != 2:
-        raise SystemExit(f"REFUSED: expected two measured test commands, found {len(tests)}")
+    tests = [c for c in commands if c["step"].startswith("tests:") and c["step"] != "tests:combine"]
+    if len(tests) < 2:
+        raise SystemExit(f"REFUSED: expected measured test commands, found {len(tests)}")
     record = {
         "run_id": target.name,
         "label": RUN_LABEL,
@@ -304,7 +332,7 @@ def step_record(state: dict[str, Any]) -> dict[str, Any]:
         "files": {name: sha256_file(target / name)
                   for name in ("junit.xml", "coverage.xml", "coverage.json")},
         "tests": {
-            "command": "two measured commands, combined with the tools' own mechanisms",
+            "command": f"{len(tests)} measured commands, combined with the tools' own mechanisms",
             "exit_code": 0 if all(c["exit_code"] == 0 for c in tests) else 1,
             "duration_s": round(sum(c["duration_s"] for c in tests), 1),
             "stdout_tail": "; ".join(c["stdout_tail"].splitlines()[-1] for c in tests),
@@ -319,6 +347,12 @@ def step_record(state: dict[str, Any]) -> dict[str, Any]:
                 "why": state["why_a_chain"],
             },
         },
+        "mutations": {
+            module: {"results": item["results"],
+                     "results_sha256": sha256_file(target / item["results"]),
+                     "records": item["records"], "status_counts": item["status_counts"]}
+            for module, item in state.get("mutations", {}).items()
+        },
         "chain_commands": str(COMMANDS.relative_to(ROOT)),
         "finished_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
@@ -329,14 +363,14 @@ def step_record(state: dict[str, Any]) -> dict[str, Any]:
 
 def step_checklist(state: dict[str, Any]) -> dict[str, Any]:
     require_tree(state)
-    entry = run([PYTHON, "scripts/m1_checklist_evidence.py", str(run_dir(state))],
+    entry = run([PYTHON, "scripts/m1_checklist_evidence.py", "--run", str(run_dir(state))],
                 step="checklist", outputs=[ROOT / "fixtures" / "m1_checklist.json"])
     state["steps"]["checklist"] = entry
     save_state(state)
     return entry
 
 
-STEPS = ("init", "tests:a", "tests:b", "tests:combine", "checklist",
+STEPS = ("init", "tests:a", "tests:b", "tests:c", "tests:d", "tests:combine", "checklist",
          "mut:state.py:1/2", "mut:state.py:2/2", "mut:state.py:combine",
          "mut:invalidation.py:1/1", "mut:invalidation.py:combine")
 
@@ -355,16 +389,14 @@ def main() -> int:
     if options.step == "status":
         print(json.dumps(state, indent=2)[:4000])
         return 0
-    if options.step == "tests:a":
-        return 0 if step_tests(state, "a")["exit_code"] == 0 else 1
-    if options.step == "tests:b":
-        return 0 if step_tests(state, "b")["exit_code"] == 0 else 1
     if options.step == "record":
         step_record(state)
         return 0
     if options.step == "tests:combine":
         step_tests_combine(state)
         return 0
+    if options.step.startswith("tests:") and options.step[6:] in CHUNK_LETTERS:
+        return 0 if step_tests(state, options.step[6:])["exit_code"] == 0 else 1
     if options.step == "checklist":
         return 0 if step_checklist(state)["exit_code"] == 0 else 1
     if options.step.startswith("mut:") and options.step.endswith(":combine"):

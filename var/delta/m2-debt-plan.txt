@@ -1,0 +1,37 @@
+
+8. The suite no longer fits one command, so the chain measures it in balanced chunks
+
+The suite outlasts the two-minute command limit on its own: 668 tests under coverage take
+about 166 s. The chain that measured the previous leg split by test count, which put the
+slow files in one half: 334 tests in 48 s against 334 tests that were still running when
+the command was killed at 95 s. A split that produces halves of 48 s and 95 s is not a
+split, so var/followup/chain.py now splits the suite into four chunks by file, each
+measured as its own command with its own exit code, its own duration and its own JUnit
+report, then merged: the <testsuite> elements are concatenated under one <testsuites> root
+and the coverage data file is appended with --cov-append, exactly as before. Test
+selection is unchanged: no -k, -m, --deselect, --ignore, -x or --no-cov, and the coverage
+threshold is the one the suite already carries.
+
+Measured on tree c92fa2c8 at commit 8a8a9f4, four chunks, all exit 0:
+
+  tests:a  168 tests   12.7 s
+  tests:b  167 tests   76.1 s
+  tests:c  167 tests   41.4 s
+  tests:d  166 tests   36.2 s
+  merged   668 tests, 0 failed, 0 errored, 0 skipped
+
+The chunks are balanced on test count per file, which is a proxy. The honest reading of
+the four durations above is that the proxy is imperfect (12.7 s against 76.1 s), but every
+chunk now fits inside one command with room, which is what the split is for. The chain
+records which files each chunk ran, so a reader can see the selection rather than trust
+the total.
+
+This is the third shape the suite measurement has had today, and it is declared as a
+deviation with its reason for the same reason the first two were: the machine changed, not
+the tests. The 92 s and 98 s figures from the split-suite work were measured on 650 tests
+earlier in the day and no longer describe this machine or this suite.
+
+M1-09 at this commit: the chain run that regenerated fixtures/m1_checklist.json measured
+the suite, not the mutations, so the checklist carries the writer's own reason line on
+M1-09 saying so. The mutation sweep runs on the settled tree, and the regeneration there
+clears that line; the commit that follows this one is the one that matters for M1-09.
