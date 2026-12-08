@@ -121,3 +121,17 @@ not declare that dependency: the hosted install of the requirement files leaves 
 build sandbox happens to have PyYAML 5.4.1 available, so the same code passes locally. Leg 4g is
 therefore not green hosted-side on this commit, and the fix is to declare the dependency and run
 the chain again on the new tree. This is recorded before the fix rather than after it.
+
+RUN 11, the run the PyYAML declaration created (recorded 8 December 2026, about 04:41 EET)
+
+Run 11: id 47972569404, workflow ci, event push, commit 6334ef4, branch main, conclusion failure,
+total duration 23 seconds. Canary job 20s failed, gates never ran. One artifact, canary-not-executed,
+397 bytes, sha256 52efedbb597201fe00fe88ad90affeeb2c1dc847645eae6e6df47b73d26546ad.
+
+This run did not reach the workflow-lint step at all. It failed one step earlier, in install (6s),
+with pip unable to build PyYAML: the pinned 5.4.1 has no wheel for the runner's interpreter, so pip
+built it from source, and that build failed against the runner's setuptools. The step that ran the
+validator never executed, so run 11 says nothing about the validator on a hosted runner.
+
+The fix is the pin: 6.0.2 publishes wheels for this interpreter. The next hosted run is the proof,
+and it is not claimed before it exists.
