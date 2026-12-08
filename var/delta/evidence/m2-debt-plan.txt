@@ -62,3 +62,32 @@ The way through, and the plan for the next run:
   e. the gate battery in batches on the settled tree, gates_merge.py, evidence commit, closure
      section 10 naming both debts closed.
 Nothing in 4 has been done yet. What is above the line in 1 to 3 is done, committed and pushed.
+
+5. THE SUITE IS NOW LONGER THAN THE SHELL CAP ON ITS OWN, MEASURED
+pytest -q -p no:cacheprovider --junitxml=... was killed at 110 s having reached about 53 per cent of
+the suite on 2026-12-08 at 15:03 EET, so the suite alone is roughly 190 to 200 s now; the 92 s and
+98 s figures were measured on 650 tests earlier the same day. The battery's --split-suite and
+--resume-run are in (commits 07ac8fc and dceaa80) and both are needed, but neither fits on its own:
+the first suite command cannot finish inside one shell call.
+The shape that fits is the one this project already uses for step 9 in var/followup/chain.py: the
+suite as several measured chunks, coverage accumulated with coverage.py's own --cov-append, the
+JUnit reports combined by concatenating <testsuite> elements, every chunk recording its own argv,
+exit code, duration and file hashes, and the run red if any chunk is red. Planned as
+--suite-chunks N, with a plant for a dropped chunk (the merged total must then disagree with the
+checklist) and a plant for a chunk re-run (the merged total must not double count).
+
+6. THE PLANT MECHANISM HAD A HOLE, AND IT GOES IN THE CLOSURE RECORD
+A plant replaces a string in a script, runs one test, and reverts. Several plants add the same
+number of characters, so two different plants can leave a file of identical size; Python's bytecode
+cache is keyed by mtime and size, and when two plants landed in the same second the second was
+handed the first one's compiled module. It showed up as a NOT PROVEN with no code change to explain
+it. The plant scripts now clear scripts/__pycache__ and run with PYTHONDONTWRITEBYTECODE=1, and all
+fourteen plants bite (var/followup/plants_all.log, var/followup/resume_plants.log). The earlier logs
+were produced before that fix and every plant in them did bite, but the record says the mechanism
+was there rather than presenting a tidy result.
+
+7. WHERE THE LEG STANDS AT THE END OF THIS RUN
+Committed: eee4cff (both debts in source, six tests, plants, live proofs), be2f899 (plan and logs),
+07ac8fc (split suite, five tests, three plants), dceaa80 (resume-in-place, seven tests, five plants).
+Tree clean at dceaa80. Not done: the settled-tree battery, the M1-02 regeneration from 650 to 656,
+the gate battery, the evidence commit and closure section 10.
