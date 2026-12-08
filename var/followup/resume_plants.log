@@ -1,0 +1,49 @@
+PLANT-PROOF LOG, resume-in-place, 2026-12-08
+sha256 before the plants: a55ee0a0b50a0aac
+
+P10 resume does not check the tree hash
+  test: test_a_run_from_another_tree_is_not_resumed
+  exit: 1
+  E       assert 0 == 2
+  E        +  where 0 = <function main at 0x7f7a197b9c60>()
+  E        +    where <function main at 0x7f7a197b9c60> = battery.main
+  reverted, sha256 back to a55ee0a0b50a0aac: True
+  verdict: RED as required
+
+P11 resume does not check the commit
+  test: test_a_resumed_run_at_another_commit_is_refused
+  exit: 1
+  E       assert 0 == 2
+  E        +  where 0 = <function main at 0x7f756c1a9d80>()
+  E        +    where <function main at 0x7f756c1a9d80> = battery.main
+  reverted, sha256 back to a55ee0a0b50a0aac: True
+  verdict: RED as required
+
+P12 resume does not check that the worktree is clean
+  test: test_a_resumed_run_on_a_dirty_worktree_is_refused
+  exit: 1
+  E       assert 0 == 2
+  E        +  where 0 = <function main at 0x7fbd9d7b5d80>()
+  E        +    where <function main at 0x7fbd9d7b5d80> = battery.main
+  reverted, sha256 back to a55ee0a0b50a0aac: True
+  verdict: RED as required
+
+P13 a command already measured is measured again
+  test: test_a_command_already_measured_is_not_run_again
+  exit: 1
+  E       AssertionError: assert 2 == 1
+  E        +  where 2 = len(['/usr/bin/python3 -m pytest -q -p no:cacheprovider --junitxml=/tmp/pytest-of-sandbox/pytest-10303/test_a_command_alre...:/tmp/pytest-of-sandbox
+  FAILED tests/test_battery_resume_run.py::test_a_command_already_measured_is_not_run_again
+  reverted, sha256 back to a55ee0a0b50a0aac: True
+  verdict: RED as required
+
+P14 the invocation record does not say what it measured
+  test: test_a_command_already_measured_is_not_run_again
+  exit: 1
+  E       assert ([])
+  FAILED tests/test_battery_resume_run.py::test_a_command_already_measured_is_not_run_again
+  1 failed in 0.04s
+  reverted, sha256 back to a55ee0a0b50a0aac: True
+  verdict: RED as required
+
+plants that did not bite: 0

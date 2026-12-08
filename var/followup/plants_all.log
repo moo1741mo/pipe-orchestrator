@@ -1,0 +1,86 @@
+PLANT-PROOF LOG, the whole leg, against the code as it stands, 2026-12-08
+  m1_battery_run.py sha256 a55ee0a0b50a0aac
+  m1_checklist_evidence.py sha256 9c2badb9581ae9ed
+
+A1 D-FOLLOW-1: the resume path is used as given, not resolved
+  test: test_a_relative_resume_path_reuses_the_same_shards_as_the_absolute_one
+  exit: 1
+  E           ValueError: 'var/runs-test/test_a_relative_resume_path_re0/prior/mutation-invalidation.py-shard-1of2' is not in the subpath of '/tmp/work/pipe-orchestrator' O
+  FAILED tests/test_battery_run.py::test_a_relative_resume_path_reuses_the_same_shards_as_the_absolute_one
+  1 failed in 0.17s
+  reverted, sha256 back to a55ee0a0b50a0aac: True
+  verdict: RED as required
+
+A2 a resume path outside the repository is not refused
+  test: test_a_resume_path_outside_the_repository_is_refused_before_anything_is_measured
+  exit: 1
+  E       AssertionError: the battery was started
+  FAILED tests/test_battery_run.py::test_a_resume_path_outside_the_repository_is_refused_before_anything_is_measured
+  1 failed in 0.08s
+  reverted, sha256 back to a55ee0a0b50a0aac: True
+  verdict: RED as required
+
+A3 a resume path that is not a directory is not refused
+  test: test_a_resume_path_that_is_not_a_directory_is_refused
+  exit: 1
+  E       AssertionError: assert 'is not a directory' in 'REFUSED: --resume-from /tmp/pytest-of-sandbox/pytest-10308/test_a_resume_path_that_is_not0/not-there resolves to /
+  E        +  where 'REFUSED: --resume-from /tmp/pytest-of-sandbox/pytest-10308/test_a_resume_path_that_is_not0/not-there resolves to /tmp...chestrator; a prior run is name
+  E        +    where CaptureResult(out='REFUSED: --resume-from /tmp/pytest-of-sandbox/pytest-10308/test_a_resume_path_that_is_not0/not-ther...r; a prior run is named insid
+  reverted, sha256 back to a55ee0a0b50a0aac: True
+  verdict: RED as required
+
+B1 D-FOLLOW-2: no record written before measuring
+  test: test_a_killed_attempt_leaves_a_record_that_says_it_was_interrupted
+  exit: 1
+  E       FileNotFoundError: [Errno 2] No such file or directory: '/tmp/work/pipe-orchestrator/var/runs-test/test_a_killed_attempt_leaves_a0/killed/run.json'
+  FAILED tests/test_battery_run.py::test_a_killed_attempt_leaves_a_record_that_says_it_was_interrupted
+  1 failed in 0.11s
+  reverted, sha256 back to a55ee0a0b50a0aac: True
+  verdict: RED as required
+
+B2 D-FOLLOW-2: the finished record keeps saying interrupted
+  test: test_a_finished_attempt_replaces_the_interrupted_record_with_a_complete_one
+  exit: 1
+  E       AssertionError: assert 'interrupted' == 'complete'
+  E
+  E         - complete
+  reverted, sha256 back to a55ee0a0b50a0aac: True
+  verdict: RED as required
+
+B3 D-FOLLOW-2: the writer does not name an interrupted attempt
+  test: test_the_writer_names_an_interrupted_attempt_as_interrupted
+  exit: 1
+  E       assert 'interrupted' in "the run at killed measured the tree under digest definition 'v1-legacy', and this tree is measured under 'v2-workflows'; the two cover di
+  FAILED tests/test_battery_run.py::test_the_writer_names_an_interrupted_attempt_as_interrupted
+  1 failed in 0.04s
+  reverted, sha256 back to 9c2badb9581ae9ed: True
+  verdict: RED as required
+
+C1 the coverage command loses its coverage flags (reduced coverage)
+  test: test_the_split_suite_records_both_commands_and_which_file_each_produced
+  exit: 1
+  E       AssertionError: assert '--cov=pipe' in '/usr/bin/python3 -m pytest -q -p no:cacheprovider'
+  FAILED tests/test_battery_split_suite.py::test_the_split_suite_records_both_commands_and_which_file_each_produced
+  1 failed in 0.04s
+  reverted, sha256 back to a55ee0a0b50a0aac: True
+  verdict: RED as required
+
+C2 the split record summarises the exit code from the first command only
+  test: test_a_red_second_command_makes_the_split_suite_red_and_names_it
+  exit: 1
+  E       assert 0 == 1
+  FAILED tests/test_battery_split_suite.py::test_a_red_second_command_makes_the_split_suite_red_and_names_it
+  1 failed in 0.04s
+  reverted, sha256 back to a55ee0a0b50a0aac: True
+  verdict: RED as required
+
+C3 a marker filter added to one suite command
+  test: test_both_commands_select_exactly_the_same_tests
+  exit: 1
+  E           AssertionError: assert not ['-m']
+  FAILED tests/test_battery_split_suite.py::test_both_commands_select_exactly_the_same_tests
+  1 failed in 0.04s
+  reverted, sha256 back to a55ee0a0b50a0aac: True
+  verdict: RED as required
+
+plants that did not bite: 0
