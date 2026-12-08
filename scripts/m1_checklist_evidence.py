@@ -131,6 +131,14 @@ def load_run(run_dir: Path, tree_sha256: str, definition: str = "v1-legacy") -> 
     if not record_path.is_file():
         raise RunRefused(f"{run_dir} has no run.json, so nothing ties it to a tree")
     record = json.loads(record_path.read_text(encoding="utf-8"))
+    # An attempt killed before it finished leaves a record that says it was interrupted
+    # (D-FOLLOW-2). It is named as what it is, before any comparison to this tree, so it can never
+    # read as a run that failed or as a run from another tree.
+    if record.get("status") == "interrupted":
+        raise RunRefused(
+            f"the run at {run_dir.name} was interrupted before it finished: its record says "
+            f"status 'interrupted' and it started at {record.get('started_at')}. It measured "
+            "nothing to completion, so none of its numbers are quoted")
     if record.get("tree_sha256") != tree_sha256:
         raise RunRefused(
             f"the run at {run_dir.name} was produced on tree {record.get('tree_sha256')}, "

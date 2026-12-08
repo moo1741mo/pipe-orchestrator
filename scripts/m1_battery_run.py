@@ -6,7 +6,10 @@ produced on. This script does the whole run in one directory:
 
     var/runs/<run id>/
         run.json        the tree hash, the commit, the command, the tool versions, the exit
-                        code, the duration, and the sha256 of every file the run produced
+                        code, the duration, and the sha256 of every file the run produced;
+                        written as status "interrupted" before anything is measured and
+                        replaced with status "complete" at the end, so a killed attempt leaves
+                        a record that says so rather than no record
         junit.xml       pytest's own report
         coverage.xml    coverage's XML report
         coverage.json   coverage's JSON report
@@ -141,7 +144,7 @@ def _mutation_plan(module: str, shards: int) -> dict[str, list[str]]:
             for index in range(1, shards + 1)}
 
 
-def _reusable(prior_dirs: list[str], module: str, shard: str, tree_sha256: str,
+def _reusable(prior_dirs: list[Path], module: str, shard: str, tree_sha256: str,
               expected_ids: list[str]) -> tuple[Path, dict[str, Any]] | None:
     """A prior shard record this run may reuse, or None.
 
@@ -151,7 +154,7 @@ def _reusable(prior_dirs: list[str], module: str, shard: str, tree_sha256: str,
     shard, and its results file must still hash to what the record says. Anything else re-runs.
     """
     for prior in prior_dirs:
-        for candidate in sorted(Path(prior).glob(f"mutation-{module}-shard-*")):
+        for candidate in sorted(prior.glob(f"mutation-{module}-shard-*")):
             record_path = candidate / "shard.json"
             if not record_path.exists():
                 continue
@@ -185,7 +188,10 @@ def run_mutations(run_dir: Path, modules: list[str], shards: int = 1, *,
     red, so a partial battery cannot read as a green one.
     """
     out: dict[str, Any] = {}
-    prior_dirs = list(resume_from or [])
+    # A resume path is resolved before anything is done with it (D-FOLLOW-1). The record names a
+    # prior run by its path relative to the repository, so the argument may be given either way;
+    # resolving once here is what makes the relative form behave exactly like the absolute one.
+    prior_dirs = [Path(raw).expanduser().resolve() for raw in (resume_from or [])]
     for module in modules:
         entries: list[dict[str, Any]] = []
         records: list[dict[str, Any]] = []
@@ -347,6 +353,19 @@ def main() -> int:
                         help="copy an existing run directory's junit/coverage into this run")
     args = parser.parse_args()
 
+    # A resume path that cannot be a prior run directory is refused by name here, before a run
+    # directory is made and before anything is measured, rather than as a traceback later.
+    for raw in args.resume_from:
+        path = Path(raw).expanduser().resolve()
+        if not path.is_dir():
+            print(f"REFUSED: --resume-from {raw} is not a directory ({path})")
+            return 2
+        if path != ROOT and ROOT not in path.parents:
+            print(f"REFUSED: --resume-from {raw} resolves to {path}, which is outside the "
+                  f"repository at {ROOT}; a prior run is named inside the repository, and the "
+                  "shard records this run writes are named the same way")
+            return 2
+
     tree = source_tree(ROOT)
     if args.reuse:
         earlier = json.loads((Path(args.reuse) / "run.json").read_text(encoding="utf-8"))
@@ -389,6 +408,13 @@ def main() -> int:
         "tools": tool_versions(),
         "files": {},
     }
+    # The record is written before anything is measured and replaced at the end (D-FOLLOW-2). An
+    # attempt killed at the command limit therefore leaves a directory that says what it was and
+    # that it was interrupted, instead of a directory with no record at all; the checklist writer
+    # refuses such a directory by naming it interrupted, not as another tree's run.
+    record["status"] = "interrupted"
+    record["argv"] = [Path(sys.argv[0]).name, *sys.argv[1:]]
+    (run_dir / "run.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
 
     if args.reuse:
         source = Path(args.reuse)
@@ -420,6 +446,7 @@ def main() -> int:
         path = run_dir / name
         record["files"][name] = sha256_file(path) if path.exists() else ""
     record["finished_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    record["status"] = "complete"
     (run_dir / "run.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
 
     print(f"run directory: {run_dir}")
