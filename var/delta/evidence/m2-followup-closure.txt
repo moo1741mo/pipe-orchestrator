@@ -1035,3 +1035,23 @@ section 13 remain that tree's measurements. What had to move is the tooling iden
     D-FOLLOW-3  the checklist writer's M1-09 line for an unmutated module: open, out of scope here.
     D-FOLLOW-4  pending: this section is its round 12 evidence, offered for review.
     Step 10     untouched. No provider activation, no allowlist change, no live provider call.
+
+14.6 THE TRANSFER CHAIN AFTER 14.1, STATED RATHER THAN IMPLIED
+
+The bundle identified and verified in 14.1 was cut at fe72ece0416d36e115883f0bd9a43f5bffdf0ec1, which
+is the commit that carried section 13 and its correction. Two commits follow it, and a bundle cannot
+contain the paragraph that describes it, so the chain is written down here:
+
+  fe72ece0416d36e115883f0bd9a43f5bffdf0ec1  the bundle in 14.1, sha256
+                                             64338e43e8559676378b3aaecc339459a27f8a3790f274cbf3115257fe641371
+  a28a7453a33b163f9c763ac96ac4a592361cecf7  stops tracking var/m1ev/followup/parts/pg, a 67 MB
+                                             postgres scratch directory a gate fixture starts, which
+                                             was committed with the parts directory wholesale and made
+                                             the worktree look dirty after runs that changed nothing.
+                                             It is outside both identities, so no digest and no piece of
+                                             evidence moved.
+  a second bundle was cut at a28a745, sha256
+  1bb2a33d2f4a0516bd5698cf8a17361e74dec23dcd921581fd0cb82771f30f53, 7844873 bytes, refs/heads/main at
+  a28a7453a33b163f9c763ac96ac4a592361cecf7. It contains sections 13 and 14 and the cleanup above; it
+  cannot contain this paragraph, which lands one commit later. That is the only difference between it
+  and a bundle cut at the head of the branch.
