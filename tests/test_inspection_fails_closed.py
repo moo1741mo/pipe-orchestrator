@@ -29,6 +29,8 @@ def _module():
     spec = importlib.util.spec_from_file_location("inspect_call_paths", SCRIPT)
     module = importlib.util.module_from_spec(spec)
     assert spec.loader is not None
+    # a dataclass resolves its own module through sys.modules, so register it before executing
+    sys.modules[spec.name] = module
     spec.loader.exec_module(module)
     return module
 

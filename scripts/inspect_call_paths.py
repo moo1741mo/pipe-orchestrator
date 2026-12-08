@@ -730,10 +730,12 @@ def main(argv: list[str]) -> int:
             f"no subprocess anywhere in the build or its tooling invokes a network tool "
             f"({', '.join(NETWORK_TOOLS)}); found "
             f"{[f'{site.path}:{site.line}' for site in remote] or 'nothing'}")
+    # A local `git clone` reads this filesystem; what reaches a network is a remote verb, or any
+    # git invocation that names a URL or an ssh target.
     fetched = [site for site in found["network_subprocess"]
                if "git" in site.detail
-               and any(verb in site.detail for verb in ("fetch", "pull", "push", "clone",
-                                                        "ls-remote", "remote"))]
+               and (any(verb in site.detail for verb in ("fetch", "pull", "push", "ls-remote"))
+                    or "://" in site.detail or "git@" in site.detail)]
     require(not fetched,
             f"no git invocation reaches a remote; found "
             f"{[f'{site.path}:{site.line}' for site in fetched] or 'nothing'}")
