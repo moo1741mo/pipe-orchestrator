@@ -68,6 +68,8 @@ RULES = {
                  "composed record rather than summed here"),
 }
 COMPOSITES = ("M1-TESTS", "M1-COVERAGE", "M1-MUTATION-STATE")
+TOOLING_RECORD = ROOT / "var" / "delta" / "evidence" / "tooling-identity.json"
+TOOLING_DEFINITION = "tooling-v1"
 
 
 def refuse(message: str) -> None:
@@ -309,6 +311,55 @@ def composite_mutation_gate(gate: dict[str, Any], tree: dict[str, Any]) -> dict[
     }
 
 
+def tooling_identity(path: Path) -> dict[str, Any]:
+    """The tooling identity this evidence is admitted under, read from the independent record.
+
+    The merger does not compute this identity: var/followup/tooling_identity.py does, outside the
+    set it identifies, because a tool that reports its own identity can misreport it. What the
+    merger does here is refuse a record that is missing, that does not hash to its own digest, that
+    is not the tooling-v1 definition, or that does not cover the merger itself. The independent
+    comparison against the tooling on disk now is `tooling_identity.py --check`.
+    """
+    if not path.is_file():
+        refuse(f"no tooling identity record at {path}; evidence is not admitted without one "
+               f"(python var/followup/tooling_identity.py --write)")
+    record = json.loads(path.read_text(encoding="utf-8"))
+    files = record.get("files") or {}
+    if not files:
+        refuse(f"{path.name} lists no tooling files")
+    text = "".join(f"{digest}  {name}\n" for name, digest in sorted(files.items()))
+    if hashlib.sha256(text.encode("utf-8")).hexdigest() != record.get("digest"):
+        refuse(f"{path.name} does not hash to its own digest, so it cannot say which tooling it "
+               "describes")
+    if record.get("definition") != TOOLING_DEFINITION:
+        refuse(f"{path.name} names definition {record.get('definition')!r}, not "
+               f"{TOOLING_DEFINITION!r}")
+    if "var/followup/gates_merge.py" not in files:
+        refuse(f"{path.name} does not cover var/followup/gates_merge.py, which is the tool "
+               "admitting this evidence")
+    operations = record.get("operations") or {}
+    for name in ("merge", "check"):
+        if name not in operations:
+            refuse(f"{path.name} records no digest for the {name} operation")
+    return {
+        "definition": record["definition"],
+        "definition_text": record.get("definition_text"),
+        "digest": record["digest"],
+        "file_count": len(files),
+        "files": files,
+        "record": str(path.relative_to(ROOT)) if ROOT in path.parents else str(path),
+        "recorded_at": record.get("computed_at"),
+        "recorded_at_commit": record.get("commit"),
+        "recorded_on_clean_worktree": record.get("worktree_clean"),
+        "runner": record.get("runner"),
+        "operations_used": {name: operations[name]["digest"] for name in ("merge", "check")},
+        "operations_recorded": {name: entry["digest"] for name, entry in sorted(operations.items())},
+        "computed_by": "var/followup/tooling_identity.py (outside the set it identifies); the "
+                       "merger records it and refuses a missing or inconsistent record, and the "
+                       "independent comparison is tooling_identity.py --check",
+    }
+
+
 def expected_composites(tree: dict[str, Any]) -> dict[str, dict[str, Any]]:
     """The three composites as this tree's own records produce them, keyed by gate id."""
     by_id = {gate["id"]: gate for gate in m1_gates.gates_for(WORKDIR)}
@@ -385,6 +436,7 @@ def main() -> int:
     parser.add_argument("--parts", default=str(PARTS), help="directory of gate payloads")
     parser.add_argument("--chain-run", default=str(CHAIN_RUN))
     parser.add_argument("--battery-run", default=str(BATTERY_RUN))
+    parser.add_argument("--tooling-record", default=str(TOOLING_RECORD))
     options = parser.parse_args()
 
     CHAIN_RUN = Path(options.chain_run).resolve()
@@ -392,6 +444,7 @@ def main() -> int:
     parts = Path(options.parts).resolve()
 
     tree = source_tree(ROOT)
+    tooling = tooling_identity(Path(options.tooling_record).resolve())
     if options.check:
         return check(Path(options.check), tree)
 
@@ -444,6 +497,7 @@ def main() -> int:
             "commit_is_provenance_not_identity": True,
             "payload_measured_commits": measured_commits,
         },
+        "tooling_identity": tooling,
         "tree_changed_during_run": False,
         "assembled_from": sorted(path.name for path in parts.glob("*.json")),
         "why_assembled": ("a single gates invocation takes 15 to 19 minutes and a command here is "
