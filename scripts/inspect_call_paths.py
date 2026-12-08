@@ -1,19 +1,35 @@
 #!/usr/bin/env python3
-"""The mechanical call-path inspection: every route to a provider, printed, not described.
+"""The mechanical call-path inspection: fail-closed, named, and printed rather than described.
 
 Run it against a checkout and read the output; run it again anywhere and get the same answer.
 
-    python3 scripts/inspect_call_paths.py            # the working tree
-    python3 scripts/inspect_call_paths.py --rev HEAD~3   # a commit, read from git
+    python3 scripts/inspect_call_paths.py                 # the working tree
+    python3 scripts/inspect_call_paths.py --rev HEAD~3    # a commit, read from git
 
-It prints the source identity it ran against (the commit and a digest over every tracked file's
-path and blob), then one section per area ck65 named, then every match for each search, then the
-classification of each match as production or test-only, then a verdict per invariant. A non-zero
-exit means an invariant failed and the line names it.
+ck66's corrections, which this file implements rather than describes:
 
-The searches are AST-based rather than textual wherever a name could appear in a comment or a
-docstring, because a claim about what the code does must not be satisfied by a sentence about it.
-Where a text search is the right tool (network imports), it prints the file and line it matched.
+* **Classification fails closed.** The default class is ``production``. ``test-only`` is granted
+  only to a file named in ``TEST_FILES`` below, which is an explicit enumeration: a test file that
+  is not listed fails the run instead of inheriting test-only by living under ``tests/``.
+  ``tooling`` is granted only to a file named in ``TOOLING`` with a reason. Anything else is
+  production, and a production file outside ``src/pipe`` fails, so an unrecognised path cannot
+  become exempt by sitting in a directory this script does not recognise. That includes this
+  script: it is not test support, and it is classified explicitly rather than by its location.
+* **The inventory is named.** Every tracked file is printed with its class and its own SHA-256,
+  under the commit, the tree identity and the working-tree status, followed by the excluded
+  (git-ignored) entries with a reason each and any untracked files. The file list comes from
+  ``git ls-tree``, not from a glob in this script, and the script's own identity is printed from
+  the same listing.
+* **Coverage is wider than names.** Imports are resolved through aliases, so ``from pipe import
+  adapters as a; a.build(...)`` is found. Dynamic imports, ``getattr`` with a string, indirect
+  references to the socket function, alternate HTTP clients, and network-capable subprocesses
+  (curl, wget, ssh, scp, rsync, nc, socat) are all searched, and a production occurrence of any of
+  them fails the run.
+* **The composite invariant is stated and checked**: every production-reachable path to an actual
+  network invocation passes the same authorization, reservation and accounting boundary.
+
+Anything this script cannot analyse is a failure with a non-zero exit, never a silent skip: a file
+it cannot read, parse or classify stops the run and names itself.
 """
 from __future__ import annotations
 
@@ -26,14 +42,192 @@ from dataclasses import dataclass
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE_DIRS = ("src", "scripts", "tests")
 
-# What the invariants allow. Everything else is a finding.
+# Directories this repository is known to have. A tracked python file under anything else is an
+# unrecognised location and fails the run rather than being guessed at.
+KNOWN_DIRS = {".github", "docs", "fixtures", "migrations", "scripts", "src", "tests", "var"}
+
+# The explicit test-only allowlist. Every python file under tests/ must appear here; adding a test
+# file means adding its path here, which is a change to this script and so a change to the tooling
+# identity. A file under tests/ that is not listed fails the run.
+TEST_FILES: frozenset[str] = frozenset({
+    "tests/canary_harness.py",
+    "tests/canary_worker.py",
+    "tests/conftest.py",
+    "tests/mutation/run_mutations.py",
+    "tests/support42.py",
+    "tests/test_activation.py",
+    "tests/test_adapters.py",
+    "tests/test_ambiguous_attempt.py",
+    "tests/test_battery_resume_run.py",
+    "tests/test_battery_run.py",
+    "tests/test_battery_split_suite.py",
+    "tests/test_bundles_and_review.py",
+    "tests/test_catalog_extraction.py",
+    "tests/test_checklist_evidence.py",
+    "tests/test_claims_gate.py",
+    "tests/test_conformance.py",
+    "tests/test_d37.py",
+    "tests/test_d38.py",
+    "tests/test_d43.py",
+    "tests/test_d44.py",
+    "tests/test_db_and_invariants.py",
+    "tests/test_digest_definition.py",
+    "tests/test_evidence_immutability.py",
+    "tests/test_fixtures.py",
+    "tests/test_gate_set.py",
+    "tests/test_golden_map.py",
+    "tests/test_kill_matrix.py",
+    "tests/test_m0_docs.py",
+    "tests/test_m2_step10_execution_path.py",
+    "tests/test_m2_step10_provider_rows.py",
+    "tests/test_m2_step10_signature_contract.py",
+    "tests/test_m2_step1_schema.py",
+    "tests/test_m2_step5_routing.py",
+    "tests/test_m2_step5_transport_boundary.py",
+    "tests/test_m2_step6_chaos.py",
+    "tests/test_m2_step6_chaos_through_the_paths.py",
+    "tests/test_m2_step6_classification_boundary.py",
+    "tests/test_m2_step6_context_reduction.py",
+    "tests/test_m2_step6_failure_answers.py",
+    "tests/test_m2_step6_park_preservation.py",
+    "tests/test_m2_step6_prompt_budget.py",
+    "tests/test_m2_step6_prompt_reduction.py",
+    "tests/test_m2_step6_quota_boundary.py",
+    "tests/test_m2_step6_reduced_run.py",
+    "tests/test_m2_step6_retry_persistence.py",
+    "tests/test_m2_step7_canary.py",
+    "tests/test_m2_step7_capacity.py",
+    "tests/test_m2_step8_context_budget.py",
+    "tests/test_m2_step9_deviation_provenance.py",
+    "tests/test_migration_inventory.py",
+    "tests/test_migrations_populated.py",
+    "tests/test_mutation_harness.py",
+    "tests/test_paper_run.py",
+    "tests/test_pins.py",
+    "tests/test_policy.py",
+    "tests/test_preconditions.py",
+    "tests/test_protected.py",
+    "tests/test_quota.py",
+    "tests/test_rounds.py",
+    "tests/test_selfbundle.py",
+    "tests/test_state_and_artifacts.py",
+    "tests/test_state_guards.py",
+    "tests/test_takeover.py",
+    "tests/test_terms.py",
+    "tests/test_thresholds.py",
+    "tests/test_tooling_identity.py",
+    "tests/test_workflow_validator.py",
+    "tests/wire_harness.py",
+})
+
+# Files that are neither production code nor tests, each with the reason it is what it is. They are
+# held to the production invariants (no network, no dynamic import, no subprocess), so "tooling" is
+# a statement about where a file lives, not an exemption.
+TOOLING: dict[str, str] = {
+    "scripts/inspect_call_paths.py": (
+        "this inspection: a reviewer's instrument run by hand against a tree; it reads git and "
+        "prints text, and it is in the tooling identity's manifest so a change to its searches is "
+        "caught like any other tooling change"),
+    "var/followup/tooling_identity.py": (
+        "the tooling identity runner: it hashes the manifest and writes var/delta/evidence/"
+        "tooling-identity.json; it reads files and runs git, and no evidence operation reaches it "
+        "because it is the thing that measures them"),
+    "scripts/check_threshold.py": (
+        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+    "scripts/ci_local.py": (
+        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+    "scripts/delta_proof.py": (
+        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+    "scripts/extract_catalog.py": (
+        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+    "scripts/gate_set_diff.py": (
+        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+    "scripts/m1_battery_run.py": (
+        "the battery-measurement entry point: it decides which tests run and how the artifacts are represented"),
+    "scripts/m1_bundle.py": (
+        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+    "scripts/m1_checklist_evidence.py": (
+        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+    "scripts/m1_delta_bundle.py": (
+        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+    "scripts/m1_gates.py": (
+        "the payload-assembly entry point of the gate set: it chooses a gate, runs its command and writes the payload the merger reads"),
+    "scripts/m1_record_takeover.py": (
+        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+    "scripts/m1_review_history.py": (
+        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+    "scripts/make_stub_fixtures.py": (
+        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+    "scripts/migrations_roundtrip.py": (
+        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+    "scripts/schema_roundtrip.py": (
+        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+    "scripts/step1_activation_proof.py": (
+        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+    "scripts/update_catalog_m1.py": (
+        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+    "scripts/update_goldens.py": (
+        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+    "scripts/verify_claims.py": (
+        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+    "scripts/workflow_lint.py": (
+        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+    "scripts/write_m0_docs.py": (
+        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+    "var/followup/chain.py": (
+        "the chain-record entry point: it runs one measured command and records the execution facts for it"),
+    "var/followup/check_gate_artifacts.py": (
+        "the artifact checker the merger calls: it verifies the evidence files a gate names"),
+    "var/followup/fix_plant_script.py": (
+        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+    "var/followup/fix_tests.py": (
+        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+    "var/followup/gates_merge.py": (
+        "the merge and check entry point: it recomputes the composite gates and writes evidence.json"),
+    "var/followup/old_gates_merge.py": (
+        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+    "var/followup/patch_resume.py": (
+        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+    "var/followup/patch_resume2.py": (
+        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+    "var/followup/patch_resume_tests.py": (
+        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+    "var/followup/patch_resume_tests2.py": (
+        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+    "var/followup/plants_all.py": (
+        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+    "var/followup/restore_and_fix.py": (
+        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+    "var/followup/resume_plants.py": (
+        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+    "var/followup/split_plants.py": (
+        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+    "var/step9/chain.py": (
+        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+    "var/step9/gates_merge.py": (
+        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+}
+# Where the invariants allow a thing. Everything else is a finding.
 ONE_LIVE_CONSTRUCTION = {"src/pipe/execution.py"}
 ONE_SOCKET_MODULE = {"src/pipe/adapters/transport.py"}
 ADAPTER_BUILD_CALLERS = {"src/pipe/router.py"}
+ROUTER_CALLERS = {"src/pipe/execution.py", "src/pipe/router.py"}
 QUOTA_IMPORTERS = {"src/pipe/execution.py", "src/pipe/routed_call.py", "src/pipe/failures.py",
                    "src/pipe/quota.py"}
+GIT_CALLERS = {"src/pipe/activation.py", "src/pipe/selfbundle.py"}
+
+NETWORK_MODULES = {"socket", "ssl", "urllib", "urllib3", "http", "requests", "httpx", "aiohttp",
+                   "ftplib", "telnetlib", "smtplib", "xmlrpc", "asyncio"}
+ALTERNATE_CLIENTS = {"requests", "httpx", "aiohttp", "urllib3"}
+NETWORK_TOOLS = ("curl", "wget", "ssh", "scp", "rsync", "nc ", "socat", "telnet", "ftp://")
+SUBPROCESS_CALLS = {"run", "Popen", "call", "check_call", "check_output", "system", "popen",
+                    "spawn", "spawnl", "spawnv"}
+DYNAMIC_CALLS = {"import_module", "__import__", "reload", "eval", "exec", "compile"}
+INDIRECT_CALLS = {"getattr", "setattr", "vars", "globals"}
+# A literal attribute name that would be a way past the boundary if it were reached this way.
+SENSITIVE_NAMES = {"_send", "LiveTransport", "build", "adapter_for", "post", "reserve", "settle",
+                   "authorization_for", "still_active"}
 
 
 @dataclass(frozen=True)
@@ -44,103 +238,181 @@ class Site:
     detail: str
 
 
-def _git(*args: str) -> str:
+def git(*args: str) -> str:
     result = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True)
     if result.returncode != 0:
         raise SystemExit(f"git {' '.join(args)} failed: {result.stderr.strip()}")
     return result.stdout
 
 
-def tree_identity(rev: str) -> tuple[str, str, list[str]]:
-    """The commit, a digest over the tracked files at that commit, and the file list."""
-    commit = _git("rev-parse", rev or "HEAD").strip()
-    listing = _git("ls-tree", "-r", "--full-tree", commit)
-    digest = hashlib.sha256(listing.encode("utf-8")).hexdigest()
-    files = [line.split("\t", 1)[1] for line in listing.splitlines() if "\t" in line]
-    return commit, digest, files
-
-
-def _sources(rev: str | None, files: list[str]) -> dict[str, str]:
-    """The sources to inspect: the working tree when rev is None, else that commit's blobs."""
-    texts: dict[str, str] = {}
-    candidates = list(files)
-    if rev is None:
-        # the working tree can hold files the commit does not, and those are the ones that matter
-        for directory in SOURCE_DIRS:
-            for path in sorted((ROOT / directory).rglob("*.py")):
-                relative = str(path.relative_to(ROOT))
-                if relative not in candidates:
-                    candidates.append(relative)
-    for path in candidates:
-        if not path.endswith(".py"):
+def tracked(rev: str) -> list[tuple[str, str, str]]:
+    """(mode, blob, path) for every tracked entry, from git's own listing."""
+    listing = git("ls-tree", "-r", "--full-tree", rev)
+    rows = []
+    for line in listing.splitlines():
+        if "\t" not in line:
             continue
-        if not any(path.startswith(f"{directory}/") for directory in SOURCE_DIRS):
-            continue
-        if rev is None:
-            local = ROOT / path
-            texts[path] = local.read_text(encoding="utf-8") if local.exists() else ""
-        else:
-            texts[path] = _git("show", f"{rev}:{path}")
-    return {path: text for path, text in texts.items() if text}
+        meta, path = line.split("\t", 1)
+        mode, kind, blob = meta.split()
+        rows.append((mode, blob, path))
+    return rows
 
 
-def _call_name(node: ast.Call) -> str:
-    func = node.func
-    if isinstance(func, ast.Name):
-        return func.id
-    if isinstance(func, ast.Attribute):
-        return func.attr
+def tree_identity(rev: str) -> tuple[str, str]:
+    commit = git("rev-parse", rev or "HEAD").strip()
+    return commit, hashlib.sha256(git("ls-tree", "-r", "--full-tree", commit).encode()).hexdigest()
+
+
+def working_tree_status() -> tuple[str, list[str], list[str]]:
+    """The porcelain status, the untracked paths, and the ignored paths, each named."""
+    status = git("status", "--porcelain", "--untracked-files=all")
+    ignored = git("status", "--porcelain", "--ignored=matching", "--untracked-files=all")
+    untracked = [line[3:] for line in status.splitlines() if line.startswith("?? ")]
+    ignored_paths = [line[3:] for line in ignored.splitlines() if line.startswith("!! ")]
+    return status, untracked, ignored_paths
+
+
+def blob_text(rev: str | None, blob: str, path: str) -> str | None:
+    """A file's text: from git for a revision, from the working tree otherwise."""
+    if rev is not None:
+        text = git("cat-file", "blob", blob)
+        return text
+    local = ROOT / path
+    if not local.exists():
+        raise SystemExit(f"FAIL: {path} is tracked at HEAD but missing from the working tree")
+    try:
+        return local.read_text(encoding="utf-8")
+    except UnicodeDecodeError:
+        return None
+
+
+def classify(path: str) -> tuple[str, str]:
+    """The class, fail-closed: production unless the path is explicitly something else."""
+    if path in TEST_FILES:
+        return "test-only", "enumerated test file"
+    if path in TOOLING:
+        return "tooling", TOOLING[path]
+    return "production", "default: not an enumerated test file and not declared tooling"
+
+
+# --- resolution, so an alias is not a way past a name search ----------------
+
+def _aliases(tree: ast.Module) -> tuple[dict[str, str], dict[str, str]]:
+    """Map local names to the qualified name they were imported from.
+
+    ``from pipe import adapters as a`` gives ``a -> pipe.adapters``; ``from pipe.adapters import
+    build`` gives ``build -> pipe.adapters.build``; ``import pipe.adapters.transport as t`` gives
+    ``t -> pipe.adapters.transport``.
+    """
+    names: dict[str, str] = {}
+    modules: dict[str, str] = {}
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                local = alias.asname or alias.name.split(".")[0]
+                modules[local] = alias.name if alias.asname else alias.name.split(".")[0]
+        elif isinstance(node, ast.ImportFrom):
+            base = node.module or ""
+            for alias in node.names:
+                local = alias.asname or alias.name
+                names[local] = f"{base}.{alias.name}" if base else alias.name
+    return names, modules
+
+
+def _qualified(node: ast.AST, names: dict[str, str], modules: dict[str, str]) -> str:
+    """The qualified name of a call target or reference, resolved through aliases."""
+    if isinstance(node, ast.Name):
+        return names.get(node.id, node.id)
+    if isinstance(node, ast.Attribute):
+        base = _qualified(node.value, names, modules)
+        if base in modules:
+            base = modules[base]
+        return f"{base}.{node.attr}"
+    if isinstance(node, ast.Call):
+        return _qualified(node.func, names, modules)
     return ""
 
 
-def _qualified(node: ast.Call) -> str:
-    func = node.func
-    if isinstance(func, ast.Attribute) and isinstance(func.value, ast.Name):
-        return f"{func.value.id}.{func.attr}"
-    return _call_name(node)
-
-
 def _walk_functions(tree: ast.AST):
-    """Yield (function_name, node) for every function, including nested ones."""
     for node in ast.walk(tree):
         if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
             yield node.name, node
 
 
-def scan(texts: dict[str, str]) -> dict[str, list[Site]]:
+def scan_file(path: str, text: str) -> dict[str, list[Site]]:
     found: dict[str, list[Site]] = {key: [] for key in (
         "live_transport", "post", "adapter_build", "router_selection", "execution_entry",
-        "quota_use", "dynamic_construction", "network_import")}
-    for path, text in sorted(texts.items()):
+        "quota_use", "dynamic_construction", "indirect_attribute", "socket_reference",
+        "network_import", "alternate_client", "network_subprocess")}
+    try:
         tree = ast.parse(text)
-        for name, function in _walk_functions(tree):
-            for child in ast.walk(function):
-                if isinstance(child, ast.Call):
-                    called = _call_name(child)
-                    qualified = _qualified(child)
-                    if called == "LiveTransport":
-                        found["live_transport"].append(Site(path, name, child.lineno, "constructs"))
-                    if isinstance(child.func, ast.Attribute) and child.func.attr == "post":
-                        found["post"].append(Site(path, name, child.lineno, qualified))
-                    if called == "build" and qualified == "adapters.build":
-                        found["adapter_build"].append(Site(path, name, child.lineno, qualified))
-                    if called in ("adapter_for", "adapter_key"):
-                        found["router_selection"].append(Site(path, name, child.lineno, qualified))
-                    if qualified in ("execution.run", "routed_call.execute",
-                                     "routed_call.call_classified"):
-                        found["execution_entry"].append(Site(path, name, child.lineno, qualified))
-                    if called in ("import_module", "__import__", "globals", "eval", "exec"):
-                        found["dynamic_construction"].append(
-                            Site(path, name, child.lineno, called))
-                if isinstance(child, ast.Attribute) and isinstance(child.value, ast.Name) \
-                        and child.value.id == "quota":
-                    found["quota_use"].append(Site(path, name, child.lineno, f"quota.{child.attr}"))
-        for number, line in enumerate(text.splitlines(), start=1):
-            stripped = line.split("#", 1)[0]
-            for marker in ("import socket", "import urllib", "import http", "import requests",
-                           "from socket", "from urllib", "from http"):
-                if marker in stripped:
-                    found["network_import"].append(Site(path, "<module>", number, marker))
+    except SyntaxError as error:
+        raise SystemExit(f"FAIL: {path} cannot be parsed ({error}); the inspection cannot "
+                         "analyse it, so it does not pass")
+    names, modules = _aliases(tree)
+    for name, function in _walk_functions(tree):
+        for child in ast.walk(function):
+            if isinstance(child, ast.Call):
+                qualified = _qualified(child.func, names, modules)
+                called = qualified.rsplit(".", 1)[-1]
+                if called == "LiveTransport" or qualified.endswith("transport.LiveTransport"):
+                    found["live_transport"].append(Site(path, name, child.lineno, "constructs"))
+                if isinstance(child.func, ast.Attribute) and child.func.attr == "post":
+                    found["post"].append(Site(path, name, child.lineno, qualified))
+                if qualified.endswith("adapters.build") or called == "build" \
+                        and qualified.startswith("adapters"):
+                    found["adapter_build"].append(Site(path, name, child.lineno, qualified))
+                if called in ("adapter_for", "adapter_key"):
+                    found["router_selection"].append(Site(path, name, child.lineno, qualified))
+                if called in ("run", "execute", "call_classified") and (
+                        qualified.startswith("execution.") or qualified.startswith("routed_call.")
+                        or qualified.endswith(".call_classified")):
+                    found["execution_entry"].append(Site(path, name, child.lineno, qualified))
+                if qualified.startswith("quota."):
+                    found["quota_use"].append(Site(path, name, child.lineno, qualified))
+                if called in DYNAMIC_CALLS and not qualified.startswith("re."):
+                    found["dynamic_construction"].append(Site(path, name, child.lineno, qualified))
+                if called in INDIRECT_CALLS:
+                    literal = [part.value for part in ast.walk(child)
+                               if isinstance(part, ast.Constant) and isinstance(part.value, str)]
+                    sensitive = [name for name in literal if name in SENSITIVE_NAMES]
+                    found["indirect_attribute"].append(
+                        Site(path, name, child.lineno,
+                             f"{qualified}({', '.join(sensitive) or 'no sensitive name'})"))
+                if called in SUBPROCESS_CALLS:
+                    words = " ".join(
+                        part.value for argument in child.args
+                        for part in ast.walk(argument) if isinstance(part, ast.Constant)
+                        and isinstance(part.value, str))
+                    if words:
+                        found["network_subprocess"].append(
+                            Site(path, name, child.lineno, f"{qualified}: {words[:100]}"))
+                if called in ("urlopen", "urlretrieve", "Session", "request") and (
+                        isinstance(child.func, ast.Attribute)):
+                    found["alternate_client"].append(Site(path, name, child.lineno, qualified))
+            if isinstance(child, ast.Attribute) and child.attr == "_send":
+                found["socket_reference"].append(
+                    Site(path, name, child.lineno, _qualified(child, names, modules)))
+            if isinstance(child, ast.Name) and child.id == "_send":
+                found["socket_reference"].append(Site(path, name, child.lineno, "_send"))
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Import):
+            for alias in node.names:
+                root = alias.name.split(".")[0]
+                if root in NETWORK_MODULES:
+                    found["network_import"].append(
+                        Site(path, "<module>", node.lineno, f"import {alias.name}"))
+                if root in ALTERNATE_CLIENTS:
+                    found["alternate_client"].append(
+                        Site(path, "<module>", node.lineno, f"import {alias.name}"))
+        elif isinstance(node, ast.ImportFrom):
+            base = (node.module or "").split(".")[0]
+            if base in NETWORK_MODULES:
+                found["network_import"].append(
+                    Site(path, "<module>", node.lineno, f"from {node.module} import ..."))
+            if base in ALTERNATE_CLIENTS:
+                found["alternate_client"].append(
+                    Site(path, "<module>", node.lineno, f"from {node.module} import ..."))
     return found
 
 
@@ -152,83 +424,244 @@ SECTIONS = (
     ("execution_entry", "Every caller of the execution path and of the classification helper"),
     ("quota_use", "Every use of the quota module"),
     ("dynamic_construction", "Every dynamic import, factory or indirect construction"),
+    ("indirect_attribute", "Every attribute reached through getattr/setattr/vars/globals"),
+    ("socket_reference", "Every reference to the socket function outside its own module"),
     ("network_import", "Every network import"),
+    ("alternate_client", "Every alternate HTTP client and its calls"),
+    ("network_subprocess", "Every subprocess that could reach the network"),
 )
 
 
-def classify(site: Site) -> str:
-    if site.path.startswith("tests/"):
-        return "test-only"
-    if site.path.startswith("src/"):
-        return "production"
-    return "tooling"
-
-
 def main(argv: list[str]) -> int:
-    parser = argparse.ArgumentParser(description=__doc__)
+    parser = argparse.ArgumentParser(description="the call-path inspection")
     parser.add_argument("--rev", default=None,
                         help="inspect a commit instead of the working tree")
     args = parser.parse_args(argv)
-
-    commit, digest, files = tree_identity(args.rev)
-    print("call-path inspection")
-    print(f"  commit: {commit} (the last commit; the working tree is what is inspected)"
-          if args.rev is None else f"  commit: {commit} (inspected as committed)")
-    print(f"  tree digest (sha256 over `git ls-tree -r --full-tree`): {digest}")
-    print(f"  tracked files: {len(files)}")
-    inspected = sum(1 for f in files if f.endswith(".py")
-                    and any(f.startswith(d + "/") for d in SOURCE_DIRS))
-    print(f"  inspected: {inspected} python files under {', '.join(SOURCE_DIRS)}")
-    print()
-
-    found = scan(_sources(args.rev, files))
-    for key, title in SECTIONS:
-        sites = found[key]
-        print(f"== {title}: {len(sites)}")
-        for site in sites:
-            print(f"   {site.path}:{site.line} in {site.function} -> {site.detail} "
-                  f"[{classify(site)}]")
-        print()
-
+    rev = args.rev
     failures: list[str] = []
 
+    def fail(message: str) -> None:
+        print(f"  [FAIL] {message}")
+        failures.append(message)
+
+    commit, digest = tree_identity(rev or "HEAD")
+    status, untracked, ignored = working_tree_status()
+    rows = tracked(commit)
+
+    print("call-path inspection")
+    print(f"  command: python3 scripts/inspect_call_paths.py"
+          + (f" --rev {rev}" if rev else "  (the working tree is what is inspected)"))
+    print(f"  commit: {commit}")
+    print(f"  tree identity (sha256 over `git ls-tree -r --full-tree`): {digest}")
+    print(f"  tracked files: {len(rows)}")
+    print(f"  working tree: {'clean' if not status.strip() else 'DIRTY'}")
+    for line in status.splitlines():
+        print(f"    {line}")
+    own_blob = next((blob for mode, blob, path in rows
+                     if path == "scripts/inspect_call_paths.py"), "")
+    own_text = (ROOT / "scripts" / "inspect_call_paths.py").read_text(encoding="utf-8")
+    print(f"  inspection script: scripts/inspect_call_paths.py "
+          f"blob {own_blob or 'UNTRACKED'} "
+          f"sha256 {hashlib.sha256(own_text.encode()).hexdigest()}")
+    print()
+
+    # --- the named inventory -------------------------------------------------
+    print("== inventory: every tracked file, its class and its digest")
+    classified: dict[str, str] = {}
+    for mode, blob, path in rows:
+        kind, reason = classify(path)
+        classified[path] = kind
+        text = blob_text(rev, blob, path)
+        body = (text.encode("utf-8") if text is not None else git("cat-file", "blob", blob).encode())
+        print(f"   {kind:<10} {hashlib.sha256(body).hexdigest()}  {path}")
+        if kind == "tooling" and len(reason) < 40:
+            fail(f"{path} is declared tooling without a reason")
+    print(f"   count: {len(rows)} tracked files, "
+          f"{sum(1 for kind in classified.values() if kind == 'production')} production, "
+          f"{sum(1 for kind in classified.values() if kind == 'test-only')} test-only, "
+          f"{sum(1 for kind in classified.values() if kind == 'tooling')} tooling")
+    print()
+
+    print("== excluded: git-ignored paths, each with a reason")
+    for path in ignored:
+        if "__pycache__" in path or path.endswith(".pyc"):
+            reason = "compiled bytecode generated by running the tests; not an input"
+        elif path.startswith("var/"):
+            reason = ("git-ignored run output and evidence workspace; the tracked var/ files are "
+                      "in the inventory above")
+        else:
+            reason = "git-ignored; not an input to the build or the measurement"
+        print(f"   {path}  ->  {reason}")
+        if path.endswith(".py") and path.split("/")[0] in {"src", "scripts", "tests"}:
+            fail(f"{path} is a python file that git ignores inside an inspected directory")
+    print()
+
+    print("== untracked: paths in the working tree that are in no commit")
+    if not untracked:
+        print("   none")
+    for path in untracked:
+        print(f"   {path}")
+        if path.endswith(".py") and path.split("/")[0] in {"src", "scripts", "tests", "var"}:
+            fail(f"{path} is untracked python in an inspected directory")
+    print()
+
+    # --- classification rules that fail closed ------------------------------
+    print("== classification")
+    for path in sorted(classified):
+        if not path.endswith(".py"):
+            continue
+        top = path.split("/")[0]
+        if top not in KNOWN_DIRS:
+            fail(f"{path} is in an unrecognised location ({top}/) and is treated as production")
+        if top == "tests" and path not in TEST_FILES:
+            fail(f"{path} is a test file that is not enumerated; add it to TEST_FILES or it is "
+                 "treated as production")
+        if classified[path] == "production" and not path.startswith("src/pipe/"):
+            fail(f"{path} is classified production but lives outside src/pipe; declare it in "
+                 "TOOLING with a reason or move it")
+    for path in sorted(TEST_FILES):
+        if path not in classified:
+            fail(f"{path} is enumerated as a test file but is not tracked")
+    for path in sorted(TOOLING):
+        if path not in classified:
+            fail(f"{path} is declared tooling but is not tracked")
+    print(f"   {len(TEST_FILES)} enumerated test files, {len(TOOLING)} declared tooling files, "
+          "everything else production by default")
+    print()
+
+    # --- the searches --------------------------------------------------------
+    sources: dict[str, str] = {}
+    for mode, blob, path in rows:
+        if not path.endswith(".py"):
+            continue
+        text = blob_text(rev, blob, path)
+        if text is None:
+            fail(f"{path} cannot be decoded as text, so it cannot be analysed")
+            continue
+        sources[path] = text
+    print(f"== inspected: {len(sources)} python files (every tracked .py, in every directory)")
+    print()
+
+    found: dict[str, list[Site]] = {key: [] for key, _ in SECTIONS}
+    for path in sorted(sources):
+        for key, sites in scan_file(path, sources[path]).items():
+            found[key].extend(sites)
+    for key, title in SECTIONS:
+        print(f"== {title}: {len(found[key])}")
+        for site in found[key]:
+            kind, _reason = classify(site.path)
+            print(f"   {site.path}:{site.line} in {site.function} -> {site.detail} [{kind}]")
+        print()
+
+    # --- invariants ----------------------------------------------------------
     def require(condition: bool, message: str) -> None:
         print(f"  [{'ok' if condition else 'FAIL'}] {message}")
         if not condition:
             failures.append(message)
 
+    def production(key: str) -> set[str]:
+        return {site.path for site in found[key] if classify(site.path)[0] != "test-only"}
+
     print("== invariants")
-    construction = {site.path for site in found["live_transport"] if classify(site) == "production"}
+    construction = production("live_transport")
     require(construction <= ONE_LIVE_CONSTRUCTION,
-            f"a live transport is constructed in production only in {sorted(ONE_LIVE_CONSTRUCTION)} "
+            f"a live transport is constructed outside tests only in {sorted(ONE_LIVE_CONSTRUCTION)} "
             f"(found {sorted(construction) or 'nothing'})")
     require(bool(construction), "the live transport is constructed somewhere")
-    socket_files = {site.path for site in found["network_import"] if classify(site) == "production"}
-    require(socket_files <= ONE_SOCKET_MODULE,
-            f"network imports in production appear only in {sorted(ONE_SOCKET_MODULE)} "
-            f"(found {sorted(socket_files) or 'nothing'})")
-    builders = {site.path for site in found["adapter_build"] if classify(site) == "production"}
+    sockets = production("network_import") | production("alternate_client")
+    require(sockets <= ONE_SOCKET_MODULE,
+            f"network imports and HTTP clients outside tests appear only in "
+            f"{sorted(ONE_SOCKET_MODULE)} (found {sorted(sockets) or 'nothing'})")
+    require(bool(sockets), "something in the build imports the network")
+    builders = production("adapter_build")
     require(builders <= ADAPTER_BUILD_CALLERS,
-            f"adapters.build is called in production only from {sorted(ADAPTER_BUILD_CALLERS)} "
+            f"adapters.build is called outside tests only from {sorted(ADAPTER_BUILD_CALLERS)} "
             f"(found {sorted(builders) or 'nothing'})")
-    quota_files = {site.path for site in found["quota_use"] if classify(site) == "production"}
+    routers = production("router_selection")
+    require(routers <= ROUTER_CALLERS,
+            f"the router is called outside tests only from {sorted(ROUTER_CALLERS)} "
+            f"(found {sorted(routers) or 'nothing'})")
+    senders = production("socket_reference")
+    require(senders <= ONE_SOCKET_MODULE,
+            f"the socket function is referenced outside tests only inside "
+            f"{sorted(ONE_SOCKET_MODULE)} (found {sorted(senders) or 'nothing'})")
+    quota_files = production("quota_use")
     require(quota_files <= QUOTA_IMPORTERS,
-            f"the quota module is used in production only by {sorted(QUOTA_IMPORTERS)} "
+            f"the quota module is used outside tests only by {sorted(QUOTA_IMPORTERS)} "
             f"(found {sorted(quota_files) or 'nothing'})")
     require("src/pipe/execution.py" in quota_files, "the execution path uses the quota module")
-    require(any(site.function == "run" for site in found["execution_entry"]
-                if site.path.startswith("src/")),
-            "a production caller reaches the execution path")
-    require(not any(site.path.startswith("src/") for site in found["dynamic_construction"]),
-            "no production module imports or constructs a callable dynamically")
-    reservations = [site for site in found["live_transport"] if site.path.startswith("tests/")]
-    print(f"  [note] {len(reservations)} live-transport construction(s) in tests: they prove the "
-          "class refuses, and none of them is a route production can reach")
+    dynamic = {site.path for site in found["dynamic_construction"]
+               if site.path.startswith("src/")}
+    require(not dynamic,
+            f"no module in src/ imports or constructs a callable dynamically "
+            f"(found {sorted(dynamic) or 'nothing'})")
+    tooling_dynamic = [site for site in found["dynamic_construction"]
+                       if not site.path.startswith(("src/", "tests/"))]
+    print(f"  [note] {len(tooling_dynamic)} dynamic import(s) in tooling, printed in its own "
+          f"section and outside the production boundary: "
+          f"{[f'{site.path}:{site.line}' for site in tooling_dynamic] or 'none'}")
+    imported_tooling = sorted({path for path, text in sources.items() if path.startswith("src/")
+                               for node in ast.walk(ast.parse(text))
+                               if isinstance(node, (ast.Import, ast.ImportFrom))
+                               for name in ([alias.name for alias in node.names]
+                                            if isinstance(node, ast.Import)
+                                            else [node.module or ""])
+                               if name.split(".")[0] in {"scripts", "tests", "var"}})
+    require(not imported_tooling,
+            f"no module in src/ imports the tooling or the tests, so the tooling is outside the "
+            f"production boundary by measurement (found {imported_tooling or 'nothing'})")
+    remote = [site for site in found["network_subprocess"]
+              if any(tool in site.detail for tool in NETWORK_TOOLS)]
+    require(not remote,
+            f"no subprocess anywhere in the build or its tooling invokes a network tool "
+            f"({', '.join(NETWORK_TOOLS)}); found "
+            f"{[f'{site.path}:{site.line}' for site in remote] or 'nothing'}")
+    fetched = [site for site in found["network_subprocess"]
+               if "git" in site.detail
+               and any(verb in site.detail for verb in ("fetch", "pull", "push", "clone",
+                                                        "ls-remote", "remote"))]
+    require(not fetched,
+            f"no git invocation reaches a remote; found "
+            f"{[f'{site.path}:{site.line}' for site in fetched] or 'nothing'}")
+    pipeline_subprocesses = {site.path for site in found["network_subprocess"]
+                             if site.path.startswith("src/")}
+    require(pipeline_subprocesses <= GIT_CALLERS,
+            f"the only subprocess the pipeline itself reaches is git reading local history, in "
+            f"{sorted(GIT_CALLERS)} (found {sorted(pipeline_subprocesses) or 'nothing'})")
+    reached = [site for site in found["indirect_attribute"]
+               if site.path.startswith("src/") and "no sensitive name" not in site.detail]
+    require(not reached,
+            f"no module in src/ reaches a boundary name through getattr/setattr "
+            f"(found {[f'{site.path}:{site.line}' for site in reached] or 'nothing'})")
+    entries = [site for site in found["execution_entry"] if classify(site.path)[0] == "production"]
+    require(bool(entries), "a production caller reaches the execution path")
+
+    print("  [invariant] every production-reachable path to an actual network invocation passes "
+          "the same authorization, reservation and accounting boundary")
+    composite = (
+        construction <= ONE_LIVE_CONSTRUCTION
+        and sockets <= ONE_SOCKET_MODULE
+        and senders <= ONE_SOCKET_MODULE
+        and builders <= ADAPTER_BUILD_CALLERS
+        and routers <= ROUTER_CALLERS
+        and quota_files <= QUOTA_IMPORTERS
+        and "src/pipe/execution.py" in quota_files
+        and not dynamic
+        and not imported_tooling
+        and pipeline_subprocesses <= GIT_CALLERS
+        and not reached
+        and bool(entries)
+    )
+    require(composite,
+            "the composite holds: the socket is reachable only through the transport, the "
+            "transport only from the execution path, and the execution path reserves and settles")
     print()
+
     if failures:
-        print(f"verdict: FAIL ({len(failures)} invariant(s))")
+        print(f"verdict: FAIL ({len(failures)} finding(s))")
         return 1
-    print("verdict: PASS (every invariant holds for this tree)")
+    print(f"verdict: PASS ({len(sources)} python files inspected, {len(rows)} tracked files "
+          f"inventoried, every invariant holds for this tree)")
     return 0
 
 

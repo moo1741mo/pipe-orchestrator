@@ -1,0 +1,7 @@
+PLANT [a new test file that is not enumerated] exit=0 ->   [FAIL] tests/test_unlisted_plant.py is untracked python in an inspected directory
+PLANT [urllib imported in src/pipe/db.py] exit=0 ->   [FAIL] network imports and HTTP clients outside tests appear only in ['src/pipe/adapters/transport.py'] (found ['src/pipe/adapters/transport.py', 'src/pipe/db.py'])
+  [FAIL] the composite holds: the socket is reachable only through the transport, the transport only from the execution path, and the execution path reserves and settles
+PLANT [a dynamic import in src/pipe/db.py] exit=0 ->   [FAIL] no module in src/ imports or constructs a callable dynamically (found ['src/pipe/db.py'])
+  [FAIL] the composite holds: the socket is reachable only through the transport, the transport only from the execution path, and the execution path reserves and settles
+PLANT [an aliased adapters.build call in src/pipe/pins.py] exit=0 ->   [FAIL] adapters.build is called outside tests only from ['src/pipe/router.py'] (found ['src/pipe/pins.py', 'src/pipe/router.py'])
+  [FAIL] the composite holds: the socket is reachable only through the transport, the transport only from the execution path, and the execution path reserves and settles
