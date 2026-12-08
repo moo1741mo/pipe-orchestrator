@@ -356,6 +356,25 @@ def _walk_functions(tree: ast.AST):
             yield node.name, node
 
 
+def _own_nodes(function: ast.AST):
+    """Every node inside this function, and none from a function nested in it.
+
+    Without this, a call inside a nested function is reported twice: once under the outer
+    function, whose walk descends into the nested definition, and once under the nested function
+    itself. ck66 saw the duplicate site in the composite's evidence line and read it as a possible
+    double count. It was one call reported twice, and it is now reported once, under the function
+    that actually contains it.
+    """
+    stack = list(getattr(function, "body", []))
+    while stack:
+        node = stack.pop()
+        if isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef, ast.Lambda, ast.ClassDef)):
+            # a nested definition is its own function, walked when the loop reaches it
+            continue
+        yield node
+        stack.extend(ast.iter_child_nodes(node))
+
+
 def scan_file(path: str, text: str) -> dict[str, list[Site]]:
     found: dict[str, list[Site]] = {key: [] for key in (
         "live_transport", "post", "adapter_build", "router_selection", "execution_entry",
@@ -368,7 +387,7 @@ def scan_file(path: str, text: str) -> dict[str, list[Site]]:
                          "analyse it, so it does not pass") from None
     names, modules = _aliases(tree)
     for name, function in _walk_functions(tree):
-        for child in ast.walk(function):
+        for child in _own_nodes(function):
             if isinstance(child, ast.Call):
                 qualified = _qualified(child.func, names, modules)
                 called = qualified.rsplit(".", 1)[-1]
