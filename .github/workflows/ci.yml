@@ -75,8 +75,8 @@ jobs:
             failure) status=failed ;;
             *) status=not_executed ;;
           esac
-          precheck=failed
-          [ "$PRECHECK" = "success" ] && precheck=passed
+          precheck_state=failed
+          [ "$PRECHECK" = "success" ] && precheck_state=passed
           if [ "$status" = "not_executed" ]; then
             reason="the canary step did not execute because the capability precheck refused; see the precheck step log for the tool or namespace it named"
           elif [ "$status" = "failed" ]; then
@@ -100,7 +100,7 @@ jobs:
             "run_attempt": "${GITHUB_RUN_ATTEMPT}",
             "commit": "${GITHUB_SHA}",
             "status": "${status}",
-            "precheck": "${precheck}",
+            "precheck": "${precheck_state}",
             "canary_step": "${CANARY}",
             "reason": "${reason}",
             "trace_evidence": "${trace_evidence}"
