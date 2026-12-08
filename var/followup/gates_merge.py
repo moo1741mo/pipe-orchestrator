@@ -38,6 +38,7 @@ from __future__ import annotations
 
 import argparse
 import hashlib
+import importlib.util
 import json
 import subprocess
 import sys
@@ -58,6 +59,36 @@ RUNNER_PIN = {
     "commit": "9229d1fcec038b1f5730515866324718b2b88120",
     "definition": "tooling-v1",
 }
+
+
+def verify_tooling_record(record_path: Path) -> int:
+    """Run the independent runner's own check against the record, the same entry point --check uses.
+
+    Round 12 asked which checker entry point the sharpened runner tests exercise and whether the merge
+    path reaches it. Both now do: this function loads var/followup/tooling_identity.py and calls its
+    check(), which is exactly what `tooling_identity.py --check` runs, so a per-file refusal seen by
+    the tests is the refusal the merge path gets rather than a parallel implementation of it.
+    """
+    module = _load("tooling_identity_for_merge", ROOT / "var" / "followup" / "tooling_identity.py")
+    return module.check(record_path, ROOT)
+
+
+def verify_staged_artifacts(chain_run: Path, parts: Path) -> int:
+    """Refuse unless the staged gate artifacts are the bytes this run measured on this tree.
+
+    Round 12: placement was described, not checked. This calls the check that does it, before any
+    payload is read, so a wrong or borrowed tests.xml or coverage.xml cannot reach a gate.
+    """
+    import check_gate_artifacts  # noqa: PLC0415  (var/followup is on sys.path above)
+
+    return check_gate_artifacts.check(chain_run, parts, ROOT)
+
+
+def _load(name: str, path: Path):
+    spec = importlib.util.spec_from_file_location(name, path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def check_runner_pin(root: Path = ROOT, runner_path: Path | None = None) -> int:
@@ -90,14 +121,15 @@ def check_runner_pin(root: Path = ROOT, runner_path: Path | None = None) -> int:
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
+sys.path.insert(0, str(ROOT / "var" / "followup"))  # noqa: E402
 from pipe.selfbundle import source_tree  # noqa: E402
 import m1_gates  # noqa: E402
 
 PARTS = ROOT / "var" / "m1ev" / "followup" / "parts"
 WORKDIR = ROOT / "var" / "m1ev" / "followup" / "work"
 CHAIN_COMMANDS = ROOT / "var" / "followup" / "chain" / "commands.jsonl"
-CHAIN_RUN = ROOT / "var" / "runs" / "20261208T145845Z-followup-chain-9d296ac0"
-BATTERY_RUN = ROOT / "var" / "runs" / "20261208T151259Z-settled-followup-9d296ac0"
+CHAIN_RUN = ROOT / "var" / "runs" / "20261208T160646Z-followup-chain-866771ac"
+BATTERY_RUN = ROOT / "var" / "runs" / "20261208T161200Z-settled-followup-866771ac-866771ac"
 
 RULES = {
     "suite": ("suite-chunks/v1",
@@ -418,6 +450,10 @@ def check(path: Path, tree: dict[str, Any]) -> int:
     """Recompute every composite from its declared inputs and refuse a mismatch."""
     if check_runner_pin() != 0:
         return 2
+    if verify_tooling_record(TOOLING_RECORD) != 0:
+        return 2
+    if verify_staged_artifacts(CHAIN_RUN, PARTS) != 0:
+        return 2
     if not path.is_file():
         refuse(f"{path} is not a file")
     evidence = json.loads(path.read_text(encoding="utf-8"))
@@ -490,8 +526,13 @@ def main() -> int:
 
     if check_runner_pin() != 0:
         return 2
+    record_path = Path(options.tooling_record).resolve()
+    if verify_tooling_record(record_path) != 0:
+        return 2
+    if verify_staged_artifacts(CHAIN_RUN, parts) != 0:
+        return 2
     tree = source_tree(ROOT)
-    tooling = tooling_identity(Path(options.tooling_record).resolve())
+    tooling = tooling_identity(record_path)
     if options.check:
         return check(Path(options.check), tree)
 

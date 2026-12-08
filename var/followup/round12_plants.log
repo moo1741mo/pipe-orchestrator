@@ -1,0 +1,28 @@
+# Round 12 plants: the staged gate artifacts are bound to the measured run, not to a hash found
+# in a nearby file. Each plant edits a staged file or names a different run, runs the check the
+# merger calls before it reads any payload, and restores the file.
+# this run: 20261208T160646Z-followup-chain-866771ac
+# other run: 20261208T160021Z-followup-chain-9c7fd0a8 (tree 9c7fd0a8, a different tree)
+P24 corrupt bytes in tests.xml: exit=2  REFUSED: tests.xml hashes to 4cce0ff479d990263a0f68bc529c6fc4bf3c64c7123cef551cd0e807ebc8d154 and 20261208T160646Z-followup-chain-866771ac recorded 74aa26c070741457f4e40b23b13a17b5cd279a9229761f615e119485be549ed5 for junit.xml
+P24 corrupt bytes in tests.xml: restored exit=0  OK: staged artifacts are the bytes 20261208T160646Z-followup-chain-866771ac measured on this tree at commit 325bc831cb55dc5c0e1cc82aaf60c4808c72b1a9
+P25 corrupt bytes in coverage.xml: exit=2  REFUSED: coverage.xml hashes to c0a00ebba1288551092127a7921aa8a72d55eab164fe70d5fcd6c1f44f99a29b and 20261208T160646Z-followup-chain-866771ac recorded 5e2d741f0ec78fb640a016b04e3009edb9638cacc68ccc4184778cfd8a01993e for coverage.xml
+P25 corrupt bytes in coverage.xml: restored exit=0  OK: staged artifacts are the bytes 20261208T160646Z-followup-chain-866771ac measured on this tree at commit 325bc831cb55dc5c0e1cc82aaf60c4808c72b1a9
+P26 an intact artifact from another run: exit=2  REFUSED: tests.xml hashes to 430a7cbb23ef74f7f0468c42c78405733b2809fb59584f010fe26c4606794247 and 20261208T160646Z-followup-chain-866771ac recorded 74aa26c070741457f4e40b23b13a17b5cd279a9229761f615e119485be549ed5 for junit.xml
+P26 an intact artifact from another run: restored exit=0  OK: staged artifacts are the bytes 20261208T160646Z-followup-chain-866771ac measured on this tree at commit 325bc831cb55dc5c0e1cc82aaf60c4808c72b1a9
+P26 other run's junit.xml sha256 430a7cbb23ef74f7f0468c42c78405733b2809fb59584f010fe26c4606794247
+P26 this run's recorded junit.xml sha256 74aa26c070741457f4e40b23b13a17b5cd279a9229761f615e119485be549ed5
+P27 the chain record of another tree: exit=2  REFUSED: 20261208T160021Z-followup-chain-9c7fd0a8 measured tree 9c7fd0a881853d5fc732103899914262c36aa67521c9d3a7a6978cc9c0fe9b0c and this tree is 866771accf4d24d73e37f10c9cedc05707b9106ef81395596fccf701f25c599e; an artifact from another tree is not this tree's measurement
+P27 the chain record of another tree: restored exit=0  OK: staged artifacts are the bytes 20261208T160646Z-followup-chain-866771ac measured on this tree at commit 325bc831cb55dc5c0e1cc82aaf60c4808c72b1a9
+final clean run: exit=0
+
+# P28: the merger refuses a wrong staged artifact before it reads a payload. The check runs inside
+# gates_merge.py ahead of the payload glob, so a corrupted tests.xml cannot reach a gate.
+$ sha256sum var/m1ev/followup/parts/tests.xml   (corrupted in place)
+a652bf94d92875ed3a8b773b63885e3dd859fdaed24674f3b0b040412303bc0b
+$ python var/followup/gates_merge.py --check var/m1ev/followup/evidence.json
+REFUSED: tests.xml hashes to a652bf94d92875ed3a8b773b63885e3dd859fdaed24674f3b0b040412303bc0b and 20261208T160646Z-followup-chain-866771ac recorded 74aa26c070741457f4e40b23b13a17b5cd279a9229761f615e119485be549ed5 for junit.xml
+exit code: 2
+$ (restore the staged file)
+74aa26c070741457f4e40b23b13a17b5cd279a9229761f615e119485be549ed5  var/m1ev/followup/parts/tests.xml
+$ python var/followup/gates_merge.py --check var/m1ev/followup/evidence.json
+exit code: 0

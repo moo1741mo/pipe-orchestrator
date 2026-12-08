@@ -836,3 +836,202 @@ rather than reused.
     D-FOLLOW-4  the evidence tooling's own identity and provenance: section 12 opened it, this section
                 offers round 11's five items as its closure evidence. Not declared closed by me.
     Step 10     untouched. No provider activation, no allowlist change, no live provider call.
+
+14. ROUND 12: THE BUNDLE MADE VERIFIABLE, THE STAGED ARTIFACTS BOUND, THE CHECKER PATH NAMED
+
+Round 12 accepted the design and the reported measurements in principle and kept D-FOLLOW-2 and
+D-FOLLOW-4 pending on four evidence checks. This section answers all four: the bundle as an identified
+transport, the staged artifacts bound by an automated pre-gate check, the checker entry point the
+sharpened runner tests exercise, and the truncated hash preserved rather than replaced. It also states
+which identities cover the code added for these answers, since two of them live in tooling and one does
+not change any measured file.
+
+14.1 THE BUNDLE, IDENTIFIED AND REPRODUCED FROM
+
+The history of this leg is local-only: this workspace's repository has no git remote, `git remote -v`
+is empty and .git/config has no [remote] block. What follows does not claim a push and does not claim
+remote verification. It claims something narrower and checkable: a local-only, independently
+transferable Git bundle that carries the complete history, whose bytes two separate holders can
+compare, and from which a fresh repository reproduces the recorded digests.
+
+  bundle file     pipe-followup-866771ac.bundle
+  byte size       7833747
+  sha256          64338e43e8559676378b3aaecc339459a27f8a3790f274cbf3115257fe641371
+  this copy       /downloads/pipe-followup-866771ac.bundle, hashed above in this workspace
+  outside copy    pipe-followup-866771ac-3eab2bff.bundle, 7833747 bytes, sha256
+                  64338e43e8559676378b3aaecc339459a27f8a3790f274cbf3115257fe641371, held outside this
+                  workspace and verified there in its own scratch repository before it was reported
+  the two agree  the sizes and the hashes are identical, so the copy that left this workspace is the
+                  copy that was written from it, and neither side was adjusted to match the other
+
+  git bundle verify, run inside a repository because the command requires one:
+    /downloads/pipe-followup-866771ac.bundle is okay
+    The bundle contains this ref:
+    fe72ece0416d36e115883f0bd9a43f5bffdf0ec1 refs/heads/main
+    The bundle records a complete history.
+
+  git bundle list-heads:
+    fe72ece0416d36e115883f0bd9a43f5bffdf0ec1 refs/heads/main
+
+  Every commit of this leg is present in the bundle, each checked with git cat-file -t inside the
+  fresh repository and each reporting "commit":
+    9229d1fcec038b1f5730515866324718b2b88120  the runner's operation rules and classification
+    8fadec5edaf0c0cbc6900e805ff7ac768b35de11  the runner's tests and the pin
+    325bc831cb55dc5c0e1cc82aaf60c4808c72b1a9  the checklist at 676 tests
+    e9e653196f2d662db06960775692c08508d2c073  the 31 gates on the settled tree
+    28d7e11a79fca81c5b461d61faba5b1ae381a1e8  closure section 13
+    fe72ece0416d36e115883f0bd9a43f5bffdf0ec1  the correction to 13.1
+  git merge-base --is-ancestor against HEAD reports each of 9229d1f, 8fadec5, 325bc83 and e9e6531 as an
+  ancestor, so the history is linear rather than a set of unrelated commits.
+
+  A fresh repository was created from the bundle, not from this workspace:
+    git clone -b main /downloads/pipe-followup-866771ac.bundle /tmp/fresh-from-bundle
+    HEAD                                       fe72ece0416d36e115883f0bd9a43f5bffdf0ec1
+    git status --porcelain                     empty, so the worktree is clean
+    source digest in that clone                v2-workflows
+                                               866771accf4d24d73e37f10c9cedc05707b9106ef81395596fccf701f25c599e
+    tooling digest in that clone               tooling-v1
+                                               43fcaacc31487c251da3fe6de2eeaeea30badec306ade2640ea4c4357286d928
+                                               over 99 files
+    runner bytes in that clone                 sha256
+                                               8d7878e3a8d135b48311ef314c88ad49657119218f18f139eb51c8825da892b6,
+                                               which is the value RUNNER_PIN names
+    gates_merge.py --check in that clone       exit 0, recomputing M1-TESTS dc7ac92e6cb05bac,
+                                               M1-COVERAGE ba6761214245f915 and M1-MUTATION-STATE
+                                               48f4392b77e7a116 from their declared inputs
+  So the evidence set is reproducible from the bundle alone: a reader who holds the bundle gets the
+  same source digest, the same tooling digest, the same runner bytes and the same composite hashes
+  without access to this workspace.
+
+14.2 THE STAGED ARTIFACTS, BOUND BY A CHECK RATHER THAN BY A DESCRIPTION
+
+Round 12 accepted the placement rationale and asked for it to be enforced. It now is, in
+var/followup/check_gate_artifacts.py, and the check runs before any payload is read.
+
+  what it binds    parts/tests.xml against the junit.xml hash in the chain record's own run.json, and
+                   parts/coverage.xml against the coverage.xml hash in the same record
+  what it refuses  a missing staged file; a staged file whose bytes are not the recorded ones, which
+                   covers corruption and a perfectly valid artifact taken from another run; a chain
+                   record naming a different source tree than the tree on disk; a record that names no
+                   hash for the artifact at all. Every refusal exits 2 and names the file, both hashes
+                   and the run.
+  where it runs    inside var/followup/gates_merge.py, called by the merge path and by --check, both
+                   of them before the payload glob, so a wrong artifact cannot reach a gate by way of
+                   the merger. It is also runnable on its own as a pre-gate step.
+  what it does not do
+                   it will not accept a hash found in some nearby file. The only hash it compares
+                   against is the one written by the run named on the command line, and that run's
+                   tree must be the tree on disk.
+
+  Plants, var/followup/round12_plants.log, each applied to a staged file or a named run and restored:
+    P24  corrupt bytes appended to tests.xml
+         REFUSED: tests.xml hashes to 4cce0ff479d990263a0f68bc529c6fc4bf3c64c7123cef551cd0e807ebc8d154
+         and 20261208T160646Z-followup-chain-866771ac recorded
+         74aa26c070741457f4e40b23b13a17b5cd279a9229761f615e119485be549ed5 for junit.xml     exit 2
+    P25  an attribute added to coverage.xml
+         REFUSED: coverage.xml hashes to c0a00ebba1288551092127a7921aa8a72d55eab164fe70d5fcd6c1f44f99a29b
+         and ... recorded 5e2d741f0ec78fb640a016b04e3009edb9638cacc68ccc4184778cfd8a01993e       exit 2
+    P26  an intact junit.xml taken from the other chain run, tree 9c7fd0a8, hash
+         430a7cbb23ef74f7f0468c42c78405733b2809fb59584f010fe26c4606794247 against this run's
+         74aa26c0...: refused, which is the run-binding case and not a corruption case            exit 2
+    P27  --chain-run pointed at the 9c7fd0a8 chain while the tree is 866771ac
+         REFUSED: 20261208T160021Z-followup-chain-9c7fd0a8 measured tree 9c7fd0a8... and this tree
+         is 866771ac...                                                                          exit 2
+    P28  the same corruption as P24, seen through the merger rather than the check on its own:
+         python var/followup/gates_merge.py --check var/m1ev/followup/evidence.json              exit 2
+         with the refusal naming tests.xml, then exit 0 once the file is restored
+  Every plant restored the file and every restored state passed, which is what makes the refusals
+  attributable to the plant rather than to a broken check.
+
+14.3 THE TWO SHARPENED TESTS AND THE CHECKER THEY EXERCISE
+
+Round 12 asked which entry point the two sharpened cases call and whether the merge path reaches the
+same one. Both cases call var/followup/tooling_identity.py's check(record_path, root), which is the
+function `tooling_identity.py --check <record>` runs. It is not an internal helper behind a wrapper:
+the CLI's only work is argument parsing and calling check().
+
+  case                       test_a_declared_file_that_is_gone_is_refused
+  entry point called         tooling_identity.check(record_path, ROOT)
+  planted change             tests/test_run.py deleted from the miniature tree
+  deliberately matching      the record's digest and operation digests are replaced with the values
+  aggregate digest           recomputed from the tree as it is after the deletion, so the digest
+                             comparison agrees and cannot be the detector
+  expected refusal           the per-file comparison: "<name> was in the declared manifest and is not
+                             tooling now"
+  observed                   module.check(...) returns 2; the case asserts 2 and fails if the check
+                             returns 0
+
+  case                       test_a_changed_file_is_refused_against_the_old_record
+  entry point called         tooling_identity.check(record_path, ROOT)
+  planted change             scripts/schema.py, LIMIT = 3 becomes LIMIT = 4
+  deliberately matching      the record's digest and operation digests are brought up to date with the
+  aggregate digest           changed tree, so the digest comparison agrees
+  expected refusal           the per-file comparison: "<name> hashes to <new> now and was declared as
+                             <old>"
+  observed                   module.check(...) returns 2; asserted, and the case fails if it returns 0
+
+  The production call paths, both of which reach that same function:
+    tooling_identity.py --check <record>       -> check(record, ROOT)
+    gates_merge.py merge (no --check)          -> verify_tooling_record(record) -> check(record, ROOT)
+    gates_merge.py --check <evidence>          -> verify_tooling_record(TOOLING_RECORD) -> check(...)
+  verify_tooling_record() was added this round for exactly this reason: before it, the merge path
+  validated the record's self-consistency with its own code and only the separate --check command did
+  the per-file comparison, so the tests would have exercised a boundary the merge path did not cross.
+  Now the merge path crosses it, and the plants P24 to P28 run through the merger as well as through
+  the check on its own. The wrapper adds nothing but turning a non-zero return into a refusal.
+
+14.4 THE TRUNCATED HASH, KEPT IN THE RECORD
+
+Section 13.1 as first committed at 28d7e11a79fca81c5b461d61faba5b1ae381a1e8 carried this line:
+
+  runner pin      var/followup/tooling_identity.py sha256 8d7878e3a8d135b48311ef314c88ad498...
+                  (full value below), bytes at commit 9229d1fcec038b1f5730515866324718b2b88120.
+
+That value is truncated and therefore was not a valid full pin representation: the ellipsis stands in
+for the remaining 32 characters, and a reader comparing it against a real hash would find neither a
+match nor a clean mismatch. It was corrected in fe72ece0416d36e115883f0bd9a43f5bffdf0ec1, whose message
+says what was wrong, to the full value
+
+  8d7878e3a8d135b48311ef314c88ad49657119218f18f139eb51c8825da892b6
+
+which is the value RUNNER_PIN and tests/test_tooling_identity.py both carry. The correction changed
+the record and nothing else: the runner's bytes hashed to 8d7878e3 before the correction and after it,
+the measured tree was 866771ac before and after, no test, gate or mutation was re-run for it, and the
+only diff in fe72ece is in this file.
+
+14.5 IDENTITIES THAT COVER THIS ROUND'S CODE, AND WHAT DID NOT CHANGE
+
+Two files were added or changed for round 12 and both are tooling, outside the measured source tree:
+var/followup/check_gate_artifacts.py is new and var/followup/gates_merge.py gained the two shared
+checks. Neither is inside v2-workflows, so the source identity is unchanged: the measured tree is still
+866771accf4d24d73e37f10c9cedc05707b9106ef81395596fccf701f25c599e and the gate payloads assembled in
+section 13 remain that tree's measurements. What had to move is the tooling identity, and it did:
+
+  tooling-v1 before this round  43fcaacc31487c251da3fe6de2eeaeea30badec306ade2640ea4c4357286d928, 99 files
+  tooling-v1 now                5972f8239eb147d5cbb00e909b55f62968d4f3516adee25e6ce44b612ac7f318, 100 files
+  operations now                payload-assembly 939d9a8ab1da07a7, merge 69dcf93dab195129,
+                                check 69dcf93dab195129, chain-record a531162fef4f7011,
+                                battery-measurement d34f67f56d0a919d
+  evidence.json                 re-merged under 5972f823 and verified by --check, still naming source
+                                tree 866771ac and the same three composite hashes
+
+  The one route not taken is worth recording because it changes what the identities mean. The first
+  attempt declared the new check as a path-loaded module inside the runner's own rules, which would
+  have changed the runner's bytes and, with them, the pin and the runner's test file, and that test
+  file is inside v2-workflows: it would have forced a new source identity and a full 676-test battery
+  and gate rerun for a check that measures nothing. The runner's bytes were restored to 8d7878e3 and
+  the merger imports the check the ordinary way instead, so the import closure sees it and the source
+  identity does not move. No battery, gate or mutation rerun is claimed for round 12, and none is
+  needed: nothing that the gates measure changed.
+
+  The refused reuse of the older tree's chain, and the successful settled-tree run, stay separate
+  lines: 20261208T160021Z-followup-chain-9c7fd0a8 measured 9c7fd0a8 and was refused by the battery on
+  866771ac with "run the tests again rather than adopting another tree's report", and
+  20261208T160646Z-followup-chain-866771ac is the run that measured this tree.
+
+  Debt ledger, on separate lines, unchanged in structure:
+    D-FOLLOW-1  accepted.
+    D-FOLLOW-2  pending: this section is its round 12 evidence, offered for review.
+    D-FOLLOW-3  the checklist writer's M1-09 line for an unmutated module: open, out of scope here.
+    D-FOLLOW-4  pending: this section is its round 12 evidence, offered for review.
+    Step 10     untouched. No provider activation, no allowlist change, no live provider call.

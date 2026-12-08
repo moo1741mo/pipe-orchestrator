@@ -1,7 +1,7 @@
 {
   "source_tree_hash": "866771accf4d24d73e37f10c9cedc05707b9106ef81395596fccf701f25c599e",
   "source_definition": "v2-workflows",
-  "source_commit": "325bc831cb55dc5c0e1cc82aaf60c4808c72b1a9",
+  "source_commit": "fe72ece0416d36e115883f0bd9a43f5bffdf0ec1",
   "identity": {
     "compared_fields": [
       "source_tree_hash",
@@ -9,7 +9,7 @@
     ],
     "tree_sha256": "866771accf4d24d73e37f10c9cedc05707b9106ef81395596fccf701f25c599e",
     "definition": "v2-workflows",
-    "commit_at_merge": "325bc831cb55dc5c0e1cc82aaf60c4808c72b1a9",
+    "commit_at_merge": "fe72ece0416d36e115883f0bd9a43f5bffdf0ec1",
     "commit_is_provenance_not_identity": true,
     "payload_measured_commits": {
       "batch1.json": "325bc831cb55dc5c0e1cc82aaf60c4808c72b1a9",
@@ -29,8 +29,8 @@
   "tooling_identity": {
     "definition": "tooling-v1",
     "definition_text": "one line per file, '<sha256>  <path>', sorted by path, newline-joined with one trailing newline; sha256 of that text",
-    "digest": "43fcaacc31487c251da3fe6de2eeaeea30badec306ade2640ea4c4357286d928",
-    "file_count": 99,
+    "digest": "5972f8239eb147d5cbb00e909b55f62968d4f3516adee25e6ce44b612ac7f318",
+    "file_count": 100,
     "files": {
       "scripts/check_threshold.py": "c4f6ca3dbfa3718c9b7002624f6a6fed9a68ce74d623d1d375472dbd75db3aa9",
       "scripts/ci_local.py": "b26c825703abecd1cd0c772f0836e20f2c705cdc951ec5474d1a3921548c0a2f",
@@ -119,9 +119,10 @@
       "tests/test_tooling_identity.py": "e526a4491c87ba5ed93486d6b177a1f0ddc2f7e16ab751870cc1bf4517a60c84",
       "tests/test_workflow_validator.py": "9cd6a862d65abe048f758a4881d94235c42a7b12eeb03b6ac81e9a2a4ef8f0d9",
       "var/followup/chain.py": "6ee8bbdd85a3f179eafef7e93267fa1c2f393d1acb0154bd2cca1f81243b1634",
+      "var/followup/check_gate_artifacts.py": "0cdabf6e6171f3fb760342504e2629bf5e859c6ecd429fd73c585e92eaffe03d",
       "var/followup/fix_plant_script.py": "dcd86a23b626d44198c6d39a1449d174be0c0dfae94579a6fcfec1475cd877f6",
       "var/followup/fix_tests.py": "6807ce51b7983b7606ea7085f00960fb1c253bf4ecc14958f8eec0732ebd8efd",
-      "var/followup/gates_merge.py": "a35dc0442bf9e4d610b7237ca051b73398800686abeba889706ba0f7e18473ff",
+      "var/followup/gates_merge.py": "9e002c5d284d8b8eb1f5ab868a56885826d35c6d202aaae9e204c825d0123629",
       "var/followup/old_gates_merge.py": "4a0fc80c6128d3bc6b6d173bebe3fad69e62b0407405f3c7680a06d76571ea01",
       "var/followup/patch_resume.py": "dac2e16851bfabc32145b832746fcc27b0deb05f41071108fb4993eca595ed02",
       "var/followup/patch_resume2.py": "01261db98c28571bbc6435606f73babf5042f0c873a4f62181321429f7079856",
@@ -133,19 +134,19 @@
       "var/followup/split_plants.py": "f5199cd305d0cab223850faed81364d5c240a6bde64813206c47a20a78682c23"
     },
     "record": "var/delta/evidence/tooling-identity.json",
-    "recorded_at": "2026-12-08T15:59:24+00:00",
-    "recorded_at_commit": "9229d1fcec038b1f5730515866324718b2b88120",
+    "recorded_at": "2026-12-08T16:35:19+00:00",
+    "recorded_at_commit": "fe72ece0416d36e115883f0bd9a43f5bffdf0ec1",
     "recorded_on_clean_worktree": false,
     "runner": "var/followup/tooling_identity.py",
     "operations_used": {
-      "merge": "3e8c65b27969edff1c1c18da43ad16f4dc7572f625740ac9ac4acf62ceb5b7a7",
-      "check": "3e8c65b27969edff1c1c18da43ad16f4dc7572f625740ac9ac4acf62ceb5b7a7"
+      "merge": "69dcf93dab19512918cae4f878104f2b459166548e38431952a7798d31c98c43",
+      "check": "69dcf93dab19512918cae4f878104f2b459166548e38431952a7798d31c98c43"
     },
     "operations_recorded": {
       "battery-measurement": "d34f67f56d0a919dbe9d2a7cbb9b15af1bdc807d85db1a601b99e67feb634682",
       "chain-record": "a531162fef4f7011df1c1086ef3e6cc37d94b153769952b83b4331e1d3fb52cc",
-      "check": "3e8c65b27969edff1c1c18da43ad16f4dc7572f625740ac9ac4acf62ceb5b7a7",
-      "merge": "3e8c65b27969edff1c1c18da43ad16f4dc7572f625740ac9ac4acf62ceb5b7a7",
+      "check": "69dcf93dab19512918cae4f878104f2b459166548e38431952a7798d31c98c43",
+      "merge": "69dcf93dab19512918cae4f878104f2b459166548e38431952a7798d31c98c43",
       "payload-assembly": "939d9a8ab1da07a7b0bd66bd14f69362fd8579f6d6e268114ffca101515eb0b9"
     },
     "computed_by": "var/followup/tooling_identity.py (outside the set it identifies); the merger records it and refuses a missing or inconsistent record, and the independent comparison is tooling_identity.py --check"
@@ -304,7 +305,7 @@
       "tool_version": "pytest 9.2.0",
       "source_tree_hash": "866771accf4d24d73e37f10c9cedc05707b9106ef81395596fccf701f25c599e",
       "blocking": true,
-      "raw_output": "$ /opt/instinct/compat-bin/python -m pytest tests/test_claims_gate.py tests/test_d37.py tests/test_m2_step6_context_reduction.py tests/test_m2_step6_park_preservation.py tests/test_m2_step6_quota_boundary.py tests/test_m2_step7_capacity.py tests/test_m2_step8_context_budget.py tests/test_preconditions.py tests/test_protected.py tests/test_selfbundle.py tests/test_takeover.py tests/test_workflow_validator.py -q -p no:cacheprovider --junitxml=/tmp/work/pipe-orchestrator/var/runs/20261208T160646Z-followup-chain-866771ac/junit-a.xml --cov=pipe --cov-append --cov-report=\nexit code: 0  duration: 11.2s  pytest 9.2.0\n$ /opt/instinct/compat-bin/python -m pytest tests/test_adapters.py tests/test_battery_run.py tests/test_conformance.py tests/test_fixtures.py tests/test_m0_docs.py tests/test_m2_step5_transport_boundary.py tests/test_m2_step6_chaos_through_the_paths.py tests/test_m2_step6_prompt_reduction.py tests/test_m2_step6_reduced_run.py tests/test_m2_step6_retry_persistence.py tests/test_m2_step9_deviation_provenance.py tests/test_mutation_harness.py tests/test_quota.py tests/test_terms.py tests/test_thresholds.py -q -p no:cacheprovider --junitxml=/tmp/work/pipe-orchestrator/var/runs/20261208T160646Z-followup-chain-866771ac/junit-b.xml --cov=pipe --cov-append --cov-report=\nexit code: 0  duration: 36.1s  pytest 9.2.0\n$ /opt/instinct/compat-bin/python -m pytest tests/test_ambiguous_attempt.py tests/test_battery_resume_run.py tests/test_catalog_extraction.py tests/test_checklist_evidence.py tests/test_d43.py tests/test_d44.py tests/test_evidence_immutability.py tests/test_gate_set.py tests/test_golden_map.py tests/test_kill_matrix.py tests/test_m2_step6_chaos.py tests/test_m2_step7_canary.py tests/test_migration_inventory.py tests/test_pins.py tests/test_state_and_artifacts.py tests/test_state_guards.py -q -p no:cacheprovider --junitxml=/tmp/work/pipe-orchestrator/var/runs/20261208T160646Z-followup-chain-866771ac/junit-c.xml --cov=pipe --cov-append --cov-report=\nexit code: 0  duration: 20.0s  pytest 9.2.0\n$ /opt/instinct/compat-bin/python -m pytest tests/test_activation.py tests/test_battery_split_suite.py tests/test_bundles_and_review.py tests/test_d38.py tests/test_db_and_invariants.py tests/test_digest_definition.py tests/test_m2_step1_schema.py tests/test_m2_step5_routing.py tests/test_m2_step6_classification_boundary.py tests/test_m2_step6_failure_answers.py tests/test_m2_step6_prompt_budget.py tests/test_migrations_populated.py tests/test_paper_run.py tests/test_policy.py tests/test_rounds.py tests/test_tooling_identity.py -q -p no:cacheprovider --junitxml=/tmp/work/pipe-orchestrator/var/runs/20261208T160646Z-followup-chain-866771ac/junit-d.xml --cov=pipe --cov-append --cov-report=xml:/tmp/work/pipe-orchestrator/var/runs/20261208T160646Z-followup-chain-866771ac/coverage.xml --cov-report=json:/tmp/work/pipe-orchestrator/var/runs/20261208T160646Z-followup-chain-866771ac/coverage.json --cov-report=term-missing\nexit code: 0  duration: 29.8s  pytest 9.2.0\n\nWhy 4 commands: one command here is killed at about two minutes and this suite\ntakes about 166 s under coverage. The chunks are combined with the tools' own mechanisms,\nnot by hand: pytest --cov-append on every chunk and one coverage report generated from the\ncombined data file, and the chunk JUnit reports concatenated under one <testsuites> root.\nThe test selection is unchanged: no -k, -m, --deselect, --ignore, -x or --no-cov.\nmerged JUnit: 668 tests, 0 failed, 0 errored, 0 skipped  (20261208T145845Z-followup-chain-9d296ac0/junit.xml)",
+      "raw_output": "$ /opt/instinct/compat-bin/python -m pytest tests/test_claims_gate.py tests/test_d37.py tests/test_m2_step6_context_reduction.py tests/test_m2_step6_park_preservation.py tests/test_m2_step6_quota_boundary.py tests/test_m2_step7_capacity.py tests/test_m2_step8_context_budget.py tests/test_preconditions.py tests/test_protected.py tests/test_selfbundle.py tests/test_takeover.py tests/test_workflow_validator.py -q -p no:cacheprovider --junitxml=/tmp/work/pipe-orchestrator/var/runs/20261208T160646Z-followup-chain-866771ac/junit-a.xml --cov=pipe --cov-append --cov-report=\nexit code: 0  duration: 11.2s  pytest 9.2.0\n$ /opt/instinct/compat-bin/python -m pytest tests/test_adapters.py tests/test_battery_run.py tests/test_conformance.py tests/test_fixtures.py tests/test_m0_docs.py tests/test_m2_step5_transport_boundary.py tests/test_m2_step6_chaos_through_the_paths.py tests/test_m2_step6_prompt_reduction.py tests/test_m2_step6_reduced_run.py tests/test_m2_step6_retry_persistence.py tests/test_m2_step9_deviation_provenance.py tests/test_mutation_harness.py tests/test_quota.py tests/test_terms.py tests/test_thresholds.py -q -p no:cacheprovider --junitxml=/tmp/work/pipe-orchestrator/var/runs/20261208T160646Z-followup-chain-866771ac/junit-b.xml --cov=pipe --cov-append --cov-report=\nexit code: 0  duration: 36.1s  pytest 9.2.0\n$ /opt/instinct/compat-bin/python -m pytest tests/test_ambiguous_attempt.py tests/test_battery_resume_run.py tests/test_catalog_extraction.py tests/test_checklist_evidence.py tests/test_d43.py tests/test_d44.py tests/test_evidence_immutability.py tests/test_gate_set.py tests/test_golden_map.py tests/test_kill_matrix.py tests/test_m2_step6_chaos.py tests/test_m2_step7_canary.py tests/test_migration_inventory.py tests/test_pins.py tests/test_state_and_artifacts.py tests/test_state_guards.py -q -p no:cacheprovider --junitxml=/tmp/work/pipe-orchestrator/var/runs/20261208T160646Z-followup-chain-866771ac/junit-c.xml --cov=pipe --cov-append --cov-report=\nexit code: 0  duration: 20.0s  pytest 9.2.0\n$ /opt/instinct/compat-bin/python -m pytest tests/test_activation.py tests/test_battery_split_suite.py tests/test_bundles_and_review.py tests/test_d38.py tests/test_db_and_invariants.py tests/test_digest_definition.py tests/test_m2_step1_schema.py tests/test_m2_step5_routing.py tests/test_m2_step6_classification_boundary.py tests/test_m2_step6_failure_answers.py tests/test_m2_step6_prompt_budget.py tests/test_migrations_populated.py tests/test_paper_run.py tests/test_policy.py tests/test_rounds.py tests/test_tooling_identity.py -q -p no:cacheprovider --junitxml=/tmp/work/pipe-orchestrator/var/runs/20261208T160646Z-followup-chain-866771ac/junit-d.xml --cov=pipe --cov-append --cov-report=xml:/tmp/work/pipe-orchestrator/var/runs/20261208T160646Z-followup-chain-866771ac/coverage.xml --cov-report=json:/tmp/work/pipe-orchestrator/var/runs/20261208T160646Z-followup-chain-866771ac/coverage.json --cov-report=term-missing\nexit code: 0  duration: 29.8s  pytest 9.2.0\n\nWhy 4 commands: one command here is killed at about two minutes and this suite\ntakes about 166 s under coverage. The chunks are combined with the tools' own mechanisms,\nnot by hand: pytest --cov-append on every chunk and one coverage report generated from the\ncombined data file, and the chunk JUnit reports concatenated under one <testsuites> root.\nThe test selection is unchanged: no -k, -m, --deselect, --ignore, -x or --no-cov.\nmerged JUnit: 676 tests, 0 failed, 0 errored, 0 skipped  (20261208T160646Z-followup-chain-866771ac/junit.xml)",
       "version": 3,
       "version_reason": "v3 (round 4): writes a JUnit report so M1-CLAIMS can prove each cited test exists and passed in this run",
       "composition": {
@@ -477,9 +478,9 @@
           "tests:d"
         ],
         "artifacts": {
-          "junit.xml": "576f7d42685d474f5224d6931dd55c75374940dd79ce9b48168aa9f334fa9869",
-          "coverage.xml": "b4d2455b87b9cf262292651dd9684448e520332a98e37751281969931cc1b1ba",
-          "coverage.json": "0bdebb17c6a4ef28d01a34a66956f3514d4112f27a7bf6528a61c72ad526ed21"
+          "junit.xml": "74aa26c070741457f4e40b23b13a17b5cd279a9229761f615e119485be549ed5",
+          "coverage.xml": "5e2d741f0ec78fb640a016b04e3009edb9638cacc68ccc4184778cfd8a01993e",
+          "coverage.json": "ea2d2bd549128717da63ccd0c8b714875760ae015283a4f8f3e104e39f52c030"
         },
         "composite_sha256": "dc7ac92e6cb05bac4012a8bec078e50d6702c170bf28fad0859867bbf745512e",
         "checker": "var/followup/gates_merge.py --check"
@@ -773,7 +774,7 @@
       "tool_version": "pytest 9.2.0",
       "source_tree_hash": "866771accf4d24d73e37f10c9cedc05707b9106ef81395596fccf701f25c599e",
       "blocking": true,
-      "raw_output": "$ /opt/instinct/compat-bin/python -m pytest tests/test_claims_gate.py tests/test_d37.py tests/test_m2_step6_context_reduction.py tests/test_m2_step6_park_preservation.py tests/test_m2_step6_quota_boundary.py tests/test_m2_step7_capacity.py tests/test_m2_step8_context_budget.py tests/test_preconditions.py tests/test_protected.py tests/test_selfbundle.py tests/test_takeover.py tests/test_workflow_validator.py -q -p no:cacheprovider --junitxml=/tmp/work/pipe-orchestrator/var/runs/20261208T160646Z-followup-chain-866771ac/junit-a.xml --cov=pipe --cov-append --cov-report=\nexit code: 0  duration: 11.2s  pytest 9.2.0\n$ /opt/instinct/compat-bin/python -m pytest tests/test_adapters.py tests/test_battery_run.py tests/test_conformance.py tests/test_fixtures.py tests/test_m0_docs.py tests/test_m2_step5_transport_boundary.py tests/test_m2_step6_chaos_through_the_paths.py tests/test_m2_step6_prompt_reduction.py tests/test_m2_step6_reduced_run.py tests/test_m2_step6_retry_persistence.py tests/test_m2_step9_deviation_provenance.py tests/test_mutation_harness.py tests/test_quota.py tests/test_terms.py tests/test_thresholds.py -q -p no:cacheprovider --junitxml=/tmp/work/pipe-orchestrator/var/runs/20261208T160646Z-followup-chain-866771ac/junit-b.xml --cov=pipe --cov-append --cov-report=\nexit code: 0  duration: 36.1s  pytest 9.2.0\n$ /opt/instinct/compat-bin/python -m pytest tests/test_ambiguous_attempt.py tests/test_battery_resume_run.py tests/test_catalog_extraction.py tests/test_checklist_evidence.py tests/test_d43.py tests/test_d44.py tests/test_evidence_immutability.py tests/test_gate_set.py tests/test_golden_map.py tests/test_kill_matrix.py tests/test_m2_step6_chaos.py tests/test_m2_step7_canary.py tests/test_migration_inventory.py tests/test_pins.py tests/test_state_and_artifacts.py tests/test_state_guards.py -q -p no:cacheprovider --junitxml=/tmp/work/pipe-orchestrator/var/runs/20261208T160646Z-followup-chain-866771ac/junit-c.xml --cov=pipe --cov-append --cov-report=\nexit code: 0  duration: 20.0s  pytest 9.2.0\n$ /opt/instinct/compat-bin/python -m pytest tests/test_activation.py tests/test_battery_split_suite.py tests/test_bundles_and_review.py tests/test_d38.py tests/test_db_and_invariants.py tests/test_digest_definition.py tests/test_m2_step1_schema.py tests/test_m2_step5_routing.py tests/test_m2_step6_classification_boundary.py tests/test_m2_step6_failure_answers.py tests/test_m2_step6_prompt_budget.py tests/test_migrations_populated.py tests/test_paper_run.py tests/test_policy.py tests/test_rounds.py tests/test_tooling_identity.py -q -p no:cacheprovider --junitxml=/tmp/work/pipe-orchestrator/var/runs/20261208T160646Z-followup-chain-866771ac/junit-d.xml --cov=pipe --cov-append --cov-report=xml:/tmp/work/pipe-orchestrator/var/runs/20261208T160646Z-followup-chain-866771ac/coverage.xml --cov-report=json:/tmp/work/pipe-orchestrator/var/runs/20261208T160646Z-followup-chain-866771ac/coverage.json --cov-report=term-missing\nexit code: 0  duration: 29.8s  pytest 9.2.0\n\nWhy 4 commands: one command here is killed at about two minutes and this suite\ntakes about 166 s under coverage. The chunks are combined with the tools' own mechanisms,\nnot by hand: pytest --cov-append on every chunk and one coverage report generated from the\ncombined data file, and the chunk JUnit reports concatenated under one <testsuites> root.\nThe test selection is unchanged: no -k, -m, --deselect, --ignore, -x or --no-cov.\nmerged JUnit: 668 tests, 0 failed, 0 errored, 0 skipped  (20261208T145845Z-followup-chain-9d296ac0/junit.xml)\ncombined coverage report: 20261208T145845Z-followup-chain-9d296ac0/coverage.xml, generated from the data file every chunk appended to\nthe threshold gates read this report: copied to work/coverage.xml",
+      "raw_output": "$ /opt/instinct/compat-bin/python -m pytest tests/test_claims_gate.py tests/test_d37.py tests/test_m2_step6_context_reduction.py tests/test_m2_step6_park_preservation.py tests/test_m2_step6_quota_boundary.py tests/test_m2_step7_capacity.py tests/test_m2_step8_context_budget.py tests/test_preconditions.py tests/test_protected.py tests/test_selfbundle.py tests/test_takeover.py tests/test_workflow_validator.py -q -p no:cacheprovider --junitxml=/tmp/work/pipe-orchestrator/var/runs/20261208T160646Z-followup-chain-866771ac/junit-a.xml --cov=pipe --cov-append --cov-report=\nexit code: 0  duration: 11.2s  pytest 9.2.0\n$ /opt/instinct/compat-bin/python -m pytest tests/test_adapters.py tests/test_battery_run.py tests/test_conformance.py tests/test_fixtures.py tests/test_m0_docs.py tests/test_m2_step5_transport_boundary.py tests/test_m2_step6_chaos_through_the_paths.py tests/test_m2_step6_prompt_reduction.py tests/test_m2_step6_reduced_run.py tests/test_m2_step6_retry_persistence.py tests/test_m2_step9_deviation_provenance.py tests/test_mutation_harness.py tests/test_quota.py tests/test_terms.py tests/test_thresholds.py -q -p no:cacheprovider --junitxml=/tmp/work/pipe-orchestrator/var/runs/20261208T160646Z-followup-chain-866771ac/junit-b.xml --cov=pipe --cov-append --cov-report=\nexit code: 0  duration: 36.1s  pytest 9.2.0\n$ /opt/instinct/compat-bin/python -m pytest tests/test_ambiguous_attempt.py tests/test_battery_resume_run.py tests/test_catalog_extraction.py tests/test_checklist_evidence.py tests/test_d43.py tests/test_d44.py tests/test_evidence_immutability.py tests/test_gate_set.py tests/test_golden_map.py tests/test_kill_matrix.py tests/test_m2_step6_chaos.py tests/test_m2_step7_canary.py tests/test_migration_inventory.py tests/test_pins.py tests/test_state_and_artifacts.py tests/test_state_guards.py -q -p no:cacheprovider --junitxml=/tmp/work/pipe-orchestrator/var/runs/20261208T160646Z-followup-chain-866771ac/junit-c.xml --cov=pipe --cov-append --cov-report=\nexit code: 0  duration: 20.0s  pytest 9.2.0\n$ /opt/instinct/compat-bin/python -m pytest tests/test_activation.py tests/test_battery_split_suite.py tests/test_bundles_and_review.py tests/test_d38.py tests/test_db_and_invariants.py tests/test_digest_definition.py tests/test_m2_step1_schema.py tests/test_m2_step5_routing.py tests/test_m2_step6_classification_boundary.py tests/test_m2_step6_failure_answers.py tests/test_m2_step6_prompt_budget.py tests/test_migrations_populated.py tests/test_paper_run.py tests/test_policy.py tests/test_rounds.py tests/test_tooling_identity.py -q -p no:cacheprovider --junitxml=/tmp/work/pipe-orchestrator/var/runs/20261208T160646Z-followup-chain-866771ac/junit-d.xml --cov=pipe --cov-append --cov-report=xml:/tmp/work/pipe-orchestrator/var/runs/20261208T160646Z-followup-chain-866771ac/coverage.xml --cov-report=json:/tmp/work/pipe-orchestrator/var/runs/20261208T160646Z-followup-chain-866771ac/coverage.json --cov-report=term-missing\nexit code: 0  duration: 29.8s  pytest 9.2.0\n\nWhy 4 commands: one command here is killed at about two minutes and this suite\ntakes about 166 s under coverage. The chunks are combined with the tools' own mechanisms,\nnot by hand: pytest --cov-append on every chunk and one coverage report generated from the\ncombined data file, and the chunk JUnit reports concatenated under one <testsuites> root.\nThe test selection is unchanged: no -k, -m, --deselect, --ignore, -x or --no-cov.\nmerged JUnit: 676 tests, 0 failed, 0 errored, 0 skipped  (20261208T160646Z-followup-chain-866771ac/junit.xml)\ncombined coverage report: 20261208T160646Z-followup-chain-866771ac/coverage.xml, generated from the data file every chunk appended to\nthe threshold gates read this report: copied to work/coverage.xml",
       "version": 2,
       "version_reason": "v2 (round 4): also writes coverage.xml, which the threshold gates read",
       "composition": {
@@ -946,9 +947,9 @@
           "tests:d"
         ],
         "artifacts": {
-          "junit.xml": "576f7d42685d474f5224d6931dd55c75374940dd79ce9b48168aa9f334fa9869",
-          "coverage.xml": "b4d2455b87b9cf262292651dd9684448e520332a98e37751281969931cc1b1ba",
-          "coverage.json": "0bdebb17c6a4ef28d01a34a66956f3514d4112f27a7bf6528a61c72ad526ed21"
+          "junit.xml": "74aa26c070741457f4e40b23b13a17b5cd279a9229761f615e119485be549ed5",
+          "coverage.xml": "5e2d741f0ec78fb640a016b04e3009edb9638cacc68ccc4184778cfd8a01993e",
+          "coverage.json": "ea2d2bd549128717da63ccd0c8b714875760ae015283a4f8f3e104e39f52c030"
         },
         "composite_sha256": "ba6761214245f9157d951afcbc7c30283fe37c16646dbd8921cd5df708ce1cdc",
         "checker": "var/followup/gates_merge.py --check"
@@ -1155,7 +1156,7 @@
       "tool_version": "python 3.10.12",
       "source_tree_hash": "866771accf4d24d73e37f10c9cedc05707b9106ef81395596fccf701f25c599e",
       "blocking": true,
-      "raw_output": "$ /opt/instinct/compat-bin/python tests/mutation/run_mutations.py --fresh --module state.py --shard 1/2 --results /tmp/work/pipe-orchestrator/var/runs/20261208T160646Z-followup-chain-866771ac/state.py-1of2.jsonl\nexit code: 0  duration: 67.5s  mut:state.py:1/2  python 3.10.12\n$ /opt/instinct/compat-bin/python tests/mutation/run_mutations.py --fresh --module state.py --shard 2/2 --results /tmp/work/pipe-orchestrator/var/runs/20261208T160646Z-followup-chain-866771ac/state.py-2of2.jsonl\nexit code: 0  duration: 86.6s  mut:state.py:2/2  python 3.10.12\n\nWhy several commands: state.py's 39 mutants do not fit one command (a command here is killed at about two minutes). The module is mutated in the harness's own 2 shards, each measured on this tree in this leg and none reused from another tree, and the composed record is the harness's own count, not a sum done here: 39 killed  (20261208T145845Z-followup-chain-9d296ac0, carried into 20261208T151259Z-settled-followup-9d296ac0 by --reuse on the same tree)",
+      "raw_output": "$ /opt/instinct/compat-bin/python tests/mutation/run_mutations.py --fresh --module state.py --shard 1/2 --results /tmp/work/pipe-orchestrator/var/runs/20261208T160646Z-followup-chain-866771ac/state.py-1of2.jsonl\nexit code: 0  duration: 67.5s  mut:state.py:1/2  python 3.10.12\n$ /opt/instinct/compat-bin/python tests/mutation/run_mutations.py --fresh --module state.py --shard 2/2 --results /tmp/work/pipe-orchestrator/var/runs/20261208T160646Z-followup-chain-866771ac/state.py-2of2.jsonl\nexit code: 0  duration: 86.6s  mut:state.py:2/2  python 3.10.12\n\nWhy several commands: state.py's 39 mutants do not fit one command (a command here is killed at about two minutes). The module is mutated in the harness's own 2 shards, each measured on this tree in this leg and none reused from another tree, and the composed record is the harness's own count, not a sum done here: 39 killed  (20261208T160646Z-followup-chain-866771ac, carried into 20261208T161200Z-settled-followup-866771ac-866771ac by --reuse on the same tree)",
       "version": 2,
       "version_reason": "v2 (round 4): mutates at AST positions, runs the tests itself, records survivors honestly; no --report over a cache from an earlier run. One module per gate, because a whole-tree run does not fit one command's time limit",
       "composition": {
@@ -1215,7 +1216,7 @@
           "mut:state.py:2/2"
         ],
         "artifacts": {
-          "state.py.jsonl": "6711f3d783d2294c4172f422edf12c5ea6c6dd8fbc3ba99f1c84a8cac545b268"
+          "state.py.jsonl": "95de0e4e6f8892a3ac195be9d8c9758f1464b18f813298d3667759167cc99b39"
         },
         "composite_sha256": "48f4392b77e7a116b8282df36ea6e24368c47f5daecf1a20066e3e7de17c8d79",
         "checker": "var/followup/gates_merge.py --check"
