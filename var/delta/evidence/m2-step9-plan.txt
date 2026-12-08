@@ -1,0 +1,68 @@
+M2 step 9 - deviation flag and attempt provenance. Plan and live state.
+Opened 2026-12-08 07:07 after the reviewer accepted the 4h closure leg and approved this scope.
+Baseline: HEAD 163ab3b, digest c131c9d2 under v2-workflows, 618 tests green, 29 gates green.
+
+STATE LEGEND: [ ] not started  [~] in progress  [x] done  [!] blocked
+
+SCOPE, in the reviewer's words: persist and expose every model deviation as an auditable
+attempt-level fact, while preventing attempts from using dormant providers.
+
+DESIGN, decision by decision
+
+D9-1 The attempt row is the authoritative record, and the flag cannot disagree with the ids.
+  Migration 0015 adds to attempt: pinned_model_id, serving_model_id, pinned_provider_id,
+  serving_provider_id, deviation_reason, pin_revision. is_deviation is a GENERATED ALWAYS
+  column computed as (serving_model_id IS DISTINCT FROM pinned_model_id). The invariant the
+  reviewer named is therefore not a validation rule that a caller can skip: a row where the flag
+  and the ids disagree cannot be inserted at all. "Different models with the flag false" and
+  "identical models with the flag true" become unrepresentable rather than rejected.
+  A CHECK refuses a completed serving attempt with no serving model: status in ('ok') requires
+  serving_model_id and serving_provider_id. The existing deviation boolean column is kept and
+  maintained as a view of is_deviation for readers that predate this step, written by trigger,
+  so there is exactly one source of truth.
+
+D9-2 Pins are captured at call time and never rewritten.
+  pin_revision is a hash over the pin facts that governed the attempt (stage_key, role,
+  primary_model_id, provider_id, pinned_on, pinned_by, capabilities). The attempt stores it at
+  construction. A later pin change produces a different revision for later attempts and leaves
+  earlier attempts untouched. A trigger refuses any UPDATE of pinned_* or pin_revision after
+  insert, any UPDATE of serving_* once set, and any UPDATE of deviation_reason once set.
+
+D9-3 Provider eligibility is enforced at the attempt boundary, not in the router.
+  New module pipe.eligibility with require_eligible(provider_id) built on activation.require_activated
+  plus registry presence, refusing dormant providers with a reason that says which of the two
+  failed (no registry row / not activated / activation refused). Called from:
+    - attempts.get_or_create, on the pinned provider, so an attempt naming a dormant provider
+      cannot be created;
+    - attempts.finish, on the serving provider, so a call that somehow returns from a dormant
+      provider cannot be recorded as a valid attempt.
+  The router's own check stays where it is, but it is no longer the guarantee: a test calls
+  attempts.finish directly with a dormant serving provider, bypassing the router entirely, and
+  must be refused. Registry presence is not activation and configured is not eligible.
+  Test fixtures use an isolated authorization fixture, never the real allowlist.
+
+D9-4 Bundles enumerate, they do not compute.
+  bundles.py gains a deviations section built by reading attempt rows for the bundle's stage
+  and rounds: one line per deviating served call with attempt id, stage key, pinned model,
+  serving model, pinned provider, serving provider and deviation_reason. Plus an explicit
+  statement when there are none, because an absent section is not evidence of none. Nothing is
+  recomputed at render time.
+
+D9-5 Deviation and reduced context are independent.
+  Reduced context is pack_hash/reduction_record (migration 0014). Tests cover all four
+  combinations of (deviation, reduced context) on real rows and in the rendered bundle.
+
+RUN PLAN
+1. [~] migration 0015 + attempts/eligibility code
+2. [ ] tests: invariant unrepresentable, pin-at-call-time, dormant refusal at the boundary
+       (shown failing before the fix), bundle enumeration and zero-deviation statement,
+       four combinations, mutation evidence with no survivors
+3. [ ] battery -> regenerate checklist -> battery again (no-op) -> 29 gates -> evidence commit
+       -> fresh clone -> push -> hosted run inspection
+4. [ ] closure record: checkpoint/evidence/source commits distinguished, hosted run by id,
+       commit and digest, lint and precheck results separate, canary explicitly not executed,
+       digest recorded with v2-workflows
+
+RUN LOG
+- 07:07 plan written; code read (attempts, pins, router, routed_call, bundles, migrations 0009,
+  0010, 0014).
