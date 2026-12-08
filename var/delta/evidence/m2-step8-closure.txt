@@ -98,3 +98,9 @@ Run 9 stopped at the capability precheck before the canary started, and the gate
 step 8 is proved by the local battery, the 29 gates and the fresh-clone check on tree aa70ba97 and
 by nothing hosted. It does not claim the digest measures the whole repository; section 7 says
 exactly what it measures.
+
+11. Artifact identity. The artifact name alone identifies nothing: runs 7, 8 and 9 each carry an
+artifact named canary-not-executed and the three bodies differ. Every reference to a hosted run in
+this record and in var/delta/evidence/hosted-ci-inspection-leg4f.txt carries the run id, the commit
+and the artifact digest together, and the body's size, because those four together are the
+identifier and the name is not.
