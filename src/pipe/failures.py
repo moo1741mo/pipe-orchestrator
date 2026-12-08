@@ -179,12 +179,22 @@ def classify(error: BaseException, *, resets_at: datetime | None = None,
 
 
 class ContextOverflow(RuntimeError):
-    """The context did not fit. ``reduced`` says whether a reduced pack was used."""
+    """The context did not fit. ``reduced`` says whether a reduced pack was used.
 
-    def __init__(self, reason: str, *, reduced: bool = False) -> None:
+    Step 8: a refusal names the protected content that could not fit, and carries the same facts as
+    structured fields so a caller or a test does not have to parse the message.
+    """
+
+    def __init__(self, reason: str, *, reduced: bool = False,
+                 protected_keys: list[str] | None = None,
+                 protected_tokens: int | None = None,
+                 budget: int | None = None) -> None:
         super().__init__(reason)
         self.reason = reason
         self.reduced = reduced
+        self.protected_keys = list(protected_keys or [])
+        self.protected_tokens = protected_tokens
+        self.budget = budget
 
 
 def apply(conn: psycopg.Connection, *, stage: dict[str, Any], attempt: dict[str, Any],

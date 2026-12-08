@@ -21,6 +21,11 @@ from .failures import ContextOverflow
 PRIORITIES = ("P0", "P1", "P2", "P3")
 PROTECTED = ("P0", "P1")
 
+# The documented budget per tier, as shares of the context budget. The same numbers are in
+# docs/m2-step8-context-budget.md and a test holds the two together, so neither can drift.
+TIER_SHARES = {"P0": 0.40, "P1": 0.30, "P2": 0.20, "P3": 0.10}
+PROTECTED_SHARE = sum(TIER_SHARES[priority] for priority in PROTECTED)
+
 # The summarisation budget for one P2 item: a quarter of what it cost, and never less than a token.
 # A summary that is allowed to grow is not a reduction, so the ladder enforces this rather than
 # trusting whatever the summariser returns.
@@ -72,22 +77,34 @@ def _fits(items: Iterable[Item], budget: int) -> bool:
     return sum(item.tokens for item in items) <= budget
 
 
+def tier_budgets(total: int) -> dict[str, int]:
+    """The tokens each tier may occupy inside a total context budget, in the documented shares."""
+    return {tier: int(total * share) for tier, share in TIER_SHARES.items()}
+
+
 def summarise_budget(item: Item) -> int:
     """The tokens a P2 summary of this item may use."""
     return max(1, int(item.tokens * SUMMARISE_SHARE))
 
 
 def _record(items: list[Item], *, removed: list[str], summarised: list[str],
-            reduced: bool) -> dict[str, Any]:
+            reduced: bool, budget: int) -> dict[str, Any]:
     items_hash = pack_hash(items)
+    protected = [i for i in items if i.priority in PROTECTED]
     return {
         "pack_hash": items_hash,
         "items_hash": items_hash,
         "reduced": reduced,
         "removed": sorted(removed),
         "summarised": sorted(summarised),
-        "kept_protected": sorted(i.key for i in items if i.priority in PROTECTED),
+        "kept_protected": sorted(i.key for i in protected),
         "tokens": sum(i.tokens for i in items),
+        # Step 8: the budget the pack was measured against, and how it was divided. Stored, and
+        # deliberately not rendered into the bundle, so the bundle's rendering is unchanged.
+        "budget": budget,
+        "tier_budgets": tier_budgets(budget),
+        "protected_tokens": sum(i.tokens for i in protected),
+        "protected_share_used": round(sum(i.tokens for i in protected) / budget, 4) if budget else None,
     }
 
 
@@ -96,7 +113,7 @@ def pack(items: list[Item], *, budget: int,
     """Reduce to fit ``budget``, or refuse. P0 and P1 are never touched."""
     if _fits(items, budget):
         return Pack(items=tuple(items),
-                    record=_record(items, removed=[], summarised=[], reduced=False))
+                    record=_record(items, removed=[], summarised=[], reduced=False, budget=budget))
     current = list(items)
     removed: list[str] = []
     summarised: list[str] = []
@@ -108,7 +125,7 @@ def pack(items: list[Item], *, budget: int,
         if _fits(current, budget):
             return Pack(items=tuple(current),
                         record=_record(current, removed=removed, summarised=summarised,
-                                       reduced=True))
+                                       reduced=True, budget=budget))
 
     # Summarise P2 before dropping it. The plan's literal order puts summarising after dropping P2,
     # which makes the rung unreachable: dropping P2 can only help when the protected content fits
@@ -127,7 +144,7 @@ def pack(items: list[Item], *, budget: int,
         if _fits(current, budget):
             return Pack(items=tuple(current),
                         record=_record(current, removed=removed, summarised=summarised,
-                                       reduced=True))
+                                       reduced=True, budget=budget))
 
     dropped = [i for i in current if i.priority == "P2"]
     if dropped:
@@ -136,9 +153,16 @@ def pack(items: list[Item], *, budget: int,
         if _fits(current, budget):
             return Pack(items=tuple(current),
                         record=_record(current, removed=removed, summarised=summarised,
-                                       reduced=True))
+                                       reduced=True, budget=budget))
 
+    protected = sorted((i for i in current if i.priority in PROTECTED), key=lambda i: i.key)
+    protected_tokens = sum(i.tokens for i in protected)
+    named = ", ".join(f"{i.key} ({i.tokens} tokens)" for i in protected) or "none"
     raise ContextOverflow(
         "the context does not fit even after dropping P3, summarising P2 and dropping P2; "
-        f"protected content alone is {sum(i.tokens for i in current if i.priority in PROTECTED)} "
-        f"tokens against a budget of {budget}", reduced=True)
+        f"protected content alone is {protected_tokens} tokens against a budget of {budget}, "
+        f"and these protected items cannot fit: {named}",
+        reduced=True,
+        protected_keys=[i.key for i in protected],
+        protected_tokens=protected_tokens,
+        budget=budget)

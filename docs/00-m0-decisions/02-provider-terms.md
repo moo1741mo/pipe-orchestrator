@@ -145,8 +145,55 @@ sets of provider terms, and it must not be read that way later.
 - The owner's review of this table is not recorded. He has been told the material points and
   acknowledged them, but no provider row carries an owner review reference, and the terms gate
   refuses activation without one.
-- The provider for the single activation slot is undecided: three rows, no activation.
+- The provider for the single activation slot is undecided: three rows, no activation. (8 December 2026: the reviewer ruled Groq for that slot on the contractual grounds above. That sentence is kept as written, and the ruling is recorded here rather than swapped in. Activation is still refused for all three: no owner review reference sits on any row, so the terms gate still refuses.)
 - The Gemini free-tier text-model quota numbers are unmeasured here and are read at step 10.
+
+## Corrections, recorded 8 December 2026
+
+Two cells in the table above are wrong. They are corrected here rather than edited in place, so
+the record shows what was believed on 7 December and what is known now. Both corrections come
+from the reviewer's own check of the providers' pages on 7 December 2026, not from this build
+side.
+
+**Groq, quota and limits.** The row gives four numbers as Groq's published per-model limits (30
+requests per minute, 1,000 per day, 8,000 tokens per minute, 200,000 tokens per day). Those
+figures are not on Groq's rate-limits page today. That page documents Developer-plan base limits
+and points to the account's own limits page for the exact per-organization limits. The four
+numbers must not be repeated as fact, here or in anything derived from this table. What can be
+said is that Groq publishes a base rate limit and that the authoritative figure for an account
+is on that account's limits page, so any quota statement about Groq is unmeasured until it is
+read from the account at step 10. The rest of that row stands.
+
+**OpenRouter, quota and fees.** The row says OpenRouter has no free inference quota and that
+calls require purchased credits with a $5 minimum. Both are wrong. OpenRouter has free model
+variants: 50 free-model requests a day without purchased credits, 1,000 a day once 10 or more
+credits have been bought, and a free-models router. Its card fee is 5.5 percent with a minimum of
+$0.80. Unused credits can be refunded within 24 hours and platform fees are non-refundable, as
+the row already says; the minimum purchase is not $5.
+
+Source for both: Groq's rate-limits page and OpenRouter's limits documentation and FAQ, checked
+by the reviewer on 7 December 2026.
+
+Confirmed word for word on re-check, so nothing in the table changes: Groq's prohibition on using
+Inputs or Outputs for training or fine-tuning any model without the customer's permission, Groq's
+statement that Customer Data including Inputs and Outputs remains the customer's, and the
+availability of Zero Data Retention in Data Controls.
+
+## The ruling that settles the activation slot, 8 December 2026
+
+The reviewer ruled on the single M2 activation slot: Groq, on contractual grounds rather than
+quota, because its terms say the model is not trained on inputs or outputs, the customer keeps
+ownership, and zero retention is available. Gemini and OpenRouter are not selected. Their
+adapters stay in the tree, implemented and fixture-tested, and are not activated.
+
+What that ruling does, and does not do. It settles which provider the activation decision would
+name, so the question is not reopened in later legs. It does not activate anything: the allowlist
+stays empty, no credential is stored for a dormant provider, and the terms gate still refuses
+activation until an owner review reference and review date sit on the current row. Free tier
+only; paid capacity is not authorized. Synthetic and public data only. Zero retention
+eligibility is to be verified in the real account at step 10, not assumed from these terms.
+Automatic fallback between providers is prohibited, and a quota limit parks the stage with a
+documented limitation rather than upgrading or switching.
 
 ## What would make this table wrong
 
