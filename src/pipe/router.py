@@ -25,12 +25,13 @@ def adapter_key(model_row: dict[str, Any]) -> str:
     return key
 
 
-def adapter_for(model_row: dict[str, Any], activation: Any, *, build: Any = None,
-                transport: Any = None) -> Any:
+def adapter_for(model_row: dict[str, Any], activation: Any) -> Any:
     """The adapter for the pinned model's provider, or a refusal.
 
     There is no fallback here and no scoring: one pin, one model, one provider, and that
-    provider must be the activated one.
+    provider must be the activated one. The adapter comes back dormant: selecting a provider is
+    not a way to obtain a live adapter, because this function attaches no transport and takes
+    none from its caller.
     """
     key = adapter_key(model_row)
     if activation is None:
@@ -39,4 +40,4 @@ def adapter_for(model_row: dict[str, Any], activation: Any, *, build: Any = None
         raise RoutingRefused(
             f"the pinned model's provider {key!r} is not the activated provider "
             f"{getattr(activation, 'provider', None)!r}")
-    return (build or adapters.build)(key, activation=activation, transport=transport)
+    return adapters.build(key, activation=activation)

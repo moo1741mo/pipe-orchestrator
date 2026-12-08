@@ -58,7 +58,7 @@ def _case(provider: str, case: str) -> tuple[int, str]:
 
 def _adapter_with(provider: str, case: str) -> tuple[adapters.Adapter, str]:
     """An adapter whose transport answers the recorded case for the URL it would really use."""
-    adapter = adapters.build(provider, transport=FixtureTransport({}))
+    adapter = adapters.build(provider)
     url = adapter.prepare(REQUEST).url
     status, body = _case(provider, case)
     adapter.transport = FixtureTransport({url: (status, body)})
@@ -81,7 +81,7 @@ def _strings(value):
 
 @pytest.mark.parametrize("provider", PROVIDERS)
 def test_each_adapter_sends_the_schema_the_system_prompt_and_the_context(provider: str) -> None:
-    prepared = adapters.build(provider, transport=FixtureTransport({})).prepare(REQUEST)
+    prepared = adapters.build(provider).prepare(REQUEST)
     body = prepared.body_json()
     carried = list(_strings(body))
     assert REQUEST.system_prompt in carried
@@ -112,7 +112,7 @@ def test_the_context_pack_hash_is_the_hash_of_the_bytes_the_transport_received(
 
 @pytest.mark.parametrize("provider", PROVIDERS)
 def test_a_change_in_the_context_changes_the_hash(provider: str) -> None:
-    adapter = adapters.build(provider, transport=FixtureTransport({}))
+    adapter = adapters.build(provider)
     first = adapter.prepare(REQUEST).context_pack_hash
     other = Request(model_id=REQUEST.model_id, system_prompt=REQUEST.system_prompt,
                     context=REQUEST.context + " ", response_schema=REQUEST.response_schema)
@@ -189,13 +189,20 @@ def test_a_live_transport_cannot_be_constructed_without_an_activation() -> None:
 
 def test_an_activation_for_another_provider_does_not_authorise_this_adapter() -> None:
     with pytest.raises(AdapterError):
-        adapters.build("groq", activation=FakeActivation(provider="gemini"), live=True)
+        adapters.build("groq", activation=FakeActivation(provider="gemini"))
 
 
-def test_an_activated_provider_can_construct_a_live_transport_without_dialling() -> None:
-    adapter = adapters.build("gemini", activation=FakeActivation(provider="gemini"), live=True)
-    assert isinstance(adapter.transport, LiveTransport)
-    assert adapter.transport.provider_key == "gemini"
+def test_an_activated_provider_still_gets_no_transport_from_build() -> None:
+    """Activation is permission to use a provider. Permission is not a reservation.
+
+    Since step 10 ``build`` attaches nothing, with or without an activation: the transport is
+    constructed by the execution path, after the reservation exists, and it refuses to exist
+    without one. This test holds the first half of that; the second half is in
+    test_m2_step10_execution_path.py, against the real class.
+    """
+    adapter = adapters.build("gemini", activation=FakeActivation(provider="gemini"))
+    assert adapter.transport is None
+    assert isinstance(adapter, adapters.Adapter)
 
 
 # --- orchestration independence ----------------------------------------------
@@ -205,12 +212,9 @@ def test_the_router_imports_and_routes_with_the_adapter_package_emptied(monkeypa
     monkeypatch.setitem(sys.modules, "pipe.adapters", empty)
     reloaded = importlib.reload(importlib.import_module("pipe.router"))
     try:
-        routed = []
-        result = reloaded.adapter_for({"provider_id": "gemini"},
-                                      FakeActivation(provider="gemini"),
-                                      build=lambda key, **kwargs: routed.append(key) or "adapter")
-        assert routed == ["gemini"]
-        assert result == "adapter"
+        assert reloaded.adapter_key({"provider_id": "gemini"}) == "gemini"
+        with pytest.raises(reloaded.RoutingRefused):
+            reloaded.adapter_for({"provider_id": "gemini"}, None)
     finally:
         monkeypatch.undo()
         importlib.reload(importlib.import_module("pipe.router"))
@@ -231,11 +235,10 @@ def test_disabling_one_adapter_leaves_the_others_routable(monkeypatch) -> None:
     without_groq = {key: value for key, value in adapters.IMPLEMENTED.items() if key != "groq"}
     monkeypatch.setattr(adapters, "IMPLEMENTED", without_groq)
     with pytest.raises(AdapterError):
-        adapters.build("groq", transport=FixtureTransport({}))
+        adapters.build("groq")
     for provider in ("gemini", "openrouter"):
         adapter = router.adapter_for({"provider_id": provider},
-                                     FakeActivation(provider=provider),
-                                     transport=FixtureTransport({}))
+                                     FakeActivation(provider=provider))
         assert adapter.provider_key == provider
 
 

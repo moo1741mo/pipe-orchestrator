@@ -6,7 +6,7 @@ usage is recorded as unavailable, and unavailable is never a successful reconcil
 """
 from __future__ import annotations
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -17,6 +17,13 @@ from . import db
 WINDOWS = ("minute", "day")
 
 RESERVED_FOR = ("synthetic", "public")
+
+# The capability token a reservation carries. It is created once, in this module, and compared by
+# identity: a Reservation that a caller built itself does not hold it, so it is not a reservation.
+# This is what makes "a live transport needs a reservation" a property of the object rather than a
+# promise in a docstring: the only way to hold one is to have been through ``reserve``, which is
+# the function that reads and writes the windows.
+_MINT = object()
 
 
 class QuotaRefused(RuntimeError):
@@ -39,6 +46,12 @@ class Reservation:
     tokens_in: int
     tokens_out: int
     reserved_at: datetime
+    _mint: object = field(default=None, repr=False, compare=False)
+
+    def __post_init__(self) -> None:
+        if self._mint is not _MINT:
+            raise QuotaRefused(
+                "a reservation is minted by quota.reserve; a caller cannot construct one")
 
     @property
     def tokens(self) -> int:
@@ -169,7 +182,7 @@ def reserve(conn: psycopg.Connection, *, provider_id: str, model_id: str, tokens
                 (tokens, resets_at, provider_id, model_id, window),
             )
     return Reservation(provider_id=provider_id, model_id=model_id, tokens_in=tokens_in,
-                       tokens_out=tokens_out, reserved_at=moment)
+                       tokens_out=tokens_out, reserved_at=moment, _mint=_MINT)
 
 
 def settle(conn: psycopg.Connection, reservation: Reservation, *, tokens_in: int, tokens_out: int,
@@ -190,6 +203,15 @@ def settle(conn: psycopg.Connection, reservation: Reservation, *, tokens_in: int
             """,
             (reservation.tokens, reported, reservation.provider_id, reservation.model_id, window),
         )
+
+
+def release(conn: psycopg.Connection, reservation: Reservation) -> None:
+    """Give the estimate back and credit nothing: the call reported no usage to credit.
+
+    This is the failure path of the single execution path. It is ``settle`` with nothing
+    measured, which is a different thing from a successful call whose provider said nothing.
+    """
+    settle(conn, reservation, tokens_in=0, tokens_out=0, usage_available=False)
 
 
 def record_estimate(conn: psycopg.Connection, attempt_id: str, *, tokens_in: int,

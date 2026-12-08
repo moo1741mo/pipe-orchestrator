@@ -13,6 +13,7 @@ from typing import Any
 import psycopg
 
 from . import artifacts, context, db, protected
+from .adapters.base import Request
 from .hashing import sha256_text
 from .store import ArtifactStore
 
@@ -92,6 +93,78 @@ OUTPUT (JSON only)
 {{ files: [{{path, content}}],
   change_log: [{{id, status: fixed|cannot_fix|disagree, change, verification, reason}}] }}
 """
+
+
+# The answer shape AUTHOR_ROLE and REPAIR_ROLE already state in words. Until step 10 no request
+# carried it, because a stub answered with a fixture; a provider has to be told the shape it must
+# answer in, and the strict schemas below are that shape and nothing more. Both are taken from the
+# OUTPUT blocks of the two roles above, field for field, so the prompt and the schema cannot drift
+# apart without this file changing.
+AUTHOR_OUTPUT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "files": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"path": {"type": "string"}, "content": {"type": "string"}},
+            "required": ["path", "content"], "additionalProperties": False}},
+        "checklist": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"id": {"type": "string"},
+                           "status": {"type": "string", "enum": ["done", "not_applicable", "not_done"]},
+                           "evidence": {"type": "string"}, "reason": {"type": "string"}},
+            "required": ["id", "status", "evidence", "reason"], "additionalProperties": False}},
+        "assumptions": {"type": "array", "items": {"type": "string"}},
+        "asks": {"type": "array", "items": {"type": "string"}},
+        "contract_issues": {"type": "array", "items": {"type": "string"}},
+    },
+    "required": ["files", "checklist", "assumptions", "asks", "contract_issues"],
+    "additionalProperties": False,
+}
+
+REPAIR_OUTPUT_SCHEMA: dict[str, Any] = {
+    "type": "object",
+    "properties": {
+        "files": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"path": {"type": "string"}, "content": {"type": "string"}},
+            "required": ["path", "content"], "additionalProperties": False}},
+        "change_log": {"type": "array", "items": {
+            "type": "object",
+            "properties": {"id": {"type": "string"},
+                           "status": {"type": "string",
+                                      "enum": ["fixed", "cannot_fix", "disagree"]},
+                           "change": {"type": "string"}, "verification": {"type": "string"},
+                           "reason": {"type": "string"}},
+            "required": ["id", "status", "change", "verification", "reason"],
+            "additionalProperties": False}},
+    },
+    "required": ["files", "change_log"],
+    "additionalProperties": False,
+}
+
+# The one string this step adds. Everything the author is told is in the rendered prompt, which
+# travels whole as the request's context; this line only tells the provider where its answer goes,
+# which is what the prompt's own "OUTPUT (JSON only, matching the schema)" line refers to.
+AUTHOR_SYSTEM = ("You are a stage author in a staged pipeline. Answer only with the JSON object "
+                 "the response schema describes, and put nothing outside it.")
+
+
+def author_request(*, prompt_text: str, model_id: str, stage_key: str,
+                   max_output_tokens: int, repair: bool = False) -> Request:
+    """The request a provider is asked to answer: the rendered prompt, and the shape to answer in.
+
+    ``prompt_text`` is the prompt this module built, unchanged and complete. The schema is the
+    OUTPUT block of the role that produced it. Nothing here decides whether the call may be made:
+    that is the execution path's decision, and this function is only reached once it has been made.
+    """
+    return Request(
+        model_id=model_id,
+        system_prompt=AUTHOR_SYSTEM,
+        context=prompt_text,
+        response_schema=REPAIR_OUTPUT_SCHEMA if repair else AUTHOR_OUTPUT_SCHEMA,
+        max_output_tokens=max(int(max_output_tokens), 1),
+        schema_name=f"{stage_key}_{'repair' if repair else 'author'}",
+    )
 
 
 def _packs(conn: psycopg.Connection, project: dict[str, Any]) -> tuple[str, str]:

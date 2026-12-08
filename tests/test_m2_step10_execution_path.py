@@ -1,0 +1,278 @@
+"""M2 step 10: the single execution path, its reservation, and its deactivation lifecycle.
+
+These tests are about the invariant ck65 set rather than about a plan: there is no
+production-reachable provider invocation that can bypass activation, quota reservation and
+accounting. They prove it at the two objects that could carry one: the transport refuses to exist
+without a reservation minted by the quota module, it refuses to dial once the activation it was
+built on has been withdrawn, and the execution path settles what it reserved whether the call
+answered or raised.
+
+Nothing here dials: ``_send`` is patched in the transport module, and the activation the transport
+re-proves at ``post`` comes from a throwaway git repository, so the committed allowlist of this tree
+is never written.
+"""
+from __future__ import annotations
+
+import ast
+import hashlib
+import json
+import subprocess
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+
+import pytest
+
+import wire_harness
+from pipe import activation, adapters, db, execution, paths, projects, quota, runner
+from pipe.adapters import transport as transport_mod
+from pipe.adapters.base import Request, TransportError
+from pipe.adapters.transport import DormantAdapter, LiveTransport, PreparedRequest
+from pipe.ids import stable_id
+
+ROOT = Path(__file__).resolve().parents[1]
+REQUEST = Request(
+    model_id="gemini-test-v1",
+    system_prompt="You are a stage author. Answer only in the given schema.",
+    context='{"prd": "a synthetic requirements document"}',
+    response_schema={"type": "object", "properties": {"summary": {"type": "string"}},
+                     "required": ["summary"], "additionalProperties": False},
+    max_output_tokens=64,
+)
+PROMPT = "ROLE\nYou are a stage author. Answer only in the given schema.\n"
+PREPARED = PreparedRequest("https://example.invalid/v1/chat", {"content-type": "application/json"},
+                           b'{"model": "m"}')
+QUOTE = "I authorise the pipeline to use this provider for synthetic work"
+
+
+# --- an activation that lives in a throwaway repository ----------------------
+
+def _git(root: Path, *args: str) -> None:
+    result = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+    assert result.returncode == 0, result.stderr
+
+
+def _activated_repo(tmp_path: Path, provider: str = "groq") -> Path:
+    root = tmp_path / "repo"
+    (root / "fixtures").mkdir(parents=True)
+    (root / "docs").mkdir()
+    record = root / "docs" / "decision.md"
+    record.write_text(f"# owner decision\n\n{QUOTE}\n", encoding="utf-8")
+    digest = hashlib.sha256(record.read_text(encoding="utf-8").encode("utf-8")).hexdigest()
+    entry = {"provider": provider, "activated_on": "2026-12-08",
+             "record_path": "docs/decision.md", "record_sha256": digest, "decision_quote": QUOTE}
+    (root / "fixtures" / "provider_activation.json").write_text(
+        json.dumps({"entries": [entry]}, indent=2), encoding="utf-8")
+    _git(root, "init", "-q")
+    _git(root, "config", "user.email", "canary@example.invalid")
+    _git(root, "config", "user.name", "canary")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "-m", "activate")
+    return root
+
+
+def _deactivate(root: Path) -> None:
+    (root / "fixtures" / "provider_activation.json").write_text(
+        json.dumps({"entries": []}), encoding="utf-8")
+    _git(root, "add", "-A")
+    _git(root, "commit", "-q", "-m", "deactivate")
+
+
+def _pin_to_gemini(conn) -> None:
+    """A registry row that is active, so the attempt trigger allows the attempt to exist.
+
+    Active in the registry is not activated: the allowlist in this tree stays empty, and that is
+    the check these tests exercise. The two are different records on purpose.
+    """
+    db.x(conn, "INSERT INTO provider (id, name, allowed_data_classes, terms_url, status) "
+               "VALUES ('gemini', 'Gemini', '{synthetic,public}', 'https://example.invalid', 'active') "
+               "ON CONFLICT (id) DO UPDATE SET status = 'active'")
+    db.x(conn, "INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens, "
+               "supports_json_schema, capabilities, enabled, checked_on) VALUES "
+               "('gemini-test-v1', 'T1', 'gemini', 'gemini-test-v1', 'gemini', 32000, true, "
+               "'{json_schema}', true, '2026-12-07') ON CONFLICT (id) DO NOTHING")
+    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = 'gemini-test-v1', pinned_on = '2026-12-07' "
+               "WHERE stage_key = 'requirements' AND role = 'author'")
+
+
+def _provider_row(conn, provider_id: str) -> None:
+    """A registry row, because a reservation is written against the provider it spends."""
+    db.x(conn, "INSERT INTO provider (id, name, allowed_data_classes, terms_url, status) "
+               "VALUES (%s, %s, '{synthetic,public}', 'https://example.invalid', 'proposed') "
+               "ON CONFLICT (id) DO NOTHING", (provider_id, provider_id))
+
+
+def _attempt(conn, project) -> dict:
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    db.x(conn, "UPDATE stage SET state = 'authoring' WHERE id = %s", (stage["id"],))
+    attempt_id = stable_id("attempt", project["id"], "step10", str(datetime.now()))
+    db.x(conn, """
+        INSERT INTO attempt (id, stage_id, outer_round, inner_index, kind, tier, provider_id,
+                             model_id, prompt_hash, input_bundle_hash, idempotency_key, status)
+        VALUES (%s, %s, 1, 0, 'author', 'T1', 'local-stub', 'stub-author-v1', 'p', 'i', %s, 'parked')
+        """, (attempt_id, stage["id"], attempt_id))
+    return db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))
+
+
+def _activation(provider: str = "groq") -> activation.Activation:
+    return activation.Activation(provider=provider, activated_on="2026-12-08",
+                                 record_path="docs/decision.md", record_sha256="0" * 64,
+                                 decision_quote=QUOTE, commit="0" * 40)
+
+
+class _Sends:
+    """Every call ``_send`` would have made, and the answer it gives instead of dialling."""
+
+    def __init__(self, status: int = 200, body: str = '{"ok": true}') -> None:
+        self.sent: list[PreparedRequest] = []
+        self.status = status
+        self.body = body
+
+    def __call__(self, prepared: PreparedRequest, timeout_seconds: float) -> tuple[int, str]:
+        self.sent.append(prepared)
+        return self.status, self.body
+
+
+# --- the transport refuses what it cannot prove ------------------------------
+
+def test_a_live_transport_refuses_without_a_reservation() -> None:
+    with pytest.raises(DormantAdapter, match="quota reservation"):
+        LiveTransport(activation=_activation("groq"))
+
+
+def test_a_caller_cannot_mint_its_own_reservation() -> None:
+    """The reservation carries a token only the quota module holds, so a hand-made one is refused."""
+    with pytest.raises(quota.QuotaRefused, match="minted by quota.reserve"):
+        quota.Reservation(provider_id="groq", model_id="m", tokens_in=1, tokens_out=1,
+                          reserved_at=datetime.now(timezone.utc))
+
+
+def test_a_reservation_for_one_provider_does_not_authorise_another(conn) -> None:
+    _pin_to_gemini(conn)
+    reserved = quota.reserve(conn, provider_id="gemini", model_id="gemini-test-v1",
+                             tokens_in=10, tokens_out=10)
+    with pytest.raises(DormantAdapter, match="does not authorise another provider"):
+        LiveTransport(activation=_activation("groq"), reservation=reserved)
+
+
+def test_a_transport_dials_with_its_reservation_and_not_again_after_close(conn, monkeypatch,
+                                                                        tmp_path) -> None:
+    _provider_row(conn, "groq")
+    root = _activated_repo(tmp_path, "groq")
+    monkeypatch.setattr(paths, "ROOT", root)
+    held = activation.require_activated(root, "groq")
+    reserved = quota.reserve(conn, provider_id="groq", model_id="groq-model",
+                             tokens_in=10, tokens_out=10)
+    sends = _Sends()
+    monkeypatch.setattr(transport_mod, "_send", sends)
+    live = LiveTransport(activation=held, reservation=reserved)
+    assert live.post(PREPARED) == (200, '{"ok": true}')
+    assert len(sends.sent) == 1
+    live.close()
+    with pytest.raises(DormantAdapter, match="settled and closed"):
+        live.post(PREPARED)
+    assert len(sends.sent) == 1, "one reservation does not fund a second call"
+
+
+def test_a_withdrawn_activation_stops_a_transport_that_already_exists(conn, monkeypatch,
+                                                                     tmp_path) -> None:
+    """The lifecycle ck65 asked for: deactivate, then try to use the transport already built."""
+    _provider_row(conn, "groq")
+    root = _activated_repo(tmp_path, "groq")
+    monkeypatch.setattr(paths, "ROOT", root)
+    held = activation.require_activated(root, "groq")
+    reserved = quota.reserve(conn, provider_id="groq", model_id="groq-model",
+                             tokens_in=10, tokens_out=10)
+    sends = _Sends()
+    monkeypatch.setattr(transport_mod, "_send", sends)
+    live = LiveTransport(activation=held, reservation=reserved)
+    assert live.post(PREPARED)[0] == 200
+
+    _deactivate(root)
+
+    with pytest.raises(DormantAdapter, match="no longer activated"):
+        live.post(PREPARED)
+    assert len(sends.sent) == 1, "the second call was refused before anything was sent"
+    with pytest.raises(activation.ActivationRefused):
+        activation.require_activated(root, "groq")
+
+
+# --- the path reserves before it dials, and settles what it reserved ---------
+
+def test_an_exhausted_window_stops_the_call_before_any_transport(conn, project,
+                                                                monkeypatch) -> None:
+    _pin_to_gemini(conn)
+    attempt = _attempt(conn, project)
+    db.x(conn, "INSERT INTO quota_state (provider_id, model_id, window_kind, used, reserved, "
+               "\"limit\", resets_at) VALUES ('gemini', 'gemini-test-v1', 'minute', 0, 0, 1, %s)",
+         (datetime.now(timezone.utc) + timedelta(hours=1),))
+    wire, built = wire_harness.install(monkeypatch)
+    monkeypatch.setattr("pipe.routed_call.authorization_for", lambda provider_id: _activation("gemini"))
+
+    from pipe import routed_call
+    with pytest.raises(routed_call.CallFailed) as failed:
+        execution.run(conn, attempt=attempt, stage_key="requirements", role="author",
+                      project=project, prompt_text=PROMPT)
+    assert failed.value.outcome["answer"].error_class == "quota_exhausted"
+    assert built == [], "no adapter was built for a call that could not reserve"
+    assert wire.calls == [], "and nothing was dialled"
+
+
+def test_a_failed_call_releases_its_reservation_and_records_no_usage(conn, project,
+                                                                    monkeypatch) -> None:
+    _pin_to_gemini(conn)
+    attempt = _attempt(conn, project)
+
+    class Failing:
+        def call(self, request):
+            raise TransportError("503", status=503)
+
+    wire_harness.install(monkeypatch, adapter=Failing())
+    monkeypatch.setattr("pipe.routed_call.authorization_for", lambda provider_id: _activation("gemini"))
+
+    from pipe import routed_call
+    with pytest.raises(routed_call.CallFailed):
+        execution.run(conn, attempt=attempt, stage_key="requirements", role="author",
+                      project=project, prompt_text=PROMPT)
+    state = db.q(conn, "SELECT * FROM quota_state WHERE provider_id = 'gemini'")
+    assert state, "the reservation was taken"
+    assert all(row["reserved"] == 0 for row in state), "and released"
+    assert all(row["used"] == 0 for row in state), "with nothing credited"
+    row = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt["id"],))
+    assert (row["tokens_in"] or 0) == 0 and (row["tokens_out"] or 0) == 0, \
+        "nothing was credited to the attempt by a call that never answered"
+    settled = [event["type"] for event in db.q(
+        conn, "SELECT type FROM event_log WHERE type IN ('call.settled', 'call.released')")]
+    assert settled == ["call.released"], "the path recorded a release, not a settlement"
+
+
+def test_a_stub_call_builds_no_adapter_and_reserves_nothing(conn, store, project, tmp_path,
+                                                           monkeypatch) -> None:
+    def refuse(*args, **kwargs):
+        raise AssertionError("the stub path constructed a live transport")
+
+    monkeypatch.setattr(execution, "LiveTransport", refuse)
+    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    assert result["state"] == "in_review"
+    assert db.q(conn, "SELECT * FROM quota_state") == [], "a stub reserved capacity"
+
+
+def test_a_pin_on_an_implemented_provider_with_no_activation_stops_the_run(
+        conn, store, project, tmp_path, monkeypatch) -> None:
+    _pin_to_gemini(conn)
+    wire, built = wire_harness.install(monkeypatch)
+    with pytest.raises(runner.RunRefused, match="refused before any transport was constructed"):
+        runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    assert built == [] and wire.calls == []
+
+
+def test_the_runner_holds_no_route_of_its_own() -> None:
+    """Mechanically: the runner names no transport, no adapter builder and no quota call."""
+    source = (ROOT / "src" / "pipe" / "runner.py").read_text(encoding="utf-8")
+    tree = ast.parse(source)
+    named = {node.attr for node in ast.walk(tree) if isinstance(node, ast.Attribute)}
+    assert "LiveTransport" not in named
+    assert "reserve" not in named and "settle" not in named
+    called = {node.func.attr for node in ast.walk(tree)
+              if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)}
+    assert "run" in called, "the runner calls the execution path"
+    assert "call_classified" not in called, "and classifies nothing of its own"

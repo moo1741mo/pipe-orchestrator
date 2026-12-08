@@ -165,7 +165,8 @@ def test_an_empty_allowlist_refuses_a_pin_that_names_a_provider(conn, project) -
     root = Path(__file__).resolve().parents[1]
     assert adapters.implemented() == ["gemini", "groq", "openrouter"]
     # the gemini adapter works against its recorded answers ...
-    adapter = adapters.build("gemini", transport=FixtureTransport({}))
+    adapter = adapters.build("gemini")
+    adapter.transport = FixtureTransport({})
     prepared = adapter.prepare(Request(model_id="m", system_prompt="s", context="c",
                                        response_schema={"type": "object"}))
     status, body = json.loads((root / "fixtures" / "adapters" / "gemini.json").read_text())[
@@ -205,7 +206,8 @@ def _adapter_for_quota_test():
     from pipe.adapters import FixtureTransport, Request
 
     root = Path(__file__).resolve().parents[1]
-    adapter = adapters.build("groq", transport=FixtureTransport({}))
+    adapter = adapters.build("groq")
+    adapter.transport = FixtureTransport({})
     prepared = adapter.prepare(Request(model_id="m", system_prompt="s", context="c",
                                        response_schema={"type": "object"}))
     case = json.loads((root / "fixtures" / "adapters" / "groq.json").read_text())["cases"]["http_error"]

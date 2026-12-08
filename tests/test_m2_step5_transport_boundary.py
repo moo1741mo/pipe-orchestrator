@@ -1,10 +1,11 @@
-"""M2 step 5: the authorization is settled before a transport exists.
+"""M2 step 5, kept in force by M2 step 10: authorization first, transport second.
 
-A stage may execute with no live provider; a provider may not execute without authorization. These
-tests prove the order through the production entry point: the decision is written against the
-attempt, a refusal raises, and no transport is constructed and no provider call is made on the
-refusing paths. The positive path substitutes the authorization resolver, so no synthetic
-authorization is ever passed into a production function.
+A stage may execute with no live provider; a provider may not execute without authorization, and
+since step 10 it may not execute without a quota reservation either. These tests prove the order
+through the single execution path: the decision is written against the attempt, a refusal raises,
+and no transport is constructed and no provider call is made on the refusing paths. The positive
+path substitutes the authorization resolver and the wire, so no synthetic authorization is ever
+passed into a production function.
 """
 from __future__ import annotations
 
@@ -16,9 +17,9 @@ from pathlib import Path
 
 import pytest
 
-from pipe import activation, adapters, db, paths, projects, routed_call, runner
+import wire_harness
+from pipe import activation, adapters, db, execution, paths, projects, routed_call, runner
 from pipe.adapters.base import Request
-from pipe.adapters.transport import FixtureTransport
 from pipe.ids import stable_id
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -30,7 +31,10 @@ REQUEST = Request(
                      "required": ["summary"], "additionalProperties": False},
     max_output_tokens=256,
 )
+PROMPT = "ROLE\nYou are a stage author. Answer only in the given schema.\n"
 AUTHORIZATION_PARAMETERS = {"activation", "authorisation", "authorization", "act", "auth"}
+SUPPLIED_MECHANISMS = {"transport", "transport_factory", "adapter", "adapter_build",
+                       "reservation", "factory", "build", "wire"}
 
 
 def _attempt(conn, project) -> dict:
@@ -44,25 +48,23 @@ def _attempt(conn, project) -> dict:
     return db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))
 
 
-class _Spy:
-    """A transport that records every construction and every dial."""
-
-    def __init__(self, responses=None):
-        self.responses = responses or {}
-        self.calls = []
-
-    def post(self, prepared):
-        self.calls.append(prepared)
-        for prefix, answer in self.responses.items():
-            if prepared.url.startswith(prefix):
-                return answer
-        raise AssertionError(f"the spy was dialled with no recorded answer for {prepared.url}")
+def _pin_to_gemini(conn) -> None:
+    """An implemented provider is the only way to reach the live branch of the path."""
+    db.x(conn, "INSERT INTO provider (id, name, allowed_data_classes, terms_url, status) "
+               "VALUES ('gemini', 'Gemini', '{synthetic,public}', 'https://example.invalid', 'proposed') "
+               "ON CONFLICT (id) DO NOTHING")
+    db.x(conn, "INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens, "
+               "supports_json_schema, capabilities, enabled, checked_on) VALUES "
+               "('gemini-test-v1', 'T1', 'gemini', 'gemini-test-v1', 'gemini', 32000, true, "
+               "'{json_schema}', true, '2026-12-07') ON CONFLICT (id) DO NOTHING")
+    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = 'gemini-test-v1', pinned_on = '2026-12-07' "
+               "WHERE stage_key = 'requirements' AND role = 'author'")
 
 
-def _wrong_provider_authorization() -> activation.Activation:
-    return activation.Activation(provider="gemini", activated_on="2026-12-07",
-                                 record_path="docs/00-m0-decisions/09-owner-decisions-2026-12-07.md",
-                                 record_sha256="0" * 64, decision_quote="q", commit="deadbeef")
+def _activation(provider: str = "gemini") -> activation.Activation:
+    return activation.Activation(provider=provider, activated_on="2026-12-07",
+                                 record_path="synthetic-test-record", record_sha256="0" * 64,
+                                 decision_quote="synthetic", commit="0" * 40)
 
 
 def test_a_stub_stage_executes_with_the_allowlist_empty(conn, store, project, tmp_path) -> None:
@@ -73,20 +75,17 @@ def test_a_stub_stage_executes_with_the_allowlist_empty(conn, store, project, tm
     assert activation.entries_at(paths.ROOT) == []
 
 
-def test_a_routed_call_with_no_activation_refuses_before_construction(conn, project) -> None:
+def test_a_live_call_with_no_activation_refuses_before_construction(conn, project,
+                                                                   monkeypatch) -> None:
+    _pin_to_gemini(conn)
     attempt = _attempt(conn, project)
-    built: list = []
-    dialled = _Spy()
-
-    def factory(authorization):
-        built.append(authorization)
-        return dialled
+    wire, built = wire_harness.install(monkeypatch)
 
     with pytest.raises(routed_call.CallRefused, match="refused before any transport was constructed"):
-        routed_call.execute(conn, attempt=attempt, stage_key="requirements", role="author",
-                            project=project, request=REQUEST, transport_factory=factory)
-    assert built == [], "no transport was constructed"
-    assert dialled.calls == [], "no provider call was made"
+        execution.run(conn, attempt=attempt, stage_key="requirements", role="author",
+                      project=project, prompt_text=PROMPT)
+    assert built == [], "no adapter was built"
+    assert wire.calls == [], "no provider call was made"
     decision = db.q1(conn, "SELECT * FROM routing_decision WHERE attempt_id = %s", (attempt["id"],))
     assert decision["decision"] == "refused"
     assert "no provider is activated" in decision["reason"]
@@ -100,93 +99,84 @@ def test_a_missing_activation_entry_is_refused_by_the_allowlist_itself() -> None
 def test_an_authorization_for_another_provider_refuses_before_construction(
         conn, project, monkeypatch) -> None:
     """The resolver is substituted, not the production function: nothing is passed in."""
+    _pin_to_gemini(conn)
     attempt = _attempt(conn, project)
-    built: list = []
-    monkeypatch.setattr(routed_call, "authorization_for",
-                        lambda provider_id: _wrong_provider_authorization())
-
-    def factory(authorization):
-        built.append(authorization)
-        return _Spy()
+    wire, built = wire_harness.install(monkeypatch)
+    monkeypatch.setattr(routed_call, "authorization_for", lambda provider_id: _activation("openrouter"))
 
     with pytest.raises(routed_call.CallRefused, match="refused before any transport was constructed"):
-        routed_call.execute(conn, attempt=attempt, stage_key="requirements", role="author",
-                            project=project, request=REQUEST, transport_factory=factory)
+        execution.run(conn, attempt=attempt, stage_key="requirements", role="author",
+                      project=project, prompt_text=PROMPT)
     assert built == []
+    assert wire.calls == []
     decision = db.q1(conn, "SELECT * FROM routing_decision WHERE attempt_id = %s", (attempt["id"],))
     assert decision["decision"] == "refused"
-    assert "the pin names 'local-stub'" in decision["reason"]
+    assert "the pin names 'gemini'" in decision["reason"]
 
 
-def test_the_authorized_path_dials_once_in_an_isolated_synthetic_configuration(
-        conn, project, monkeypatch) -> None:
-    """The only positive path: the resolver is substituted in this test, nothing else.
-
-    The real allowlist is never written, and no authorization is handed to a production function.
-    """
-    db.x(conn, "INSERT INTO provider (id, name, allowed_data_classes, terms_url, status) "
-               "VALUES ('gemini', 'Gemini', '{synthetic,public}', 'https://example.invalid', 'proposed') "
-               "ON CONFLICT (id) DO NOTHING")
-    db.x(conn, "INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens, "
-               "supports_json_schema, capabilities, enabled, checked_on) VALUES "
-               "('gemini-test-v1', 'T1', 'gemini', 'gemini-test-v1', 'gemini', 32000, true, "
-               "'{json_schema}', true, '2026-12-07') ON CONFLICT (id) DO NOTHING")
-    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = 'gemini-test-v1', pinned_on = '2026-12-07' "
-               "WHERE stage_key = 'requirements' AND role = 'author'")
+def test_the_authorized_path_dials_once_and_settles_its_reservation(conn, project,
+                                                                   monkeypatch) -> None:
+    """The only positive path: the resolver and the wire are substituted in this test, nothing else."""
+    _pin_to_gemini(conn)
     attempt = _attempt(conn, project)
-    synthetic = activation.Activation(provider="gemini", activated_on="2026-12-07",
-                                      record_path="synthetic-test-record", record_sha256="0" * 64,
-                                      decision_quote="synthetic", commit="0" * 40)
-    monkeypatch.setattr(routed_call, "authorization_for", lambda provider_id: synthetic)
     case = json.loads((paths.fixtures_dir() / "adapters" / "gemini.json").read_text())["cases"]["valid"]
-    url = adapters.build("gemini", transport=FixtureTransport({})).prepare(REQUEST).url
-    spy = _Spy({url: (case["status"], json.dumps(case["body"]))})
-    constructed: list = []
+    url = adapters.build("gemini").prepare(REQUEST).url.split("/v1beta/")[0] + "/"
+    wire, built = wire_harness.install(
+        monkeypatch, answers={url: (case["status"], json.dumps(case["body"]))})
+    monkeypatch.setattr(routed_call, "authorization_for", lambda provider_id: _activation("gemini"))
 
-    def factory(authorization):
-        constructed.append(authorization)
-        return spy
-
-    outcome = routed_call.execute(conn, attempt=attempt, stage_key="requirements", role="author",
-                                  project=project, request=REQUEST, transport_factory=factory)
-    assert len(constructed) == 1, "the authorized path constructs exactly one transport"
-    assert len(spy.calls) == 1, "and dials exactly once"
+    outcome = execution.run(conn, attempt=attempt, stage_key="requirements", role="author",
+                            project=project, prompt_text=PROMPT)
+    assert len(built) == 1, "the authorized path builds exactly one adapter"
+    assert len(wire.calls) == 1, "and dials exactly once"
     assert outcome["decision"]["decision"] == "allowed"
-    assert outcome["response"].usage is not None
+    assert outcome["serving_transport"] == "live"
+    assert outcome["response"].usage.status == "valid"
+    state = db.q(conn, "SELECT * FROM quota_state WHERE provider_id = 'gemini'")
+    assert state, "the reservation was written"
+    assert all(row["reserved"] == 0 for row in state), "and settled, not left holding capacity"
+    assert all(row["used"] == outcome["tokens_in"] + outcome["tokens_out"] for row in state)
+    row = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt["id"],))
+    assert row["tokens_estimated_in"] is not None, "the estimate was recorded before the call"
 
 
-def test_no_production_callable_accepts_a_caller_supplied_authorization() -> None:
+def test_no_production_callable_accepts_a_caller_supplied_authorization_or_wire() -> None:
     """The property, stated as a property rather than one case at a time.
 
-    Every function defined in pipe.routed_call is inspected: none may take an authorization from
-    its caller. Only one function in the module constructs a transport, and it is that same
-    ``execute``, so there is no second door into transport construction.
+    Every function defined in pipe.execution and pipe.routed_call is inspected: none may take an
+    authorization, a transport, a factory, an adapter or a reservation from its caller. That is what
+    makes the single execution path a boundary rather than a convention.
     """
-    module = inspect.getmodule(routed_call)
-    functions = {name: member for name, member in inspect.getmembers(module, inspect.isfunction)
-                 if member.__module__ == module.__name__}
-    assert functions, "the module defines functions to inspect"
-    for name, function in functions.items():
-        parameters = set(inspect.signature(function).parameters)
-        assert not (parameters & AUTHORIZATION_PARAMETERS), \
-            f"{name} accepts a caller-supplied authorization: {parameters & AUTHORIZATION_PARAMETERS}"
-
-    source = Path(routed_call.__file__).read_text()
-    tree = ast.parse(source)
-    constructing = []
-    for node in ast.walk(tree):
-        if isinstance(node, ast.FunctionDef):
-            names = {child.id for child in ast.walk(node) if isinstance(child, ast.Name)}
-            attrs = {child.attr for child in ast.walk(node) if isinstance(child, ast.Attribute)}
-            if {"LiveTransport"} & names or "factory" in names or "adapter_for" in attrs:
-                constructing.append(node.name)
-    assert constructing == ["execute"], constructing
+    for module in (execution, routed_call):
+        functions = {name: member for name, member in inspect.getmembers(module, inspect.isfunction)
+                     if member.__module__ == module.__name__}
+        assert functions, f"{module.__name__} defines functions to inspect"
+        for name, function in functions.items():
+            parameters = set(inspect.signature(function).parameters)
+            assert not (parameters & AUTHORIZATION_PARAMETERS), \
+                f"{module.__name__}.{name} accepts a caller-supplied authorization"
+            assert not (parameters & SUPPLIED_MECHANISMS), \
+                f"{module.__name__}.{name} accepts a caller-supplied mechanism: " \
+                f"{parameters & SUPPLIED_MECHANISMS}"
 
 
 def test_the_production_entry_point_cannot_be_handed_an_authorization(conn, project) -> None:
-    parameters = set(inspect.signature(routed_call.execute).parameters)
-    assert not (parameters & AUTHORIZATION_PARAMETERS), parameters
     attempt = _attempt(conn, project)
     with pytest.raises(TypeError):
-        routed_call.execute(conn, attempt=attempt, stage_key="requirements", role="author",
-                            project=project, request=REQUEST, activation=object())
+        execution.run(conn, attempt=attempt, stage_key="requirements", role="author",
+                      project=project, prompt_text=PROMPT, activation=object())
+
+
+def test_one_function_in_the_production_tree_constructs_a_live_transport() -> None:
+    """The invariant, mechanically: one construction site, in the execution path, and no other."""
+    sites: list[str] = []
+    for path in sorted((ROOT / "src").rglob("*.py")):
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+                continue
+            for child in ast.walk(node):
+                if isinstance(child, ast.Call) and getattr(child.func, "id", None) == "LiveTransport":
+                    sites.append(f"{path.relative_to(ROOT)}:{node.name}")
+    assert {site.split(":")[0] for site in sites} == {"src/pipe/execution.py"}, sites
+    assert "src/pipe/execution.py:_authorized_call" in sites, sites

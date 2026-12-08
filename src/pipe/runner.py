@@ -13,12 +13,12 @@ from typing import Any, cast
 import psycopg
 
 from . import (
-    activation,
     artifacts,
     attempts,
     bundles,
     db,
     events,
+    execution,
     failures,
     faults,
     gates,
@@ -150,18 +150,6 @@ def _record_gates(conn: psycopg.Connection, store: ArtifactStore, stage: dict[st
     return results
 
 
-def _activation_for(provider_id: str) -> activation.Activation | None:
-    """The owner's activation for one provider, or None when it is dormant.
-
-    A dormant provider is the ordinary state until the owner activates one, so this returns None
-    rather than raising; the routing decision records the refusal and its reason.
-    """
-    try:
-        return activation.require_activated(paths.ROOT, provider_id)
-    except activation.ActivationRefused:
-        return None
-
-
 def _context_budget(pin: dict[str, Any]) -> int | None:
     """The tokens the prompt may use: the model's window less a reserve for its answer.
 
@@ -205,13 +193,9 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
         input_bundle_hash=_input_bundle_hash(upstream),
         input_version_ids=[v["id"] for v in upstream],
     )
-    # The routing decision is written for every author attempt, whether it may proceed or not, and
-    # it is written here rather than by the caller: a stage that runs leaves a decision on the
-    # record, and a refusal is evidence too. Nothing on this path activates a provider.
-    if db.q1(conn, "SELECT id FROM routing_decision WHERE attempt_id = %s", (attempt["id"],)) is None:
-        pins.record_decision(conn, attempt_id=attempt["id"], stage_key=stage["stage_key"],
-                             role="author", activation=_activation_for(pin["provider_id"]),
-                             project=project)
+    # The routing decision is written by the execution path, against this exact attempt, whether
+    # the call may proceed or not. It is not written here: a second writer is a second route, and
+    # this module no longer decides whether a provider may be dialled.
     if packed is not None:
         db.x(conn, "UPDATE attempt SET pack_hash = %s, reduction_record = %s WHERE id = %s",
              (packed.pack_hash, json.dumps(packed.record), attempt["id"]))
@@ -220,13 +204,22 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
                        db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt["id"],)))
     _fault_point("attempt")
     if attempt["status"] != "ok":
-        # The author's call goes through the routed-call boundary even while it is a stub, so a
-        # transport failure is classified where every other call is classified and applied exactly
-        # once. A caller that catches CallFailed reports it and does not apply it again.
+        # The author's call goes through the single execution path, stub or live: the pin decides
+        # which, and a transport failure is classified where every other call is classified and
+        # applied exactly once. A caller that catches CallFailed reports it and does not apply it
+        # again. This module constructs no transport and holds no route of its own.
         try:
-            output = routed_call.call_classified(
-                conn, attempt=attempt, stage=stage,
-                call=lambda: stubs.author_output(stage["stage_key"]))
+            served = execution.run(conn, attempt=attempt, stage_key=stage["stage_key"],
+                                   role="author", project=project, stubs=stubs,
+                                   prompt_text=prompt_text,
+                                   max_output_tokens=budget if budget is not None else 1024)
+        except routed_call.CallRefused as refused:
+            # The call may not be made at all: no transport was constructed, and the stage stops
+            # here with the reason the decision recorded.
+            events.log_event(conn, "orchestrator", "attempt.refused",
+                             {"stage": stage["stage_key"], "kind": "author", "reason": str(refused)},
+                             project_id=project["id"], stage_id=stage["id"])
+            raise RunRefused(f"{stage['stage_key']}: {refused}") from refused
         except routed_call.CallFailed as failed:
             events.log_event(conn, "author", "attempt.failed",
                              {"stage": stage["stage_key"],
@@ -234,6 +227,7 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
                               "reason": str(failed)},
                              project_id=project["id"], stage_id=stage["id"])
             raise RunRefused(f"{stage['stage_key']}: {failed}") from failed
+        output = served["output"]
         violations = protected.check_project(conn, project, output["files"], stage["stage_key"])
         if violations:
             # The attempt fails and the stage records its disposition through the one place that
@@ -258,11 +252,16 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
         version_ids = _store_output(conn, store, project=project, stage=stage, attempt=attempt, output=output)
         _link_edges(conn, upstream, version_ids)
         _fault_point("artifacts")
-        attempt = attempts.finish(conn, attempt["id"], status="ok", output_version_ids=version_ids,
-                                  tokens_in=len(prompt_text) // 4, tokens_out=400,
-                                  serving_transport="stub")
+        attempt = attempts.finish(
+            conn, attempt["id"], status="ok", output_version_ids=version_ids,
+            tokens_in=served["tokens_in"] if served["tokens_in"] is not None else len(prompt_text) // 4,
+            tokens_out=served["tokens_out"] if served["tokens_out"] is not None else 400,
+            serving_model_id=served["serving_model_id"],
+            serving_provider_id=served["serving_provider_id"],
+            serving_transport=served["serving_transport"])
         events.log_event(conn, "author", "attempt.completed",
-                         {"stage": stage["stage_key"], "kind": "author", "versions": len(version_ids)},
+                         {"stage": stage["stage_key"], "kind": "author", "versions": len(version_ids),
+                          "served_by": served["serving_transport"]},
                          project_id=project["id"], stage_id=stage["id"])
     return attempt
 
@@ -303,8 +302,25 @@ def _repair(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
         input_version_ids=[v["id"] for v in upstream],
     )
     if attempt["status"] != "ok":
-        defects = [{"id": defect_id} for defect_id in brief["defect_ids"]]
-        output = stubs.repair_output(stage["stage_key"], defects)
+        try:
+            served = execution.run(conn, attempt=attempt, stage_key=stage["stage_key"],
+                                   role="author", project=project, stubs=stubs,
+                                   prompt_text=prompt_text,
+                                   max_output_tokens=_context_budget(pin) or 1024,
+                                   defects=list(brief["defect_ids"]))
+        except routed_call.CallRefused as refused:
+            events.log_event(conn, "orchestrator", "attempt.refused",
+                             {"stage": stage["stage_key"], "kind": "repair", "reason": str(refused)},
+                             project_id=project["id"], stage_id=stage["id"])
+            raise RunRefused(f"{stage['stage_key']}: {refused}") from refused
+        except routed_call.CallFailed as failed:
+            events.log_event(conn, "author", "attempt.failed",
+                             {"stage": stage["stage_key"], "kind": "repair",
+                              "error_class": failed.outcome["answer"].error_class,
+                              "reason": str(failed)},
+                             project_id=project["id"], stage_id=stage["id"])
+            raise RunRefused(f"{stage['stage_key']}: {failed}") from failed
+        output = served["output"]
         violations = protected.check_project(conn, project, output["files"], stage["stage_key"])
         if violations:
             attempts.finish(conn, attempt["id"], status="invalid_output", error_class="protected_path")
@@ -332,11 +348,16 @@ def _repair(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
                 (json.dumps({key: value for key, value in entry.items() if key != "id"}, sort_keys=True),
                  defect_id, stage["id"]),
             )
-        attempt = attempts.finish(conn, attempt["id"], status="ok", output_version_ids=version_ids,
-                                  tokens_in=len(prompt_text) // 4, tokens_out=400,
-                                  serving_transport="stub")
+        attempt = attempts.finish(
+            conn, attempt["id"], status="ok", output_version_ids=version_ids,
+            tokens_in=served["tokens_in"] if served["tokens_in"] is not None else len(prompt_text) // 4,
+            tokens_out=served["tokens_out"] if served["tokens_out"] is not None else 400,
+            serving_model_id=served["serving_model_id"],
+            serving_provider_id=served["serving_provider_id"],
+            serving_transport=served["serving_transport"])
         events.log_event(conn, "author", "attempt.completed",
-                         {"stage": stage["stage_key"], "kind": "repair", "versions": len(version_ids)},
+                         {"stage": stage["stage_key"], "kind": "repair", "versions": len(version_ids),
+                          "served_by": served["serving_transport"]},
                          project_id=project["id"], stage_id=stage["id"])
     return attempt
 

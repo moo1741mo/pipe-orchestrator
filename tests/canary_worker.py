@@ -117,10 +117,9 @@ def dial(config_path: Path) -> int:
         import psycopg.rows
         from canary_harness import assert_test_database
 
-        from pipe import db, projects, routed_call
+        from pipe import activation, adapters, db, execution, projects, routed_call
         from pipe.adapters.base import PreparedRequest, Request
         from pipe.adapters.gemini import GeminiAdapter
-        from pipe.adapters.transport import LiveTransport
 
         with psycopg.connect(config["dsn"], row_factory=psycopg.rows.dict_row,
                              autocommit=True) as conn:
@@ -137,6 +136,21 @@ def dial(config_path: Path) -> int:
             routed_call.authorization_for = substituted_resolver(
                 production_resolver, config["provider_id"], config["activated_on"])
 
+            # The second substitution, added in step 10, and the same shape as the first: the
+            # transport re-proves its activation at the moment it dials, so a canary that supplied
+            # an activation only to the resolver would be refused by the transport's own check.
+            production_still_active = activation.still_active
+
+            def canary_still_active(held: Any, root: Any = None) -> Any:
+                try:
+                    return production_still_active(held, root)
+                except activation.ActivationRefused:
+                    if getattr(held, "provider", None) != config["provider_id"]:
+                        raise
+                    return held
+
+            activation.still_active = canary_still_active
+
             built: list[Any] = []
 
             class CanaryAdapter(GeminiAdapter):
@@ -152,29 +166,38 @@ def dial(config_path: Path) -> int:
                     self.prepared_url = self.base_url
                     return PreparedRequest(self.base_url, prepared.headers, prepared.body)
 
-            def build_adapter(key: str, *, activation: Any = None, transport: Any = None,
-                              live: bool = False) -> Any:
+            # The execution path treats a pin whose provider this build has no adapter for as the
+            # stub path, which is the rule that keeps a stub from ever dialling. The canary provider
+            # is one this build does not ship, so for this one process the canary adds the key: the
+            # rule stays "this build has an adapter for the pin", and the canary is the build.
+            adapters.IMPLEMENTED = {**adapters.IMPLEMENTED, config["provider_id"]: GeminiAdapter}
+
+            production_build = adapters.build
+
+            def build_adapter(key: str, *, activation: Any = None) -> Any:
+                # Production answers first: where the build implements this provider, production
+                # builds it and the canary only substitutes the endpoint. Where the build has no
+                # adapter for the key (the canary's own provider), the canary supplies one, and it
+                # still does not construct a transport: the execution path does that, with the
+                # reservation it took.
+                try:
+                    made = production_build(key, activation=activation)
+                    provider_key = made.provider_key
+                except adapters.AdapterError:
+                    provider_key = key
                 adapter = CanaryAdapter(config["endpoint_url"])
-                adapter.transport = transport
+                adapter.provider_key = provider_key
                 built.append(adapter)
                 return adapter
 
-            request = Request(
-                model_id=config["model_id"],
-                system_prompt="You are a stage author. Answer only in the given schema.",
-                context='{"prd": "a synthetic requirements document for the canary"}',
-                response_schema={"type": "object",
-                                 "properties": {"summary": {"type": "string"}},
-                                 "required": ["summary"], "additionalProperties": False},
-                max_output_tokens=64,
-            )
+            adapters.build = build_adapter
+
+            prompt_text = ("ROLE\nYou are a stage author for the canary.\n"
+                           "INPUTS\n{\"prd\": \"a synthetic requirements document for the canary\"}\n")
             try:
-                outcome = routed_call.execute(
+                outcome = execution.run(
                     conn, attempt=attempt, stage_key=config["stage_key"], role="author",
-                    project=project, request=request,
-                    transport_factory=lambda auth: LiveTransport(activation=auth,
-                                                                timeout_seconds=15),
-                    adapter_build=build_adapter)
+                    project=project, prompt_text=prompt_text, max_output_tokens=64)
                 response = outcome["response"]
                 result.update({
                     "ok": True,

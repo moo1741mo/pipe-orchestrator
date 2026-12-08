@@ -9,9 +9,13 @@ from __future__ import annotations
 
 import pytest
 
-from pipe import db, projects, routed_call, runner
+import wire_harness
+from pipe import db, execution, projects, routed_call, runner
 from pipe.adapters.base import TransportError
 from pipe.quota import QuotaExhausted
+
+
+PROMPT = "ROLE\nYou are a stage author. Answer only in the given schema.\n"
 
 
 def _stage_and_attempt(conn, project) -> tuple[dict, dict]:
@@ -88,7 +92,7 @@ def test_a_quota_refusal_keeps_the_reset_it_names(conn, project) -> None:
     assert after["next_attempt_at"] == reset
 
 
-def test_execute_classifies_a_failing_adapter_after_the_decision_is_recorded(
+def test_the_execution_path_classifies_a_failing_adapter_after_the_decision_is_recorded(
         conn, project, monkeypatch) -> None:
     from pipe import activation
     _, attempt = _stage_and_attempt(conn, project)
@@ -110,11 +114,10 @@ def test_execute_classifies_a_failing_adapter_after_the_decision_is_recorded(
         def call(self, request):
             raise TransportError("gemini: HTTP 503: upstream unavailable", status=503)
 
+    wire_harness.install(monkeypatch, adapter=FailingAdapter())
     with pytest.raises(routed_call.CallFailed):
-        routed_call.execute(conn, attempt=attempt, stage_key="requirements", role="author",
-                            project=project, request=object(),
-                            transport_factory=lambda auth: object(),
-                            adapter_build=lambda *a, **k: FailingAdapter())
+        execution.run(conn, attempt=attempt, stage_key="requirements", role="author",
+                      project=project, prompt_text=PROMPT)
     decision = db.q1(conn, "SELECT * FROM routing_decision WHERE attempt_id = %s", (attempt["id"],))
     assert decision is not None, "the decision was written before the transport existed"
     assert decision["decision"] == "allowed"

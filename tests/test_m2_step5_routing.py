@@ -21,12 +21,18 @@ def test_run_stage_records_the_decision_and_the_bundle_carries_it(conn, store, p
         "WHERE a.stage_id = %s AND a.outer_round = %s",
         (stage["id"], stage["outer_round"]),
     )
-    assert len(rows) == 1, "the stage run leaves exactly one decision for its attempt"
-    row = rows[0]
+    attempts = db.q(conn, "SELECT id FROM attempt WHERE stage_id = %s AND outer_round = %s",
+                    (stage["id"], stage["outer_round"]))
+    # Since step 10 every attempt that reaches the execution path leaves a decision, repairs
+    # included: the repair is a call like any other, and a call without a decision is the defect
+    # this leg exists to prevent.
+    assert len(rows) == len(attempts), "every attempt in the round leaves exactly one decision"
+    assert len({row["attempt_id"] for row in rows}) == len(rows), "and only one each"
     assert "--- routing decision ---" in text
-    assert row["attempt_id"] in text, "the decision names the attempt it decided"
-    assert f"role {row['role']}: {row['decision']}" in text
-    assert row["reason"] in text
+    for row in rows:
+        assert row["attempt_id"] in text, "the decision names the attempt it decided"
+        assert f"role {row['role']}: {row['decision']}" in text
+        assert row["reason"] in text
 
 
 def test_the_decision_is_inside_the_bundle_hash(conn, store, project, tmp_path):

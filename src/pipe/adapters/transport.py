@@ -2,8 +2,17 @@
 
 There are two, and the difference is the point. ``FixtureTransport`` replays recorded
 responses and is the only transport the test suite uses. ``LiveTransport`` opens a real
-HTTP call, and it cannot be constructed without the activation that authorises it: with no
-activation there is no transport object, so a dormant adapter has nothing to dial.
+HTTP call, and it needs two things that a caller cannot make for itself: an activation proved
+against the committed allowlist, and a quota reservation minted by ``pipe.quota.reserve``.
+
+Both are checked before the object exists, so a dormant provider has nothing to dial with, and
+neither can a provider that has not reserved capacity. Activation alone is not enough, because
+permission to use a provider does not establish that the caller has reserved any of its quota.
+
+The activation is proved a second time at ``post``: a transport constructed while a provider was
+activated, and used after the entry was removed or replaced, refuses instead of dialling on a
+permission that has since been withdrawn. ``close`` is the end of a transport's life, and a
+closed transport does not dial again, so one reservation cannot fund a second call.
 """
 from __future__ import annotations
 
@@ -13,6 +22,7 @@ import urllib.request
 from dataclasses import dataclass, field
 from typing import Any
 
+from .. import activation as activation_mod
 from .base import DormantAdapter, PreparedRequest, TransportError
 
 
@@ -30,18 +40,41 @@ class FixtureTransport:
                 return answer
         raise TransportError(f"no recorded response for {prepared.url}")
 
+    def close(self) -> None:
+        """A fixture transport holds nothing, and closing it is a no-op."""
+
+
+def _send(prepared: PreparedRequest, timeout_seconds: float) -> tuple[int, str]:
+    """The one place in this build where bytes leave the process for a provider.
+
+    It is a module function rather than a parameter so that no production signature carries a way
+    to replace what dials. The test suite patches this name; nothing in ``src/`` does.
+    """
+    request = urllib.request.Request(
+        prepared.url, data=prepared.body, headers=prepared.headers, method="POST")
+    try:
+        with urllib.request.urlopen(request, timeout=timeout_seconds) as answer:
+            return answer.status, answer.read().decode("utf-8")
+    except urllib.error.HTTPError as error:
+        return error.code, error.read().decode("utf-8", "replace")
+    except urllib.error.URLError as error:
+        raise TransportError(f"the call did not reach {prepared.url}: {error.reason}") from error
+
 
 @dataclass
 class LiveTransport:
-    """A real HTTP call, constructible only with an activation for its own provider.
+    """A real HTTP call: constructible only with an activation and a quota reservation.
 
-    The activation is the object ``pipe.activation`` returns after it has proved the
-    committed allowlist entry and the owner's record. Passing anything else, or nothing,
-    raises: this class is not a place where an unactivated provider can quietly dial.
+    The activation is the object ``pipe.activation`` returns after it has proved the committed
+    allowlist entry and the owner's record. The reservation is the object ``pipe.quota.reserve``
+    returns after it has held the estimate in every window. Passing anything else, or nothing,
+    raises: this class is not a place where a provider can quietly dial.
     """
 
     activation: Any = None
+    reservation: Any = None
     timeout_seconds: float = 30.0
+    _closed: bool = field(default=False, init=False, repr=False)
 
     def __post_init__(self) -> None:
         if self.activation is None or not getattr(self.activation, "commit", None):
@@ -49,17 +82,31 @@ class LiveTransport:
                 "a live transport needs an activation proved against the committed allowlist; "
                 "none was given, so this provider stays dormant")
         self.provider_key = getattr(self.activation, "provider", "")
+        if self.reservation is None:
+            raise DormantAdapter(
+                f"a live transport for {self.provider_key!r} needs a quota reservation; without "
+                "one the call would spend capacity nobody held")
+        reserved_for = getattr(self.reservation, "provider_id", None)
+        if reserved_for != self.provider_key:
+            raise DormantAdapter(
+                f"the reservation is for {reserved_for!r} and this transport dials "
+                f"{self.provider_key!r}; a reservation does not authorise another provider")
 
     def post(self, prepared: PreparedRequest) -> tuple[int, str]:
-        request = urllib.request.Request(
-            prepared.url, data=prepared.body, headers=prepared.headers, method="POST")
+        if self._closed:
+            raise DormantAdapter(
+                f"this {self.provider_key!r} transport was settled and closed; one reservation "
+                "does not fund a second call")
         try:
-            with urllib.request.urlopen(request, timeout=self.timeout_seconds) as answer:
-                return answer.status, answer.read().decode("utf-8")
-        except urllib.error.HTTPError as error:
-            return error.code, error.read().decode("utf-8", "replace")
-        except urllib.error.URLError as error:
-            raise TransportError(f"the call did not reach {prepared.url}: {error.reason}") from error
+            activation_mod.still_active(self.activation)
+        except activation_mod.ActivationRefused as refusal:
+            raise DormantAdapter(
+                f"{self.provider_key!r} is no longer activated, so this transport will not dial: "
+                f"{refusal}") from None
+        return _send(prepared, self.timeout_seconds)
+
+    def close(self) -> None:
+        self._closed = True
 
 
 def fixture_answers(path: str) -> dict[str, tuple[int, str]]:

@@ -24,7 +24,7 @@ import canary_worker
 import psycopg
 import pytest
 
-from pipe import activation, db, paths, pins, projects, routed_call, state
+from pipe import activation, db, paths, pins, projects, quota, routed_call, state
 from pipe.adapters.base import DormantAdapter
 from pipe.adapters.transport import LiveTransport
 from pipe.ids import stable_id
@@ -414,7 +414,12 @@ def test_the_substituted_resolver_changes_only_the_activation_object(conn) -> No
     assert granted.commit == canary_worker.SUBSTITUTION_COMMIT
     assert granted.provider not in activation.activated(paths.ROOT)
     # the only thing it unlocks is transport construction, which is what it is for
-    assert LiveTransport(activation=granted).provider_key == provider_id
+    # a live transport needs the activation and a reservation, and this one has no reservation
+    with pytest.raises(DormantAdapter, match="quota reservation"):
+        LiveTransport(activation=granted)
+    reserved = quota.reserve(conn, provider_id=provider_id, model_id="canary-model",
+                             tokens_in=1, tokens_out=1)
+    assert LiveTransport(activation=granted, reservation=reserved).provider_key == provider_id
     with pytest.raises(DormantAdapter):
         LiveTransport(activation=None)
 

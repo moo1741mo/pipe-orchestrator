@@ -18,6 +18,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+from . import paths
+
 ALLOWLIST_PATH = "fixtures/provider_activation.json"
 
 FIELDS = ("provider", "activated_on", "record_path", "record_sha256", "decision_quote")
@@ -147,6 +149,23 @@ def require_activated(root: Path, provider_id: str) -> Activation:
             f"provider {provider_id!r} is not activated; the allowlist holds "
             f"{sorted(live) or 'nothing'}")
     return live[provider_id]
+
+
+def still_active(activation: Activation, root: Path | None = None) -> Activation:
+    """Re-prove, at the moment of use, that this activation is still the committed one.
+
+    A transport is constructed once and may be used later; a provider that was deactivated in
+    between must not be dialled by an object that remembers it was once allowed. The check is the
+    same one that authorised the call, run again: the entry must still validate at HEAD and it must
+    still be the entry this activation was proved from, so a replaced record refuses the old
+    transport rather than silently inheriting the new permission.
+    """
+    current = require_activated(root or paths.ROOT, activation.provider)
+    if current.commit != activation.commit:
+        raise ActivationRefused(
+            f"provider {activation.provider!r} was activated again at {current.commit[:12]} "
+            f"after {activation.commit[:12]}; this transport belongs to the earlier activation")
+    return current
 
 
 def record_drift(root: Path, entry: dict[str, Any]) -> bool:

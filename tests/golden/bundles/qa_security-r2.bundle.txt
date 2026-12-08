@@ -22,7 +22,12 @@ deviating served calls: 0 (live 0, stub 0)
 zero-deviation statement: no attempt in this round served a model other than the one it was pinned to, so there is no deviating served call to enumerate.
 - id=8942783d-e417-50f6-8d11-14ecd78d513c kind=repair round=2 inner=0 tier=T3 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=- pinned=stub-author-v1@local-stub serving=stub-author-v1@local-stub transport=stub deviation=no prompt_hash=bdf0b5dfbd81 input_bundle_hash=fc7f9f6fd85c
 --- routing decision ---
-none recorded for this round: no attempt in this round reached the router
+attempt 8942783d-e417-50f6-8d11-14ecd78d513c role author: refused
+  pin model: stub-author-v1, provider: local-stub, pinned on: 2026-12-05
+  capabilities required: ['json_schema'], model declares: ['json_schema'], capability ok: True
+  data class: synthetic, provider allows: ['synthetic', 'public'], data class ok: True
+  activated provider: None
+  reason: no provider is activated
 
 2. GATE SUMMARY TABLE
 gate_id | blocking | status | blocker | major | minor | duration_ms | gate_def_version

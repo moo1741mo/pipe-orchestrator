@@ -13,7 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass, field
+from dataclasses import dataclass
 from typing import Any
 
 
@@ -156,11 +156,16 @@ def usage_from(
 
 @dataclass
 class Adapter:
-    """Base adapter. Subclasses supply the provider's wire shape and its credentials."""
+    """Base adapter. Subclasses supply the provider's wire shape and its credentials.
+
+    ``transport`` is None on every adapter ``adapters.build`` returns. It is set in exactly one
+    place in the production tree, ``pipe.execution``, and the value set there is a transport that
+    demanded an activation and a quota reservation to exist. There is no parameter on this class
+    or on any builder that takes a transport or a factory for one.
+    """
 
     provider_key: str = ""
     transport: Any = None
-    transport_factory: Any = field(default=None, repr=False)
 
     def prepare(self, request: Request) -> PreparedRequest:  # pragma: no cover - overridden
         raise NotImplementedError

@@ -11,12 +11,22 @@ from datetime import datetime, timezone
 
 import pytest
 
-from pipe import activation, db, projects, routed_call, runner
-from pipe.adapters.base import MalformedResponse, TransportError
+import wire_harness
+from pipe import activation, db, execution, projects, routed_call, runner
+from pipe.adapters.base import MalformedResponse, Request, TransportError
 from pipe.failures import ContextOverflow
 from pipe.quota import QuotaExhausted
 
 RESET = datetime(2026, 12, 8, 0, 0, tzinfo=timezone.utc)
+PROMPT = "ROLE\nYou are a stage author. Answer only in the given schema.\n"
+REQUEST = Request(
+    model_id="gemini-test-v1",
+    system_prompt="You are a stage author. Answer only in the given schema.",
+    context='{"prd": "a synthetic requirements document"}',
+    response_schema={"type": "object", "properties": {"summary": {"type": "string"}},
+                     "required": ["summary"], "additionalProperties": False},
+    max_output_tokens=64,
+)
 
 
 class FailingAdapter:
@@ -85,11 +95,10 @@ def test_each_fault_reaches_classification_through_the_routed_call(conn, project
     _authorize_gemini(conn, monkeypatch)
     _, attempt = _attempt(conn, project)
     adapter = FailingAdapter(spec["error"])
+    wire_harness.install(monkeypatch, adapter=adapter)
     with pytest.raises(routed_call.CallFailed):
-        routed_call.execute(conn, attempt=attempt, stage_key="requirements", role="author",
-                            project=project, request=object(),
-                            transport_factory=lambda auth: object(),
-                            adapter_build=lambda *a, **k: adapter)
+        execution.run(conn, attempt=attempt, stage_key="requirements", role="author",
+                      project=project, prompt_text=PROMPT)
     assert adapter.calls == 1, "the adapter was called exactly once"
     row = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt["id"],))
     assert row["status"] == spec["status"]
@@ -131,12 +140,11 @@ def test_a_full_outage_reaches_waiting_provider_through_the_routed_call(conn, pr
     _authorize_gemini(conn, monkeypatch)
     stage, attempt = _attempt(conn, project)
     adapter = FailingAdapter(lambda: TransportError("503", status=503))
+    wire_harness.install(monkeypatch, adapter=adapter)
     for call_number in range(1, 5):
         with pytest.raises(routed_call.CallFailed):
-            routed_call.execute(conn, attempt=attempt, stage_key="requirements", role="author",
-                                project=project, request=object(),
-                                transport_factory=lambda auth: object(),
-                                adapter_build=lambda *a, **k: adapter)
+            execution.run(conn, attempt=attempt, stage_key="requirements", role="author",
+                          project=project, prompt_text=PROMPT)
         attempt = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt["id"],))
         stage = projects.stage_row(conn, project["id"], "requirements")
         if call_number < 4:
