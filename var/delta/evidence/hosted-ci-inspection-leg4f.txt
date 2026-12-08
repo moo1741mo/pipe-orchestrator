@@ -67,3 +67,30 @@ What this record does not do. It does not claim a hosted run of the canary or of
 happened, it does not turn a runner-capability failure into evidence about the canary, and it does
 not change the source tree: var/ is outside the source-tree digest, so committing this file moves
 no digest and re-renders no bundle.
+
+RUN 9, the run the step 8 push created (recorded 8 December 2026, about 03:26 EET)
+
+Inspected the same way as run 8: in the signed-in session, on the Actions page and on the run and
+job pages, with nothing written, re-run, cancelled or deleted on GitHub.
+
+Run 9: id 47962362762, workflow ci, event push, commit 22c6917, branch main, conclusion failure,
+total duration 27 seconds on the run page, created at 2026-12-08T01:25:02Z. Two jobs: canary
+(blocking), 24 seconds, failed; and gates (blocking), which never ran.
+
+Where it stopped. The canary job ran job setup in 1s, checkout 1s, the start record 0s,
+setup-python 7s and install 9s. The capability precheck then failed in 1s: its unshare call could
+not write the process uid map, the operation was not permitted, and the step exited 1. The canary
+scenarios step did not run. The execution-status record and the artifact upload both ran.
+
+Artifact. Exactly one, named canary-not-executed, 395 bytes, sha256
+6ff3649035f004cd12f1cfb8886acd3d0910121da994375735785ae475944c07. Runs 7, 8 and 9 now hold the
+same artifact name with three different digests, which is consistent with the record carrying its
+own execution's timestamps.
+
+No hosted gate evidence. The gates job did not run, because it needs the canary job.
+
+What run 9 means. It is identical in shape to run 8 and to runs 3 to 7: the hosted runner still
+refuses unprivileged user namespaces, so a push to main produces a red run that stops at the
+capability precheck before the canary starts. Run 9 proves nothing about the canary or the gates.
+Step 8 is proved by the local battery, the 29 gates and the fresh-clone check on tree aa70ba97,
+and by nothing hosted.
