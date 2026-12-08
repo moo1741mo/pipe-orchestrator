@@ -230,3 +230,10 @@ It is reverted at 2ae8134, the reason is section 9 of var/delta/m2-debt-plan.txt
 behind it is D-FOLLOW-3 above, out of scope for this leg and needing its own plant and its own
 accepted run. The commit is named here rather than removed from history, because the reviewer
 reads history.
+
+One line so nobody has to work it out: evidence.json names commit 848dace because that is the
+commit the gates were measured at. The evidence commit that carries this section (0f67d25) adds
+only files under var/, which is outside the source digest, so the tree is still
+9d296ac0cd8752a1ed96b3cf2a186430ce051481868feb77db26995c99105efd at that commit and the worktree
+is clean. scripts/m1_checklist_evidence.py --check passes against the pointer run from the same
+tree, and regenerating the checklist from that run is a no-op.
