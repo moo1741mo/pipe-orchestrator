@@ -94,3 +94,30 @@ refuses unprivileged user namespaces, so a push to main produces a red run that 
 capability precheck before the canary starts. Run 9 proves nothing about the canary or the gates.
 Step 8 is proved by the local battery, the 29 gates and the fresh-clone check on tree aa70ba97,
 and by nothing hosted.
+
+RUN 10, the run the leg 4g push created (recorded 8 December 2026, about 03:58 EET)
+
+Inspected the same way: signed-in session on config-h, Actions page, run and job pages, nothing
+written, re-run, cancelled or deleted on GitHub.
+
+Run 10: id 47966710305, workflow ci, event push, commit b4f51ad, branch main, conclusion failure,
+total duration 28 seconds. Two jobs: canary (blocking) 25 seconds, failed; gates (blocking) 0
+seconds, never ran. One artifact, named canary-not-executed, 396 bytes, sha256
+ce4fa09476d7d43dda83728f8f3b6a9479ea24fd4f10e0032f1f80ff7988eb4a.
+
+This is the first hosted execution that reached the new step. The canary job's steps ran in this
+order with these durations: job setup 2s, checkout 3s, start record 0s, setup-python 6s, install
+8s, workflow-lint 0s, capability precheck 0s, canary scenarios 0s, status record 0s, artifact
+upload 2s, then the post steps.
+
+The workflow-lint step is where it failed, and it failed for a dependency reason, not because the
+workflow is invalid: the checker could not import yaml on the runner, the module was absent, and
+make returned Error 1 with the step exiting 2. The capability precheck and the canary scenarios
+therefore did not run at all, and the failure was recorded as canary-not-executed.
+
+What that means. The new step is reached on the hosted runner, which is what leg 4g set out to
+prove. It does not pass there, because scripts/workflow_lint.py imports yaml and the project does
+not declare that dependency: the hosted install of the requirement files leaves it out, while this
+build sandbox happens to have PyYAML 5.4.1 available, so the same code passes locally. Leg 4g is
+therefore not green hosted-side on this commit, and the fix is to declare the dependency and run
+the chain again on the new tree. This is recorded before the fix rather than after it.
