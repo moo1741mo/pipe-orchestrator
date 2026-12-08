@@ -1,0 +1,23 @@
+{
+  "source_tree_hash": "42b66aa17d4542372e4d9daf5580f280ad3efe5890acc00f6c78890d8893dc52",
+  "source_definition": "v2-workflows",
+  "source_commit": "8c631c512f3c2caf7fd1e9f2c4eae7af478c71de",
+  "tree_changed_during_run": false,
+  "gates": [
+    {
+      "id": "M1-MUTATION-RUNNER-S1",
+      "name": "automated mutation score over runner.py, shard 1 of 8",
+      "command": "/usr/bin/python3 tests/mutation/run_mutations.py --fresh --module runner.py --shard 1/8 --results var/m1ev/step9/work/mutations-runner-s1.jsonl",
+      "status": "pass",
+      "exit_code": 0,
+      "started_at": "2026-12-08T05:59:42.490553+00:00",
+      "duration_ms": 68621,
+      "tool_version": "python 3.10.12",
+      "source_tree_hash": "42b66aa17d4542372e4d9daf5580f280ad3efe5890acc00f6c78890d8893dc52",
+      "blocking": true,
+      "raw_output": "$ /usr/bin/python3 tests/mutation/run_mutations.py --fresh --module runner.py --shard 1/8 --results var/m1ev/step9/work/mutations-runner-s1.jsonl\nexit code: 0\nmutants generated: 54 over 1 modules (runner.py)\nshard 1/8: 7 of 54 mutants\nkilled    runner.py:comparison:L95:C7\nkilled    runner.py:comparison:L291:C7\nkilled    runner.py:comparison:L394:C7\nkilled    runner.py:integer:L175:C47\nkilled    runner.py:integer:L130:C23\nkilled    runner.py:integer:L336:C78\nkilled    runner.py:integer:L142:C78\nelapsed 35s\nmutants generated 7; statuses {\"killed\": 7}; 0 equivalent excluded; score 100.0% of 7 live mutants\n  class comparison  3/3 killed\n  class integer     4/4 killed\n  module runner.py          7/7 killed\nper-mutant results:\n  killed    runner.py:comparison:L291:C7               offset  13153 'pin is None' -> 'pin is not None'\n  killed    runner.py:comparison:L394:C7               offset  18743 'stage[\"state\"] == \"waiting_capacity\"' -> 'stage[\"state\"] != \"waiting_capacity\"'\n  killed    runner.py:comparison:L95:C7                offset   3205 'summary_version is None' -> 'summary_version is not None'\n  killed    runner.py:integer:L130:C23                 offset   4703 '40' -> '41'\n  killed    runner.py:integer:L142:C78                 offset   5253 '1' -> '2'\n  killed    runner.py:integer:L175:C47                 offset   6604 '1' -> '2'\n  killed    runner.py:integer:L336:C78                 offset  15487 '400' -> '401'\n",
+      "version": 1,
+      "version_reason": "new in the hand-fixed delta: D-33. runner.py's 37 mutants do not fit one command's time limit, so the module is mutated in fixed shards that together cover every mutant; a shard that does not run all of its mutants exits non-zero"
+    }
+  ]
+}

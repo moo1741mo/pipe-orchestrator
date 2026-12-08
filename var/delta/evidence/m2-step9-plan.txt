@@ -153,3 +153,38 @@ RUN LOG
   chunks across runs. scripts/m1_battery_run.py resumes only complete mutation shard records, and
   only when the tree matches, so the shard records of a killed run are reusable but its test phase
   is not. Read scripts/m1_gates.py's own chunking before the next attempt.
+- 07:50 the checklist bootstrap, stated the way the reviewer asked for it. What was edited: one
+  value, on one line, M1-03's evidence, from "migrations 0001 to 0014" to "migrations 0001 to
+  0015". Why the cycle could not be broken otherwise: the test that verifies M1-03 compares the
+  committed checklist against the migrations directory, so with 0015 added every run of the suite
+  is red, and the checklist writer refuses a run whose suite is red, so the writer could not be
+  the thing that made the suite green. The argument is not that the writer later agreed: the
+  edited value is derivable from the migrations directory alone (sorted names of
+  migrations/*.up.sql, first and last), independently of the writer, and the writer's next run
+  reproduced the whole file byte-identically, so the edit is provably equivalent to the writer's
+  own output rather than merely consistent with it.
+- 07:52 SCOPE CALL from the coordinator, and it is the right one: the admissibility change is NOT
+  landed in step 9. Step 9 is the deviation flag and attempt provenance, and it has already been
+  measured on tree 42b66aa1; folding an unrelated checklist-writer change in would mean the
+  evidence covers a change that was never scoped, and it would cost a full battery and gate re-run
+  to buy something this leg does not need. Nothing was changed in the tree, so nothing needs
+  reverting: the intended change was written into this log only. It is recorded here as a named
+  follow-up leg, with the ordering rule, and both go into the closure record now so nobody hits
+  the bootstrap in the meantime.
+- 07:51 the follow-up's design, deferred. The writer already derives that range from the
+  migrations directory rather than carrying it forward (scripts/m1_checklist_evidence.py builds
+  "rounds" from migrations/*.up.sql), so the derivation is not the problem. The problem is
+  admissibility: load_run refuses any run whose test command exited non-zero, and the one test
+  that makes it non-zero is the checklist test itself, which cannot pass until the checklist is
+  rewritten. The change: load_run admits a run whose only failures are the named self-referential
+  checklist test, records that admission in the checklist it writes, and still refuses every other
+  failure. Two tests: a run whose only failure is that test is admissible and the checklist it
+  writes makes the test pass; a run with any other failure is still refused. M1-CHECKLIST keeps
+  checking the committed checklist against a run, so no gate is weakened.
+- 07:51 the ordering rule that goes with the admission, so an admitted run can never become the
+  committed evidence: an admitted red run exists only to produce a checklist; the suite then runs
+  green on that tree; and the committed pointer names the green run, with its regeneration a
+  no-op. Checked against the current state before recording it: the pointer already names
+  20261208T054833Z-battery-step9-42b66aa1, whose test record is the chain's two green halves
+  (630 tests, 0 failed, 0 errored), so the committed checklist and its pointer agree today and
+  nothing has to be redone. The admission path is for the next migration, not for this leg.
