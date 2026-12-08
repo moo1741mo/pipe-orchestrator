@@ -1,0 +1,130 @@
+leg 4g - the hosted workflow-lint step
+closure record, written 2026-12-08
+
+1. WHAT THIS LEG ADDED
+
+The hosted workflow (.github/workflows/ci.yml) now runs `make workflow-lint` in the
+canary job, before the capability precheck and the canary itself, and it blocks on
+failure. The step sits after `install` because lint needs PyYAML, which install
+provides.
+
+2. THE DIGEST, STATED PLAINLY
+
+The workflow edit contributes nothing to the source-tree digest. The digest measures
+a fixed allowlist (src, tests, migrations, fixtures, scripts, docs, Makefile,
+pyproject.toml, requirements.txt, requirements-dev.txt, README.md) minus caches,
+var/, .git, egg-info and coverage output; .github is not in that set. This was
+measured again in this leg, not assumed: after editing .github/workflows/ci.yml in
+the settled tree, `python3 scripts/m1_checklist_evidence.py --check` still exited 0
+and still reported run 20261208T024047Z-battery-leg4g-fix2-21d7e171, so the tree the
+checklist names is unchanged by the workflow edit.
+
+The digest moved during this leg only because of the added test work that came
+before the workflow step: the tree settled at 21d7e171f394226dbec71a26d8beb416e
+59675795368035cd1ded2d01a77ddc6 and stayed there for the gates, the battery and the
+push.
+
+3. GATE EVIDENCE ON THE SETTLED TREE
+
+Tree: 21d7e171f394226dbec71a26d8beb416e59675795368035cd1ded2d01a77ddc6
+Commit that carries the evidence: 95b4d83
+Log: var/m1ev/gates10.log
+Record: var/m1ev/evidence.json (previous evidence preserved as
+var/m1ev/evidence-leg4g-fix1-f6f8e955.json)
+
+Result: "gates 29, failed none, tree stable: True". Every gate line carries its own
+exit code, wall-clock duration and interpreter version (python 3.10.12). The run
+took about 13 minutes; the slow gates are the mutation gates (M1-MUTATION-STATE
+124 s, M1-MUTATION-RUNNER-S1 53 s, S2 62 s, S4 58 s, S7 47 s).
+
+Battery under the same tree: run 20261208T024047Z-battery-leg4g-fix2-21d7e171,
+601 tests passed, state.py 39/39, invalidation.py 8/8, no surviving mutants.
+
+4. CHECKS ON THE COMMITTED STATE
+
+In the settled tree: `python3 scripts/m1_checklist_evidence.py --check` exits 0 and
+reports that the committed checklist says what the named run measured.
+
+Fresh clone of the pushed commit (95b4d83): HEAD matches, working tree clean
+(dirty=0), and the same check exits 2, refusing because the pointer names a run
+under var/runs and var/ is not committed. With the pointer rewritten to a bogus run
+id the check also exits 2. Both refusals are measured on the check's own exit code,
+not through a pipe. The checker never falls back to another run.
+
+5. HOSTED RUNS OF THIS LEG
+
+Every run below is the `ci` workflow on push to main, inspected in a signed-in
+browser session; nothing was re-run or cancelled to change a result.
+
+run 8  47955185295  c050c67  failed at the capability precheck (runner lacks the
+                                tools the canary needs)
+run 9  47962362762  22c6917  failed at the capability precheck, same cause
+run 10 47966710305  b4f51ad  failed AT the new workflow-lint step:
+                              ModuleNotFoundError: No module named 'yaml' - the
+                              workflow installed runtime requirements only, so the
+                              lint step's own dependency was never installed
+run 11 47972569404  6334ef4  failed during install: PyYAML 5.4.1 has no wheel for
+                              the runner's Python and its source build fails
+                              ('build_ext' object has no attribute 'cython_sources')
+run 12 47978093279  95b4d83  failed AT the workflow-lint step: actionlint 1.7.7 ran
+                              and reported SC2153 in the status-record step, where
+                              the shell variable `precheck` shadows the `PRECHECK`
+                              env var; make exited 1, step exit 2
+run 13 47978271763  6bd3410  workflow-lint PASSED; the job then failed at the
+                              capability precheck on runner capability
+
+The two install defects in runs 10 and 11 were caught locally before the next push
+by reproducing the runner's install in a throwaway environment (Python 3.10.12,
+clean venv, --no-cache-dir, both requirement files): var/delta/evidence/
+runner-install-repro.log, PIP_EXIT=0, PyYAML 6.0.2 cp310 wheel, LINT_EXIT=0. The
+fix was to pin PyYAML to 6.0.2 and to install the dev requirements in the workflow
+before linting.
+
+6. THE HOSTED PROOF FOR THIS LEG
+
+run 13 (47978271763) on commit 6bd3410, canary job 147181011780. Its step log, read
+in the signed-in browser:
+
+  Run make workflow-lint
+  python3 scripts/workflow_lint.py .github/workflows
+  workflow-lint: 1 workflow file(s), no expression context used out of scope
+  fetching actionlint 1.7.7
+  .cache/actionlint/actionlint.tar.gz: OK
+  .cache/actionlint/actionlint -no-color .github/workflows/*.yml
+
+and no findings after the actionlint line, where run 12 printed the SC2153 finding
+and `make: *** [Makefile:53: workflow-lint] Error 1` at the same point. The step
+took 1 s. The job's only error annotation belongs to the next step, the capability
+precheck, which refused with
+
+  unshare: write failed /proc/self/uid_map: Operation not permitted
+  Error: Process completed with exit code 1
+
+so the run's failure is the runner's capability, not this project's code. Because
+the precheck fails before the canary, the job still wrote its execution-status
+record and retained it.
+
+7. ARTIFACT IDENTITY FOR RUN 13
+
+Run id 47978271763, commit 6bd3410, artifact name `canary-not-executed`,
+397 bytes, sha256 cf278d34f5eb958ad83bdd70bf9d6c7dd89bebe037b966f6870894cb6e5c384e,
+from the run page's artifact row. The name alone is not the evidence: it is tied to
+that run id and that commit. The artifact's bytes were not downloaded in this
+inspection; the size and digest above are what the run page reported.
+
+8. WHAT IS PROVED AND WHAT IS ONLY WRITTEN
+
+Proved on a hosted runner: the lint step is installed, reached, runs this project's
+checker and actionlint 1.7.7, and fails the job when it finds something (run 12) and
+passes it when it does not (run 13); the step precedes the precheck and the canary,
+so a lint failure blocks them.
+
+Not proved hosted-side, and not claimed: the canary itself. It has never executed on
+a hosted runner in any run of this project; every run that reached it was stopped
+first by the capability precheck or by a defect above it.
+
+9. WHAT THIS LEG DID NOT DO
+
+No provider activation, no allowlist change, no live provider call. No accepted
+bundle was re-rendered. No historical digest or earlier closure record was edited or
+reinterpreted.
