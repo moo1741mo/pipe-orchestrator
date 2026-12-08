@@ -630,3 +630,208 @@ Debt ledger, kept in separate lines rather than merged:
               its closure evidence, offered for review rather than declared closed.
   Step 10     untouched and blocked, and now blocked on this too, since any benchmark result would
               rest on the same evidence chain. No provider contact, no activation, no credential.
+
+13. ROUND 11: THE RUNNER'S OWN TESTS, ITS PIN, THE PER-OPERATION RULES, AND THE EVIDENCE SET
+
+Round 11 accepted the design and the two-part boundary and then ruled all three open questions against
+the amendment, so this section records the rerun rather than an argument against it. Five things were
+asked for: the identity runner's tests inside the measured set, a second anchor for the runner's own
+exclusion, mechanically enforceable per-operation rules, the battery and gates re-run on the new
+measured tree, and the tooling identity regenerated and bound to both new identities. All five are
+done. This section states which digests produced the evidence before it describes the work.
+
+13.1 WHAT PRODUCED THIS EVIDENCE SET
+
+  source digest   v2-workflows 866771accf4d24d73e37f10c9cedc05707b9106ef81395596fccf701f25c599e,
+                  measured at commit 325bc831cb55dc5c0e1cc82aaf60c4808c72b1a9 on a clean worktree.
+                  This tree contains the runner's tests, which is why the digest moved.
+  tooling digest  tooling-v1 43fcaacc31487c251da3fe6de2eeaeea30badec306ade2640ea4c4357286d928 over
+                  99 files, computed by var/followup/tooling_identity.py at commit e9e6531.
+  runner pin      var/followup/tooling_identity.py sha256 8d7878e3a8d135b48311ef314c88ad498...
+                  (full value below), bytes at commit 9229d1fcec038b1f5730515866324718b2b88120.
+  assembled by    var/m1ev/followup/evidence.json, 31 of 31 gates pass, verified by
+                  gates_merge.py --check, which recomputes M1-TESTS dc7ac92e6cb05bac, M1-COVERAGE
+                  ba6761214245f915 and M1-MUTATION-STATE 48f4392b77e7a116 from their declared inputs.
+
+  The evidence set for the earlier tree stays in the record as valid historical evidence and nothing
+  more: 9d296ac0cd8752a1ed96b3cf2a186430ce051481868feb77db26995c99105efd under tooling-v1
+  5ec4a0159a6dd56c27df5169129936fee8ff1f636a1e07dac3991acc321775a4 is what produced the 31 gates
+  reported in sections 10 and 12. It is not current, it is not offered as this tree's evidence, and the
+  tree that holds the runner's tests is 866771ac. Where the two sets disagree, 866771ac wins because it
+  is the tree that contains the tests the runner is measured by.
+
+13.2 THE RUNNER'S TESTS INSIDE THE MEASURED SET
+
+Round 10 left a judgment call open: no unit tests under tests/ for the runner, because adding them
+would force a new tree identity and a fresh 668-test battery for a var-only amendment. Round 11 ruled
+that the tests must live inside the measured set even at that cost, and the cost was paid: the tree is
+now 866771ac and the suite is 676 tests.
+
+tests/test_tooling_identity.py carries the eight required cases. It loads the runner by path with
+importlib, because the runner lives under var/followup/ and is not an installed module, and it avoids
+tests/conftest.py, which imports psycopg and pgserver at module scope and would drag a database into a
+test about hashing. Seven cases run against a miniature tooling tree built in tmp_path, so a case can
+plant a file and watch the identity refuse; the eighth reads the real repository.
+
+  1  manifest construction: sorted lines of "<sha256>  <path>", one trailing newline, and the digest is
+     the sha256 of exactly that text
+  2  path coverage by job: scripts/, tests/, var/followup/ and src/pipe/selfbundle.py are in the
+     manifest; the measured source tree and fixtures/ are not; the runner is not
+  3  deterministic digest: two in-process computations agree, and a separate interpreter prints the
+     same digest
+  4  a declared file that is gone is refused
+  5  a changed file is refused against the old record
+  6  the runner is out of its own manifest, and the record says why
+  7  a new deciding file cannot silently escape the manifest
+  8  the runner's identity is pinned by values supplied from outside the runner
+
+  Two cases had to be sharpened before they bit, and the reason is worth keeping. A missing file and a
+  changed file were both caught by the digest comparison first, so the per-file comparison could have
+  been dead code that every test passed over. Cases 4 and 5 now hand the checker a record whose digest
+  agrees with the tree as it is, leaving the per-file comparison as the only thing that can catch the
+  difference. That is what P19 and P20 then showed.
+
+  Plants, all in var/followup/round11_plants.log, each applied to the file that carries the rule, the
+  case that must catch it run, and the file restored:
+    P18  the rule refusing an unreached deciding file removed        -> case 7 fails
+    P19  the rule refusing a vanished declared file removed          -> case 4 fails
+    P20  the rule refusing a changed file removed                    -> case 5 fails
+    P21  the runner allowed into its own manifest                    -> case 6 fails
+    P22  RUNNER_PIN's sha256 replaced with zeros                     -> case 8 fails
+  Every plant turned the suite red and every restore turned it green; the file was run whole after the
+  last restore, 8 passed.
+
+13.3 THE SECOND ANCHOR: THE RUNNER'S OWN BYTES, PINNED OUTSIDE ITSELF
+
+The exclusion is a rule, not a convenience: the identifier must not be the identified. Round 11
+required that exclusion to have an anchor the runner cannot rewrite, and it does, in
+var/followup/gates_merge.py:
+
+  RUNNER_PIN = { path "var/followup/tooling_identity.py"
+                 sha256 8d7878e3a8d135b48311ef314c88ad49657119218f18f139eb51c8825da892b6
+                 commit 9229d1fcec038b1f5730515866324718b2b88120
+                 definition "tooling-v1" }
+
+check_runner_pin() hashes the runner, then hashes the bytes at that commit and requires the same value,
+and it runs at the top of both the merge path and the --check path, before any evidence is read. A
+runner whose bytes differ is refused even when the runner itself reports its own manifest valid,
+because the value being compared comes from outside it. tests/test_tooling_identity.py carries the same
+three values, so the pin is also checked by a test inside the measured set, and the two cannot drift
+apart without one of them failing.
+
+  The honest note, which belongs in the record rather than in a footnote: the tooling digest did not
+  move while the runner was rewritten. It was 5ec4a015 before the rewrite and 5ec4a015 after it, since
+  the runner is excluded from its own manifest by rule. That is not a gap the digest is meant to cover
+  and it is exactly the hole the pin closes. The pin is the only thing in this chain that can notice the
+  identifier changing, and P22 shows it noticing.
+
+  Plant P22 and its negative: the pin set to zeros makes case 8 fail; a copy of the runner with one
+  whitespace change in an assignment is refused by check_runner_pin with the real pin intact, and the
+  unmodified runner passes again. The commit anchor is checked separately by hashing
+  git show 9229d1f:var/followup/tooling_identity.py, so a pin that named a commit not containing those
+  bytes would be refused too.
+
+13.4 PER-OPERATION SUBSETS, GENERATED FROM RULES RATHER THAN LISTED
+
+Each operation is declared once, in OPERATIONS, and its subset is generated from that declaration
+rather than typed out:
+
+  entry point        the command that starts the operation
+  execution boundary one sentence saying what one invocation of it does
+  inclusion rule     the entry point plus the transitive import closure inside the repository, resolved
+                     from each file's own AST, plus any collection root the operation runs (the suite,
+                     for battery-measurement and chain-record)
+  exclusions         third-party imports must appear in PINNED_EXTERNALS with a version, or the identity
+                     refuses; a manifest file that no operation reaches must appear in
+                     CLASSIFIED_OUTSIDE with a reason, or the identity refuses; a name that resolves to
+                     nothing is refused
+  external inputs    the files the operation reads and does not own, each pinned by sha256
+  source inputs      the measured source files the operation reaches, each pinned by sha256
+
+  operations and their digests under tooling-v1 43fcaacc
+    payload-assembly     939d9a8ab1da07a7  17 files   19 source inputs   2 pinned inputs
+    merge                71be9cdbe825a478   3 files    1 source input   20 pinned inputs
+    check                71be9cdbe825a478   3 files    1 source input    7 pinned inputs
+    chain-record         a531162fef4f7011  66 files   40 source inputs   3 pinned inputs
+    battery-measurement  d34f67f56d0a919d  66 files   40 source inputs   2 pinned inputs
+
+  merge and check share a digest because they share an entry point and differ only in what they are
+  asked to do; that is stated rather than papered over.
+
+  The union assertion is mechanical: every manifest file is either reached by some operation or
+  classified outside with a reason, and the identity refuses to compute if that is not true. Today 24
+  files are classified outside, each with its own line: 13 authoring, analysis or one-off proof scripts
+  under scripts/, the frozen pre-amendment merger var/followup/old_gates_merge.py, and ten one-off
+  plant and patch helpers under var/followup/. They are still in the manifest, so a change to any of
+  them moves the tooling digest even though no operation reads them.
+
+  Plant P23: a line appended to scripts/check_threshold.py, a file exactly one operation reaches.
+  payload-assembly moved 939d9a8ab1da07a7 to 4fb8d9f5641d2d14 and --check refused the record by name;
+  battery-measurement, chain-record, check and merge kept their identity unchanged. Restoring the file
+  returned --check to exit 0. A first attempt at this plant used scripts/m1_battery_run.py and moved
+  four operations rather than one, which is how the overlap between operations became visible; the
+  plant was changed to a file with a single owner rather than the assertion being loosened.
+
+13.5 TWO ARTIFACTS THE GATE SET READS BUT DOES NOT WRITE
+
+Two gates read files the gates script does not produce in the same invocation, and both were absent on
+the first attempt, so both are recorded with their provenance in
+var/m1ev/followup/parts/artifact-provenance.txt:
+
+  tests.xml    copy of junit.xml from var/runs/20261208T160646Z-followup-chain-866771ac, sha256
+               74aa26c070741457f4e40b23b13a17b5cd279a9229761f615e119485be549ed5, 676 tests, 0 failures,
+               0 errors. That run's run.json names tree 866771ac and commit 325bc83, so M1-CLAIMS reads
+               this tree's measured suite and not the 9d296ac0 bundle.
+  coverage.xml copy of coverage.xml from the same run, sha256
+               5e2d741f0ec78fb640a016b04e3009edb9638cacc68ccc4184778cfd8a01993e.
+
+  Why a placement and not a repair: the gates script writes tests.xml into the work directory of the
+  invocation that runs the suite, and M1-CLAIMS is a separate invocation, so the measured bundle has to
+  be placed at that path before the gate runs. The failed attempts are kept: batch 1 first reported
+  M1-CLAIMS failing with every cited id shown as collected rather than passed, and batch 2 first
+  reported both coverage gates failing in 18 ms with "a module with no measurement cannot pass a
+  coverage threshold". Neither gate was changed, relaxed or reordered; the artifact each one reads was
+  put where it belongs and the gates then passed on their own terms.
+
+13.6 THE COUNT HISTORY, 650 TO 656 TO 668 TO 676
+
+The number of tests this project reports has moved four times, and each move has a cause on the record:
+
+  650  the suite before the round 8 additions
+  656  round 8's six added cases
+  668  round 9's twelve added cases, measured in four chunks of 168, 167, 167 and 166
+  676  this round's eight runner cases, measured in four chunks of 169 each
+
+  The four-chunk split is why the numbers in this section are chunk counts and not one total: the
+  suite is too slow for a single measured command inside the time limit, so each chunk is its own
+  measured command and the counts are summed from the merged JUnit report. The settled chain
+  20261208T160646Z-followup-chain-866771ac measured 169, 169, 169 and 169 in 97.1 s, 0 failed, 0
+  errored, 0 skipped, and the checklist line M1-02 was regenerated from that run rather than edited by
+  hand. Regenerating the checklist a second time on the settled tree wrote the same bytes, which is the
+  stability check the previous round asked for.
+
+13.7 WHAT DID NOT CHANGE, WHAT IS LOCAL, AND THE DEBT LEDGER
+
+No gate, test, selection, threshold or mutation definition was changed to reach this evidence set. The
+mutation sweeps ran again on the new tree and returned the same scores: state.py 39 of 39 killed,
+invalidation.py 8 of 8. The battery run 20261208T161200Z-settled-followup-866771ac-866771ac reused the
+settled chain's per-mutant records, and before that the battery refused to reuse a chain measured on
+tree 9c7fd0a8 while the tree was already 866771ac: "run the tests again rather than adopting another
+tree's report". That refusal is the control working and is why the settled chain was measured again
+rather than reused.
+
+  Local commits. This workspace's repository has no git remote: git remote -v is empty and .git/config
+  has no [remote] block, and the shell is not permitted to add one. The leg's commits therefore exist
+  only in this workspace: 9229d1f (the runner's operation rules), 8fadec5 (the runner's tests and the
+  pin), 325bc83 (the checklist at 676) and e9e6531 (the gates on the settled tree). A bundle was written
+  for preservation, /downloads/pipe-followup-866771ac.bundle, branch main at e9e6531, and it is the
+  thing to push if the remote comes back.
+
+  Debt ledger, unchanged in structure:
+    D-FOLLOW-1  accepted as reported.
+    D-FOLLOW-2  accepted as reported, subject to the tooling identity.
+    D-FOLLOW-3  the checklist writer's M1-09 line for an unmutated module: still open, still out of
+                scope for this leg, still needing its own plant and its own accepted run.
+    D-FOLLOW-4  the evidence tooling's own identity and provenance: section 12 opened it, this section
+                offers round 11's five items as its closure evidence. Not declared closed by me.
+    Step 10     untouched. No provider activation, no allowlist change, no live provider call.
