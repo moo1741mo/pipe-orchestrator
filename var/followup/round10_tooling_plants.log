@@ -1,0 +1,40 @@
+== P10 the tooling identity of this evidence, recomputed now (independent runner)
+OK: tooling tooling-v1 5ec4a0159a6dd56c27df5169129936fee8ff1f636a1e07dac3991acc321775a4 over 98 files matches evidence.json; operations battery-measurement d08d88796df0736e, chain-record df271a2b8fa9840f, check 71be9cdbe825a478, merge 71be9cdbe825a478, payload-assembly e6e847d38c7eaab5
+exit=0
+
+== P11 the identity record on disk, checked against the tooling on disk
+OK: tooling tooling-v1 5ec4a0159a6dd56c27df5169129936fee8ff1f636a1e07dac3991acc321775a4 over 98 files matches tooling-identity.json; operations battery-measurement d08d88796df0736e, chain-record df271a2b8fa9840f, check 71be9cdbe825a478, merge 71be9cdbe825a478, payload-assembly e6e847d38c7eaab5
+exit=0
+
+== P12 the composites, recomputed from their declared inputs
+OK: 3 composites recomputed from their declared inputs on tree 9d296ac0cd8752a1ed96b3cf2a186430ce051481868feb77db26995c99105efd: M1-TESTS 8985efe310d23561, M1-COVERAGE 050bcf6525c65fa8, M1-MUTATION-STATE 95e2ec25ff19b6ab
+exit=0
+
+== P13 the identity runner's own cases
+REFUSED: declared tooling digest 1111111111111111111111111111111111111111111111111111111111111111 and this tooling computes 5ec4a0159a6dd56c27df5169129936fee8ff1f636a1e07dac3991acc321775a4
+REFUSED: var/followup/chain.py is tooling now and was not in the declared manifest
+PASS T1 the digest is deterministic across two computations  5ec4a0159a6dd56c27df5169129936fee8ff1f636a1e07dac3991acc321775a4
+PASS T2 the manifest covers every deciding file the record names  []
+PASS T3 the runner is not in its own manifest  98 files
+PASS T4 no test or script under the tree is left out  98 paths by rule
+PASS T5 one changed file hash changes the digest  var/followup/gates_merge.py planted
+PASS T6 a record declaring another tooling digest is refused  exit 2
+exit=0
+
+== P14 planted: one payload names a foreign source-tree digest, everything else plausible
+REFUSED: batch2.json measured tree aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa, this tree is 9d296ac0cd8752a1ed96b3cf2a186430ce051481868feb77db26995c99105efd
+exit=1
+
+== P15 planted: no tooling identity record at all
+REFUSED: no tooling identity record at /tmp/no-such-identity.json; evidence is not admitted without one (python var/followup/tooling_identity.py --write)
+exit=1
+
+== P16 planted: one comment line appended to var/followup/chain.py after the identity was written
+REFUSED: declared tooling digest 5ec4a0159a6dd56c27df5169129936fee8ff1f636a1e07dac3991acc321775a4 and this tooling computes 49eab18d10140e9a90e4fb6eed6d191321e94763dcaf164d71f0b1b74ef917fd
+REFUSED: var/followup/chain.py hashes to 8199fd526db69993a6991c0dade6e526e714e449cda1cf481dd7219b79d2ce9d now and was declared as 6ee8bbdd85a3f179eafef7e93267fa1c2f393d1acb0154bd2cca1f81243b1634
+exit=2
+
+== P17 control: chain.py restored byte for byte, the same check passes again
+OK: tooling tooling-v1 5ec4a0159a6dd56c27df5169129936fee8ff1f636a1e07dac3991acc321775a4 over 98 files matches evidence.json; operations battery-measurement d08d88796df0736e, chain-record df271a2b8fa9840f, check 71be9cdbe825a478, merge 71be9cdbe825a478, payload-assembly e6e847d38c7eaab5
+exit=0
+
