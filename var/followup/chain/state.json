@@ -1,11 +1,11 @@
 {
-  "tree_sha256": "6eb496d617bac9e63ba15edaab2cfcb009daaaad8edd2e1cbebb8448a3090359",
+  "tree_sha256": "c92fa2c8aed21e02689bceb00843d45615bef9d31e834a42d437a6190018478b",
   "tree_definition": "v2-workflows",
-  "commit": "0c24e3c7437c3fa4664a41e6a3d637e6c6187d8d",
+  "commit": "2ae8134375887cb265c5f4eb82541045130f839b",
   "commit_kind": "git",
   "working_tree_clean": false,
-  "started_at": "2026-12-08T13:19:51+00:00",
-  "run_id": "20261208T131951Z-followup-chain-6eb496d6",
+  "started_at": "2026-12-08T13:24:02+00:00",
+  "run_id": "20261208T132402Z-followup-chain-c92fa2c8",
   "steps": {
     "tests:a": {
       "step": "tests:a",
@@ -28,21 +28,144 @@
         "-q",
         "-p",
         "no:cacheprovider",
-        "--junitxml=/tmp/work/pipe-orchestrator/var/runs/20261208T131951Z-followup-chain-6eb496d6/junit-a.xml",
+        "--junitxml=/tmp/work/pipe-orchestrator/var/runs/20261208T132402Z-followup-chain-c92fa2c8/junit-a.xml",
         "--cov=pipe",
         "--cov-append",
         "--cov-report="
       ],
-      "exit_code": 1,
-      "duration_s": 12.4,
-      "started_at": "2026-12-08T13:19:52+00:00",
+      "exit_code": 0,
+      "duration_s": 13.6,
+      "started_at": "2026-12-08T13:24:03+00:00",
       "tool_version": "pytest 9.2.0",
-      "stdout_tail": "-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n=========================== short test summary info ============================\nFAILED tests/test_selfbundle.py::test_the_checklist_evidence_matches_the_artifacts\n1 failed, 167 passed, 1 warning in 11.80s",
+      "stdout_tail": "    return Path(self.user_runtime_dir)\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n168 passed, 1 warning in 12.90s",
       "stderr_tail": "",
       "outputs": {
-        "var/runs/20261208T131951Z-followup-chain-6eb496d6/junit-a.xml": "25861e56b489da831f3150440598eb2e551dfc49f3103f5666652391fed1c4c6"
+        "var/runs/20261208T132402Z-followup-chain-c92fa2c8/junit-a.xml": "51b5ac4e1f5341566257d2753df26e9426e20c49393ef0434868e6aeb1da5bf7"
       },
-      "tree_sha256": "6eb496d617bac9e63ba15edaab2cfcb009daaaad8edd2e1cbebb8448a3090359"
+      "tree_sha256": "c92fa2c8aed21e02689bceb00843d45615bef9d31e834a42d437a6190018478b"
+    },
+    "tests:b": {
+      "step": "tests:b",
+      "argv": [
+        "/opt/instinct/compat-bin/python",
+        "-m",
+        "pytest",
+        "tests/test_adapters.py",
+        "tests/test_ambiguous_attempt.py",
+        "tests/test_conformance.py",
+        "tests/test_d37.py",
+        "tests/test_evidence_immutability.py",
+        "tests/test_m0_docs.py",
+        "tests/test_m2_step6_chaos.py",
+        "tests/test_m2_step6_chaos_through_the_paths.py",
+        "tests/test_m2_step6_park_preservation.py",
+        "tests/test_m2_step6_quota_boundary.py",
+        "tests/test_m2_step9_deviation_provenance.py",
+        "tests/test_mutation_harness.py",
+        "tests/test_quota.py",
+        "tests/test_terms.py",
+        "tests/test_thresholds.py",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "--junitxml=/tmp/work/pipe-orchestrator/var/runs/20261208T132402Z-followup-chain-c92fa2c8/junit-b.xml",
+        "--cov=pipe",
+        "--cov-append",
+        "--cov-report="
+      ],
+      "exit_code": 0,
+      "duration_s": 72.3,
+      "started_at": "2026-12-08T13:24:17+00:00",
+      "tool_version": "pytest 9.2.0",
+      "stdout_tail": "    return Path(self.user_runtime_dir)\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n167 passed, 1 warning in 71.58s (0:01:11)",
+      "stderr_tail": "",
+      "outputs": {
+        "var/runs/20261208T132402Z-followup-chain-c92fa2c8/junit-b.xml": "2f8c8c15703fe05a11442d22a1158b9ebea1d40bf611dc863e327990dcb32d0c"
+      },
+      "tree_sha256": "c92fa2c8aed21e02689bceb00843d45615bef9d31e834a42d437a6190018478b"
+    },
+    "tests:c": {
+      "step": "tests:c",
+      "argv": [
+        "/opt/instinct/compat-bin/python",
+        "-m",
+        "pytest",
+        "tests/test_checklist_evidence.py",
+        "tests/test_claims_gate.py",
+        "tests/test_d43.py",
+        "tests/test_fixtures.py",
+        "tests/test_gate_set.py",
+        "tests/test_golden_map.py",
+        "tests/test_kill_matrix.py",
+        "tests/test_m2_step6_prompt_reduction.py",
+        "tests/test_m2_step6_retry_persistence.py",
+        "tests/test_m2_step7_canary.py",
+        "tests/test_migration_inventory.py",
+        "tests/test_pins.py",
+        "tests/test_preconditions.py",
+        "tests/test_state_and_artifacts.py",
+        "tests/test_state_guards.py",
+        "tests/test_takeover.py",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "--junitxml=/tmp/work/pipe-orchestrator/var/runs/20261208T132402Z-followup-chain-c92fa2c8/junit-c.xml",
+        "--cov=pipe",
+        "--cov-append",
+        "--cov-report="
+      ],
+      "exit_code": 0,
+      "duration_s": 41.9,
+      "started_at": "2026-12-08T13:25:31+00:00",
+      "tool_version": "pytest 9.2.0",
+      "stdout_tail": "    return Path(self.user_runtime_dir)\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n167 passed, 1 warning in 41.33s",
+      "stderr_tail": "",
+      "outputs": {
+        "var/runs/20261208T132402Z-followup-chain-c92fa2c8/junit-c.xml": "a98f3a2c464d0959b1c8c2db9c0c0f0c0ebdc4fee002b6d07c949020b0d5d90a"
+      },
+      "tree_sha256": "c92fa2c8aed21e02689bceb00843d45615bef9d31e834a42d437a6190018478b"
+    },
+    "tests:d": {
+      "step": "tests:d",
+      "argv": [
+        "/opt/instinct/compat-bin/python",
+        "-m",
+        "pytest",
+        "tests/test_activation.py",
+        "tests/test_battery_resume_run.py",
+        "tests/test_battery_split_suite.py",
+        "tests/test_bundles_and_review.py",
+        "tests/test_d38.py",
+        "tests/test_db_and_invariants.py",
+        "tests/test_digest_definition.py",
+        "tests/test_m2_step1_schema.py",
+        "tests/test_m2_step5_routing.py",
+        "tests/test_m2_step6_classification_boundary.py",
+        "tests/test_m2_step6_failure_answers.py",
+        "tests/test_m2_step6_reduced_run.py",
+        "tests/test_paper_run.py",
+        "tests/test_policy.py",
+        "tests/test_rounds.py",
+        "-q",
+        "-p",
+        "no:cacheprovider",
+        "--junitxml=/tmp/work/pipe-orchestrator/var/runs/20261208T132402Z-followup-chain-c92fa2c8/junit-d.xml",
+        "--cov=pipe",
+        "--cov-append",
+        "--cov-report=xml:/tmp/work/pipe-orchestrator/var/runs/20261208T132402Z-followup-chain-c92fa2c8/coverage.xml",
+        "--cov-report=json:/tmp/work/pipe-orchestrator/var/runs/20261208T132402Z-followup-chain-c92fa2c8/coverage.json",
+        "--cov-report=term-missing"
+      ],
+      "exit_code": 0,
+      "duration_s": 39.2,
+      "started_at": "2026-12-08T13:26:13+00:00",
+      "tool_version": "pytest 9.2.0",
+      "stdout_tail": "TOTAL                                3364    264   1120    173    90%\nCoverage XML written to file /tmp/work/pipe-orchestrator/var/runs/20261208T132402Z-followup-chain-c92fa2c8/coverage.xml\nCoverage JSON written to file /tmp/work/pipe-orchestrator/var/runs/20261208T132402Z-followup-chain-c92fa2c8/coverage.json\n166 passed, 1 warning in 38.59s",
+      "stderr_tail": "",
+      "outputs": {
+        "var/runs/20261208T132402Z-followup-chain-c92fa2c8/junit-d.xml": "5d76089b0f6df01e633a208da14b11935f5a25a0e08ab92682e5e2c17374e0be"
+      },
+      "tree_sha256": "c92fa2c8aed21e02689bceb00843d45615bef9d31e834a42d437a6190018478b"
     },
     "mut:state.py:1/13": {
       "step": "mut:state.py:1/13",
@@ -55,18 +178,354 @@
         "--shard",
         "1/13",
         "--results",
-        "/tmp/work/pipe-orchestrator/var/runs/20261208T131951Z-followup-chain-6eb496d6/state.py-1of13.jsonl"
+        "/tmp/work/pipe-orchestrator/var/runs/20261208T132402Z-followup-chain-c92fa2c8/state.py-1of13.jsonl"
       ],
       "exit_code": 0,
-      "duration_s": 55.1,
-      "started_at": "2026-12-08T13:21:09+00:00",
+      "duration_s": 51.3,
+      "started_at": "2026-12-08T13:26:55+00:00",
       "tool_version": "python 3.10.12",
       "stdout_tail": "per-mutant results:\n  killed    state.py:comparison:L267:C7                offset  12104 'derived <= stage[\"outer_round\"]' -> 'derived > stage[\"outer_round\"]'\n  killed    state.py:comparison:L74:C11                offset   3337 'project is not None' -> 'project is None'\n  killed    state.py:integer:L254:C44                  offset  11505 '1' -> '2'",
       "stderr_tail": "/usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000\n  return Path(self.user_runtime_dir)",
       "outputs": {
-        "var/runs/20261208T131951Z-followup-chain-6eb496d6/state.py-1of13.jsonl": "c5a3c1c46b2e5f0f1987bb127e3452915776eef17e66a51e52100a3dd4a01f17"
+        "var/runs/20261208T132402Z-followup-chain-c92fa2c8/state.py-1of13.jsonl": "c5a3c1c46b2e5f0f1987bb127e3452915776eef17e66a51e52100a3dd4a01f17"
       },
-      "tree_sha256": "6eb496d617bac9e63ba15edaab2cfcb009daaaad8edd2e1cbebb8448a3090359"
+      "tree_sha256": "c92fa2c8aed21e02689bceb00843d45615bef9d31e834a42d437a6190018478b"
+    },
+    "mut:state.py:2/13": {
+      "step": "mut:state.py:2/13",
+      "argv": [
+        "/opt/instinct/compat-bin/python",
+        "tests/mutation/run_mutations.py",
+        "--fresh",
+        "--module",
+        "state.py",
+        "--shard",
+        "2/13",
+        "--results",
+        "/tmp/work/pipe-orchestrator/var/runs/20261208T132402Z-followup-chain-c92fa2c8/state.py-2of13.jsonl"
+      ],
+      "exit_code": 0,
+      "duration_s": 62.6,
+      "started_at": "2026-12-08T13:27:50+00:00",
+      "tool_version": "python 3.10.12",
+      "stdout_tail": "per-mutant results:\n  killed    state.py:comparison:L305:C7                offset  13731 'from_state != \"escalated\"' -> 'from_state == \"escalated\"'\n  killed    state.py:comparison:L90:C11                offset   4218 'project is not None' -> 'project is None'\n  killed    state.py:negation:L312:C7                  offset  14102 'not actor.strip()' -> 'actor.strip()'",
+      "stderr_tail": "/usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000\n  return Path(self.user_runtime_dir)",
+      "outputs": {
+        "var/runs/20261208T132402Z-followup-chain-c92fa2c8/state.py-2of13.jsonl": "351829ad8d243786fe51529a76785b2aa91ef4d55ff981309f46fe993f1a4afe"
+      },
+      "tree_sha256": "c92fa2c8aed21e02689bceb00843d45615bef9d31e834a42d437a6190018478b"
+    },
+    "mut:state.py:3/13": {
+      "step": "mut:state.py:3/13",
+      "argv": [
+        "/opt/instinct/compat-bin/python",
+        "tests/mutation/run_mutations.py",
+        "--fresh",
+        "--module",
+        "state.py",
+        "--shard",
+        "3/13",
+        "--results",
+        "/tmp/work/pipe-orchestrator/var/runs/20261208T132402Z-followup-chain-c92fa2c8/state.py-3of13.jsonl"
+      ],
+      "exit_code": 0,
+      "duration_s": 51.5,
+      "started_at": "2026-12-08T13:28:58+00:00",
+      "tool_version": "python 3.10.12",
+      "stdout_tail": "per-mutant results:\n  killed    state.py:comparison:L309:C7                offset  13929 'decision not in TAKEOVER_DECISIONS' -> 'decision in TAKEOVER_DECISIONS'\n  killed    state.py:negation:L312:C28                 offset  14123 'not evidence_ref.strip()' -> 'evidence_ref.strip()'\n  killed    state.py:negation:L92:C7                   offset   4295 'not result.is_capacity' -> 'result.is_capacity'",
+      "stderr_tail": "/usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000\n  return Path(self.user_runtime_dir)",
+      "outputs": {
+        "var/runs/20261208T132402Z-followup-chain-c92fa2c8/state.py-3of13.jsonl": "b4821c3e7bd87cb5a8f8c4bbc338a734cb9cc7c0baf35a2fd7be144031d71363"
+      },
+      "tree_sha256": "c92fa2c8aed21e02689bceb00843d45615bef9d31e834a42d437a6190018478b"
+    },
+    "mut:state.py:4/13": {
+      "step": "mut:state.py:4/13",
+      "argv": [
+        "/opt/instinct/compat-bin/python",
+        "tests/mutation/run_mutations.py",
+        "--fresh",
+        "--module",
+        "state.py",
+        "--shard",
+        "4/13",
+        "--results",
+        "/tmp/work/pipe-orchestrator/var/runs/20261208T132402Z-followup-chain-c92fa2c8/state.py-4of13.jsonl"
+      ],
+      "exit_code": 0,
+      "duration_s": 60.6,
+      "started_at": "2026-12-08T13:29:50+00:00",
+      "tool_version": "python 3.10.12",
+      "stdout_tail": "per-mutant results:\n  killed    state.py:boolean:L312:C7                   offset  14102 'not actor.strip() or not evidence_re' -> 'not actor.strip() and not evidence_r'\n  killed    state.py:comparison:L100:C7                offset   4628 'stage[\"inner_repairs_used\"] >= stage' -> 'stage[\"inner_repairs_used\"] < stage['\n  killed    state.py:negation:L312:C56                 offset  14151 'not authorizes' -> 'authorizes'",
+      "stderr_tail": "/usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000\n  return Path(self.user_runtime_dir)",
+      "outputs": {
+        "var/runs/20261208T132402Z-followup-chain-c92fa2c8/state.py-4of13.jsonl": "5b7809fe8ec2bc67697819894ab247316e653d610c5be155acfee332af926bd6"
+      },
+      "tree_sha256": "c92fa2c8aed21e02689bceb00843d45615bef9d31e834a42d437a6190018478b"
+    },
+    "mut:state.py:5/13": {
+      "step": "mut:state.py:5/13",
+      "argv": [
+        "/opt/instinct/compat-bin/python",
+        "tests/mutation/run_mutations.py",
+        "--fresh",
+        "--module",
+        "state.py",
+        "--shard",
+        "5/13",
+        "--results",
+        "/tmp/work/pipe-orchestrator/var/runs/20261208T132402Z-followup-chain-c92fa2c8/state.py-5of13.jsonl"
+      ],
+      "exit_code": 0,
+      "duration_s": 54.1,
+      "started_at": "2026-12-08T13:30:52+00:00",
+      "tool_version": "python 3.10.12",
+      "stdout_tail": "per-mutant results:\n  killed    state.py:comparison:L113:C7                offset   5173 'bundle is None' -> 'bundle is not None'\n  killed    state.py:comparison:L335:C7                offset  15222 'row is None' -> 'row is not None'\n  killed    state.py:comparison:L353:C11               offset  15902 'to_state in WILDCARD_TARGETS' -> 'to_state not in WILDCARD_TARGETS'",
+      "stderr_tail": "/usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000\n  return Path(self.user_runtime_dir)",
+      "outputs": {
+        "var/runs/20261208T132402Z-followup-chain-c92fa2c8/state.py-5of13.jsonl": "d79d37037aab548c5e7f38a6bf7ea37e94f796d560fa586981b5cc32788764ef"
+      },
+      "tree_sha256": "c92fa2c8aed21e02689bceb00843d45615bef9d31e834a42d437a6190018478b"
+    },
+    "mut:state.py:6/13": {
+      "step": "mut:state.py:6/13",
+      "argv": [
+        "/opt/instinct/compat-bin/python",
+        "tests/mutation/run_mutations.py",
+        "--fresh",
+        "--module",
+        "state.py",
+        "--shard",
+        "6/13",
+        "--results",
+        "/tmp/work/pipe-orchestrator/var/runs/20261208T132402Z-followup-chain-c92fa2c8/state.py-6of13.jsonl"
+      ],
+      "exit_code": 0,
+      "duration_s": 45.7,
+      "started_at": "2026-12-08T13:31:47+00:00",
+      "tool_version": "python 3.10.12",
+      "stdout_tail": "per-mutant results:\n  killed    state.py:boolean:L353:C11                  offset  15902 'to_state in WILDCARD_TARGETS or to_s' -> 'to_state in WILDCARD_TARGETS and to_'\n  killed    state.py:comparison:L353:C43               offset  15934 'to_state in ALLOWED.get(from_state, ' -> 'to_state not in ALLOWED.get(from_sta'\n  killed    state.py:negation:L132:C7                  offset   5975 'not stage[\"needs_approval\"]' -> 'stage[\"needs_approval\"]'",
+      "stderr_tail": "/usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000\n  return Path(self.user_runtime_dir)",
+      "outputs": {
+        "var/runs/20261208T132402Z-followup-chain-c92fa2c8/state.py-6of13.jsonl": "7f27483aebfde369551d95010a8a52337cb8be0e776ab532f006c73c66f5035d"
+      },
+      "tree_sha256": "c92fa2c8aed21e02689bceb00843d45615bef9d31e834a42d437a6190018478b"
+    },
+    "mut:state.py:7/13": {
+      "step": "mut:state.py:7/13",
+      "argv": [
+        "/opt/instinct/compat-bin/python",
+        "tests/mutation/run_mutations.py",
+        "--fresh",
+        "--module",
+        "state.py",
+        "--shard",
+        "7/13",
+        "--results",
+        "/tmp/work/pipe-orchestrator/var/runs/20261208T132402Z-followup-chain-c92fa2c8/state.py-7of13.jsonl"
+      ],
+      "exit_code": 0,
+      "duration_s": 43.9,
+      "started_at": "2026-12-08T13:32:35+00:00",
+      "tool_version": "python 3.10.12",
+      "stdout_tail": "per-mutant results:\n  killed    state.py:boolean:L366:C15                  offset  16291 'ctx or {}' -> 'ctx and {}'\n  killed    state.py:comparison:L149:C7                offset   6651 'bundle is None' -> 'bundle is not None'\n  killed    state.py:comparison:L369:C7                offset  16378 'from_state == to_state' -> 'from_state != to_state'",
+      "stderr_tail": "/usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000\n  return Path(self.user_runtime_dir)",
+      "outputs": {
+        "var/runs/20261208T132402Z-followup-chain-c92fa2c8/state.py-7of13.jsonl": "a4d541d600cf3cbd5a94085bf03be7cb3434b2086e737d264feb3f5ce6563d88"
+      },
+      "tree_sha256": "c92fa2c8aed21e02689bceb00843d45615bef9d31e834a42d437a6190018478b"
+    },
+    "mut:state.py:8/13": {
+      "step": "mut:state.py:8/13",
+      "argv": [
+        "/opt/instinct/compat-bin/python",
+        "tests/mutation/run_mutations.py",
+        "--fresh",
+        "--module",
+        "state.py",
+        "--shard",
+        "8/13",
+        "--results",
+        "/tmp/work/pipe-orchestrator/var/runs/20261208T132402Z-followup-chain-c92fa2c8/state.py-8of13.jsonl"
+      ],
+      "exit_code": 0,
+      "duration_s": 46.4,
+      "started_at": "2026-12-08T13:33:19+00:00",
+      "tool_version": "python 3.10.12",
+      "stdout_tail": "per-mutant results:\n  killed    state.py:comparison:L160:C7                offset   7040 'approval is None' -> 'approval is not None'\n  killed    state.py:comparison:L65:C11                offset   2874 'other[\"ord\"] < stage[\"ord\"]' -> 'other[\"ord\"] >= stage[\"ord\"]'\n  killed    state.py:negation:L371:C7                  offset  16430 'not can_transition(from_state, to_st' -> 'can_transition(from_state, to_state)'",
+      "stderr_tail": "/usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000\n  return Path(self.user_runtime_dir)",
+      "outputs": {
+        "var/runs/20261208T132402Z-followup-chain-c92fa2c8/state.py-8of13.jsonl": "3de5db433e23bcd5445309bc1f26b8bd3a841e2bc6603bfbd921413a5516150b"
+      },
+      "tree_sha256": "c92fa2c8aed21e02689bceb00843d45615bef9d31e834a42d437a6190018478b"
+    },
+    "mut:state.py:9/13": {
+      "step": "mut:state.py:9/13",
+      "argv": [
+        "/opt/instinct/compat-bin/python",
+        "tests/mutation/run_mutations.py",
+        "--fresh",
+        "--module",
+        "state.py",
+        "--shard",
+        "9/13",
+        "--results",
+        "/tmp/work/pipe-orchestrator/var/runs/20261208T132402Z-followup-chain-c92fa2c8/state.py-9of13.jsonl"
+      ],
+      "exit_code": 0,
+      "duration_s": 45.1,
+      "started_at": "2026-12-08T13:34:07+00:00",
+      "tool_version": "python 3.10.12",
+      "stdout_tail": "per-mutant results:\n  killed    state.py:boolean:L373:C12                  offset  16595 'GUARDS.get((from_state, to_state)) o' -> 'GUARDS.get((from_state, to_state)) a'\n  killed    state.py:comparison:L169:C7                offset   7405 'stage[\"outer_round\"] > stage[\"max_ou' -> 'stage[\"outer_round\"] <= stage[\"max_o'\n  killed    state.py:comparison:L65:C43                offset   2906 'other[\"state\"] != \"approved\"' -> 'other[\"state\"] == \"approved\"'",
+      "stderr_tail": "/usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000\n  return Path(self.user_runtime_dir)",
+      "outputs": {
+        "var/runs/20261208T132402Z-followup-chain-c92fa2c8/state.py-9of13.jsonl": "646605271053b19fa5477d2f5fc67e099b5da43c116d14ffa1c278ec1c030b79"
+      },
+      "tree_sha256": "c92fa2c8aed21e02689bceb00843d45615bef9d31e834a42d437a6190018478b"
+    },
+    "mut:state.py:10/13": {
+      "step": "mut:state.py:10/13",
+      "argv": [
+        "/opt/instinct/compat-bin/python",
+        "tests/mutation/run_mutations.py",
+        "--fresh",
+        "--module",
+        "state.py",
+        "--shard",
+        "10/13",
+        "--results",
+        "/tmp/work/pipe-orchestrator/var/runs/20261208T132402Z-followup-chain-c92fa2c8/state.py-10of13.jsonl"
+      ],
+      "exit_code": 0,
+      "duration_s": 52.3,
+      "started_at": "2026-12-08T13:34:52+00:00",
+      "tool_version": "python 3.10.12",
+      "stdout_tail": "per-mutant results:\n  killed    state.py:comparison:L185:C7                offset   8189 'stage[\"outer_round\"] >= stage[\"max_o' -> 'stage[\"outer_round\"] < stage[\"max_ou'\n  killed    state.py:comparison:L374:C7                offset  16668 'guard is not None' -> 'guard is None'\n  killed    state.py:integer:L254:C26                  offset  11487 '1' -> '2'",
+      "stderr_tail": "/usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000\n  return Path(self.user_runtime_dir)",
+      "outputs": {
+        "var/runs/20261208T132402Z-followup-chain-c92fa2c8/state.py-10of13.jsonl": "41c5178a660c8d8573695437dab6b116b5a0bdd8a6f9590957901728203c5e66"
+      },
+      "tree_sha256": "c92fa2c8aed21e02689bceb00843d45615bef9d31e834a42d437a6190018478b"
+    },
+    "mut:state.py:11/13": {
+      "step": "mut:state.py:11/13",
+      "argv": [
+        "/opt/instinct/compat-bin/python",
+        "tests/mutation/run_mutations.py",
+        "--fresh",
+        "--module",
+        "state.py",
+        "--shard",
+        "11/13",
+        "--results",
+        "/tmp/work/pipe-orchestrator/var/runs/20261208T132402Z-followup-chain-c92fa2c8/state.py-11of13.jsonl"
+      ],
+      "exit_code": 0,
+      "duration_s": 54.0,
+      "started_at": "2026-12-08T13:35:47+00:00",
+      "tool_version": "python 3.10.12",
+      "stdout_tail": "per-mutant results:\n  killed    state.py:boolean:L65:C11                   offset   2874 'other[\"ord\"] < stage[\"ord\"] and othe' -> 'other[\"ord\"] < stage[\"ord\"] or other'\n  killed    state.py:integer:L266:C29                  offset  12054 '1' -> '2'\n  killed    state.py:negation:L188:C7                  offset   8321 'not reason' -> 'reason'",
+      "stderr_tail": "/usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000\n  return Path(self.user_runtime_dir)",
+      "outputs": {
+        "var/runs/20261208T132402Z-followup-chain-c92fa2c8/state.py-11of13.jsonl": "64e9ecd52c9c0c9ffbee3d7159d12bf0b15980448d4d284d98b4784e3c169042"
+      },
+      "tree_sha256": "c92fa2c8aed21e02689bceb00843d45615bef9d31e834a42d437a6190018478b"
+    },
+    "mut:state.py:12/13": {
+      "step": "mut:state.py:12/13",
+      "argv": [
+        "/opt/instinct/compat-bin/python",
+        "tests/mutation/run_mutations.py",
+        "--fresh",
+        "--module",
+        "state.py",
+        "--shard",
+        "12/13",
+        "--results",
+        "/tmp/work/pipe-orchestrator/var/runs/20261208T132402Z-followup-chain-c92fa2c8/state.py-12of13.jsonl"
+      ],
+      "exit_code": 0,
+      "duration_s": 56.2,
+      "started_at": "2026-12-08T13:36:41+00:00",
+      "tool_version": "python 3.10.12",
+      "stdout_tail": "per-mutant results:\n  killed    state.py:boolean:L210:C7                   offset   9516 'not ctx.get(\"stale_versions\") and no' -> 'not ctx.get(\"stale_versions\") or not'\n  killed    state.py:integer:L266:C70                  offset  12095 '1' -> '2'\n  killed    state.py:negation:L210:C7                  offset   9516 'not ctx.get(\"stale_versions\")' -> 'ctx.get(\"stale_versions\")'",
+      "stderr_tail": "/usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000\n  return Path(self.user_runtime_dir)",
+      "outputs": {
+        "var/runs/20261208T132402Z-followup-chain-c92fa2c8/state.py-12of13.jsonl": "0b726322f2c2933abb0eba5c4a5783d56fe7fe989ae322e8bfdb6214efd8b5b1"
+      },
+      "tree_sha256": "c92fa2c8aed21e02689bceb00843d45615bef9d31e834a42d437a6190018478b"
+    },
+    "mut:state.py:13/13": {
+      "step": "mut:state.py:13/13",
+      "argv": [
+        "/opt/instinct/compat-bin/python",
+        "tests/mutation/run_mutations.py",
+        "--fresh",
+        "--module",
+        "state.py",
+        "--shard",
+        "13/13",
+        "--results",
+        "/tmp/work/pipe-orchestrator/var/runs/20261208T132402Z-followup-chain-c92fa2c8/state.py-13of13.jsonl"
+      ],
+      "exit_code": 0,
+      "duration_s": 60.7,
+      "started_at": "2026-12-08T13:37:51+00:00",
+      "tool_version": "python 3.10.12",
+      "stdout_tail": "per-mutant results:\n  killed    state.py:comparison:L252:C7                offset  11407 'current_round in rounds' -> 'current_round not in rounds'\n  killed    state.py:integer:L163:C38                  offset   7240 '12' -> '13'\n  killed    state.py:negation:L210:C41                 offset   9550 'not ctx.get(\"upstream_change\")' -> 'ctx.get(\"upstream_change\")'",
+      "stderr_tail": "/usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000\n  return Path(self.user_runtime_dir)",
+      "outputs": {
+        "var/runs/20261208T132402Z-followup-chain-c92fa2c8/state.py-13of13.jsonl": "6a3a5d1635b453812e2dd8985aeeaea4d44b75c0bd7cf66436e69b1a0ecbb182"
+      },
+      "tree_sha256": "c92fa2c8aed21e02689bceb00843d45615bef9d31e834a42d437a6190018478b"
+    },
+    "mut:invalidation.py:1/2": {
+      "step": "mut:invalidation.py:1/2",
+      "argv": [
+        "/opt/instinct/compat-bin/python",
+        "tests/mutation/run_mutations.py",
+        "--fresh",
+        "--module",
+        "invalidation.py",
+        "--shard",
+        "1/2",
+        "--results",
+        "/tmp/work/pipe-orchestrator/var/runs/20261208T132402Z-followup-chain-c92fa2c8/invalidation.py-1of2.jsonl"
+      ],
+      "exit_code": 0,
+      "duration_s": 53.6,
+      "started_at": "2026-12-08T14:56:25+00:00",
+      "tool_version": "python 3.10.12",
+      "stdout_tail": "  killed    invalidation.py:boolean:L117:C7            offset   4310 'marked or invalidated' -> 'marked and invalidated'\n  killed    invalidation.py:boolean:L65:C11            offset   2372 'version is None or version[\"status\"]' -> 'version is None and version[\"status\"'\n  killed    invalidation.py:comparison:L104:C15        offset   3807 'stage is not None' -> 'stage is None'\n  killed    invalidation.py:comparison:L65:C30         offset   2391 'version[\"status\"] == \"stale\"' -> 'version[\"status\"] != \"stale\"'",
+      "stderr_tail": "/usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000\n  return Path(self.user_runtime_dir)",
+      "outputs": {
+        "var/runs/20261208T132402Z-followup-chain-c92fa2c8/invalidation.py-1of2.jsonl": "b41b0f98faf9cf887013ce2864c071b9e988e73088c296e6ba6a1ce992be71bf"
+      },
+      "tree_sha256": "c92fa2c8aed21e02689bceb00843d45615bef9d31e834a42d437a6190018478b"
+    },
+    "mut:invalidation.py:2/2": {
+      "step": "mut:invalidation.py:2/2",
+      "argv": [
+        "/opt/instinct/compat-bin/python",
+        "tests/mutation/run_mutations.py",
+        "--fresh",
+        "--module",
+        "invalidation.py",
+        "--shard",
+        "2/2",
+        "--results",
+        "/tmp/work/pipe-orchestrator/var/runs/20261208T132402Z-followup-chain-c92fa2c8/invalidation.py-2of2.jsonl"
+      ],
+      "exit_code": 0,
+      "duration_s": 50.2,
+      "started_at": "2026-12-08T14:57:20+00:00",
+      "tool_version": "python 3.10.12",
+      "stdout_tail": "  killed    invalidation.py:comparison:L101:C11        offset   3651 'owner[\"state\"] not in AFFECTED_STATE' -> 'owner[\"state\"] in AFFECTED_STATES'\n  killed    invalidation.py:comparison:L132:C7         offset   4970 'stage[\"state\"] != \"invalidated\"' -> 'stage[\"state\"] == \"invalidated\"'\n  killed    invalidation.py:comparison:L65:C11         offset   2372 'version is None' -> 'version is not None'\n  killed    invalidation.py:comparison:L97:C32         offset   3538 'row[\"id\"] not in {o[\"id\"] for o in o' -> 'row[\"id\"] in {o[\"id\"] for o in owner'",
+      "stderr_tail": "/usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000\n  return Path(self.user_runtime_dir)",
+      "outputs": {
+        "var/runs/20261208T132402Z-followup-chain-c92fa2c8/invalidation.py-2of2.jsonl": "0c2be9c834c7980c120f793af53f210a0f9d39ddaa6170220eea47e7941aad80"
+      },
+      "tree_sha256": "c92fa2c8aed21e02689bceb00843d45615bef9d31e834a42d437a6190018478b"
     }
   },
   "why_a_chain": "a single command here is killed at about two minutes; the whole suite under coverage and state.py's mutation sweep are longer, so the evidence is a chain of measured commands on one tree",
@@ -145,6 +604,34 @@
       "b": 167.0,
       "c": 167.0,
       "d": 166.0
+    }
+  },
+  "tests": {
+    "tests": 668,
+    "failures": 0,
+    "errors": 0,
+    "skipped": 0,
+    "merged_from": [
+      "junit-a.xml",
+      "junit-b.xml",
+      "junit-c.xml",
+      "junit-d.xml"
+    ]
+  },
+  "mutations": {
+    "state.py": {
+      "results": "state.py.jsonl",
+      "records": 39,
+      "status_counts": {
+        "killed": 39
+      }
+    },
+    "invalidation.py": {
+      "results": "invalidation.py.jsonl",
+      "records": 8,
+      "status_counts": {
+        "killed": 8
+      }
     }
   }
 }

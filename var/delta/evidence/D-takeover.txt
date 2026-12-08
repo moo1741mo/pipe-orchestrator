@@ -1,0 +1,197 @@
+PLAN 4.4 LEVEL 2 HUMAN TAKEOVER, RECORDED THROUGH THE STATE MACHINE
+database: user=postgres dbname=pipe_takeover host=/tmp/work/pipe-orchestrator/var/pg  (kept on disk under var/pg)
+project: pipe-orchestrator-m1   stage: m1_gate
+
+THE COMMAND THAT WROTE THE RECORD (the operator's own CLI path, not a script):
+
+PYTHONPATH=src python3 -m pipe.cli --dsn <the database var/pg/pipe_takeover> \
+  stage takeover pipe-orchestrator-m1 m1_gate \
+  --by "Muhammed Mustafa" --decision fix_by_hand --evidence telegram:70334134 \
+  --authorizes "close D-02, D-22, D-32, D-36, D-37, D-38 and D-45" \
+  --authorizes "close the minor items D-20, D-24 and D-26" \
+  --authorizes "resolve the M0 items that need the owner signature" \
+  --authorizes "one final battery on one committed tree" \
+  --authorizes "an independent closure review, not a fifth round" \
+  --note "his own yes at 11:45pm EET on 6 December 2026 ..."
+
+It parses through the same parser as every other command (src/pipe/cli.py, "stage takeover") and calls state.record_human_takeover, which calls state.transition.
+
+state before:  {"escalation_level": 1, "outer_round": 3, "state": "escalated"}
+state after:   {"escalation_level": 2, "outer_round": 3, "state": "human_takeover"}
+
+the edge the machine allows (src/pipe/state.py ALLOWED):
+  escalated -> ['human_takeover', 'invalidated', 'rerun_on_higher_tier', 'waiting_capacity']
+  escalation_level for human_takeover: 2
+
+the reviews the stage stands on:
+[
+  {
+    "evidence_ref": "file:verdict-cc81ecee.txt",
+    "outer_round": 1,
+    "reviewer": "claude",
+    "verdict": "fail"
+  },
+  {
+    "evidence_ref": "file:verdict-round2-0eb26ab1.txt",
+    "outer_round": 2,
+    "reviewer": "claude",
+    "verdict": "fail"
+  },
+  {
+    "evidence_ref": "file:verdict-round3-5e85965b-58cb1bff.txt",
+    "outer_round": 3,
+    "reviewer": "claude",
+    "verdict": "escalate"
+  },
+  {
+    "evidence_ref": "file:verdict-round4-2026-12-06-713b793a.txt",
+    "outer_round": 4,
+    "reviewer": "claude",
+    "verdict": "escalate"
+  }
+]
+
+the audit row the takeover wrote (event_log):
+{
+  "actor": "owner:Muhammed Mustafa",
+  "id": 21,
+  "payload_json": {
+    "authorizes": [
+      "close D-02, D-22, D-32, D-36, D-37, D-38 and D-45",
+      "close the minor items D-20, D-24 and D-26",
+      "resolve the M0 items that need the owner's signature",
+      "one final battery on one committed tree",
+      "an independent closure review, not a fifth round"
+    ],
+    "decision": "fix_by_hand",
+    "decision_text": "fix it by hand",
+    "escalation_level": 2,
+    "evidence_ref": "telegram:70334134",
+    "from": "escalated",
+    "note": "his own yes at 11:45pm EET on 6 December 2026 to recording the takeover in his name as the responsible decision-maker",
+    "stage": "m1_gate",
+    "to": "human_takeover"
+  },
+  "ts": "2026-12-06 23:48:58.222885+02:00",
+  "type": "stage.human_takeover"
+}
+
+every transition this stage made, in order (event_log, type=stage.transition):
+[
+  {
+    "actor": "operator",
+    "from": "ready",
+    "id": 2,
+    "reason": "the escalation author writes the round",
+    "to": "authoring",
+    "ts": "2026-12-06T23:48:55.996438+02:00"
+  },
+  {
+    "actor": "orchestrator",
+    "from": "authoring",
+    "id": 3,
+    "reason": "authoring finished",
+    "to": "gating",
+    "ts": "2026-12-06T23:48:55.996837+02:00"
+  },
+  {
+    "actor": "orchestrator",
+    "from": "gating",
+    "id": 5,
+    "reason": "round 1 closed; its review is file:verdict-cc81ecee.txt",
+    "to": "in_review",
+    "ts": "2026-12-06T23:48:55.997880+02:00"
+  },
+  {
+    "actor": "reviewer",
+    "from": "in_review",
+    "id": 6,
+    "reason": "file:verdict-cc81ecee.txt failed round 1",
+    "to": "failed",
+    "ts": "2026-12-06T23:48:55.998282+02:00"
+  },
+  {
+    "actor": "operator",
+    "from": "failed",
+    "id": 7,
+    "reason": "the author answers the review",
+    "to": "repairing",
+    "ts": "2026-12-06T23:48:55.998622+02:00"
+  },
+  {
+    "actor": "orchestrator",
+    "from": "repairing",
+    "id": 9,
+    "reason": "repair finished",
+    "to": "gating",
+    "ts": "2026-12-06T23:48:55.999411+02:00"
+  },
+  {
+    "actor": "orchestrator",
+    "from": "gating",
+    "id": 11,
+    "reason": "round 2 closed; its review is file:verdict-round2-0eb26ab1.txt",
+    "to": "in_review",
+    "ts": "2026-12-06T23:48:55.999939+02:00"
+  },
+  {
+    "actor": "reviewer",
+    "from": "in_review",
+    "id": 12,
+    "reason": "file:verdict-round2-0eb26ab1.txt failed round 2",
+    "to": "failed",
+    "ts": "2026-12-06T23:48:56.000222+02:00"
+  },
+  {
+    "actor": "operator",
+    "from": "failed",
+    "id": 13,
+    "reason": "the author answers the review",
+    "to": "repairing",
+    "ts": "2026-12-06T23:48:56.000460+02:00"
+  },
+  {
+    "actor": "orchestrator",
+    "from": "repairing",
+    "id": 15,
+    "reason": "repair finished",
+    "to": "gating",
+    "ts": "2026-12-06T23:48:56.000943+02:00"
+  },
+  {
+    "actor": "orchestrator",
+    "from": "gating",
+    "id": 17,
+    "reason": "round 3 closed; its review is file:verdict-round3-5e85965b-58cb1bff.txt",
+    "to": "in_review",
+    "ts": "2026-12-06T23:48:56.003549+02:00"
+  },
+  {
+    "actor": "reviewer",
+    "from": "in_review",
+    "id": 18,
+    "reason": "file:verdict-round3-5e85965b-58cb1bff.txt escalated round 3",
+    "to": "escalated",
+    "ts": "2026-12-06T23:48:56.003754+02:00"
+  },
+  {
+    "actor": "owner:Muhammed Mustafa",
+    "from": "escalated",
+    "id": 20,
+    "reason": "plan 4.4 level 2: fix it by hand (telegram:70334134)",
+    "to": "human_takeover",
+    "ts": "2026-12-06T23:48:58.222885+02:00"
+  }
+]
+
+
+ONE WRITER FOR THE STAGE STATE (grep over src/):
+
+$ grep -rn "SET state" src/ --include=*.py
+src/pipe/state.py:348:           SET state = %s,
+
+distinct modules that write stage.state: 1 (src/pipe/state.py )
+
+For completeness, the other stage writes, neither of which touches state:
+src/pipe/state.py:239:    db.x(conn, "UPDATE stage SET outer_round = %s, inner_repairs_used = 0 WHERE id = %s",
+src/pipe/runner.py:319:            db.x(conn, "UPDATE stage SET inner_repairs_used = inner_repairs_used + 1 WHERE id = %s",

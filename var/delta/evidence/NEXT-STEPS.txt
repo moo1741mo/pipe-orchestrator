@@ -1,0 +1,68 @@
+STATE AFTER CHECKPOINT 2 (tree 04cd0ce, clean, 349 tests, ruff+mypy clean)
+Battery on this tree: run 20261206T220422Z-battery-d45-e8b0598a, tree e8b0598a:
+349 tests 0 failed, state.py 37/37 killed, invalidation.py 8/8, exit 0.
+
+REMAINING DEFECTS, in the order ChatGPT set, with what each needs next:
+D-22  already fixed in fixtures/m1_changelog.json (derive_round/begin_round make review rows
+      the source of truth; outer_round is a cache). Needs: closure evidence only - the two
+      tests (test_the_round_column_is_a_cache_not_the_source_of_truth,
+      test_three_recorded_rounds_are_derived_from_the_review_rows) plus a current-tree run.
+D-32  open in fixtures/m1_delta_changelog.json: the round-4 defects are rows (da961c9) and
+      the four reviews are recorded with true verdicts. What is still open per the delta
+      verdict: the source-only diff is in the bundle, and the round-4 rows need a current
+      tree measurement. Check whether anything else in D-32's text is unanswered.
+D-36  open: the extraction corruption is repaired and m1_checklist_evidence.py reads this
+      run's JUnit/coverage XML and refuses another tree (50f64f6). What remains: regenerate
+      fixtures/m1_checklist.json from the FINAL tree's run and commit it, then run once more
+      and --check equality (the fixed point the owner asked for).
+D-37  open: attached evidence is immutable (0005/0006) and check_evidence refuses version and
+      blocking mismatch. Check the unique constraint on review (stage, round) and the direct
+      test for evidence status derivation, then close with ids.
+D-38  open: casefold comparison and symlinked-target refusal are in protected.py. Needs the
+      two tests named in the changelog verified on this tree, then close.
+D-20, D-24, D-26: fixed in the changelog; carry current-tree verification ids.
+
+M0 items that need only evidence (not his signature): M0.2 provider terms, M0.3 funding
+decision - check what the M0 docs already state and what is missing.
+
+THEN: final battery on one committed tree, checklist regenerated from that run and committed,
+one more battery run with --check confirming the committed checklist equals it, delta bundle
+rebuilt, archive + patch + bundle text reported.
+
+RULES REMEMBERED
+- every checkpoint's artifacts must come from the tree it claims; if they are older, say so.
+- do not name a run id or tree hash inside a file that is part of the tree (fixed point).
+- the takeover record is an owner attestation, not proof of who typed the command.
+- no round label, no submission to a reviewer without the parent's word.
+
+AFTER CHECKPOINT 3 (tree dfc2982, run 20261206T221512Z-battery-final-1d355c0a, 352 tests)
+Done since the note above: D-22 closed with evidence; D-02's runner.py per-mutant sweep on this
+tree (42 mutants, 41 killed, 1 documented equivalent L255:C99, 0 survivors); D-45's eight clauses
+answered, approve bound to the current bundle shown by tests, 0004 rebuild and symlink deferral
+written into M0.4 with doc tests; stale EQUIVALENT key fixed and a test now refuses a key its
+module no longer generates. Reported as checkpoint 3.
+
+D-37 and D-38 evidence VERIFIED on this tree, ready to record as rows:
+  D-37: review_stage_round_unique UNIQUE (stage_id, outer_round) in migrations/0005_evidence_immutability.up.sql:11;
+        check_evidence in src/pipe/bundles.py:178; passing in this run:
+        test_an_attached_bundles_hash_and_versions_cannot_change,
+        test_the_0004_check_constraints_refuse_an_empty_version_and_tree,
+        test_inserting_a_finding_into_an_attached_result_is_refused,
+        test_detaching_a_result_from_its_bundle_is_refused.
+  D-38: tests/test_protected.py:185 test_a_protected_path_is_refused_whatever_its_case (parametrized,
+        junit name carries the param) and tests/test_protected.py:192 test_a_symlinked_target_is_refused,
+        plus test_an_allow_listed_path_is_still_checked_for_markers_and_symlinks; all pass in this run.
+  Note: the delta changelog currently holds D-39..D-45 only. D-32/36/37/38 need rows added to it
+  (id, status, change, reason, verification ids) before they can be called closed.
+
+AFTER CHECKPOINT 4 (tree eb0befc, clean, 355 tests, ruff+mypy clean, no battery run yet)
+Next, in order:
+1. battery on eb0befc (no mutation sweeps yet for this commit):
+   python3 scripts/m1_battery_run.py --label battery-d37 --mutations state.py,invalidation.py
+   then the runner.py shards 1..8 as in runner-shards.txt, then report checkpoint 4's artifacts.
+2. D-38 row in fixtures/m1_delta_changelog.json (casefold test at tests/test_protected.py:185,
+   symlinked target at :192, allow-listed path still checked at :275, dependency manifest test).
+3. D-32 row + current-tree measurement of the round-4 rows.
+4. M0 evidence-only items (M0.2 provider terms, M0.3 funding decision).
+5. D-36 on the final tree: regenerate fixtures/m1_checklist.json from that tree's own run,
+   commit it, run the battery again, --check equality.

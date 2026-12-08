@@ -1,0 +1,7 @@
+# checklist check against the battery run on this committed tree
+# tree_sha256 0a8e99cd48ecf66d5c86e5db927251799abdb11da0ff8d0b498236098214b14b
+# commit f29112d01a5783ab30b17fab3d9e340bffc12557
+# run var/runs/20261207T090309Z-battery-final-channel-0a8e99cd
+$ python3 scripts/m1_checklist_evidence.py --check --run var/runs/20261207T090309Z-battery-final-channel-0a8e99cd
+OK: the committed checklist says what run 20261207T090309Z-battery-final-channel-0a8e99cd measured
+exit_status=0

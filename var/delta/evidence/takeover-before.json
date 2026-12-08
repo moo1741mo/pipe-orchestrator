@@ -1,0 +1,35 @@
+{
+  "dsn": "user=postgres dbname=pipe_takeover host=/tmp/work/pipe-orchestrator/var/pg",
+  "escalation_level": 1,
+  "max_outer_rounds": 3,
+  "outer_round": 3,
+  "project": "pipe-orchestrator-m1",
+  "reviews": [
+    {
+      "evidence_ref": "file:verdict-cc81ecee.txt",
+      "outer_round": 1,
+      "reviewer": "claude",
+      "verdict": "fail"
+    },
+    {
+      "evidence_ref": "file:verdict-round2-0eb26ab1.txt",
+      "outer_round": 2,
+      "reviewer": "claude",
+      "verdict": "fail"
+    },
+    {
+      "evidence_ref": "file:verdict-round3-5e85965b-58cb1bff.txt",
+      "outer_round": 3,
+      "reviewer": "claude",
+      "verdict": "escalate"
+    },
+    {
+      "evidence_ref": "file:verdict-round4-2026-12-06-713b793a.txt",
+      "outer_round": 4,
+      "reviewer": "claude",
+      "verdict": "escalate"
+    }
+  ],
+  "stage": "m1_gate",
+  "state": "escalated"
+}

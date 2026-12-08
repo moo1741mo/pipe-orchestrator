@@ -1,0 +1,53 @@
+D-33 M1-MUTATION-RUNNER shard sweep, recorded by tests/mutation/run_mutations.py
+command: python3 tests/mutation/run_mutations.py --module runner.py --shard i/8 --fresh --results var/mut/si.jsonl
+kill suites: tests/test_state_and_artifacts.py tests/test_rounds.py
+
+shard 1/8: 5 mutants {"killed": 5}
+  killed    runner.py:comparison:L91:C7      'summary_version is None' -> 'summary_version is not None'
+  killed    runner.py:comparison:L265:C7     'stage["state"] == "invalidated"' -> 'stage["state"] != "invalidated"'
+  killed    runner.py:comparison:L79:C11     'index == 0' -> 'index != 0'
+  killed    runner.py:integer:L121:C47       '55' -> '56'
+  killed    runner.py:negation:L310:C58      'not failures' -> 'failures'
+shard 2/8: 5 mutants {"killed": 5}
+  killed    runner.py:comparison:L153:C7     'pin is None' -> 'pin is not None'
+  killed    runner.py:comparison:L267:C7     'stage["state"] == "pending"' -> 'stage["state"] != "pending"'
+  killed    runner.py:comparison:L276:C9     'stage["state"] == "repairing"' -> 'stage["state"] != "repairing"'
+  killed    runner.py:integer:L186:C78       '400' -> '401'
+  killed    runner.py:comparison:L138:C55    'status == "error"' -> 'status != "error"'
+shard 3/8: 5 mutants {"killed": 5}
+  killed    runner.py:comparison:L169:C7     'attempt["status"] != "ok"' -> 'attempt["status"] == "ok"'
+  killed    runner.py:comparison:L269:C7     'stage["state"] == "ready"' -> 'stage["state"] != "ready"'
+  killed    runner.py:comparison:L289:C11    'attempt is None' -> 'attempt is not None'
+  killed    runner.py:integer:L236:C78       '400' -> '401'
+  killed    runner.py:integer:L138:C50       '2' -> '3'
+shard 4/8: 5 mutants {"killed": 5}
+  killed    runner.py:comparison:L199:C7     'pin is None' -> 'pin is not None'
+  killed    runner.py:comparison:L271:C7     'stage["state"] == "authoring"' -> 'stage["state"] != "authoring"'
+  killed    runner.py:boolean:L293:C11       'failures and stage["inner_repairs_used"] < stage["max_inner_repairs"]' -> 'failures or stage["inner_repairs_used"] < stage["max_inner_repairs"]'
+  killed    runner.py:comparison:L138:C27    'status == "pass"' -> 'status != "pass"'
+  killed    runner.py:integer:L138:C78       '1' -> '2'
+shard 5/8: 5 mutants {"killed": 5}
+  killed    runner.py:comparison:L213:C7     'attempt["status"] != "ok"' -> 'attempt["status"] == "ok"'
+  killed    runner.py:comparison:L282:C10    'stage["state"] == "gating"' -> 'stage["state"] != "gating"'
+  killed    runner.py:integer:L79:C20        '0' -> '1'
+  killed    runner.py:integer:L138:C22       '0' -> '1'
+  killed    runner.py:integer:L96:C47        '2' -> '3'
+shard 6/8: 5 mutants {"killed": 5}
+  killed    runner.py:boolean:L256:C12       'stubs or StubAgents()' -> 'stubs and StubAgents()'
+  killed    runner.py:comparison:L332:C7     'artifact is None' -> 'artifact is not None'
+  killed    runner.py:integer:L126:C23       '40' -> '41'
+  killed    runner.py:integer:L186:C64       '4' -> '5'
+  killed    runner.py:constant:L96:C60       'True' -> 'False'
+shard 7/8: 5 mutants {"equivalent": 1, "killed": 4}
+  killed    runner.py:comparison:L261:C7     'stage["state"] == "approved"' -> 'stage["state"] != "approved"'
+  killed    runner.py:comparison:L335:C7     'latest is None' -> 'latest is not None'
+  killed    runner.py:comparison:L279:C9     'stage["state"] != "gating"' -> 'stage["state"] == "gating"'
+  killed    runner.py:boolean:L225:C33       'output.get("change_log") or {}' -> 'output.get("change_log") and {}'
+  equivalent runner.py:constant:L233:C45      'True' -> 'False'  reason: the entry is inserted into a jsonb column, which normalises key order, so sort_keys=True and sort_keys=False store the same value
+shard 8/8: 4 mutants {"killed": 4}
+  killed    runner.py:comparison:L263:C7     'stage["state"] in ("in_review", "passed", "awaiting_approval")' -> 'stage["state"] not in ("in_review", "passed", "awaiting_approval")'
+  killed    runner.py:comparison:L70:C11     'version is None' -> 'version is not None'
+  killed    runner.py:comparison:L293:C24    'stage["inner_repairs_used"] < stage["max_inner_repairs"]' -> 'stage["inner_repairs_used"] >= stage["max_inner_repairs"]'
+  killed    runner.py:integer:L236:C64       '4' -> '5'
+
+total 39 mutants; killed 38; survived 0; equivalent 1 (excluded, reason above); score 100.0% of 38 live mutants

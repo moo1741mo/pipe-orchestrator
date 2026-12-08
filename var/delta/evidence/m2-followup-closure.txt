@@ -100,3 +100,32 @@ Step durations per run, canary job: set up job 0 to 1 s, checkout 1 to 2 s, reco
 Outside this window and unchanged by it: the two runs recorded in the step 9 closure, #20 47999859245 (3c50548) and #21 47999944031 (083a418), both Failure with the same capability precheck refusal. They are the same pattern, not a new one.
 
 9. THE TWO DEBTS, D-FOLLOW-1 AND D-FOLLOW-2: see section 10, written when they close.
+
+10. D-FOLLOW-3, the checklist writer does not rewrite M1-09 for a module the run did not mutate
+
+Named debt, opened 8 December 2026, out of scope for this leg.
+
+What it is: scripts/m1_checklist_evidence.py writes the M1-09 line only when the run it is
+pointed at holds mutation records for both state.py and invalidation.py. When a run holds
+neither, it adds a reason line and leaves the evidence string exactly as it found it, so the
+checklist keeps quoting an older run's "state.py 39 of 39 mutants killed" beside a pointer
+to a run with no mutation records at all. The line reads as proof and is not.
+
+The red it causes, in full: tests/test_selfbundle.py::test_the_checklist_evidence_matches_the_artifacts,
+which for a module the run did not mutate requires the checklist's M1-09 evidence to say
+that module is not mutated in this run. The writer never writes that sentence, so a run that
+measured the suite and not the mutations cannot produce a checklist this test accepts.
+
+Found by doing it: commit 0c24e3c set M1-02 to 668 from a chain run that measured the suite
+only, and that commit was red on that one test. It is reverted at 2ae8134, and the reason is
+written up as section 9 of var/delta/m2-debt-plan.txt rather than left in a log.
+
+Why it is not fixed here: the writer is evidence machinery. A change to it needs its own
+plant (a run with no mutation records must make the writer rewrite the line, and a run with
+records must still quote them), its own accepted run, and its own closure entry, which is a
+leg of its own and not a patch made in the middle of closing D-FOLLOW-1 and D-FOLLOW-2.
+
+The workaround this leg uses instead, stated so a reader knows the evidence is sound rather
+than lucky: every checklist regeneration in this leg is made from a run on the same tree that
+holds both the suite and the mutations, so the writer's missing branch is never taken. The
+cost is one extra mutation sweep, because the tree moves when the checklist changes.

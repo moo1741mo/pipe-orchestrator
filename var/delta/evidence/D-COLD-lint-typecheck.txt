@@ -1,0 +1,10 @@
+COLD-CACHE LINT AND TYPECHECK
+date: 2026-12-06T23:18:30+02:00  tree: 41aafc3  caches: removed before the run
+
+$ ruff check .
+All checks passed!
+exit 0 wall 0s
+
+$ mypy src
+Success: no issues found in 28 source files
+exit 0 wall 2s
