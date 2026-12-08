@@ -1,0 +1,49 @@
+Digest definition closure leg - plan and live state
+Reviewer's four corrections, relayed 2026-12-08 06:20. Bounded to 4 hours; nothing new starts
+after that. Standing limits: no provider activation, no allowlist change, no live provider call.
+
+STATE LEGEND: [ ] not started   [~] in progress   [x] done   [!] blocked
+
+1. Historical provenance register ...................... [x] register written
+   var/delta/evidence/digest-definition-register.md and .json
+   For each of the seven digests: recorded value, gates evidence commit, source commit the
+   evidence names, definition identifier, contemporaneous vs reconstructed, recomputation
+   commit(s) and result. All seven recomputed from the source commit AND from the evidence
+   commit; both match. None of the seven carried a definition identifier when recorded, and
+   the register says so on every entry instead of implying otherwise.
+
+2. Push the closure commit ............................ [x]
+   The record states explicitly that var/ is outside the measured set of both definitions, so
+   pushing it moves no digest. Push carries: closure record, reproduction log, register,
+   plan, and this leg's code/tests/docs commits.
+
+3. .github measured as a whole directory, recursively ... [x]
+   Current behaviour: v2 includes the directory ".github" and walks it with rglob, so every
+   file under it is measured today, including non-workflow files. Needs explicit tests
+   (CODEOWNERS, a nested action config, a workflow in a subdirectory) rather than an argument.
+   Naming, resolved: the published identifier v2-workflows is KEPT. Its preimage contains the
+   name, so renaming it would change every v2 digest, including the published f4057eb3, and
+   that is exactly the silent redefinition the review forbids. Instead the definition gains an
+   explicit scope statement (".github/ recursively: workflow YAML, action configs, dependabot,
+   CODEOWNERS, anything under it"), and the docs and register say why the name is narrower than
+   its scope. Any future change of scope gets a new name, never an edit to this one.
+
+4. Coverage map: tests against seven properties ...... [x]
+   P1 v1 reproduces historical hashes
+   P2 v1 and v2 have distinct preimages
+   P3 changing a .github file changes v2
+   P4 the same change does not change v1
+   P5 an excluded-path change moves neither
+   P6 an unknown definition fails closed
+   P7 repeated calculation is deterministic
+   Map goes in docs/00-m0-decisions/10-digest-definition-versions.md, naming the tests.
+
+5. Re-run the leg's proof on the new tree ............ [x]
+   battery -> regenerate fixtures/m1_checklist.json -> commit -> battery again (no-op check)
+   -> 29 gates -> evidence commit (git add -f) -> fresh clone check -> one push
+   -> hosted run inspected in the signed-in browser -> closure record with final commit, tree
+   hash, digest, definition identifier and hosted run ids -> push the closure commit.
+
+RUN LOG
+- 07:00 evidence commit 662bcf4 pushed; hosted run 16 inspected; closure record amended.
+- 06:20 leg opened; register data gathered; reproduction from both commits per digest.

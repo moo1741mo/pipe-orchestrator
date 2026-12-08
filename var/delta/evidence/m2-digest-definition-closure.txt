@@ -119,3 +119,62 @@ The push of d165c59 carried the earlier local commit 697ba69 with it, because 69
 ancestor on main. That commit is the run-14 note in the leg 4g closure record, which was
 meant to stay local. Its only effect is that the leg 4g record on the remote now includes the
 run-14 section. No history was rewritten to undo it.
+
+11. THE REVIEW'S FOUR CORRECTIONS, AND WHAT WAS DONE ABOUT EACH
+
+11.1 Historical provenance register.
+var/delta/evidence/digest-definition-register.md and .json. For each of the seven digests it
+records the full value as that commit's own evidence file carries it, the gates evidence commit,
+the source commit the evidence names (not the same commit: evidence is committed after the gates
+run), the definition identifier, whether the definition was recorded contemporaneously, and the
+recomputation from both commits. All seven reproduce from both. The register states per entry
+that no original record named a definition, and labels v1-legacy as a reconstruction of this
+leg. No earlier record was edited to make it look as though it always said so.
+
+11.2 The closure commit is pushed, and var/ is outside the measured set.
+Both definitions exclude var/ (it is in the exclusion list of each), so committing and pushing
+records under var/ moves no digest. Measured, not asserted: after this record and the evidence
+were committed and pushed, the tree digest is still c131c9d2, unchanged from the tree the gates
+ran on. A record that names a digest can therefore live in the same repository as the digest
+without a self-reference problem, which is why the register and this record sit under var/.
+
+11.3 .github means the whole directory, recursively.
+The definition includes the directory rather than a list of file names, so every file under
+.github is measured: workflow YAML, an action's own config, dependabot, CODEOWNERS, templates,
+and a workflow in a subdirectory. Four tests prove it one file at a time, and a fifth shows none
+of those files moves the legacy digest. The name is resolved and kept: v2-workflows is frozen
+with its preimage, because renaming it would change every published v2 digest; each definition
+now states its scope in a "measures" field, and docs/00-m0-decisions/10-digest-definition-
+versions.md records the reasoning and the rule that a future scope change gets a new name.
+
+11.4 Coverage map.
+A table in docs/00-m0-decisions/10-digest-definition-versions.md maps all seven properties to
+the tests that hold them: v1 reproduces historical hashes, distinct preimages, .github
+sensitivity, legacy exclusion, excluded paths, unknown definition fails closed, and determinism.
+17 tests; each of the new ones was shown to bite by planting the defect it must catch.
+
+12. FINAL STATE OF THIS LEG
+
+- Evidence commit 662bcf4, pushed. Source commit the gates ran on: 360cc28.
+- Tree and digest: c131c9d28ff2e608896b745cd5089e70a43ad732fdd32d38e3a29c279cd5de78
+- Definition identifier: v2-workflows. Files measured: 232.
+- Battery: 20261208T042824Z-battery-digest-closure-settled-c131c9d2, 618 passed, exit 0,
+  state.py 39 of 39 mutants killed, invalidation.py 8 of 8. Regenerating the checklist from it
+  changed nothing, so the checklist is settled.
+- Gates: 29, failed none, tree stable, log var/m1ev/gates12.log, record var/m1ev/evidence.json
+  naming tree c131c9d2, commit 360cc28 and source_definition v2-workflows.
+- Hosted run 16 (47990667044) on 662bcf4: install 11 s, workflow-lint passed in 1 s with
+  actionlint 1.7.7 and no findings, then the capability precheck refused with unshare EPERM and
+  the job exited 1. Gates job skipped. Artifact: canary-not-executed, 396 bytes, sha256
+  d0029c4e734a3029b4b4de62af8ebc15b107eb3108549d139e0e28774403db7f, tied to run 47990667044
+  and commit 662bcf4.
+- The earlier unpushed closure commit 17ca6d2 (this record and the reproduction log, first
+  written before the review) is now pushed deliberately, because the review's correction 2 asks
+  for the record to be on the remote. It was carried by the same push as 662bcf4.
+
+13. STILL NOT PROVED
+
+The canary has never executed on a hosted runner. Every run that reached it was stopped first by
+the capability precheck, which refuses because the runner does not permit unprivileged user
+namespaces. That is the runner's capability, not this project's code, and it is not claimed as a
+pass.
