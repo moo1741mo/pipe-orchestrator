@@ -124,6 +124,9 @@ TEST_FILES: frozenset[str] = frozenset({
 # Files that are neither production code nor tests, each with the reason it is what it is. They are
 # held to the production invariants (no network, no dynamic import, no subprocess), so "tooling" is
 # a statement about where a file lives, not an exemption.
+_AUTHORING = ("authoring, analysis or one-off proof script: on no evidence path, and held to "
+              "the same production invariants below")
+
 TOOLING: dict[str, str] = {
     "scripts/inspect_call_paths.py": (
         "this inspection: a reviewer's instrument run by hand against a tree; it reads git and "
@@ -134,79 +137,80 @@ TOOLING: dict[str, str] = {
         "tooling-identity.json; it reads files and runs git, and no evidence operation reaches it "
         "because it is the thing that measures them"),
     "scripts/check_threshold.py": (
-        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+        _AUTHORING),
     "scripts/ci_local.py": (
-        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+        _AUTHORING),
     "scripts/delta_proof.py": (
-        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+        _AUTHORING),
     "scripts/extract_catalog.py": (
-        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+        _AUTHORING),
     "scripts/gate_set_diff.py": (
-        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+        _AUTHORING),
     "scripts/m1_battery_run.py": (
         "the battery-measurement entry point: it decides which tests run and how the artifacts are represented"),
     "scripts/m1_bundle.py": (
-        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+        _AUTHORING),
     "scripts/m1_checklist_evidence.py": (
-        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+        _AUTHORING),
     "scripts/m1_delta_bundle.py": (
-        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+        _AUTHORING),
     "scripts/m1_gates.py": (
-        "the payload-assembly entry point of the gate set: it chooses a gate, runs its command and writes the payload the merger reads"),
+        "the payload-assembly entry point of the gate set: it chooses a gate, runs its command "
+        "and writes the payload the merger reads"),
     "scripts/m1_record_takeover.py": (
-        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+        _AUTHORING),
     "scripts/m1_review_history.py": (
-        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+        _AUTHORING),
     "scripts/make_stub_fixtures.py": (
-        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+        _AUTHORING),
     "scripts/migrations_roundtrip.py": (
-        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+        _AUTHORING),
     "scripts/schema_roundtrip.py": (
-        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+        _AUTHORING),
     "scripts/step1_activation_proof.py": (
-        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+        _AUTHORING),
     "scripts/update_catalog_m1.py": (
-        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+        _AUTHORING),
     "scripts/update_goldens.py": (
-        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+        _AUTHORING),
     "scripts/verify_claims.py": (
-        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+        _AUTHORING),
     "scripts/workflow_lint.py": (
-        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+        _AUTHORING),
     "scripts/write_m0_docs.py": (
-        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+        _AUTHORING),
     "var/followup/chain.py": (
         "the chain-record entry point: it runs one measured command and records the execution facts for it"),
     "var/followup/check_gate_artifacts.py": (
         "the artifact checker the merger calls: it verifies the evidence files a gate names"),
     "var/followup/fix_plant_script.py": (
-        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+        _AUTHORING),
     "var/followup/fix_tests.py": (
-        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+        _AUTHORING),
     "var/followup/gates_merge.py": (
         "the merge and check entry point: it recomputes the composite gates and writes evidence.json"),
     "var/followup/old_gates_merge.py": (
-        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+        _AUTHORING),
     "var/followup/patch_resume.py": (
-        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+        _AUTHORING),
     "var/followup/patch_resume2.py": (
-        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+        _AUTHORING),
     "var/followup/patch_resume_tests.py": (
-        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+        _AUTHORING),
     "var/followup/patch_resume_tests2.py": (
-        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+        _AUTHORING),
     "var/followup/plants_all.py": (
-        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+        _AUTHORING),
     "var/followup/restore_and_fix.py": (
-        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+        _AUTHORING),
     "var/followup/resume_plants.py": (
-        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+        _AUTHORING),
     "var/followup/split_plants.py": (
-        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+        _AUTHORING),
     "var/step9/chain.py": (
-        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+        _AUTHORING),
     "var/step9/gates_merge.py": (
-        "authoring, analysis or one-off proof script: on no evidence path, and held to the same production invariants below"),
+        _AUTHORING),
 }
 # Where the invariants allow a thing. Everything else is a finding.
 ONE_LIVE_CONSTRUCTION = {"src/pipe/execution.py"}
@@ -253,7 +257,7 @@ def tracked(rev: str) -> list[tuple[str, str, str]]:
         if "\t" not in line:
             continue
         meta, path = line.split("\t", 1)
-        mode, kind, blob = meta.split()
+        mode, _kind, blob = meta.split()
         rows.append((mode, blob, path))
     return rows
 
@@ -348,7 +352,7 @@ def scan_file(path: str, text: str) -> dict[str, list[Site]]:
         tree = ast.parse(text)
     except SyntaxError as error:
         raise SystemExit(f"FAIL: {path} cannot be parsed ({error}); the inspection cannot "
-                         "analyse it, so it does not pass")
+                         "analyse it, so it does not pass") from None
     names, modules = _aliases(tree)
     for name, function in _walk_functions(tree):
         for child in ast.walk(function):
@@ -359,8 +363,8 @@ def scan_file(path: str, text: str) -> dict[str, list[Site]]:
                     found["live_transport"].append(Site(path, name, child.lineno, "constructs"))
                 if isinstance(child.func, ast.Attribute) and child.func.attr == "post":
                     found["post"].append(Site(path, name, child.lineno, qualified))
-                if qualified.endswith("adapters.build") or called == "build" \
-                        and qualified.startswith("adapters"):
+                if qualified.endswith("adapters.build") or (
+                        called == "build" and qualified.startswith("adapters")):
                     found["adapter_build"].append(Site(path, name, child.lineno, qualified))
                 if called in ("adapter_for", "adapter_key"):
                     found["router_selection"].append(Site(path, name, child.lineno, qualified))
@@ -449,7 +453,7 @@ def main(argv: list[str]) -> int:
     rows = tracked(commit)
 
     print("call-path inspection")
-    print(f"  command: python3 scripts/inspect_call_paths.py"
+    print("  command: python3 scripts/inspect_call_paths.py"
           + (f" --rev {rev}" if rev else "  (the working tree is what is inspected)"))
     print(f"  commit: {commit}")
     print(f"  tree identity (sha256 over `git ls-tree -r --full-tree`): {digest}")
@@ -468,7 +472,7 @@ def main(argv: list[str]) -> int:
     # --- the named inventory -------------------------------------------------
     print("== inventory: every tracked file, its class and its digest")
     classified: dict[str, str] = {}
-    for mode, blob, path in rows:
+    for _mode, blob, path in rows:
         kind, reason = classify(path)
         classified[path] = kind
         text = blob_text(rev, blob, path)
@@ -531,7 +535,7 @@ def main(argv: list[str]) -> int:
 
     # --- the searches --------------------------------------------------------
     sources: dict[str, str] = {}
-    for mode, blob, path in rows:
+    for _mode, blob, path in rows:
         if not path.endswith(".py"):
             continue
         text = blob_text(rev, blob, path)
@@ -539,7 +543,8 @@ def main(argv: list[str]) -> int:
             fail(f"{path} cannot be decoded as text, so it cannot be analysed")
             continue
         sources[path] = text
-    print(f"== inspected: {len(sources)} python files (every tracked .py, in every directory)")
+    print("== inspected: "
+          f"{len(sources)} python files (every tracked .py, in every directory)")
     print()
 
     found: dict[str, list[Site]] = {key: [] for key, _ in SECTIONS}
@@ -549,7 +554,7 @@ def main(argv: list[str]) -> int:
     for key, title in SECTIONS:
         print(f"== {title}: {len(found[key])}")
         for site in found[key]:
-            kind, _reason = classify(site.path)
+            _kind, _reason = classify(site.path)
             print(f"   {site.path}:{site.line} in {site.function} -> {site.detail} [{kind}]")
         print()
 

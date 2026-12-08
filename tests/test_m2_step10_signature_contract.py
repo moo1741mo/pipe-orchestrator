@@ -25,8 +25,6 @@ from __future__ import annotations
 import inspect
 from pathlib import Path
 
-import pytest
-
 from pipe import adapters, execution, routed_call, router
 from pipe.adapters import base, gemini, groq, openai_shape, openrouter, transport
 
@@ -163,7 +161,7 @@ def _class_constructors() -> list[tuple[str, object]]:
     """Every class in the covered modules that defines its own ``__init__``."""
     found: list[tuple[str, object]] = []
     for module_name, module in COVERED.items():
-        for name, value in vars(module).items():
+        for _name, value in vars(module).items():
             if inspect.isclass(value) and value.__module__ == module.__name__:
                 own = value.__dict__.get("__init__")
                 if own is not None and inspect.isfunction(own):
@@ -230,11 +228,11 @@ def test_no_production_entry_point_names_a_wire_authorization_adapter_or_reserva
 
 def test_no_production_entry_point_can_be_handed_an_unnamed_argument() -> None:
     """The structural half: ``*args`` and ``**kwargs`` accept a wire under any name at all."""
-    for name, function in _module_functions():
+    for _name, function in _module_functions():
         for parameter in inspect.signature(function).parameters.values():
             assert parameter.kind not in (inspect.Parameter.VAR_POSITIONAL,
                                           inspect.Parameter.VAR_KEYWORD), (
-                f"{name} declares {parameter.kind.name.lower()}: a variadic parameter can carry a "
+                f"{function} declares {parameter.kind.name.lower()}: a variadic parameter can carry a "
                 "transport, an adapter or a reservation under a name no blacklist lists")
 
 

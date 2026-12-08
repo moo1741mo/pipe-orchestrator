@@ -36,7 +36,7 @@ from pathlib import Path
 
 import pytest
 
-from pipe import activation, adapters, db, execution, projects, quota
+from pipe import activation, adapters, db, execution, projects
 from pipe.adapters import FixtureTransport, GeminiAdapter, GroqAdapter
 from pipe.ids import stable_id
 
