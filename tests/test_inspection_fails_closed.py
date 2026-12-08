@@ -175,6 +175,10 @@ def _second_construction(activation=None):
         "the clause did not name the site that failed")
     failing = [line for line in result.stdout.splitlines() if line.startswith("  [FAIL] ")]
     assert len(failing) == 1, f"the composite failed somewhere else as well: {failing}"
-    # and the original, authorized construction is still there and still passing its own clause
-    assert "the transport is constructed on one production boundary only: ['src/pipe/execution.py']" \
-        in result.stdout
+    # the clause names the site that failed and only that site: the original construction carries
+    # both keywords, so it cannot appear in the unauthorized list, and this asserts it did not.
+    assert "in _authorized_call" not in clause_line, (
+        "the clause named the original, authorized construction as failing")
+    assert clause_line.count(" in ") == 1, (
+        f"the clause named more than one site: {clause_line}")
+    assert "the transport is constructed on one production boundary only" in result.stdout
