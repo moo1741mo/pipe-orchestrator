@@ -1,26 +1,43 @@
 #!/usr/bin/env python3
-"""Assemble var/m1ev/followup/evidence.json from the gate payloads measured on this tree.
+"""Assemble var/m1ev/followup/evidence.json from the gate payloads measured on one tree.
 
 A single gates invocation cannot run here: it takes 15 to 19 minutes and a command is killed at
-about two minutes. So the 29 gates were run in batches that each fit, and this assembler puts them
-back in the gates script's own order and its own payload shape. It refuses rather than warns:
+about two minutes. So the 31 gates were run in batches that each fit, and this assembler puts them
+back in the gates script's own order and its own payload shape. It refuses rather than warns.
 
-  * every payload must name the same source_tree_hash and source_commit as this tree;
+Identity (round 9, item a). The merger compares the measured tree, not the commit path:
+
+  * every payload must name the same source_tree_hash as this tree, and the same
+    source_definition; a different digest or a different definition is refused by name;
+  * the commit a payload was measured on is kept, per payload and per gate, and is NOT required to
+    equal this tree's commit. That is the whole point of a var-only amendment: the digest and the
+    definition are the identity, the commit is provenance. Until round 9 this file refused a
+    different commit, which contradicted the claim that committing var/ leaves the gated tree
+    identical; the refusal rule is now digest equality and the contradiction is gone rather than
+    explained away;
+  * the equality itself is demonstrated by computing the digest at both commits, which is recorded
+    in the closure, not asserted here.
+
+Composite gates (round 9, item b). M1-TESTS, M1-COVERAGE and M1-MUTATION-STATE are not measured by
+one command. Each carries a structured `composition`: the composite's own id, the ids of the
+measured inputs it was built from, each input's measurement hash (over the command's argv, exit
+code, duration and the hashes of the artifacts it produced, recomputed from disk and compared with
+what the command recorded), the composition rule and its version, and the resulting composite hash.
+`--check` recomputes every composite from those same inputs through the same function the merge
+uses and refuses a mismatch, so the composite is machine-verifiable rather than described.
+
   * every gate in gates_for() must be present exactly once, and no extra gate may appear;
-  * nothing is recomputed. A gate's own exit code, tool version and duration come from the payload
-    the gates script wrote, and for the three gates that were measured by more than one command the
-    record names each command and keeps each one's own numbers.
-
-The three composite gates are the ones whose single command does not fit the limit:
-M1-TESTS and M1-COVERAGE (the suite under coverage, measured as two halves combined with pytest
---cov-append and one coverage report from the combined data file) and M1-MUTATION-STATE (state.py's
-39 mutants, measured as the harness's own two shards). Their records say so in their own text.
+  * nothing is recomputed by hand. A gate's own exit code, tool version and duration come from the
+    payload the gates script wrote; for the three composites the record names each measured command
+    and keeps each one's own numbers.
 
     python3 var/followup/gates_merge.py --out var/m1ev/followup/evidence.json
+    python3 var/followup/gates_merge.py --check var/m1ev/followup/evidence.json
 """
 from __future__ import annotations
 
 import argparse
+import hashlib
 import json
 import sys
 from pathlib import Path
@@ -39,15 +56,61 @@ CHAIN_COMMANDS = ROOT / "var" / "followup" / "chain" / "commands.jsonl"
 CHAIN_RUN = ROOT / "var" / "runs" / "20261208T145845Z-followup-chain-9d296ac0"
 BATTERY_RUN = ROOT / "var" / "runs" / "20261208T151259Z-settled-followup-9d296ac0"
 
+RULES = {
+    "suite": ("suite-chunks/v1",
+              "each chunk is its own pytest command; the chunk JUnit <testsuite> elements are "
+              "concatenated under one <testsuites> root; coverage is appended across the chunks "
+              "with pytest --cov-append and one coverage report is generated from the combined "
+              "data file"),
+    "mutation": ("mutation-shards/v1",
+                 "each shard is its own run_mutations command; the harness's per-shard records are "
+                 "concatenated into the module record and the module counts are read from that "
+                 "composed record rather than summed here"),
+}
+COMPOSITES = ("M1-TESTS", "M1-COVERAGE", "M1-MUTATION-STATE")
+
 
 def refuse(message: str) -> None:
     raise SystemExit(f"REFUSED: {message}")
 
 
-def chain_test_commands() -> list[dict[str, Any]]:
+def sha256_file(path: Path) -> str:
+    digest = hashlib.sha256()
+    with path.open("rb") as handle:
+        for block in iter(lambda: handle.read(1 << 20), b""):
+            digest.update(block)
+    return digest.hexdigest()
+
+
+def canonical(payload: Any) -> str:
+    return json.dumps(payload, sort_keys=True, separators=(",", ":"))
+
+
+def measurement_hash(command: dict[str, Any], artifacts: dict[str, str]) -> str:
+    """One measured input's hash: the command's own numbers plus the artifacts it produced."""
+    body = {"step": command["step"], "argv": command["argv"], "exit_code": command["exit_code"],
+            "duration_s": command["duration_s"], "artifacts": artifacts}
+    return hashlib.sha256(canonical(body).encode("utf-8")).hexdigest()
+
+
+def composite_hash(rule: tuple[str, str], inputs: list[dict[str, Any]]) -> str:
+    body = {"rule": rule[0], "rule_text": rule[1],
+            "inputs": [{"id": item["id"], "measurement_sha256": item["measurement_sha256"]}
+                       for item in inputs]}
+    return hashlib.sha256(canonical(body).encode("utf-8")).hexdigest()
+
+
+def chain_commands() -> list[dict[str, Any]]:
     commands = [json.loads(line) for line in CHAIN_COMMANDS.read_text(encoding="utf-8").splitlines()
                 if line.strip()]
-    tests = [c for c in commands if c["step"].startswith("tests:") and c["step"] != "tests:combine"]
+    if not commands:
+        refuse(f"no measured commands in {CHAIN_COMMANDS}")
+    return commands
+
+
+def chain_test_commands() -> list[dict[str, Any]]:
+    tests = [c for c in chain_commands()
+             if c["step"].startswith("tests:") and c["step"] != "tests:combine"]
     tests.sort(key=lambda c: c["step"])
     if len(tests) < 2:
         refuse(f"expected measured suite commands in {CHAIN_COMMANDS}, found {len(tests)}")
@@ -55,18 +118,93 @@ def chain_test_commands() -> list[dict[str, Any]]:
 
 
 def chain_mutation_commands(module: str) -> list[dict[str, Any]]:
-    commands = [json.loads(line) for line in CHAIN_COMMANDS.read_text(encoding="utf-8").splitlines()
-                if line.strip()]
-    steps = [c for c in commands if c["step"].startswith(f"mut:{module}:")
-             and not c["step"].endswith(":combine")]
+    steps = [c for c in chain_commands()
+             if c["step"].startswith(f"mut:{module}:") and not c["step"].endswith(":combine")]
     steps.sort(key=lambda c: int(c["step"].rsplit(":", 1)[1].split("/")[0]))
     if not steps:
         refuse(f"no measured mutation commands for {module} in {CHAIN_COMMANDS}")
     return steps
 
 
-def composite_suite_gate(gate: dict[str, Any], tree: dict[str, Any],
-                         tests: list[dict[str, Any]], *, coverage: bool) -> dict[str, Any]:
+def measured_inputs(commands: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """The measured inputs of a composite, each hash over the artifacts the command recorded.
+
+    A command records the hashes of what it produced. Where that artifact is still on disk it is
+    hashed again and must match, so a changed byte is refused rather than composed over. Where the
+    artifact was consumed by the step that combined it (the chunk JUnit reports are merged into one
+    report and unlinked, the mutation shard records are concatenated and unlinked), the recorded
+    hash is kept and the input says which step consumed it; the combined artifact is then verified
+    separately, against the record that names its hash.
+    """
+    inputs: list[dict[str, Any]] = []
+    for command in commands:
+        artifacts: dict[str, str] = {}
+        consumed: dict[str, str] = {}
+        for name, recorded in (command.get("outputs") or {}).items():
+            path = ROOT / name
+            if path.is_file():
+                actual = sha256_file(path)
+                if actual != recorded:
+                    refuse(f"{name} was changed after {command['step']} recorded it: recorded "
+                           f"{recorded}, on disk {actual}")
+                artifacts[Path(name).name] = actual
+            else:
+                artifacts[Path(name).name] = recorded
+                consumed[Path(name).name] = ("consumed by the combine step; the hash the command "
+                                             f"recorded is kept ({recorded})")
+        if not artifacts:
+            refuse(f"{command['step']} recorded no artifact to hash")
+        item = {"id": command["step"], "argv": command["argv"],
+                "exit_code": command["exit_code"], "duration_s": command["duration_s"],
+                "measurement_sha256": measurement_hash(command, artifacts),
+                "artifacts": artifacts}
+        if consumed:
+            item["consumed_artifacts"] = consumed
+        inputs.append(item)
+    return inputs
+
+
+def pointer_files() -> dict[str, str]:
+    """The artifact hashes the pointer run recorded when it copied this tree's suite artifacts."""
+    record = json.loads((BATTERY_RUN / "run.json").read_text(encoding="utf-8"))
+    files = record.get("files") or {}
+    if not files:
+        refuse(f"{BATTERY_RUN.name} records no artifact hashes")
+    return files
+
+
+def verify_merged_suite_artifacts() -> dict[str, str]:
+    """The merged JUnit and coverage artifacts, hashed now and matched to the pointer run's record."""
+    recorded = pointer_files()
+    actual: dict[str, str] = {}
+    for name in ("junit.xml", "coverage.xml", "coverage.json"):
+        path = CHAIN_RUN / name
+        if not path.is_file():
+            refuse(f"{CHAIN_RUN.name}/{name} is gone")
+        digest = sha256_file(path)
+        if recorded.get(name) != digest:
+            refuse(f"{name} hashes to {digest} in {CHAIN_RUN.name} and the pointer run recorded "
+                   f"{recorded.get(name)}; the pointer is not pointing at these artifacts")
+        actual[name] = digest
+    return actual
+
+
+def verify_mutation_artifact(module: str) -> dict[str, str]:
+    """The composed mutation record, hashed now and matched to the chain record's own hash."""
+    record = json.loads((CHAIN_RUN / "run.json").read_text(encoding="utf-8"))
+    item = record["mutations"][module]
+    path = CHAIN_RUN / item["results"]
+    if not path.is_file():
+        refuse(f"{CHAIN_RUN.name}/{item['results']} is gone")
+    digest = sha256_file(path)
+    if digest != item.get("results_sha256"):
+        refuse(f"{item['results']} was changed after the run recorded it: recorded "
+               f"{item.get('results_sha256')}, on disk {digest}")
+    return {item["results"]: digest}
+
+
+def composite_suite_gate(gate: dict[str, Any], tree: dict[str, Any], tests: list[dict[str, Any]],
+                         *, coverage: bool) -> dict[str, Any]:
     import xml.etree.ElementTree as ET
     root = ET.parse(CHAIN_RUN / "junit.xml").getroot()
     junit = {"tests": 0, "failures": 0, "errors": 0, "skipped": 0}
@@ -90,8 +228,10 @@ def composite_suite_gate(gate: dict[str, Any], tree: dict[str, Any],
     ]
     if coverage:
         lines.append(f"combined coverage report: {CHAIN_RUN.name}/coverage.xml, generated from the "
-                     "data file both halves appended to")
+                     "data file every chunk appended to")
         lines.append(f"the threshold gates read this report: copied to {WORKDIR.name}/coverage.xml")
+    inputs = measured_inputs(tests)
+    rule = RULES["suite"]
     return {
         "id": gate["id"], "name": gate["name"], "cmd": [c["argv"] for c in tests],
         "status": "pass" if all(c["exit_code"] == 0 for c in tests) else "fail",
@@ -102,6 +242,16 @@ def composite_suite_gate(gate: dict[str, Any], tree: dict[str, Any],
         "source_tree_hash": tree["tree_sha256"], "blocking": gate["blocking"],
         "raw_output": "\n".join(lines),
         "version": gate["version"], "version_reason": gate["version_reason"],
+        "composition": {
+            "composite_id": gate["id"],
+            "rule": rule[0],
+            "rule_text": rule[1],
+            "inputs": inputs,
+            "input_ids": [item["id"] for item in inputs],
+            "artifacts": verify_merged_suite_artifacts(),
+            "composite_sha256": composite_hash(rule, inputs),
+            "checker": "var/followup/gates_merge.py --check",
+        },
         "measured_by": [{"argv": c["argv"], "exit_code": c["exit_code"],
                          "duration_s": c["duration_s"], "tool_version": c["tool_version"],
                          "records": str(CHAIN_COMMANDS.relative_to(ROOT))} for c in tests],
@@ -124,6 +274,8 @@ def composite_mutation_gate(gate: dict[str, Any], tree: dict[str, Any]) -> dict[
                  "another tree, and the composed record is the harness's own count, not a sum done "
                  "here: " + item["tail"] + f"  ({CHAIN_RUN.name}, carried into {BATTERY_RUN.name} "
                  "by --reuse on the same tree)")
+    inputs = measured_inputs(shards)
+    rule = RULES["mutation"]
     return {
         "id": gate["id"], "name": gate["name"], "cmd": [s["argv"] for s in shards],
         "status": "pass" if all(s["exit_code"] == 0 for s in shards)
@@ -135,43 +287,136 @@ def composite_mutation_gate(gate: dict[str, Any], tree: dict[str, Any]) -> dict[
         "source_tree_hash": tree["tree_sha256"], "blocking": gate["blocking"],
         "raw_output": "\n".join(lines), "version": gate["version"],
         "version_reason": gate["version_reason"],
+        "composition": {
+            "composite_id": gate["id"],
+            "rule": rule[0],
+            "rule_text": rule[1],
+            "inputs": inputs,
+            "input_ids": [item["id"] for item in inputs],
+            "artifacts": verify_mutation_artifact("state.py"),
+            "composite_sha256": composite_hash(rule, inputs),
+            "checker": "var/followup/gates_merge.py --check",
+        },
         "measured_by": [{"argv": s["argv"], "exit_code": s["exit_code"],
                          "duration_s": s["duration_s"], "tool_version": s["tool_version"],
                          "records": str(CHAIN_COMMANDS.relative_to(ROOT))} for s in shards],
     }
 
 
+def expected_composites(tree: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    """The three composites as this tree's own records produce them, keyed by gate id."""
+    by_id = {gate["id"]: gate for gate in m1_gates.gates_for(WORKDIR)}
+    tests = chain_test_commands()
+    return {
+        "M1-TESTS": composite_suite_gate(by_id["M1-TESTS"], tree, tests, coverage=False),
+        "M1-COVERAGE": composite_suite_gate(by_id["M1-COVERAGE"], tree, tests, coverage=True),
+        "M1-MUTATION-STATE": composite_mutation_gate(by_id["M1-MUTATION-STATE"], tree),
+    }
+
+
+def check(path: Path, tree: dict[str, Any]) -> int:
+    """Recompute every composite from its declared inputs and refuse a mismatch."""
+    if not path.is_file():
+        refuse(f"{path} is not a file")
+    evidence = json.loads(path.read_text(encoding="utf-8"))
+    if evidence.get("source_tree_hash") != tree["tree_sha256"]:
+        refuse(f"{path.name} names tree {evidence.get('source_tree_hash')}, this tree is "
+               f"{tree['tree_sha256']}")
+    if evidence.get("source_definition") != tree["definition"]:
+        refuse(f"{path.name} names definition {evidence.get('source_definition')!r}, this tree is "
+               f"{tree['definition']!r}")
+    rows = {row["id"]: row for row in evidence["gates"]}
+    expected = expected_composites(tree)
+    problems: list[str] = []
+    for gate_id in COMPOSITES:
+        row = rows.get(gate_id)
+        if row is None:
+            problems.append(f"{gate_id} is not in {path.name}")
+            continue
+        declared = row.get("composition")
+        if not declared:
+            problems.append(f"{gate_id} carries no composition block")
+            continue
+        want = expected[gate_id]["composition"]
+        if sorted(declared.get("input_ids") or []) != sorted(want["input_ids"]):
+            problems.append(f"{gate_id}: declared inputs {declared.get('input_ids')} are not this "
+                            f"tree's inputs {want['input_ids']}")
+            continue
+        for got, expect in zip(declared["inputs"], want["inputs"]):
+            if got["id"] != expect["id"]:
+                problems.append(f"{gate_id}: input {got['id']} is not {expect['id']}")
+            elif got["measurement_sha256"] != expect["measurement_sha256"]:
+                problems.append(f"{gate_id}: input {got['id']} declares hash "
+                                f"{got['measurement_sha256']} and recomputes to "
+                                f"{expect['measurement_sha256']}")
+        if declared.get("rule") != want["rule"]:
+            problems.append(f"{gate_id}: rule {declared.get('rule')!r} is not {want['rule']!r}")
+        if declared.get("artifacts") != want.get("artifacts"):
+            problems.append(f"{gate_id}: declared artifact hashes do not recompute to the "
+                            f"artifacts on disk")
+        recomputed = composite_hash((want["rule"], want["rule_text"]), want["inputs"])
+        if declared.get("composite_sha256") != recomputed:
+            problems.append(f"{gate_id}: composite hash declares "
+                            f"{declared.get('composite_sha256')} and recomputes to {recomputed}")
+    if problems:
+        for problem in problems:
+            print(f"REFUSED: {problem}", file=sys.stderr)
+        return 2
+    print(f"OK: {len(COMPOSITES)} composites recomputed from their declared inputs on tree "
+          f"{tree['tree_sha256']}: " + ", ".join(
+              f"{gate_id} {rows[gate_id]['composition']['composite_sha256'][:16]}"
+              for gate_id in COMPOSITES))
+    return 0
+
+
 def main() -> int:
+    global CHAIN_RUN, BATTERY_RUN
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default=str(ROOT / "var" / "m1ev" / "followup" / "evidence.json"))
+    parser.add_argument("--check", default=None,
+                        help="recompute the composite gates of an assembled evidence file and "
+                             "refuse a mismatch; writes nothing")
+    parser.add_argument("--parts", default=str(PARTS), help="directory of gate payloads")
+    parser.add_argument("--chain-run", default=str(CHAIN_RUN))
+    parser.add_argument("--battery-run", default=str(BATTERY_RUN))
     options = parser.parse_args()
 
+    CHAIN_RUN = Path(options.chain_run).resolve()
+    BATTERY_RUN = Path(options.battery_run).resolve()
+    parts = Path(options.parts).resolve()
+
     tree = source_tree(ROOT)
+    if options.check:
+        return check(Path(options.check), tree)
+
     wanted = m1_gates.gates_for(WORKDIR)
     order = [gate["id"] for gate in wanted]
     by_id = {gate["id"]: gate for gate in wanted}
 
     collected: dict[str, dict[str, Any]] = {}
-    for path in sorted(PARTS.glob("*.json")):
+    measured_commits: dict[str, str] = {}
+    for path in sorted(parts.glob("*.json")):
         payload = json.loads(path.read_text(encoding="utf-8"))
         if payload["source_tree_hash"] != tree["tree_sha256"]:
             refuse(f"{path.name} measured tree {payload['source_tree_hash']}, this tree is "
                    f"{tree['tree_sha256']}")
-        if payload.get("source_commit") != tree["commit"]:
-            refuse(f"{path.name} names commit {payload.get('source_commit')}, this tree is at "
-                   f"{tree['commit']}")
+        if payload.get("source_definition") != tree["definition"]:
+            refuse(f"{path.name} names definition {payload.get('source_definition')!r}, this tree "
+                   f"is {tree['definition']!r}")
+        measured_commits[path.name] = payload.get("source_commit")
         for result in payload["gates"]:
             if result["id"] in collected:
                 refuse(f"{result['id']} appears in more than one payload")
-            collected[result["id"]] = result
+            collected[result["id"]] = {**result, "measured_commit": payload.get("source_commit")}
 
-    tests = chain_test_commands()
     for gate_id, coverage in (("M1-TESTS", False), ("M1-COVERAGE", True)):
         if gate_id in collected:
             refuse(f"{gate_id} was run as its single command; do not compose it as well")
-        collected[gate_id] = composite_suite_gate(by_id[gate_id], tree, tests, coverage=coverage)
-    if "M1-MUTATION-STATE" not in collected:
-        collected["M1-MUTATION-STATE"] = composite_mutation_gate(by_id["M1-MUTATION-STATE"], tree)
+    expected = expected_composites(tree)
+    for gate_id in COMPOSITES:
+        if gate_id in collected:
+            refuse(f"{gate_id} was run as its single command; do not compose it as well")
+        collected[gate_id] = expected[gate_id]
 
     missing = [gate_id for gate_id in order if gate_id not in collected]
     extra = [gate_id for gate_id in collected if gate_id not in order]
@@ -185,8 +430,16 @@ def main() -> int:
         "source_tree_hash": tree["tree_sha256"],
         "source_definition": tree["definition"],
         "source_commit": tree["commit"],
+        "identity": {
+            "compared_fields": ["source_tree_hash", "source_definition"],
+            "tree_sha256": tree["tree_sha256"],
+            "definition": tree["definition"],
+            "commit_at_merge": tree["commit"],
+            "commit_is_provenance_not_identity": True,
+            "payload_measured_commits": measured_commits,
+        },
         "tree_changed_during_run": False,
-        "assembled_from": sorted(path.name for path in PARTS.glob("*.json")),
+        "assembled_from": sorted(path.name for path in parts.glob("*.json")),
         "why_assembled": ("a single gates invocation takes 15 to 19 minutes and a command here is "
                           "killed at about two minutes, so the gates ran in batches on this one "
                           "tree and are put back in the gates script's own order here"),

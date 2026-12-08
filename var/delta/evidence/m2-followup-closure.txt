@@ -237,3 +237,235 @@ only files under var/, which is outside the source digest, so the tree is still
 9d296ac0cd8752a1ed96b3cf2a186430ce051481868feb77db26995c99105efd at that commit and the worktree
 is clean. scripts/m1_checklist_evidence.py --check passes against the pointer run from the same
 tree, and regenerating the checklist from that run is a no-op.
+
+11. ROUND 9 AMENDMENT: the five evidence items, measured rather than described
+
+Round 9 did not accept the closure on the evidence presented and asked for one focused evidence
+amendment, not another rebuild. Nothing in this section changes a gate, a test, a selection or a
+threshold. Two files under var/ changed (var/followup/gates_merge.py and var/followup/chain.py),
+both outside the measured source set, so no new measured-tree identity is created and no gate is
+re-run: the tree the gates were measured on and the tree at HEAD are the same tree, and 11.1 is the
+measurement that says so. The planted refusals below are in var/followup/round9_plants.log, each
+with the command, the exit code and the refusal line as it printed.
+
+11.1 TREE IDENTITY, AND WHAT THE MERGER ACTUALLY COMPARES
+
+Both digests were computed with src/pipe/selfbundle.py source_tree(), the same function the gates
+and the battery use, once in the worktree at 848dace (a separate git worktree added at that commit
+and removed afterwards) and once in the worktree at HEAD:
+
+  digest at 848dace  9d296ac0cd8752a1ed96b3cf2a186430ce051481868feb77db26995c99105efd
+  digest at 8be612f  9d296ac0cd8752a1ed96b3cf2a186430ce051481868feb77db26995c99105efd
+  equality           9d296ac0...efd == 9d296ac0...efd   TRUE
+  definition         v2-workflows at both commits
+
+The fields the merger compares, and nothing else: source_tree_hash (the digest above) and
+source_definition ("v2-workflows"). The commit a payload was measured on is kept as provenance, per
+payload in identity.payload_measured_commits and per gate as measured_commit, and is not part of the
+identity test.
+
+The contradiction round 9 pointed at was real and is now resolved in code rather than in prose. The
+merger as committed at 0f67d25 required payload commit equality, so at HEAD 8be612f it refused the
+payloads it had itself assembled one commit earlier:
+
+  $ python var/followup/old_gates_merge.py --out /tmp/old-merge.json          (P0)
+  REFUSED: batch1.json names commit 2f5e2f7b7fb6c2d699da3e023ea8cde987685064, this tree is at
+  8be612f56b57f4e9ac59da38fadc2d935292d418
+  exit 1
+
+The amended merger compares digest and definition, keeps each payload's commit, and accepts the same
+payloads at HEAD, which is the cross-commit merge the closure claimed:
+
+  $ python var/followup/gates_merge.py --out var/m1ev/followup/evidence.json   (P1)
+  31 gates assembled on tree 9d296ac0cd8752a1, failed none
+  exit 0
+
+Planted negatives through the real merger, not through a helper. P2 changes one byte of the composed
+state.py mutation record in a copy of the chain run, leaving the rest plausible, and the merger
+refuses because the artifact no longer hashes to what the run recorded:
+
+  $ python var/followup/gates_merge.py --chain-run /tmp/plant-chain --out /tmp/plant-merge.json
+  REFUSED: state.py.jsonl was changed after the run recorded it: recorded
+  6711f3d783d2294c4172f422edf12c5ea6c6dd8fbc3ba99f1c84a8cac545b268, on disk
+  26adea7aa6f2ded3670efdfe066e0dba4e356ce01481a025e00acd31e9b10b4b
+  exit 1
+
+P3 removes one batch payload, so a gate has no measurement at all:
+
+  $ python var/followup/gates_merge.py --parts /tmp/plant-parts --out /tmp/plant-merge2.json
+  REFUSED: gates in gates_for() with no measurement: ['M1-MUTATION-INVALIDATION']
+  exit 1
+
+The artifacts the pointer run reuses are checked the same way: junit.xml, coverage.xml and
+coverage.json in the chain run are hashed now and compared with the hashes the pointer run recorded
+when --reuse copied them, so "the pointer points at those exact artifacts" is a comparison and not a
+claim.
+
+11.2 THE THREE COMPOSITES, WITH STRUCTURED PROVENANCE AND A CHECKER
+
+Each of M1-TESTS, M1-COVERAGE and M1-MUTATION-STATE now carries a composition block in
+evidence.json:
+
+  composite_id        the gate's own id
+  rule, rule_text     suite-chunks/v1 or mutation-shards/v1, with the rule written out
+  inputs              one entry per measured command: id (tests:a ... tests:d, mut:state.py:1/13
+                      ...), argv, exit code, duration, the artifact hashes the command recorded, and
+                      measurement_sha256 = sha256 over canonical JSON of those fields
+  input_ids           the ids, so a missing input is visible without reading the hashes
+  artifacts           the merged JUnit and coverage files (or the composed mutation record), hashed
+                      now and matched against the record that names them
+  composite_sha256    sha256 over the rule and the input ids and hashes
+  checker             var/followup/gates_merge.py --check
+
+The checker recomputes every composite from its declared inputs through the same function the merge
+uses (expected_composites) and refuses a mismatch. Real run, untampered:
+
+  $ python var/followup/gates_merge.py --check var/m1ev/followup/evidence.json      (P6)
+  OK: 3 composites recomputed from their declared inputs on tree 9d296ac0...efd: M1-TESTS
+  a3ffa1768b35e0b0, M1-COVERAGE a3ffa1768b35e0b0, M1-MUTATION-STATE 26660a4e0fe83af8
+  exit 0
+
+Two planted negatives, one per case round 9 asked for. P4 replaces the M1-TESTS composite hash:
+
+  REFUSED: M1-TESTS: composite hash declares 0000...0000 and recomputes to
+  a3ffa1768b35e0b0a04c8483309298a5b8a90cab60e9f3d6fd8297aa9037c56b
+  exit 2
+
+P5 replaces one input hash inside M1-MUTATION-STATE:
+
+  REFUSED: M1-MUTATION-STATE: input mut:state.py:1/13 declares hash ffff...ffff and recomputes to
+  b988ee6d32e9a6291b564adb17aef082e27eaf6c24ef85da22c5a7c46da01d07
+  exit 2
+
+Both go through main() of the merger, the same entry point that wrote the accepted evidence.json.
+
+11.3 THE COUNT HISTORY, 650 TO 656 TO 668
+
+Both movements are test growth, and both are named test by test. No measurement or aggregation
+correction is involved: the four chunks are the whole suite, 168 + 167 + 167 + 166 = 668, and the
+merged JUnit holds 668 test cases.
+
+650 -> 656, commit eee4cff ("the battery tool's two debts"), six tests added to
+tests/test_battery_run.py, each one for a clause of D-FOLLOW-1 or D-FOLLOW-2:
+
+  1 test_a_relative_resume_path_reuses_the_same_shards_as_the_absolute_one   D-FOLLOW-1
+  2 test_a_killed_attempt_leaves_a_record_that_says_it_was_interrupted       D-FOLLOW-2
+  3 test_a_finished_attempt_replaces_the_interrupted_record_with_a_complete_one  D-FOLLOW-2
+  4 test_the_writer_names_an_interrupted_attempt_as_interrupted              D-FOLLOW-2
+  5 test_a_resume_path_outside_the_repository_is_refused_before_anything_is_measured  D-FOLLOW-1
+  6 test_a_resume_path_that_is_not_a_directory_is_refused                    D-FOLLOW-1
+
+656 -> 668, twelve tests in two commits, each one for a clause of a shape change:
+
+  commit 07ac8fc, tests/test_battery_split_suite.py, five:
+  7  test_the_split_suite_records_both_commands_and_which_file_each_produced
+  8  test_both_commands_select_exactly_the_same_tests
+  9  test_a_red_second_command_makes_the_split_suite_red_and_names_it
+  10 test_a_red_first_command_makes_the_split_suite_red_and_keeps_both_codes
+  11 test_the_single_command_mode_is_still_one_command
+  commit dceaa80, tests/test_battery_resume_run.py, seven:
+  12 test_a_command_already_measured_is_not_run_again
+  13 test_what_was_measured_survives_a_kill_between_the_two_commands
+  14 test_a_run_that_finished_is_not_resumed
+  15 test_a_resumed_run_at_another_commit_is_refused
+  16 test_a_resumed_run_on_a_dirty_worktree_is_refused
+  17 test_a_run_from_another_tree_is_not_resumed
+  18 test_a_run_started_as_two_commands_is_continued_as_two_commands
+
+07ac8fc also edited tests/test_battery_run.py by six lines without adding a test there; that edit
+is the call site adapting to the split, and it changes no count.
+
+The four chunk records, from var/followup/chain/commands.jsonl, each a separate command with its own
+JUnit report. The reports were consumed by the combine step (its JUnit <testsuite> elements are
+concatenated under one <testsuites> root and the chunk files unlinked), so the hash kept here is the
+one the command recorded for the file it produced, and the merged report is verified separately
+against the pointer run:
+
+  step     exit  duration  JUnit report  sha256 the command recorded for it
+  tests:a   0     10.7 s   junit-a.xml   92f3751d4d15a24bda984ce6a012ba72be04277b0651b22e637b82bd88025e28
+  tests:b   0     59.3 s   junit-b.xml   54916507b6f8cbfae2f7d9b7b2b8dfb6f8c605b85729fec1d2328aa6d707eb77
+  tests:c   0     35.8 s   junit-c.xml   987b50b45bb7e76156d3752bd67d2126ea96be3b7a4676a24d25fd5544b9536a
+  tests:d   0     31.3 s   junit-d.xml   355bc6e2e30aebf10fa23f4b18688a42a7490dd6b2e057addd1962fc8688ad75
+  combine  n/a    n/a      junit.xml     576f7d42685d474f5224d6931dd55c75374940dd79ce9b48168aa9f334fa9869
+                           coverage.xml   b4d2455b87b9cf262292651dd9684448e520332a98e37751281969931cc1b1ba
+                           coverage.json  0bdebb17c6a4ef28d01a34a66956f3514d4112f27a7bf6528a61c72ad526ed21
+  (the three merged artifacts hash on disk in the chain run to exactly the values the pointer run
+  recorded when --reuse copied them, and the merger refuses if they do not)
+
+Which run supplies which fact, kept apart deliberately:
+
+  * the count 668 and the four chunk commands: chain run 20261208T145845Z-followup-chain-9d296ac0
+    on tree 9d296ac0;
+  * the checklist's M1-02 line and its M1-09 line: pointer run
+    20261208T151259Z-settled-followup-9d296ac0, which reuses that chain run's suite artifacts on the
+    same tree and carries its mutation records;
+  * the earlier state.py sweep: chain run 20261208T132402Z-followup-chain-c92fa2c8 on tree
+    c92fa2c8, 13 shards, 39 of 39 killed. It is a separate measurement of the same 39 mutants on a
+    different tree, it is what the checklist commit at 848dace was written from, and its provenance
+    is not merged with the settled sweep. The settled sweep (13 shards, 39 of 39) is the one the
+    closure quotes and the one the pointer run carries.
+
+11.4 THE STALE CONSOLE STRING
+
+The wording: while writing the settled chain's record, var/followup/chain.py printed
+"run.json written for 20261208T145845Z-followup-chain-9d296ac0: 137.1s across two commands".
+
+What actually ran: four measured commands (tests:a to tests:d), recorded individually in
+var/followup/chain/commands.jsonl with their own argv, exit codes, durations and JUnit hashes, and
+summed into the record's duration of 137.1 s.
+
+Why the wording was wrong: it was written when the suite was measured in two halves and was not
+updated when the split became four chunks. The record's own field was always built from the number
+of test commands, so the record said "4 measured commands" and the printed line said two; the log
+line was stale, the record was not.
+
+The correction is in var/followup/chain.py (var-only, so no new measured-tree identity), and a check
+step re-reads the record and the command log and prints the corrected line for that same execution
+without measuring anything again:
+
+  $ python var/followup/chain.py --step check-record                                  (P7)
+  run.json written for 20261208T145845Z-followup-chain-9d296ac0: 137.1s across 4 measured commands
+  record tests.command: 4 measured commands, combined with the tools' own mechanisms
+  OK: the corrected line says 4 measured commands for 20261208T145845Z-followup-chain-9d296ac0, and
+  the record says the same
+  exit 0
+
+11.5 THE RESUMABLE BATTERY'S TREE-IDENTITY REFUSAL, WITH THE REFUSAL MADE TO FIRE
+
+The check, in scripts/m1_battery_run.py main(), before any directory is created or any command runs:
+line 472 refuses when the interrupted record's tree_sha256 differs from this tree, line 477 when its
+commit differs, line 482 when the worktree is not clean. The unit tests that cover them are
+tests/test_battery_resume_run.py::test_a_run_from_another_tree_is_not_resumed (line 181),
+::test_a_resumed_run_at_another_commit_is_refused (line 153) and
+::test_a_resumed_run_on_a_dirty_worktree_is_refused (line 168).
+
+Live, against the real tool rather than the predicate. P8 resumes a genuine interrupted run that was
+measured on the pre-settlement tree, so the expected identity is this tree's digest and the planted
+foreign one is that run's own:
+
+  $ python scripts/m1_battery_run.py --resume-run var/runs/20261208T124709Z-debt-a-24b98165 --split-suite
+  REFUSED: --resume-run var/runs/20261208T124709Z-debt-a-24b98165 was measured on tree
+  24b98165bfbb2d86caecb78b8e1eaaec48ebacadb48ca7276c1474af50918008, and this tree is
+  9d296ac0cd8752a1ed96b3cf2a186430ce051481868feb77db26995c99105efd; a run is continued on the tree
+  it was started on
+  exit 2
+
+P9 keeps that run's real commit and plants the current tree hash into a copy of its record, so the
+digest matches and only the commit does not:
+
+  $ python scripts/m1_battery_run.py --resume-run var/runs/round9-plant-commit --split-suite
+  REFUSED: --resume-run var/runs/round9-plant-commit was started at commit
+  eee4cff695fa6b5a8727aa42bbf95211220270e0, and this tree is at
+  8be612f56b57f4e9ac59da38fadc2d935292d418; a run is continued on the commit it was started on
+  exit 2
+
+The plant directory was removed after the refusal was captured; the log line is the evidence, not a
+leftover record that could be mistaken for a real run.
+
+11.6 WHAT THIS AMENDMENT DOES NOT DO
+
+It does not re-run the suite, the mutation sweeps or the gates, because nothing in the measured
+source set changed. It does not replace the earlier record: the red commit 0c24e3c, its revert
+2ae8134, the two killed attempts at 108 s and 116 s, the stale console line and the lopsided 334/334
+split all stay where they are, and this section is added after them rather than over them. D-FOLLOW-3
+stays open and out of scope, with its own acceptance criteria. Step 10 remains untouched.

@@ -360,7 +360,36 @@ def step_record(state: dict[str, Any]) -> dict[str, Any]:
         "finished_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
     (target / "run.json").write_text(json.dumps(record, indent=2) + "\n", encoding="utf-8")
-    print(f"run.json written for {target.name}: {record['tests']['duration_s']}s across two commands")
+    print(f"run.json written for {target.name}: {record['tests']['duration_s']}s across "
+          f"{len(tests)} measured commands")
+    return state
+
+
+def step_check_record(state: dict[str, Any]) -> dict[str, Any]:
+    """Read the run this chain wrote and check it says how many commands it actually measured.
+
+    The console line this chain printed while writing that record said "across two commands" until
+    round 9, because the wording was written when the suite was two halves and was not updated when
+    the split became four chunks. The record's own field was always built from the number of test
+    commands, so the record was right and the printed line was wrong. This step re-reads the record
+    and the command log and prints the corrected line for that same execution, without measuring
+    anything again and without writing anything.
+    """
+    target = run_dir(state)
+    record = json.loads((target / "run.json").read_text(encoding="utf-8"))
+    commands = [json.loads(line) for line in COMMANDS.read_text(encoding="utf-8").splitlines()
+                if line.strip()]
+    tests = [c for c in commands if c["step"].startswith("tests:") and c["step"] != "tests:combine"]
+    corrected = (f"run.json written for {target.name}: {record['tests']['duration_s']}s across "
+                 f"{len(tests)} measured commands")
+    want = f"{len(tests)} measured commands, combined with the tools' own mechanisms"
+    print(corrected)
+    print(f"record tests.command: {record['tests']['command']}")
+    if record["tests"]["command"] != want:
+        raise SystemExit(f"REFUSED: the record says {record['tests']['command']!r} and this chain "
+                         f"measured {len(tests)} test commands")
+    print(f"OK: the corrected line says {len(tests)} measured commands for {target.name}, and the "
+          "record says the same")
     return state
 
 
@@ -373,7 +402,7 @@ def step_checklist(state: dict[str, Any]) -> dict[str, Any]:
     return entry
 
 
-STEPS = ("init", "tests:a", "tests:b", "tests:c", "tests:d", "tests:combine", "checklist",
+STEPS = ("init", "check-record", "tests:a", "tests:b", "tests:c", "tests:d", "tests:combine", "checklist",
          "mut:state.py:1/2", "mut:state.py:2/2", "mut:state.py:combine",
          "mut:invalidation.py:1/1", "mut:invalidation.py:combine")
 
@@ -394,6 +423,9 @@ def main() -> int:
         return 0
     if options.step == "record":
         step_record(state)
+        return 0
+    if options.step == "check-record":
+        step_check_record(state)
         return 0
     if options.step == "tests:combine":
         step_tests_combine(state)

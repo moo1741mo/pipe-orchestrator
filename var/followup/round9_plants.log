@@ -1,0 +1,47 @@
+== P0 committed merger (0f67d25) at HEAD 8be612f with payloads measured at 848dace
+REFUSED: batch1.json names commit 2f5e2f7b7fb6c2d699da3e023ea8cde987685064, this tree is at 8be612f56b57f4e9ac59da38fadc2d935292d418
+exit=1
+
+== P1 amended merger at HEAD 8be612f with the same payloads
+31 gates assembled on tree 9d296ac0cd8752a1, failed none
+  pass M1-INVENTORY               exit   0     138 ms  python 3.10.12
+  pass M1-TESTS                   exit   0  137100 ms  pytest 9.2.0
+  pass M1-TYPECHECK               exit   0     405 ms  mypy 2.4.1 (compiled: yes)
+  pass M1-LINT                    exit   0      45 ms  ruff 0.17.6
+  pass M1-COVERAGE                exit   0  137100 ms  pytest 9.2.0
+exit=0
+
+== P2 planted: the composed state.py mutation record gains one byte after the run recorded its hash
+REFUSED: state.py.jsonl was changed after the run recorded it: recorded 6711f3d783d2294c4172f422edf12c5ea6c6dd8fbc3ba99f1c84a8cac545b268, on disk 26adea7aa6f2ded3670efdfe066e0dba4e356ce01481a025e00acd31e9b10b4b
+exit=1
+
+== P3 planted: one batch payload removed, so a gate has no measurement
+REFUSED: gates in gates_for() with no measurement: ['M1-MUTATION-INVALIDATION']
+exit=1
+
+== P4 planted: M1-TESTS composite hash replaced
+REFUSED: M1-TESTS: composite hash declares 0000000000000000000000000000000000000000000000000000000000000000 and recomputes to a3ffa1768b35e0b0a04c8483309298a5b8a90cab60e9f3d6fd8297aa9037c56b
+exit=2
+
+== P5 planted: one M1-MUTATION-STATE input hash replaced
+REFUSED: M1-MUTATION-STATE: input mut:state.py:1/13 declares hash ffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffffff and recomputes to b988ee6d32e9a6291b564adb17aef082e27eaf6c24ef85da22c5a7c46da01d07
+exit=2
+
+== P6 control: the untampered evidence file
+OK: 3 composites recomputed from their declared inputs on tree 9d296ac0cd8752a1ed96b3cf2a186430ce051481868feb77db26995c99105efd: M1-TESTS a3ffa1768b35e0b0, M1-COVERAGE a3ffa1768b35e0b0, M1-MUTATION-STATE 26660a4e0fe83af8
+exit=0
+
+== P7 the corrected chain console line, checked against the record it wrote (no re-measurement)
+run.json written for 20261208T145845Z-followup-chain-9d296ac0: 137.1s across 4 measured commands
+record tests.command: 4 measured commands, combined with the tools' own mechanisms
+OK: the corrected line says 4 measured commands for 20261208T145845Z-followup-chain-9d296ac0, and the record says the same
+exit=0
+
+== P8 live refusal: resume a real interrupted run that was measured on another tree
+REFUSED: --resume-run var/runs/20261208T124709Z-debt-a-24b98165 was measured on tree 24b98165bfbb2d86caecb78b8e1eaaec48ebacadb48ca7276c1474af50918008, and this tree is 9d296ac0cd8752a1ed96b3cf2a186430ce051481868feb77db26995c99105efd; a run is continued on the tree it was started on
+exit=2
+
+== P9 planted: same tree hash, foreign commit on the interrupted record
+REFUSED: --resume-run var/runs/round9-plant-commit was started at commit eee4cff695fa6b5a8727aa42bbf95211220270e0, and this tree is at 8be612f56b57f4e9ac59da38fadc2d935292d418; a run is continued on the commit it was started on
+exit=2
+
