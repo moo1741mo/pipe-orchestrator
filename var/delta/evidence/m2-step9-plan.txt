@@ -52,6 +52,61 @@ D9-5 Deviation and reduced context are independent.
   Reduced context is pack_hash/reduction_record (migration 0014). Tests cover all four
   combinations of (deviation, reduced context) on real rows and in the rendered bundle.
 
+D9-6 The stub exemption cannot become the bypass. What stops it, and what would open it.
+  Asked by the reviewer before closure. require_eligible runs for live transport only, so a stub
+  attempt naming a dormant provider can still be written as a valid row. That is deliberate and it
+  is bounded by four things, each of which is checked by a test rather than asserted here.
+
+  (a) The row says which transport served it, and that cannot be edited afterwards. serving_transport
+      is a known-value CHECK ('live' or 'stub') and, from this step, the immutability trigger also
+      refuses a change to it once set. A stub row therefore cannot be relabelled a live call to
+      escape the eligibility check after the fact, which was the one real hole in the first cut of
+      the migration and is now closed.
+  (b) Nothing under src/ can supply a resolver. eligibility.require_eligible takes one only so a
+      test can substitute an isolated authorization fixture; a static test reads every module under
+      src/ and fails if the token appears outside eligibility.py and attempts.py, so the real
+      allowlist and the owner's activation record remain the only authority in production.
+  (c) Every production call site states its transport explicitly. A test reads the attempts.finish
+      call sites in src/ and fails if any omits serving_transport, so a future caller cannot get the
+      exemption by saying nothing.
+  (d) A stub cannot silently claim to have been served by someone else: with transport 'stub' and no
+      serving ids given, finish() records the pinned model and provider as serving, so is_deviation
+      is false. A stub that did deviate must pass the serving ids and a reason, and then it is
+      rendered as a deviation with transport=stub.
+
+  What would have to change for this to become a hole, stated plainly: a src/ path that passes
+  serving_transport='live' for a call that never reached a provider (the check would then run
+  against a real provider name and pass), a resolver supplied from src/, the trigger's transport
+  guard removed, or a reader that counts stub rows as live served calls. Each of the four is a named
+  test above, so the hole cannot open without a test going red first.
+
+D9-7 A stub attempt downstream: included, with its transport visible. Never counted as a served
+  deviation without the reader seeing it was a stub.
+  The bundle's deviations section lists every row with is_deviation true and prints transport=stub or
+  transport=live on the line. The counts are split, never summed into one number: "served calls in
+  this round: N (live X, stub Y)" and "deviating served calls: M (live X, stub Y)". The section is
+  written even when M is 0, with the sentence "zero-deviation statement: no attempt in this round
+  served a model other than the one it was pinned to", because an absent section is not evidence of
+  none. A completed row that carries no serving facts at all is printed as pre-step-9 provenance and
+  is neither counted as served nor used as evidence of zero deviation.
+
+D9-8 NOT VALID on attempt_completed_has_serving_model is deliberate. Here is what it leaves unchecked.
+  The constraint says: status ok and a pin present implies a serving model, provider and transport.
+  Migration 0015 backfills pinned_model_id and pinned_provider_id from the model_id and provider_id
+  the row already recorded, so after the backfill every pre-existing completed attempt has a pin and
+  no serving facts, and would violate the constraint. NOT VALID grandfathers exactly those rows:
+  every attempt row that existed before this migration with status='ok'. New and updated rows are
+  checked from the moment the constraint exists, and a validating UPDATE cannot quietly complete them
+  because the immutability trigger refuses any later write to the pinned facts and refuses a first
+  serving write that disagrees with what is already there. The alternative, leaving historical rows
+  unpinned, would have made them indistinguishable from rows written by a caller that forgot the pin,
+  which is the failure this step exists to prevent. The consequence is stated rather than hidden: a
+  pre-step-9 row stays incomplete forever, and the bundle reports it as such instead of inventing a
+  serving fact for it. attempt_deviation_matches_ids is NOT deferred and is NOT VALID too, for the
+  same backfill reason, but it is satisfied by every pre-existing row already, because a row with no
+  serving model must have is_deviation false and that is what those rows carry.
+
+
 RUN PLAN
 1. [~] migration 0015 + attempts/eligibility code
 2. [ ] tests: invariant unrepresentable, pin-at-call-time, dormant refusal at the boundary
@@ -66,3 +121,35 @@ RUN PLAN
 RUN LOG
 - 07:07 plan written; code read (attempts, pins, router, routed_call, bundles, migrations 0009,
   0010, 0014).
+- 07:10 code written: migration 0015, eligibility module, attempts boundary, call sites, bundle
+  attempt line. Two failures: the mutation catalog entry for runner.py L331 (my edit moved that
+  mutant to L332, catalog updated, 16 harness tests pass) and the checklist, which needs a battery
+  run on this tree.
+- 07:14 reviewer asked, via the coordinator, for three things stated in the record rather than left
+  implicit: why the stub exemption cannot become the bypass, how a stub attempt is treated in the
+  bundle, and whether NOT VALID on attempt_completed_has_serving_model is deliberate and which rows
+  it leaves unchecked. Recorded as D9-6, D9-7 and D9-8 above. D9-6 also closed a real hole found
+  while answering it: serving_transport was not covered by the immutability trigger, so a stub row
+  could have been relabelled a live call. The trigger now refuses that.
+- 07:15 deviation from D9-1 as first written: is_deviation is a plain NOT NULL boolean held to the
+  ids by CHECK attempt_deviation_matches_ids, not a GENERATED ALWAYS column. The column already
+  exists with a NOT NULL default and history, so a generated column would have meant dropping and
+  re-adding it in both directions; the CHECK makes a disagreeing row just as unrepresentable, and it
+  also covers updates, while finish() refuses the disagreement before it ever reaches the database.
+  Recorded here rather than left for the reviewer to find.
+- 07:16 twelve tests written in tests/test_m2_step9_deviation_provenance.py and green. Six plants,
+  each applied, run and reverted, each red as required: the eligibility check removed from finish;
+  the transport guard removed from the trigger; the deviations section not rendered; the zero
+  statement dropped; the flag taken on trust from the caller; a stub deviation counted as live.
+- 07:20 golden bundle files regenerated with scripts/update_goldens.py, ten files. The whole diff
+  across all ten is the three deviation lines (served counts, deviating counts, the zero statement):
+  no other line of any golden moved. tests/test_bundles_and_review.py 24 passed.
+- 07:21 full suite 620 passed, 1 failed. The failure is the checklist line, which still says
+  "migrations 0001 to 0014" and needs regeneration from a battery run on this tree.
+- 07:21 a mechanical constraint for the remaining steps: a single command is killed at about two
+  minutes, and a detached child does not survive the call that launched it (tested: setsid plus
+  disown was still terminated on return). The battery is about six minutes (134 s of tests plus
+  169 s and 71 s of mutation shards) and the gates 15 to 19 minutes, so both must be run in
+  chunks across runs. scripts/m1_battery_run.py resumes only complete mutation shard records, and
+  only when the tree matches, so the shard records of a killed run are reusable but its test phase
+  is not. Read scripts/m1_gates.py's own chunking before the next attempt.

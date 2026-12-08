@@ -1,0 +1,83 @@
+{
+  "source_tree_hash": "ccf88260348619cff5c716a020b17a4bc8dd0f58cfbb822b38221717629c19e3",
+  "source_definition": "v2-workflows",
+  "source_commit": "94846faf00d7ada1e268f073f450dbff6c4c80b5",
+  "tree_changed_during_run": false,
+  "gates": [
+    {
+      "id": "M1-TYPECHECK",
+      "name": "mypy strict over src",
+      "command": "/usr/bin/python3 -m mypy src",
+      "status": "pass",
+      "exit_code": 0,
+      "started_at": "2026-12-08T05:28:10.637129+00:00",
+      "duration_ms": 634,
+      "tool_version": "mypy 2.4.1 (compiled: yes)",
+      "source_tree_hash": "ccf88260348619cff5c716a020b17a4bc8dd0f58cfbb822b38221717629c19e3",
+      "blocking": true,
+      "raw_output": "$ /usr/bin/python3 -m mypy src\nexit code: 0\nSuccess: no issues found in 44 source files\n",
+      "version": 1,
+      "version_reason": ""
+    },
+    {
+      "id": "M1-LINT",
+      "name": "ruff over src, tests and scripts",
+      "command": "/usr/bin/python3 -m ruff check src tests scripts",
+      "status": "fail",
+      "exit_code": 1,
+      "started_at": "2026-12-08T05:28:11.391108+00:00",
+      "duration_ms": 53,
+      "tool_version": "ruff 0.17.6",
+      "source_tree_hash": "ccf88260348619cff5c716a020b17a4bc8dd0f58cfbb822b38221717629c19e3",
+      "blocking": true,
+      "raw_output": "$ /usr/bin/python3 -m ruff check src tests scripts\nexit code: 1\nUP035 [*] Import from `collections.abc` instead: `Callable`\n  --> src/pipe/eligibility.py:13:1\n   |\n11 | from __future__ import annotations\n12 |\n13 | from typing import Any, Callable\n   | ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^\n14 |\n15 | import psycopg\n   |\nhelp: Import from `collections.abc`\n   |\n12 |\n   - from typing import Any, Callable\n13 + from typing import Any\n14 + from collections.abc import Callable\n15 |\n   |\n\nRUF059 Unpacked variable `stage` is never used\n   --> tests/test_m2_step9_deviation_provenance.py:224:5\n    |\n222 | def test_the_bundle_states_zero_deviation_when_there_is_none(conn, store, project, tmp_path):\n223 |     runner.run_stage(conn, store, project[\"name\"], \"requirements\", outdir=str(tmp_path))\n224 |     stage, text = _render(conn, store, project)\n    |     ^^^^^\n225 |     section = _section(text)\n226 |     assert \"zero-deviation statement: no attempt in this round served a model other than\" in section\n    |\nhelp: Prefix it with an underscore or any other dummy variable pattern\n    |\n223 |     runner.run_stage(conn, store, project[\"name\"], \"requirements\", outdir=str(tmp_path))\n    -     stage, text = _render(conn, store, project)\n224 +     _stage, text = _render(conn, store, project)\n225 |     section = _section(text)\n    |\nnote: This is an unsafe fix and may change runtime behavior\n\nFound 2 errors.\n[*] 1 fixable with `--fix` (1 unsafe fix available with `--fix --unsafe-fixes`).\n",
+      "version": 1,
+      "version_reason": ""
+    },
+    {
+      "id": "M1-GATE-SET",
+      "name": "rendered gates match the catalog and the previous bundle",
+      "command": "/usr/bin/python3 scripts/gate_set_diff.py",
+      "status": "pass",
+      "exit_code": 0,
+      "started_at": "2026-12-08T05:28:11.463709+00:00",
+      "duration_ms": 149,
+      "tool_version": "python 3.10.12",
+      "source_tree_hash": "ccf88260348619cff5c716a020b17a4bc8dd0f58cfbb822b38221717629c19e3",
+      "blocking": true,
+      "raw_output": "$ /usr/bin/python3 scripts/gate_set_diff.py\nexit code: 0\nno bundle yet: the battery runs 29 gates, the fixture expects 29\nPASS: the battery runs exactly the expected gate set\n",
+      "version": 1,
+      "version_reason": "new in round 4: gate gap 'gate-set diff against the previous approved bundle'"
+    },
+    {
+      "id": "M1-SELFBUNDLE",
+      "name": "the self-bundle module that renders this bundle",
+      "command": "/usr/bin/python3 -m pytest tests/test_selfbundle.py -v",
+      "status": "fail",
+      "exit_code": 1,
+      "started_at": "2026-12-08T05:28:11.624097+00:00",
+      "duration_ms": 3451,
+      "tool_version": "pytest 9.2.0",
+      "source_tree_hash": "ccf88260348619cff5c716a020b17a4bc8dd0f58cfbb822b38221717629c19e3",
+      "blocking": true,
+      "raw_output": "$ /usr/bin/python3 -m pytest tests/test_selfbundle.py -v\nexit code: 1\n============================= test session starts ==============================\nplatform linux -- Python 3.10.12, pytest-9.2.0, pluggy-1.7.0 -- /usr/bin/python3\ncachedir: .pytest_cache\nrootdir: /tmp/work/pipe-orchestrator\nconfigfile: pyproject.toml\nplugins: cov-7.1.0, anyio-4.16.0, platformdirs-4.12.4\ncollecting ... collected 15 items\n\ntests/test_selfbundle.py::test_every_gate_reaches_the_rendered_bundle PASSED [  6%]\ntests/test_selfbundle.py::test_the_round_is_derived_from_the_review_rows PASSED [ 13%]\ntests/test_selfbundle.py::test_the_attempt_is_attributed_to_the_escalation_author PASSED [ 20%]\ntests/test_selfbundle.py::test_a_gate_with_no_output_is_refused PASSED   [ 26%]\ntests/test_selfbundle.py::test_evidence_from_another_tree_is_refused PASSED [ 33%]\ntests/test_selfbundle.py::test_evidence_without_its_run_is_refused PASSED [ 40%]\ntests/test_selfbundle.py::test_a_gate_missing_from_the_evidence_refuses_the_bundle PASSED [ 46%]\ntests/test_selfbundle.py::test_a_second_build_in_the_same_round_is_refused PASSED [ 53%]\ntests/test_selfbundle.py::test_a_rebuild_keeps_unchanged_versions PASSED [ 60%]\ntests/test_selfbundle.py::test_the_source_tree_artifact_covers_code_and_moves_with_it PASSED [ 66%]\ntests/test_selfbundle.py::test_the_header_commit_changes_when_a_source_byte_changes PASSED [ 73%]\ntests/test_selfbundle.py::test_a_stage_that_failed_can_still_be_authored PASSED [ 80%]\ntests/test_selfbundle.py::test_all_four_reviews_are_recorded_with_their_true_verdicts_and_the_stage_escalates PASSED [ 86%]\ntests/test_selfbundle.py::test_walking_the_history_twice_records_no_second_row PASSED [ 93%]\ntests/test_selfbundle.py::test_the_checklist_evidence_matches_the_artifacts FAILED [100%]\n\n=================================== FAILURES ===================================\n______________ test_the_checklist_evidence_matches_the_artifacts _______________\n\n    def test_the_checklist_evidence_matches_the_artifacts():\n        \"\"\"D-36: the checklist's numbers are the ones the artifacts hold, not older prose.\"\"\"\n        checklist = {item[\"id\"]: item for item in\n                     json.loads((ROOT / \"fixtures\" / \"m1_checklist.json\").read_text())}\n        catalog = json.loads((ROOT / \"fixtures\" / \"catalog.json\").read_text())\n        gaps = catalog[\"gate_gaps\"]\n        closed = sum(1 for gap in gaps if gap.get(\"status\") == \"closed\")\n        open_gaps = [gap[\"id\"] for gap in gaps if gap.get(\"status\") != \"closed\"]\n        evidence = checklist[\"M1-12\"][\"evidence\"]\n        assert f\"{len(gaps)} gate gaps, {closed} closed, {len(open_gaps)} open\" in evidence, evidence\n        for gap_id in open_gaps:\n            assert gap_id in evidence, gap_id\n        rounds = sorted(path.name.split(\"_\")[0] for path in (ROOT / \"migrations\").glob(\"*.up.sql\"))\n>       assert f\"migrations {rounds[0]} to {rounds[-1]}\" in checklist[\"M1-03\"][\"evidence\"]\nE       AssertionError: assert 'migrations 0001 to 0015' in 'migrations 0001 to 0014 apply up, down and up again'\n\ntests/test_selfbundle.py:279: AssertionError\n=========================== short test summary info ============================\nFAILED tests/test_selfbundle.py::test_the_checklist_evidence_matches_the_artifacts\n========================= 1 failed, 14 passed in 3.03s =========================\n",
+      "version": 1,
+      "version_reason": ""
+    },
+    {
+      "id": "M1-ROUNDS",
+      "name": "round, reviewer and verdict derived from review rows",
+      "command": "/usr/bin/python3 -m pytest tests/test_rounds.py -v",
+      "status": "pass",
+      "exit_code": 0,
+      "started_at": "2026-12-08T05:28:15.204575+00:00",
+      "duration_ms": 2515,
+      "tool_version": "pytest 9.2.0",
+      "source_tree_hash": "ccf88260348619cff5c716a020b17a4bc8dd0f58cfbb822b38221717629c19e3",
+      "blocking": true,
+      "raw_output": "$ /usr/bin/python3 -m pytest tests/test_rounds.py -v\nexit code: 0\n============================= test session starts ==============================\nplatform linux -- Python 3.10.12, pytest-9.2.0, pluggy-1.7.0 -- /usr/bin/python3\ncachedir: .pytest_cache\nrootdir: /tmp/work/pipe-orchestrator\nconfigfile: pyproject.toml\nplugins: cov-7.1.0, anyio-4.16.0, platformdirs-4.12.4\ncollecting ... collected 9 items\n\ntests/test_rounds.py::test_three_recorded_rounds_are_derived_from_the_review_rows PASSED [ 11%]\ntests/test_rounds.py::test_the_header_round_is_the_derived_round_and_says_so PASSED [ 22%]\ntests/test_rounds.py::test_the_round_column_is_a_cache_not_the_source_of_truth PASSED [ 33%]\ntests/test_rounds.py::test_the_reviewer_and_verdict_are_stored_as_recorded PASSED [ 44%]\ntests/test_rounds.py::test_the_attempt_records_the_pinned_author_not_a_stub_default PASSED [ 55%]\ntests/test_rounds.py::test_versions_accumulate_across_rounds_instead_of_resetting PASSED [ 66%]\ntests/test_rounds.py::test_the_prior_round_section_reads_the_recorded_review PASSED [ 77%]\ntests/test_rounds.py::test_the_derived_round_has_no_off_by_one PASSED    [ 88%]\ntests/test_rounds.py::test_begin_round_without_a_review_uses_the_stage PASSED [100%]\n\n============================== 9 passed in 2.08s ===============================\n",
+      "version": 1,
+      "version_reason": "new in round 4: D-22, three recorded rounds and an honest attribution"
+    }
+  ]
+}

@@ -1,0 +1,38 @@
+{
+  "source_tree_hash": "42b66aa17d4542372e4d9daf5580f280ad3efe5890acc00f6c78890d8893dc52",
+  "source_definition": "v2-workflows",
+  "source_commit": "305b34802732d66621b230bd66b6a923eb4225f9",
+  "tree_changed_during_run": false,
+  "gates": [
+    {
+      "id": "M1-CHECKLIST",
+      "name": "the committed checklist's evidence matches the battery run it names",
+      "command": "/usr/bin/python3 scripts/m1_checklist_evidence.py --check",
+      "status": "pass",
+      "exit_code": 0,
+      "started_at": "2026-12-08T05:50:22.889249+00:00",
+      "duration_ms": 173,
+      "tool_version": "python 3.10.12",
+      "source_tree_hash": "42b66aa17d4542372e4d9daf5580f280ad3efe5890acc00f6c78890d8893dc52",
+      "blocking": true,
+      "raw_output": "$ /usr/bin/python3 scripts/m1_checklist_evidence.py --check\nexit code: 0\nM1-02: the checklist reports this run's own total (630 tests ran, 0 failed, 0 errored); all 367 baseline test ids (commit f29112d) are present in the run, which also holds 263 tests added since that baseline\nOK: the committed checklist says what run 20261208T054833Z-battery-step9-42b66aa1 measured (digest definition v2-workflows)\n",
+      "version": 1,
+      "version_reason": "new in D-43: the gate battery could be green while this checker was red, so checklist consistency is a blocking gate now. It reads the newest run under var/runs, refuses a run measured on another tree, checks every M1-02 number against that run's JUnit report and every baseline test id against its results"
+    },
+    {
+      "id": "M1-SELFBUNDLE",
+      "name": "the self-bundle module that renders this bundle",
+      "command": "/usr/bin/python3 -m pytest tests/test_selfbundle.py -v",
+      "status": "pass",
+      "exit_code": 0,
+      "started_at": "2026-12-08T05:50:23.073964+00:00",
+      "duration_ms": 3369,
+      "tool_version": "pytest 9.2.0",
+      "source_tree_hash": "42b66aa17d4542372e4d9daf5580f280ad3efe5890acc00f6c78890d8893dc52",
+      "blocking": true,
+      "raw_output": "$ /usr/bin/python3 -m pytest tests/test_selfbundle.py -v\nexit code: 0\n============================= test session starts ==============================\nplatform linux -- Python 3.10.12, pytest-9.2.0, pluggy-1.7.0 -- /usr/bin/python3\ncachedir: .pytest_cache\nrootdir: /tmp/work/pipe-orchestrator\nconfigfile: pyproject.toml\nplugins: cov-7.1.0, anyio-4.16.0, platformdirs-4.12.4\ncollecting ... collected 15 items\n\ntests/test_selfbundle.py::test_every_gate_reaches_the_rendered_bundle PASSED [  6%]\ntests/test_selfbundle.py::test_the_round_is_derived_from_the_review_rows PASSED [ 13%]\ntests/test_selfbundle.py::test_the_attempt_is_attributed_to_the_escalation_author PASSED [ 20%]\ntests/test_selfbundle.py::test_a_gate_with_no_output_is_refused PASSED   [ 26%]\ntests/test_selfbundle.py::test_evidence_from_another_tree_is_refused PASSED [ 33%]\ntests/test_selfbundle.py::test_evidence_without_its_run_is_refused PASSED [ 40%]\ntests/test_selfbundle.py::test_a_gate_missing_from_the_evidence_refuses_the_bundle PASSED [ 46%]\ntests/test_selfbundle.py::test_a_second_build_in_the_same_round_is_refused PASSED [ 53%]\ntests/test_selfbundle.py::test_a_rebuild_keeps_unchanged_versions PASSED [ 60%]\ntests/test_selfbundle.py::test_the_source_tree_artifact_covers_code_and_moves_with_it PASSED [ 66%]\ntests/test_selfbundle.py::test_the_header_commit_changes_when_a_source_byte_changes PASSED [ 73%]\ntests/test_selfbundle.py::test_a_stage_that_failed_can_still_be_authored PASSED [ 80%]\ntests/test_selfbundle.py::test_all_four_reviews_are_recorded_with_their_true_verdicts_and_the_stage_escalates PASSED [ 86%]\ntests/test_selfbundle.py::test_walking_the_history_twice_records_no_second_row PASSED [ 93%]\ntests/test_selfbundle.py::test_the_checklist_evidence_matches_the_artifacts PASSED [100%]\n\n============================== 15 passed in 2.94s ==============================\n",
+      "version": 1,
+      "version_reason": ""
+    }
+  ]
+}
