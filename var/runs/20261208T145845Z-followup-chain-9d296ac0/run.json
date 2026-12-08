@@ -1,0 +1,195 @@
+{
+  "run_id": "20261208T145845Z-followup-chain-9d296ac0",
+  "label": "followup-chain",
+  "tree_sha256": "9d296ac0cd8752a1ed96b3cf2a186430ce051481868feb77db26995c99105efd",
+  "tree_definition": "v2-workflows",
+  "commit": "848dace5f063244ed539bdb48db9d3c1000b81c2",
+  "commit_kind": "git",
+  "working_tree_clean": true,
+  "started_at": "2026-12-08T14:58:45+00:00",
+  "tools": {
+    "python": "3.10.12",
+    "pytest": "pytest 9.2.0",
+    "coverage": "Coverage.py, version 7.16.2 with C extension"
+  },
+  "files": {
+    "junit.xml": "576f7d42685d474f5224d6931dd55c75374940dd79ce9b48168aa9f334fa9869",
+    "coverage.xml": "b4d2455b87b9cf262292651dd9684448e520332a98e37751281969931cc1b1ba",
+    "coverage.json": "0bdebb17c6a4ef28d01a34a66956f3514d4112f27a7bf6528a61c72ad526ed21"
+  },
+  "tests": {
+    "command": "4 measured commands, combined with the tools' own mechanisms",
+    "exit_code": 0,
+    "duration_s": 137.1,
+    "stdout_tail": "168 passed, 1 warning in 10.17s; 167 passed, 1 warning in 58.73s; 167 passed, 1 warning in 35.26s; 166 passed, 1 warning in 30.82s",
+    "commands": [
+      {
+        "argv": [
+          "/opt/instinct/compat-bin/python",
+          "-m",
+          "pytest",
+          "tests/test_battery_run.py",
+          "tests/test_catalog_extraction.py",
+          "tests/test_d44.py",
+          "tests/test_m2_step5_transport_boundary.py",
+          "tests/test_m2_step6_context_reduction.py",
+          "tests/test_m2_step6_prompt_budget.py",
+          "tests/test_m2_step7_capacity.py",
+          "tests/test_m2_step8_context_budget.py",
+          "tests/test_migrations_populated.py",
+          "tests/test_protected.py",
+          "tests/test_selfbundle.py",
+          "tests/test_workflow_validator.py",
+          "-q",
+          "-p",
+          "no:cacheprovider",
+          "--junitxml=/tmp/work/pipe-orchestrator/var/runs/20261208T145845Z-followup-chain-9d296ac0/junit-a.xml",
+          "--cov=pipe",
+          "--cov-append",
+          "--cov-report="
+        ],
+        "exit_code": 0,
+        "duration_s": 10.7,
+        "tool_version": "pytest 9.2.0",
+        "started_at": "2026-12-08T14:58:46+00:00",
+        "stdout_tail": "    return Path(self.user_runtime_dir)\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n168 passed, 1 warning in 10.17s"
+      },
+      {
+        "argv": [
+          "/opt/instinct/compat-bin/python",
+          "-m",
+          "pytest",
+          "tests/test_adapters.py",
+          "tests/test_ambiguous_attempt.py",
+          "tests/test_conformance.py",
+          "tests/test_d37.py",
+          "tests/test_evidence_immutability.py",
+          "tests/test_m0_docs.py",
+          "tests/test_m2_step6_chaos.py",
+          "tests/test_m2_step6_chaos_through_the_paths.py",
+          "tests/test_m2_step6_park_preservation.py",
+          "tests/test_m2_step6_quota_boundary.py",
+          "tests/test_m2_step9_deviation_provenance.py",
+          "tests/test_mutation_harness.py",
+          "tests/test_quota.py",
+          "tests/test_terms.py",
+          "tests/test_thresholds.py",
+          "-q",
+          "-p",
+          "no:cacheprovider",
+          "--junitxml=/tmp/work/pipe-orchestrator/var/runs/20261208T145845Z-followup-chain-9d296ac0/junit-b.xml",
+          "--cov=pipe",
+          "--cov-append",
+          "--cov-report="
+        ],
+        "exit_code": 0,
+        "duration_s": 59.3,
+        "tool_version": "pytest 9.2.0",
+        "started_at": "2026-12-08T14:58:57+00:00",
+        "stdout_tail": "    return Path(self.user_runtime_dir)\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n167 passed, 1 warning in 58.73s"
+      },
+      {
+        "argv": [
+          "/opt/instinct/compat-bin/python",
+          "-m",
+          "pytest",
+          "tests/test_checklist_evidence.py",
+          "tests/test_claims_gate.py",
+          "tests/test_d43.py",
+          "tests/test_fixtures.py",
+          "tests/test_gate_set.py",
+          "tests/test_golden_map.py",
+          "tests/test_kill_matrix.py",
+          "tests/test_m2_step6_prompt_reduction.py",
+          "tests/test_m2_step6_retry_persistence.py",
+          "tests/test_m2_step7_canary.py",
+          "tests/test_migration_inventory.py",
+          "tests/test_pins.py",
+          "tests/test_preconditions.py",
+          "tests/test_state_and_artifacts.py",
+          "tests/test_state_guards.py",
+          "tests/test_takeover.py",
+          "-q",
+          "-p",
+          "no:cacheprovider",
+          "--junitxml=/tmp/work/pipe-orchestrator/var/runs/20261208T145845Z-followup-chain-9d296ac0/junit-c.xml",
+          "--cov=pipe",
+          "--cov-append",
+          "--cov-report="
+        ],
+        "exit_code": 0,
+        "duration_s": 35.8,
+        "tool_version": "pytest 9.2.0",
+        "started_at": "2026-12-08T14:59:58+00:00",
+        "stdout_tail": "    return Path(self.user_runtime_dir)\n\n-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html\n167 passed, 1 warning in 35.26s"
+      },
+      {
+        "argv": [
+          "/opt/instinct/compat-bin/python",
+          "-m",
+          "pytest",
+          "tests/test_activation.py",
+          "tests/test_battery_resume_run.py",
+          "tests/test_battery_split_suite.py",
+          "tests/test_bundles_and_review.py",
+          "tests/test_d38.py",
+          "tests/test_db_and_invariants.py",
+          "tests/test_digest_definition.py",
+          "tests/test_m2_step1_schema.py",
+          "tests/test_m2_step5_routing.py",
+          "tests/test_m2_step6_classification_boundary.py",
+          "tests/test_m2_step6_failure_answers.py",
+          "tests/test_m2_step6_reduced_run.py",
+          "tests/test_paper_run.py",
+          "tests/test_policy.py",
+          "tests/test_rounds.py",
+          "-q",
+          "-p",
+          "no:cacheprovider",
+          "--junitxml=/tmp/work/pipe-orchestrator/var/runs/20261208T145845Z-followup-chain-9d296ac0/junit-d.xml",
+          "--cov=pipe",
+          "--cov-append",
+          "--cov-report=xml:/tmp/work/pipe-orchestrator/var/runs/20261208T145845Z-followup-chain-9d296ac0/coverage.xml",
+          "--cov-report=json:/tmp/work/pipe-orchestrator/var/runs/20261208T145845Z-followup-chain-9d296ac0/coverage.json",
+          "--cov-report=term-missing"
+        ],
+        "exit_code": 0,
+        "duration_s": 31.3,
+        "tool_version": "pytest 9.2.0",
+        "started_at": "2026-12-08T15:00:34+00:00",
+        "stdout_tail": "TOTAL                                3364    264   1120    173    90%\nCoverage XML written to file /tmp/work/pipe-orchestrator/var/runs/20261208T145845Z-followup-chain-9d296ac0/coverage.xml\nCoverage JSON written to file /tmp/work/pipe-orchestrator/var/runs/20261208T145845Z-followup-chain-9d296ac0/coverage.json\n166 passed, 1 warning in 30.82s"
+      }
+    ],
+    "how_combined": {
+      "junit": "the two <testsuite> elements are concatenated under one <testsuites> root",
+      "coverage": "pytest --cov-append on both halves, then one coverage report from the combined data file",
+      "why": "a single command here is killed at about two minutes; the whole suite under coverage and state.py's mutation sweep are longer, so the evidence is a chain of measured commands on one tree"
+    }
+  },
+  "mutations": {
+    "state.py": {
+      "results": "state.py.jsonl",
+      "results_sha256": "6711f3d783d2294c4172f422edf12c5ea6c6dd8fbc3ba99f1c84a8cac545b268",
+      "records": 39,
+      "status_counts": {
+        "killed": 39
+      },
+      "exit_code": 0,
+      "tail": "39 killed",
+      "shards": []
+    },
+    "invalidation.py": {
+      "results": "invalidation.py.jsonl",
+      "results_sha256": "b1e66007780ea467fe52d1328d8c250f7be601a59432c59867acfc7b2f147ae9",
+      "records": 8,
+      "status_counts": {
+        "killed": 8
+      },
+      "exit_code": 0,
+      "tail": "8 killed",
+      "shards": []
+    }
+  },
+  "chain_commands": "var/followup/chain/commands.jsonl",
+  "finished_at": "2026-12-08T15:12:59+00:00"
+}
