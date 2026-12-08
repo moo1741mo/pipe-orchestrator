@@ -60,9 +60,34 @@ that validates them runs.
      with the paths and run ids updated), then the digest, then the closure record.
   d. Nothing here needs a hosted canary, per the review.
 
-5. TWO DEFECTS FOUND IN THE TOOL, NOT FIXED HERE
-  scripts/m1_battery_run.py crashes with a ValueError when --resume-from is given a relative path:
-  it calls prior_dir.relative_to(ROOT) on it. An absolute path works. This is the documented
-  resume feature, so it is worth a one-line fix in a leg of its own rather than folded in here.
-  The killed attempts leave a run directory with no run.json, which the checklist writer refuses
-  (correctly) and which should be deleted rather than left beside the good runs.
+5. NAMED DEBT FROM THIS LEG, WITH AN OWNER AND AN ACCEPTANCE CRITERION EACH. NOT FIXED HERE.
+  D-FOLLOW-1, the relative resume path. scripts/m1_battery_run.py raises ValueError when
+  --resume-from is given a relative path, because it calls prior_dir.relative_to(ROOT) on the
+  argument as given; an absolute path works. Owner: the battery tool's own one-line leg.
+  Acceptance: `m1_battery_run.py --resume-from var/runs/<dir>` reuses the shard records exactly as
+  the absolute path does, and a test covers the relative form so it cannot regress.
+  D-FOLLOW-2, the unusable directory a killed attempt leaves. An attempt killed at the command
+  limit leaves a run directory with no run.json (20261208T062401Z-followup-a-018f55b1,
+  20261208T062602Z-followup-b-018f55b1 and 20261208T062822Z-followup-c-018f55b1 are three of them).
+  The checklist writer refuses such a directory, correctly, but nothing marks it as interrupted, so
+  a reader cannot tell it from a run that failed. Owner: the same one-line leg.
+  Acceptance: an attempt killed at the command limit leaves either no directory or a directory
+  whose record says it was interrupted, and the writer names it as interrupted rather than as a run
+  from another tree.
+
+6. THE ORDER THE NEXT RUN SHOULD FOLLOW, SO NO WORK IS DONE TWICE
+  The mutation records are keyed on the tree hash, and regenerating the checklist moves the tree,
+  so mutations measured before the regeneration cannot be reused after it. That is why two passes
+  are needed and why the first pass's numbers are not wasted: they are what the regenerated
+  checklist quotes.
+  a. Finish state.py and invalidation.py on tree 018f55b1, one shard per command with an absolute
+     --resume-from, splitting further rather than widening the command. The fixed cost of an
+     invocation is the harness's own baseline run of the kill suite, so budget about a minute per
+     command before the shard work.
+  b. Regenerate the checklist from that run (M1-02 becomes 650), generate again and prove it is
+     byte-identical, commit.
+  c. On the settled tree: chain tests a and b, combine, record, then the same mutation shards. The
+     numbers should be identical; the point is that the pointer then names a run on the tree it
+     describes.
+  d. Regenerate again, prove the no-op, then the 31 gates in batches, the digest, the closure
+     record. No hosted canary.
