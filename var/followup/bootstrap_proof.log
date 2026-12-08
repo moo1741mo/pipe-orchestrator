@@ -1,0 +1,23 @@
+BOOTSTRAP INDEPENDENCE PROOF, controlled, 2026-12-08T12:38:23Z
+commit 325275edcb16ffc5b57bf698cc2cdd27bbbe17df
+tree 49c476014864d95fc01ae1f0dd00c26c7ae41acc35654415fa109a5d68838e83 clean True
+Honest status: the stale pointer below is PLANTED by hand into the committed file to reproduce what adding migration 0016 would do. It is not a historical red. The only historical bootstrap was step 9's hand edit, which this leg replaces. No migration is added here.
+8795d34c460ed323bbd62efcdeb1f27d5c06ed6e583ff58d8571278027e10e80  fixtures/m1_checklist.json
+--- plant: M1-03 set to the stale pointer 'migrations 0001 to 0014'
+--- BEFORE: the test that was red (tests/test_selfbundle.py::test_the_checklist_evidence_matches_the_artifacts)
+        assert f"{len(gaps)} gate gaps, {closed} closed, {len(open_gaps)} open" in evidence, evidence
+            assert gap_id in evidence, gap_id
+>       assert f"migrations {rounds[0]} to {rounds[-1]}" in checklist["M1-03"]["evidence"]
+E       AssertionError: assert 'migrations 0001 to 0015' in 'migrations 0001 to 0014 apply up, down and up again'
+exit 1
+--- generation command under that condition: python3 scripts/m1_checklist_evidence.py --inventory (no run read)
+M1-03: migrations 0001 to 0015 apply up, down and up again
+M1-12: 18 gate gaps, 13 closed, 5 open: GG-01, GG-02, GG-03, GG-08, GG-09
+wrote the tree-derived lines of fixtures/m1_checklist.json from this tree's inventory; no run was read and none was needed
+exit 0
+--- AFTER: the same test
+1 passed in 0.01s
+exit 0
+--- tree restored to committed bytes:
+8795d34c460ed323bbd62efcdeb1f27d5c06ed6e583ff58d8571278027e10e80  fixtures/m1_checklist.json
+0
