@@ -81,9 +81,15 @@ that validates them runs.
   are needed and why the first pass's numbers are not wasted: they are what the regenerated
   checklist quotes.
   a. Finish state.py and invalidation.py on tree 018f55b1, one shard per command with an absolute
-     --resume-from, splitting further rather than widening the command. The fixed cost of an
-     invocation is the harness's own baseline run of the kill suite, so budget about a minute per
-     command before the shard work.
+     --resume-from, splitting further rather than widening the command. Two measured facts to plan
+     with, both from the attempts recorded above. An invocation pays a fixed cost first: the
+     harness's own baseline run of the kill suite before it mutates anything, about 35 s for
+     state.py. And shard time is not proportional to the mutant count, because a mutant the tests
+     kill fails the suite fast while a slow mutant runs it to the end: with eight shards the first
+     two finished inside one command and the third did not finish inside the next, which is the
+     same variance D-33 recorded for runner.py. So pick the shard count so that one slow shard
+     still fits, around three mutants per shard for state.py, rather than assuming an even split
+     of the 39 mutants maps to an even split of the time.
   b. Regenerate the checklist from that run (M1-02 becomes 650), generate again and prove it is
      byte-identical, commit.
   c. On the settled tree: chain tests a and b, combine, record, then the same mutation shards. The
