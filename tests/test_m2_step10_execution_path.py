@@ -293,7 +293,7 @@ def test_a_second_provider_is_a_row_not_a_change_to_the_execution_path(conn, pro
               "usageMetadata": {"promptTokenCount": 11, "candidatesTokenCount": 7,
                                 "totalTokenCount": 18},
               "responseId": "second-provider"}
-    wire, built = wire_harness.install(monkeypatch, answers={
+    wire, _built = wire_harness.install(monkeypatch, answers={
         "https://generativelanguage.googleapis.com/": (200, json.dumps(answer))})
     attempt = _attempt(conn, project)
 
