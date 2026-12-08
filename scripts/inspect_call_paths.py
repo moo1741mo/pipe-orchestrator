@@ -81,6 +81,7 @@ TEST_FILES: frozenset[str] = frozenset({
     "tests/test_m0_docs.py",
     "tests/test_m2_step10_execution_path.py",
     "tests/test_m2_step10_provider_rows.py",
+    "tests/test_inspection_fails_closed.py",
     "tests/test_m2_step10_signature_contract.py",
     "tests/test_m2_step1_schema.py",
     "tests/test_m2_step5_routing.py",
@@ -290,6 +291,18 @@ def blob_text(rev: str | None, blob: str, path: str) -> str | None:
         return None
 
 
+def class_of(path: str, inventory: dict[str, str]) -> str:
+    """The class of the file a finding is in, looked up in the inventory and never defaulted here.
+
+    ck66 found this defect in the first version, and the distinction is the whole of it: the
+    inventory answers what class a tracked file belongs to, and the match report answers what class
+    the file containing this finding belongs to. The second is a lookup in the first. A path that is
+    not in the inventory is unclassified, which fails the run, rather than being labelled with
+    whatever the last loop happened to leave in a variable.
+    """
+    return inventory.get(path, "unclassified")
+
+
 def classify(path: str) -> tuple[str, str]:
     """The class, fail-closed: production unless the path is explicitly something else."""
     if path in TEST_FILES:
@@ -360,7 +373,9 @@ def scan_file(path: str, text: str) -> dict[str, list[Site]]:
                 qualified = _qualified(child.func, names, modules)
                 called = qualified.rsplit(".", 1)[-1]
                 if called == "LiveTransport" or qualified.endswith("transport.LiveTransport"):
-                    found["live_transport"].append(Site(path, name, child.lineno, "constructs"))
+                    keywords = ",".join(keyword.arg or "**" for keyword in child.keywords)
+                    found["live_transport"].append(
+                        Site(path, name, child.lineno, f"constructs({keywords})"))
                 if isinstance(child.func, ast.Attribute) and child.func.attr == "post":
                     found["post"].append(Site(path, name, child.lineno, qualified))
                 if qualified.endswith("adapters.build") or (
@@ -436,12 +451,103 @@ SECTIONS = (
 )
 
 
+def _settles_in_finally(text: str) -> bool:
+    """The execution path calls _settle from a finally, read from its own syntax tree."""
+    for node in ast.walk(ast.parse(text)):
+        if isinstance(node, ast.Try) and node.finalbody:
+            for statement in node.finalbody:
+                for child in ast.walk(statement):
+                    if isinstance(child, ast.Call) and \
+                            _qualified(child.func, {}, {}).endswith("_settle"):
+                        return True
+    return False
+
+
+def boundary_clauses(found: dict[str, list[Site]], inventory: dict[str, str],
+                     sources: dict[str, str]) -> list[tuple[str, bool, str]]:
+    """The composite invariant, computed from the findings rather than described.
+
+    Each clause is one thing the boundary needs, evaluated over what the scan actually found, and
+    the composite is their conjunction. A violation makes one of these false, which is the only
+    thing that makes a composite worth printing: a sentence that cannot be false by a violation is
+    not a check.
+    """
+    clauses: list[tuple[str, bool, str]] = []
+
+    def clause(name: str, ok: bool, detail: str) -> None:
+        clauses.append((name, ok, detail))
+
+    def production(key: str) -> set[str]:
+        return {site.path for site in found[key] if class_of(site.path, inventory) != "test-only"}
+
+    construction = production("live_transport")
+    clause("the transport is constructed on one production boundary only",
+           construction <= ONE_LIVE_CONSTRUCTION and bool(construction),
+           f"{sorted(construction) or 'nothing'} vs allowed {sorted(ONE_LIVE_CONSTRUCTION)}")
+    reserved = [site for site in found["live_transport"]
+                if class_of(site.path, inventory) != "test-only"
+                and "activation" in site.detail and "reservation" in site.detail]
+    clause("the transport is constructed with an activation and a reservation",
+           bool(reserved),
+           f"{[f'{site.path}:{site.line} {site.detail}' for site in reserved] or 'no site passes both'}")
+    sockets = production("network_import") | production("alternate_client")
+    clause("the network is imported by one production module only",
+           sockets <= ONE_SOCKET_MODULE and bool(sockets),
+           f"{sorted(sockets) or 'nothing'} vs allowed {sorted(ONE_SOCKET_MODULE)}")
+    senders = production("socket_reference")
+    clause("the socket call is reachable only from inside that module",
+           senders <= ONE_SOCKET_MODULE,
+           f"{sorted(senders) or 'nothing'} vs allowed {sorted(ONE_SOCKET_MODULE)}")
+    builders = production("adapter_build")
+    clause("the adapter is built only on the routing boundary",
+           builders <= ADAPTER_BUILD_CALLERS and bool(builders),
+           f"{sorted(builders) or 'nothing'} vs allowed {sorted(ADAPTER_BUILD_CALLERS)}")
+    quota_files = production("quota_use")
+    clause("the execution path uses the quota module and nobody else reserves",
+           quota_files <= QUOTA_IMPORTERS and "src/pipe/execution.py" in quota_files,
+           f"{sorted(quota_files) or 'nothing'} vs allowed {sorted(QUOTA_IMPORTERS)}")
+    execution_source = sources.get("src/pipe/execution.py", "")
+    clause("settlement is called from a finally on the execution path",
+           bool(execution_source) and _settles_in_finally(execution_source),
+           "read from the syntax tree of src/pipe/execution.py")
+    dynamic = {site.path for site in found["dynamic_construction"] if site.path.startswith("src/")}
+    clause("no module in src/ imports or constructs a callable dynamically",
+           not dynamic, f"{sorted(dynamic) or 'nothing'}")
+    indirect = [site for site in found["indirect_attribute"]
+                if site.path.startswith("src/") and "no sensitive name" not in site.detail]
+    clause("no module in src/ reaches a boundary name through getattr or setattr",
+           not indirect, f"{[f'{site.path}:{site.line}' for site in indirect] or 'nothing'}")
+    imported_tooling = sorted({
+        path for path, text in sources.items() if path.startswith("src/")
+        for node in ast.walk(ast.parse(text))
+        if isinstance(node, (ast.Import, ast.ImportFrom))
+        for name in ([alias.name for alias in node.names] if isinstance(node, ast.Import)
+                     else [node.module or ""])
+        if name.split(".")[0] in {"scripts", "tests", "var"}})
+    clause("no module in src/ imports the tooling or the tests",
+           not imported_tooling, f"{imported_tooling or 'nothing'}")
+    subprocesses = {site.path for site in found["network_subprocess"]
+                    if site.path.startswith("src/")}
+    clause("the only subprocess in src/ is local git",
+           subprocesses <= GIT_CALLERS, f"{sorted(subprocesses) or 'nothing'}")
+    entries = [site for site in found["execution_entry"]
+               if class_of(site.path, inventory) != "test-only"]
+    clause("a production caller reaches the execution path",
+           bool(entries), f"{sorted({site.path for site in entries}) or 'nothing'}")
+    return clauses
+
+
 def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser(description="the call-path inspection")
     parser.add_argument("--rev", default=None,
                         help="inspect a commit instead of the working tree")
+    parser.add_argument("--root", default=None,
+                        help="inspect another checkout (default: the repository this script is in)")
     args = parser.parse_args(argv)
     rev = args.rev
+    global ROOT
+    if args.root:
+        ROOT = Path(args.root).resolve()
     failures: list[str] = []
 
     def fail(message: str) -> None:
@@ -554,7 +660,10 @@ def main(argv: list[str]) -> int:
     for key, title in SECTIONS:
         print(f"== {title}: {len(found[key])}")
         for site in found[key]:
-            _kind, _reason = classify(site.path)
+            kind = class_of(site.path, classified)
+            if kind == "unclassified":
+                fail(f"{site.path}:{site.line} is a finding in a file that is not in the "
+                     "inventory, so it cannot be classified")
             print(f"   {site.path}:{site.line} in {site.function} -> {site.detail} [{kind}]")
         print()
 
@@ -643,23 +752,19 @@ def main(argv: list[str]) -> int:
 
     print("  [invariant] every production-reachable path to an actual network invocation passes "
           "the same authorization, reservation and accounting boundary")
-    composite = (
-        construction <= ONE_LIVE_CONSTRUCTION
-        and sockets <= ONE_SOCKET_MODULE
-        and senders <= ONE_SOCKET_MODULE
-        and builders <= ADAPTER_BUILD_CALLERS
-        and routers <= ROUTER_CALLERS
-        and quota_files <= QUOTA_IMPORTERS
-        and "src/pipe/execution.py" in quota_files
-        and not dynamic
-        and not imported_tooling
-        and pipeline_subprocesses <= GIT_CALLERS
-        and not reached
-        and bool(entries)
-    )
-    require(composite,
-            "the composite holds: the socket is reachable only through the transport, the "
-            "transport only from the execution path, and the execution path reserves and settles")
+    clauses = boundary_clauses(found, classified, sources)
+    print("== composite: every production-reachable path to an actual network invocation passes "
+          "the same authorization, reservation and accounting boundary")
+    for name, ok, detail in clauses:
+        print(f"  [{'ok' if ok else 'FAIL'}] {name}: {detail}")
+    composite = all(ok for _name, ok, _detail in clauses)
+    held = sum(1 for _name, ok, _detail in clauses if ok)
+    print(f"  the composite: {'true' if composite else 'false'} "
+          f"({held}/{len(clauses)} clauses hold)")
+    if not composite:
+        failures.append("the composite is false: "
+                        + "; ".join(name for name, ok, _detail in clauses if not ok))
+    print()
     print()
 
     if failures:
