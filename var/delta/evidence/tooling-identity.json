@@ -160,8 +160,8 @@
   },
   "runner": "var/followup/tooling_identity.py",
   "runner_excluded_because": "the identifier must not be the identified: this runner hashes and compares, it makes no admission decision, and it is out of its own manifest by rule",
-  "commit": "92b637be95a7eca2cc3e60920390a2ada5609492",
-  "worktree_clean": false,
-  "computed_at": "2026-12-08T15:49:29+00:00",
+  "commit": "594997a7e52433670db8444652d6a126f09a685d",
+  "worktree_clean": true,
+  "computed_at": "2026-12-08T15:49:46+00:00",
   "root": "/tmp/work/pipe-orchestrator"
 }

@@ -1,7 +1,7 @@
 {
   "source_tree_hash": "9d296ac0cd8752a1ed96b3cf2a186430ce051481868feb77db26995c99105efd",
   "source_definition": "v2-workflows",
-  "source_commit": "92b637be95a7eca2cc3e60920390a2ada5609492",
+  "source_commit": "594997a7e52433670db8444652d6a126f09a685d",
   "identity": {
     "compared_fields": [
       "source_tree_hash",
@@ -9,7 +9,7 @@
     ],
     "tree_sha256": "9d296ac0cd8752a1ed96b3cf2a186430ce051481868feb77db26995c99105efd",
     "definition": "v2-workflows",
-    "commit_at_merge": "92b637be95a7eca2cc3e60920390a2ada5609492",
+    "commit_at_merge": "594997a7e52433670db8444652d6a126f09a685d",
     "commit_is_provenance_not_identity": true,
     "payload_measured_commits": {
       "batch1.json": "2f5e2f7b7fb6c2d699da3e023ea8cde987685064",
@@ -132,9 +132,9 @@
       "var/followup/split_plants.py": "f5199cd305d0cab223850faed81364d5c240a6bde64813206c47a20a78682c23"
     },
     "record": "var/delta/evidence/tooling-identity.json",
-    "recorded_at": "2026-12-08T15:49:29+00:00",
-    "recorded_at_commit": "92b637be95a7eca2cc3e60920390a2ada5609492",
-    "recorded_on_clean_worktree": false,
+    "recorded_at": "2026-12-08T15:49:46+00:00",
+    "recorded_at_commit": "594997a7e52433670db8444652d6a126f09a685d",
+    "recorded_on_clean_worktree": true,
     "runner": "var/followup/tooling_identity.py",
     "operations_used": {
       "merge": "71be9cdbe825a47865b39786d00374c2817c7e94644ec9b74a0a3ddd161c9531",

@@ -482,3 +482,151 @@ source set changed. It does not replace the earlier record: the red commit 0c24e
 2ae8134, the two killed attempts at 108 s and 116 s, the stale console line and the lopsided 334/334
 split all stay where they are, and this section is added after them rather than over them. D-FOLLOW-3
 stays open and out of scope, with its own acceptance criteria. Step 10 remains untouched.
+
+12. THE EVIDENCE TOOLING'S OWN IDENTITY (round 10, D-FOLLOW-4)
+
+Round 10's finding, stated in its own terms: v2-workflows covers src/, tests/, scripts/ and
+fixtures/, so the merger at var/followup/gates_merge.py and the chain at var/followup/chain.py sit
+outside it. Two equal v2-workflows digests therefore prove the measured source tree was identical
+across two commits; they do not prove the tool deciding whether evidence is admitted stayed
+identical. That is right, and it is the gap this section closes with a second, separate identity.
+
+12.1 WHAT IS IN THE IDENTIFIED SET, AND WHAT IS DELIBERATELY NOT
+
+The rule is the file's job, not its directory: every Python file under scripts/ and tests/, the
+module that computes the source digest itself, and every Python file under var/followup/ except the
+runner that computes this identity. That is 98 files:
+
+  21 under scripts/          every gate command, the battery, the checklist writer, the threshold
+                             checker, the round-trip scripts, the payload producers
+  63 under tests/            every test file, including tests/mutation/run_mutations.py
+  13 under var/followup/     gates_merge.py, chain.py, old_gates_merge.py (the frozen copy of the
+                             pre-amendment rule), and the plant and patch scripts
+   1  src/pipe/selfbundle.py source_tree() and the digest definitions themselves
+
+Two exclusions, both named rather than implied. var/followup/tooling_identity.py is the runner: the
+identifier must not be the identified, because a tool that reports its own identity can misreport it,
+so it is out of its own manifest by rule and the record says so in runner_excluded_because. Nothing
+else that can change a number, a pass/fail or an admission decision is out. The frozen copy
+old_gates_merge.py is included rather than excluded, so the pre-amendment rule cannot be swapped
+without the tooling digest moving.
+
+v2-workflows is not redefined, not extended and not versioned differently: its definition, its file
+set and every historical digest computed under it are exactly what they were. tooling-v1 is a
+separate definition with a separate name so a tooling digest can never be mistaken for a source
+digest.
+
+12.2 THE DEFINITION, THE DIGEST, AND THE PER-OPERATION DIGESTS
+
+tooling-v1: one line per file, "<sha256>  <path>", sorted by path, newline-joined with one trailing
+newline; the digest is the sha256 of that text. Reproducible from the tree with one command, no
+state:
+
+  tooling-v1  5ec4a0159a6dd56c27df5169129936fee8ff1f636a1e07dac3991acc321775a4   98 files
+
+Per operation, over the subset of files each one uses, so the record says which tooling did what
+rather than one number for everything:
+
+  payload-assembly     e6e847d38c7eaab5f367efeb42565440170aae45f5046e891ba6850c35e91dba   15 files
+                       scripts/m1_gates.py, the gate commands it can execute, the round-trip and
+                       claims scripts, tests/mutation/run_mutations.py
+  merge                71be9cdbe825a47865b39786d00374c2817c7e94644ec9b74a0a3ddd161c9531    3 files
+                       var/followup/gates_merge.py, src/pipe/selfbundle.py, scripts/m1_gates.py
+  check                71be9cdbe825a47865b39786d00374c2817c7e94644ec9b74a0a3ddd161c9531    3 files
+  chain-record         df271a2b8fa9840f2e37f9cd4fbcf78c1705a2fa5b9dd089ee5fc542547e1132    3 files
+                       var/followup/chain.py, src/pipe/selfbundle.py, run_mutations.py
+  battery-measurement  d08d88796df0736ee85986d84083ead275efdbca44a04da70e8a80d65c76b307    3 files
+                       scripts/m1_battery_run.py, tests/mutation/run_mutations.py, selfbundle.py
+
+Provenance for the record itself: var/delta/evidence/tooling-identity.json, computed at commit
+594997a7e52433670db8444652d6a126f09a685d on a clean worktree, 2026-12-08T15:49:46Z, carrying the
+full per-file manifest and the per-operation entries above. The three files that matter most, by
+hash, so a reader can check the bytes the digest covers:
+
+  var/followup/gates_merge.py      78ed9d82bdb33251b44e20a2c1c918ded39e373599af9781464a2a68c8d9e6e3
+  var/followup/chain.py            6ee8bbdd85a3f179eafef7e93267fa1c2f393d1acb0154bd2cca1f81243b1634
+  var/followup/tooling_identity.py 79d66d15aa103e5dd12df5b5b74890738d7c8c4cc12e04040edd371d2bf7d33c
+                                   (the runner: outside the manifest, listed here for provenance)
+
+12.3 WHO COMPUTES IT, WHO REFUSES WHAT
+
+Computed by var/followup/tooling_identity.py, which is outside the set it identifies. It hashes and
+compares; it makes no admission decision. The merger never computes this identity: it reads the
+record and refuses one that is missing, that does not hash to its own digest, that names a definition
+other than tooling-v1, or that does not cover var/followup/gates_merge.py itself. Every
+evidence.json now carries a tooling_identity block naming the digest, the record, the commit it was
+computed at, and the merge and check operation digests it was admitted under.
+
+The independent comparison is the runner's own check, and the plants are in
+var/followup/round10_tooling_plants.log:
+
+  P10  tooling_identity.py --check evidence.json           OK, digest 5ec4a015... over 98 files  exit 0
+  P11  tooling_identity.py --check tooling-identity.json   OK, the same digest                    exit 0
+  P12  gates_merge.py --check evidence.json                OK, 3 composites recomputed           exit 0
+  P15  merge with no identity record at all
+       REFUSED: no tooling identity record at /tmp/no-such-identity.json; evidence is not admitted
+       without one (python var/followup/tooling_identity.py --write)                              exit 1
+  P16  one comment line appended to var/followup/chain.py after the record was written
+       REFUSED: declared tooling digest 5ec4a015... and this tooling computes 49eab18d...
+       REFUSED: var/followup/chain.py hashes to 8199fd52... now and was declared as 6ee8bbdd...  exit 2
+  P17  chain.py restored byte for byte, the same check
+       OK, digest 5ec4a015... matches                                                            exit 0
+
+The runner's own cases, T1 to T7, each with its result, all PASS and exit 0: the digest is
+deterministic across two computations; the manifest covers every deciding file named in this record;
+the runner is not in its own manifest; no test or script under the tree is left out; one changed file
+hash changes the digest; a record declaring another tooling digest is refused (exit 2); a record
+whose manifest is missing a deciding file is refused (exit 2).
+
+12.4 THE CONTROL CHANGE, RECORDED AS A CONTROL CHANGE
+
+This is a change to the rule that decides whether evidence is admitted, so it is recorded as one,
+with the prior rule kept rather than tidied away.
+
+  Prior rule      a payload was admitted only if its commit equalled this tree's commit
+                  (gates_merge.py as committed at 0f67d25, preserved byte for byte at
+                  var/followup/old_gates_merge.py).
+  What forced it  the rule contradicted the claim it was supporting. Run at HEAD with the payloads it
+                  had assembled one commit earlier, the old merger refused its own evidence:
+                  "REFUSED: batch1.json names commit 2f5e2f7b7fb6c2d699da3e023ea8cde987685064, this
+                  tree is at 7cec62a8c12b91c34abea91d4033a4d171e06c43", exit 1 (P0, round 9).
+  Replacement     identity is the measured tree digest plus the digest definition; the commit is
+                  provenance, kept per payload in identity.payload_measured_commits and per gate as
+                  measured_commit, and never part of the admission test.
+  Why that is the boundary
+                  the measured source set is what the gates measure, and its digest is the only thing
+                  that says two runs measured the same bytes; the commit that carries a var/ file
+                  changes nothing the gates measured. Since round 10 the machinery that admits the
+                  evidence is covered by its own tooling-v1 digest, so the boundary is now stated in
+                  two parts rather than one: v2-workflows for the measured tree, tooling-v1 for the
+                  tooling that measures and admits it.
+  Negative tests, kept distinct because they refuse different things
+                  P0   the prior rule refusing a different commit (historical, the old merger)
+                  P14  a payload naming a foreign source digest, everything else plausible:
+                       "REFUSED: batch2.json measured tree aaaa..., this tree is 9d296ac0...", exit 1
+                  P2   a changed byte in a measured artifact, same tree, same commit:
+                       "REFUSED: state.py.jsonl was changed after the run recorded it", exit 1
+                  P16  a changed byte in the tooling itself, which moves tooling-v1, exit 2
+  Version that performed the test
+                  var/followup/gates_merge.py sha256 78ed9d82bdb33251b44e20a2c1c918ded39e373599af9781
+                  464a2a68c8d9e6e3, under tooling-v1 5ec4a0159a6dd56c27df5169129936fee8ff1f636a1e07
+                  dac3991acc321775a4, which is the version every plant above ran against.
+
+12.5 WHAT DID NOT CHANGE, AND THE DEBT LEDGER
+
+No gate, test, selection or threshold changed. The 668-test suite was not re-run, the mutation sweeps
+were not re-run and no payload was re-measured: the tooling work touches only files outside
+v2-workflows, which is exactly what the tooling identity now covers, and the measured tree is still
+9d296ac0cd8752a1ed96b3cf2a186430ce051481868feb77db26995c99105efd.
+
+Debt ledger, kept in separate lines rather than merged:
+
+  D-FOLLOW-1  substantive battery follow-up: accepted as reported (round 10).
+  D-FOLLOW-2  substantive evidence follow-up: accepted as reported, subject to the tooling identity,
+              which is section 12.
+  D-FOLLOW-3  the checklist writer's M1-09 line for an unmutated module: open, out of scope for this
+              leg, needs its own plant and its own accepted run.
+  D-FOLLOW-4  the evidence tooling's own identity and provenance, opened by round 10: this section is
+              its closure evidence, offered for review rather than declared closed.
+  Step 10     untouched and blocked, and now blocked on this too, since any benchmark result would
+              rest on the same evidence chain. No provider contact, no activation, no credential.
