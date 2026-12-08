@@ -1,0 +1,100 @@
+M2 STEP 8 CLOSURE RECORD: THE CONTEXT BUDGET (8 December 2026)
+
+1. What changed. The packer measured tokens and never decided what to do when a stage's context
+did not fit. It now carries per-tier shares of the budget, P0 40 percent, P1 30, P2 20, P3 10,
+with the shares reserved for protected items summed into a floor, and it refuses by naming every
+protected item it could not keep instead of reporting only a count. The record gains four fields:
+budget, tier_budgets, protected_tokens, protected_share_used. docs/m2-step8-context-budget.md
+states the per-tier table, and a test holds the document to the code.
+
+2. Commits and the push. 314ff58 is the change itself (src/pipe/context.py, src/pipe/failures.py,
+docs/m2-step8-context-budget.md, tests/test_m2_step8_context_budget.py, and the dated provider
+terms corrections in docs/00-m0-decisions/02-provider-terms.md). 6007454 is the M1 checklist
+regenerated for 600 tests. 966affa is the hosted Actions inspection carried in from leg 4f, and
+c2c9660 the checklist pointer, both var/ only. 22c6917 is the gate evidence, also var/ only. One
+push, c050c67..22c6917, and remote refs/heads/main then read 22c6917d9893d920a117e82086069c0accba7dac,
+which was local HEAD.
+
+3. Battery. On 314ff58: 600 passed (591 from leg 4f plus the 9 step 8 tests), state.py 39 of 39
+mutants killed, invalidation.py 8 of 8, no survivors, no problems. Re-run on the settled tree
+6007454: the same 600 passed, 39 of 39 and 8 of 8, and regenerating the checklist from that run is
+a no-op, so the settled state is a fixed point.
+
+4. Gates. 29 gates on tree aa70ba97, failed none, tree stable true, from the run recorded in
+var/m1ev/evidence.json with source_commit 6007454 and source_tree_hash aa70ba97.
+
+5. Fresh clone. HEAD 22c6917, clean, digest aa70ba97. The checklist check exits 0 in the working
+tree, and refuses with exit 2 both in the clone (where the run directory is absent) and on a
+pointer that names a run that does not exist. Those exit codes were measured without a pipe.
+
+6. The hosted run for 22c6917, as inspected. This is run 9, its own numbers, not run 8's:
+run id 47962362762, workflow ci, event push, commit 22c6917, branch main, conclusion failure,
+total duration 27 seconds, created 2026-12-08T01:25:02Z. Two jobs: canary (blocking) 24 seconds,
+failed; gates (blocking) never ran. Inside the canary job: setup 1s, checkout 1s, start record 0s,
+setup-python 7s, install 9s, then the capability precheck failed in 1s because its unshare call
+could not write the process uid map, the operation not being permitted, and the step exited 1. The
+canary scenarios step did not run; the status record and the artifact upload did. Exactly one
+artifact, named canary-not-executed, 395 bytes, sha256
+6ff3649035f004cd12f1cfb8886acd3d0910121da994375735785ae475944c07. No hosted gate evidence exists
+for this commit. Method: read in the user's signed-in browser session on the Actions page and the
+run and job pages; no API token, and nothing on GitHub written, re-run, cancelled or deleted.
+
+7. Digest scope, stated explicitly. The digest is not a hash of the whole checkout. It is computed
+by src/pipe/selfbundle.py, source_tree, over an allowlist of measured paths and nothing else:
+src, tests, migrations, fixtures, scripts, docs, Makefile, pyproject.toml, requirements.txt,
+requirements-dev.txt, README.md. Within those, it skips any path containing __pycache__,
+.pytest_cache, .mypy_cache, .ruff_cache, var, .git, pipe_orchestrator.egg-info or htmlcov, and any
+name beginning M1-review-bundle, m1_gate-r, m1_gate.part, coverage.xml or .coverage. Because it is
+an allowlist, a path that is not named is not measured: .github is not named, so
+.github/workflows/ci.yml is outside the digest.
+
+Excluded paths named at minimum: var/delta/checklist-run.txt (the checklist pointer) and
+var/m1ev/evidence.json (the gate evidence). The whole var/ tree is excluded by the rule above.
+
+What the two later commits touched. 6007454..c2c9660 changes exactly var/delta/checklist-run.txt.
+c2c9660..22c6917 changes exactly var/m1ev/evidence.json. 6007454..HEAD changes exactly three files,
+all under var/: the pointer, the gate evidence and the hosted-CI inspection record. No file in the
+measured set changed in any of them.
+
+Recomputation, done rather than inferred. In detached worktrees at 6007454 and at 22c6917 the
+digest is the same: aa70ba97e9fef0504e568f7224fa4c6138c3e5a2dbe44d69bd64aab23a15620c. It is
+identical because those commits are outside the measured set, and the check that the set is not
+being silently widened or narrowed is the one below, not the equality itself.
+
+6007454 is the last commit containing every measured input. Everything after it changes only var/
+files, so a digest recomputed at 22c6917 or at HEAD describes the same measured inputs as 6007454.
+
+The exclusion is intentional and implemented as code, and it was tested, not assumed. In a
+detached worktree at 22c6917, appending a line to .github/workflows/ci.yml left the digest at
+aa70ba97, while appending a line to src/pipe/context.py changed it to 69b527203afb. So the rule
+does what it says: measured paths move the digest, unmeasured ones do not.
+
+One consequence, stated plainly rather than smoothed over. The reviewer's premise that leg 4g moves
+the digest is wrong: .github/workflows/ci.yml is not measured, so adding the lint step to the
+hosted workflow will not change the digest, and no battery is required for that reason. That is
+also a real gap in what the digest claims to describe: the workflow file whose defect created run 6
+is outside the measured set entirely. Both facts are reported rather than worked around, and any
+decision to add .github to the measured set is a change to the digest's own definition and belongs
+to the owner, not to this record.
+
+8. Pack hash and bundles. No accepted bundle was re-rendered and the pack hash did not move.
+M1-BUNDLE-GOLDEN and M1-SELFBUNDLE pass on tree aa70ba97, the golden bundle fixture is absent from
+the change set, and the rendering boundary itself is held by a test rather than by the fields
+merely existing: test_a_reduced_run_records_its_budget_and_the_bundle_renders_as_before asserts
+that a run which records a budget and a reduction renders the bundle exactly as before. The
+standing condition is recorded: if a later change lets budget, tier_budgets, protected_tokens or
+protected_share_used reach rendered output, stop and reassess the hash and the accepted bundles
+rather than treating this record as permission.
+
+9. Coverage gap, recorded and not fixed here. The hosted workflow does not invoke the project's own
+workflow validator: .github/workflows/ci.yml runs checkout, setup-python, install, the capability
+precheck, make canary and the artifact upload in the canary job, and the gate script in the gates
+job. make workflow-lint is in neither. GitHub's own parse of a workflow file is what rejects an
+out-of-scope expression at validation time, which is why the broken file created no jobs, and that
+is not this project validating its own workflow.
+
+10. What this record does not claim. It does not claim a hosted run of the canary or of the gates.
+Run 9 stopped at the capability precheck before the canary started, and the gates job never ran, so
+step 8 is proved by the local battery, the 29 gates and the fresh-clone check on tree aa70ba97 and
+by nothing hosted. It does not claim the digest measures the whole repository; section 7 says
+exactly what it measures.
