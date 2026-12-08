@@ -178,3 +178,22 @@ The canary has never executed on a hosted runner. Every run that reached it was 
 the capability precheck, which refuses because the runner does not permit unprivileged user
 namespaces. That is the runner's capability, not this project's code, and it is not claimed as a
 pass.
+
+14. ADDENDUM: THIS RECORD IS ON THE REMOTE
+
+Committed and pushed as a368e48. Its own push produced hosted run 17 (47990842834): install
+ran, workflow-lint passed in 1 s with actionlint 1.7.7 and no findings, the capability precheck
+then refused with unshare EPERM, the job exited 1, and the gates job was skipped. Artifact:
+canary-not-executed, 397 bytes, sha256
+f1752a0f23b6651c20519dd87b86d48e19172b38491f065f8e0e78ac13c54ff6, tied to run 47990842834 and
+commit a368e48.
+
+This addendum's own push produces run 18. Its identifier and artifact digest are reported in the
+leg's report to the reviewer instead of being written here, because writing them here would
+produce another run and the loop has to end somewhere. Nothing about the leg's evidence depends
+on that last run: it is the same workflow at the same commit content, and its shape is the one
+recorded for runs 13, 14, 15, 16 and 17.
+
+The digest is unchanged by this addendum: measured after committing it, still
+c131c9d28ff2e608896b745cd5089e70a43ad732fdd32d38e3a29c279cd5de78, because var/ is outside the
+measured set of both definitions.
