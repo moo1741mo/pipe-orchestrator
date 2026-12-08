@@ -1,0 +1,68 @@
+THE CHECKLIST ORDERING CORRECTION: WHAT IS DONE, WHAT IS MEASURED, WHAT REMAINS
+State at 2026-12-08T06:28Z, written when the run's time budget ran out mid-leg.
+
+1. THE DEFECT THIS LEG REMOVES
+The checklist's M1-03 line names the migration range and the test that checks it reads the
+migrations directory. Adding a migration made the line stale, which made the suite red, and the
+checklist writer refuses a red run, so the writer could not be the thing that made the suite green.
+Step 9 broke that cycle once by hand-editing the line. The deferred follow-up was to admit a run
+whose only failure is that test. This leg replaces that with an ordering, so no red run has to be
+admitted at all: the lines that come from the tree are generated from the tree before the suite
+that validates them runs.
+
+2. WHAT LANDED (source commit ec19ccb, tree 018f55b1)
+  src/pipe/migration_inventory.py       the inventory, six stated rules, an error for each:
+                                        stray file, subdirectory, a name that is not four digits,
+                                        two files for one round and direction, two names for one
+                                        round, a round with one direction, a gap in 1..N. Order is
+                                        the integer prefix, never directory or name order.
+  scripts/m1_checklist_evidence.py      --inventory writes the tree-derived lines (M1-03, M1-12)
+                                        from the tree alone, reading no run; --check-inventory
+                                        validates the committed lines and computes the pointer
+                                        twice, from the module's rules and from a plain listing of
+                                        the .up.sql files, refusing when the readings disagree. The
+                                        run stage and --check keep their refusals and now share the
+                                        same tree-derived functions.
+  scripts/m1_battery_run.py             asks --check-inventory before measuring and refuses with
+                                        exit 2, creating no run directory, when the lines are stale.
+  scripts/m1_gates.py                   M1-INVENTORY (blocking, first in the set, needs no run) and
+                                        M1-MUTATION-INVENTORY; M1-CHECKLIST goes to v2 because its
+                                        reason still said the checker reads the newest run, which
+                                        D-49 had already made false. 29 to 31 gates, both changes
+                                        recorded in fixtures/m1_gate_set_changes.json.
+  tests/test_migration_inventory.py     20 tests.
+
+3. WHAT IS MEASURED
+  plant cycle on the real tree (var/followup/plants.log): M1-03 made stale by hand, the checklist
+    test red (exit 1), the battery REFUSED with exit 2 and created no run directory, --inventory
+    regenerated from the tree with the test still red and no run on disk, the test green again, the
+    tree byte-identical to the committed file (same sha256), a second generation byte-identical.
+  four plants on the writer-side protections, each red with a real failing test (exit 1): the
+    inventory stage not writing, stale_lines reporting nothing, the second reading dropped, the
+    battery precheck removed. A first attempt passed bare ::test names, so pytest exited 4 on a
+    usage error; that attempt proved nothing and the corrected run is the one recorded.
+  mutation harness, migration_inventory.py: 12 mutants generated, 12 killed, 0 survived (39.6 s).
+  chain 20261208T062115Z-followup-chain-018f55b1 on tree 018f55b1: 325 + 325 passed, merged JUnit
+    650 tests 0 failed 0 errored 0 skipped, 134.2 s across two commands. 630 + 20 new = 650.
+
+4. WHAT REMAINS, IN ORDER
+  a. A battery run on tree 018f55b1 carrying the mutations the checklist quotes: state.py and
+     invalidation.py. This is the step that ran out of time. State so far: the battery cannot
+     measure both modules inside one command. Run 20261208T062401Z-followup-a-018f55b1 (killed at
+     the 110 s limit) completed shards 1 and 2 of 4; run 20261208T062602Z-followup-b-018f55b1
+     (killed at 112 s) reused them and did not finish shard 3. Note that a 4-shard split of
+     state.py did NOT fit two shards per command, so the next attempt should use one shard per
+     command with --resume-from, or 6 to 8 shards, and check the per-shard time before choosing.
+  b. Regenerate the checklist from that run, then generate a second time and prove it is
+     byte-identical. Committing the regenerated file moves the tree, so this needs the usual
+     second pass: battery again on the settled tree, regeneration a no-op, then the gates.
+  c. The 31 gates in batches with var/followup/gates_merge.py (a copy of var/step9/gates_merge.py
+     with the paths and run ids updated), then the digest, then the closure record.
+  d. Nothing here needs a hosted canary, per the review.
+
+5. TWO DEFECTS FOUND IN THE TOOL, NOT FIXED HERE
+  scripts/m1_battery_run.py crashes with a ValueError when --resume-from is given a relative path:
+  it calls prior_dir.relative_to(ROOT) on it. An absolute path works. This is the documented
+  resume feature, so it is worth a one-line fix in a leg of its own rather than folded in here.
+  The killed attempts leave a run directory with no run.json, which the checklist writer refuses
+  (correctly) and which should be deleted rather than left beside the good runs.
