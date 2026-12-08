@@ -22,6 +22,7 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import subprocess
 import sys
@@ -32,6 +33,7 @@ from typing import Any
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "src"))
 
+from pipe.migration_inventory import InventoryError, read_inventory  # noqa: E402
 from pipe.selfbundle import source_tree  # noqa: E402
 
 
@@ -45,6 +47,55 @@ def sha256_file(path: Path) -> str:
 
 POINTER = Path("var") / "delta" / "checklist-run.txt"
 RUN_ID = re.compile(r"^\d{8}T\d{6}Z-[A-Za-z0-9._-]+$")
+
+
+def expected_pointer(root: Path) -> str:
+    """The migration range this tree holds, read twice, and refused if the readings disagree.
+
+    The ordering correction rests on this value being a function of the migrations directory and
+    of nothing else, so it is computed here from the inventory module's stated rules and again
+    from the plainest possible listing of the .up.sql files. Two readings of the same directory
+    that disagree mean neither can be trusted as the input the checklist was generated from, so
+    the disagreement is a refusal rather than a choice between them.
+    """
+    found = read_inventory(root)
+    directory = root / "migrations"
+    listed = sorted(int(name.split("_")[0]) for name in os.listdir(directory)
+                    if name.endswith(".up.sql"))
+    if not listed:
+        raise RunRefused(f"{directory} holds no .up.sql file, so there is no range to name")
+    plain = f"migrations {listed[0]:04d} to {listed[-1]:04d}"
+    if plain != found["pointer"]:
+        raise RunRefused(
+            f"two readings of {directory} disagree: the inventory rules say "
+            f"{found['pointer']!r} and a plain listing of the .up.sql files says {plain!r}; "
+            "one of them is wrong and the checklist is not written from either")
+    return found["pointer"]
+
+
+def expected_tree_lines(root: Path, gaps: list[dict[str, Any]]) -> dict[str, str]:
+    """The checklist lines that come from this tree and from no run.
+
+    M1-03 is the migration range; M1-12 is the gate-gap count from fixtures/catalog.json. Both are
+    pure functions of files in the tree, so both are generated before anything runs and neither is
+    ever quoted from a run. That is what makes the ordering work: the line the checklist test
+    validates is written before the test runs, so a new migration cannot make the suite red for a
+    reason the suite cannot fix.
+    """
+    pointer = expected_pointer(root)
+    closed = sum(1 for gap in gaps if gap.get("status") == "closed")
+    open_gaps = [gap["id"] for gap in gaps if gap.get("status") != "closed"]
+    return {
+        "M1-03": f"{pointer} apply up, down and up again",
+        "M1-12": (f"{len(gaps)} gate gaps, {closed} closed, {len(open_gaps)} open: "
+                  f"{', '.join(open_gaps)}"),
+    }
+
+
+def stale_lines(committed: dict[str, str], expected: dict[str, str]) -> dict[str, tuple[str, str]]:
+    """Every tree-derived line the committed checklist gets wrong, with both values."""
+    return {key: (committed.get(key, ""), text) for key, text in expected.items()
+            if committed.get(key, "") != text}
 
 
 def resolve_pointer(root: Path) -> Path:
@@ -199,17 +250,14 @@ def check_m1_02(recorded: str, tests: dict[str, int], present: set[str],
 
 def evidence(record: dict[str, Any], tests: dict[str, int], cov: dict[str, float],
              mut: dict[str, dict[str, int]], gaps: list[dict[str, Any]]) -> dict[str, str]:
-    closed = sum(1 for gap in gaps if gap.get("status") == "closed")
-    open_gaps = [gap["id"] for gap in gaps if gap.get("status") != "closed"]
-    rounds = sorted(path.name.split("_")[0] for path in (ROOT / "migrations").glob("*.up.sql"))
+    tree = expected_tree_lines(ROOT, gaps)
     written = {
         "M1-02": (f"{tests['tests']} tests ran, {tests['failures']} failed, {tests['errors']} errored, "
                   "from the JUnit report of the battery run"),
-        "M1-03": f"migrations {rounds[0]} to {rounds[-1]} apply up, down and up again",
+        "M1-03": tree["M1-03"],
         "M1-08": (f"state.py {cov['state.py']:.0f}% and invalidation.py "
                   f"{cov['invalidation.py']:.0f}% line coverage, measured by the battery run"),
-        "M1-12": (f"{len(gaps)} gate gaps, {closed} closed, {len(open_gaps)} open: "
-                  f"{', '.join(open_gaps)}"),
+        "M1-12": tree["M1-12"],
     }
     if "state.py" in mut and "invalidation.py" in mut:
         state, inval = mut["state.py"], mut["invalidation.py"]
@@ -280,7 +328,48 @@ def main() -> int:
     parser.add_argument("--dry-run", action="store_true", help="print the evidence without writing it")
     parser.add_argument("--check", action="store_true",
                         help="compare the committed checklist against this run and write nothing")
+    parser.add_argument("--inventory", action="store_true",
+                        help="write the checklist lines that come from this tree (the migration "
+                             "range and the gate gaps) from the inventory alone, reading no run; "
+                             "this is the step that runs before the suite that validates it")
+    parser.add_argument("--check-inventory", action="store_true",
+                        help="validate the committed checklist's tree-derived lines against this "
+                             "tree's inventory and write nothing; reads no run, so it can run "
+                             "before the suite and before any battery exists")
     args = parser.parse_args()
+
+    checklist_path = ROOT / "fixtures" / "m1_checklist.json"
+    if args.inventory or args.check_inventory:
+        gaps = json.loads((ROOT / "fixtures" / "catalog.json").read_text(
+            encoding="utf-8"))["gate_gaps"]
+        try:
+            expected = expected_tree_lines(ROOT, gaps)
+        except (RunRefused, InventoryError) as refusal:
+            print(f"REFUSED: {refusal}", file=sys.stderr)
+            return 2
+        if args.inventory:
+            checklist = json.loads(checklist_path.read_text(encoding="utf-8"))
+            checklist_path.write_text(
+                json.dumps(apply_evidence(checklist, expected, {}), indent=2) + "\n",
+                encoding="utf-8")
+            for key, text in expected.items():
+                print(f"{key}: {text}")
+            print(f"wrote the tree-derived lines of "
+                  f"{checklist_path.relative_to(ROOT)} from this tree's inventory; no run was "
+                  "read and none was needed")
+            return 0
+        committed = {item["id"]: item.get("evidence", "") for item in
+                     json.loads(checklist_path.read_text(encoding="utf-8"))}
+        stale = stale_lines(committed, expected)
+        for key, (have, measured) in stale.items():
+            print(f"MISMATCH {key}\n  checklist: {have}\n  this tree: {measured}", file=sys.stderr)
+        if stale:
+            print(f"FAIL: {len(stale)} tree-derived checklist line(s) disagree with this tree; "
+                  "run scripts/m1_checklist_evidence.py --inventory", file=sys.stderr)
+            return 1
+        print("OK: the committed checklist's tree-derived lines match this tree "
+              f"({expected['M1-03']}; {expected['M1-12']})")
+        return 0
 
     tree = source_tree(ROOT)
     tree_sha256 = tree["tree_sha256"]
@@ -295,7 +384,11 @@ def main() -> int:
         return 2
 
     catalog = json.loads((ROOT / "fixtures" / "catalog.json").read_text(encoding="utf-8"))
-    written = evidence(record, tests, cov, mut, catalog["gate_gaps"])
+    try:
+        written = evidence(record, tests, cov, mut, catalog["gate_gaps"])
+    except InventoryError as refusal:
+        print(f"REFUSED: {refusal}", file=sys.stderr)
+        return 2
     done: set[str] = set()
     sweep = runner_sweep(tree_sha256)
     if sweep is not None and "M1-09" in written:

@@ -47,6 +47,12 @@ def gates_for(workdir: Path) -> list[dict[str, Any]]:
     tests_xml = workdir / "tests.xml"
     coverage_xml = workdir / "coverage.xml"
     return [
+        _gate("M1-INVENTORY", "the checklist's tree-derived lines match this tree's inventory",
+              [PYTHON, "scripts/m1_checklist_evidence.py", "--check-inventory"], 1,
+              "new in the checklist ordering leg: the migration range and the gate-gap count are "
+              "read from the tree and validated against a second, independent reading of the same "
+              "directory. It reads no run, so it is the one gate that can run before the suite and "
+              "before any battery exists, which is what makes generation precede validation"),
         _gate("M1-TESTS", "the whole suite under the project's configured command",
               [PYTHON, "-m", "pytest", f"--junitxml={tests_xml}"], 3,
               "v3 (round 4): writes a JUnit report so M1-CLAIMS can prove each cited test "
@@ -91,6 +97,14 @@ def gates_for(workdir: Path) -> list[dict[str, Any]]:
                   "cover every mutant; a shard that does not run all of its mutants exits non-zero")
             for shard in range(1, RUNNER_SHARDS + 1)
         ],
+        _gate("M1-MUTATION-INVENTORY", "automated mutation score over migration_inventory.py",
+              [PYTHON, "tests/mutation/run_mutations.py", "--fresh", "--module",
+               "migration_inventory.py",
+               "--results", str(workdir / "mutations-migration_inventory.jsonl")], 1,
+              "new in the checklist ordering leg: the inventory's rules (a stray file, a duplicate "
+              "round, two names for one round, a missing round, a round with one direction, the "
+              "order taken from the integer prefix) are what make the generated pointer "
+              "trustworthy, so they are mutated like any other module and every mutant must die"),
         _gate("M1-MUTATION-SELFTEST", "the mutation harness reports a planted survivor as a survivor",
               [PYTHON, "tests/mutation/run_mutations.py", "--self-test"], 1,
               "new in round 4: gate gap 'harness self-test with a planted survivor'"),
@@ -121,11 +135,12 @@ def gates_for(workdir: Path) -> list[dict[str, Any]]:
                "--junit", str(tests_xml)], 1,
               "new in round 4: D-18, no claim without a test that exists and passed in this bundle"),
         _gate("M1-CHECKLIST", "the committed checklist's evidence matches the battery run it names",
-              [PYTHON, "scripts/m1_checklist_evidence.py", "--check"], 1,
-              "new in D-43: the gate battery could be green while this checker was red, so "
-              "checklist consistency is a blocking gate now. It reads the newest run under "
-              "var/runs, refuses a run measured on another tree, checks every M1-02 number "
-              "against that run's JUnit report and every baseline test id against its results"),
+              [PYTHON, "scripts/m1_checklist_evidence.py", "--check"], 2,
+              "v2 (checklist ordering leg): the reason now matches the code. D-49 made the checker "
+              "resolve the committed pointer under var/delta/checklist-run.txt and fail closed "
+              "instead of reading the newest run, and this reason still said 'the newest run'. It "
+              "also states what the checker now does: the tree-derived lines are validated against "
+              "this tree's inventory and the rest against the run the pointer names"),
         _gate("M1-GATE-SET", "rendered gates match the catalog and the previous bundle",
               [PYTHON, "scripts/gate_set_diff.py"], 1,
               "new in round 4: gate gap 'gate-set diff against the previous approved bundle'"),

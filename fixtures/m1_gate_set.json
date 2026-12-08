@@ -3,6 +3,12 @@
   "stage_key": "m1_gate",
   "gates": [
     {
+      "id": "M1-INVENTORY",
+      "version": 1,
+      "blocking": true,
+      "name": "the checklist's tree-derived lines match this tree's inventory"
+    },
+    {
       "id": "M1-TESTS",
       "version": 3,
       "blocking": true,
@@ -49,6 +55,60 @@
       "version": 2,
       "blocking": true,
       "name": "automated mutation score over invalidation.py"
+    },
+    {
+      "id": "M1-MUTATION-RUNNER-S1",
+      "version": 1,
+      "blocking": true,
+      "name": "automated mutation score over runner.py, shard 1 of 8"
+    },
+    {
+      "id": "M1-MUTATION-RUNNER-S2",
+      "version": 1,
+      "blocking": true,
+      "name": "automated mutation score over runner.py, shard 2 of 8"
+    },
+    {
+      "id": "M1-MUTATION-RUNNER-S3",
+      "version": 1,
+      "blocking": true,
+      "name": "automated mutation score over runner.py, shard 3 of 8"
+    },
+    {
+      "id": "M1-MUTATION-RUNNER-S4",
+      "version": 1,
+      "blocking": true,
+      "name": "automated mutation score over runner.py, shard 4 of 8"
+    },
+    {
+      "id": "M1-MUTATION-RUNNER-S5",
+      "version": 1,
+      "blocking": true,
+      "name": "automated mutation score over runner.py, shard 5 of 8"
+    },
+    {
+      "id": "M1-MUTATION-RUNNER-S6",
+      "version": 1,
+      "blocking": true,
+      "name": "automated mutation score over runner.py, shard 6 of 8"
+    },
+    {
+      "id": "M1-MUTATION-RUNNER-S7",
+      "version": 1,
+      "blocking": true,
+      "name": "automated mutation score over runner.py, shard 7 of 8"
+    },
+    {
+      "id": "M1-MUTATION-RUNNER-S8",
+      "version": 1,
+      "blocking": true,
+      "name": "automated mutation score over runner.py, shard 8 of 8"
+    },
+    {
+      "id": "M1-MUTATION-INVENTORY",
+      "version": 1,
+      "blocking": true,
+      "name": "automated mutation score over migration_inventory.py"
     },
     {
       "id": "M1-MUTATION-SELFTEST",
@@ -106,7 +166,7 @@
     },
     {
       "id": "M1-CHECKLIST",
-      "version": 1,
+      "version": 2,
       "blocking": true,
       "name": "the committed checklist's evidence matches the battery run it names"
     },
@@ -127,54 +187,6 @@
       "version": 1,
       "blocking": true,
       "name": "round, reviewer and verdict derived from review rows"
-    },
-    {
-      "id": "M1-MUTATION-RUNNER-S1",
-      "version": 1,
-      "blocking": true,
-      "name": "automated mutation score over runner.py, shard 1 of 8"
-    },
-    {
-      "id": "M1-MUTATION-RUNNER-S2",
-      "version": 1,
-      "blocking": true,
-      "name": "automated mutation score over runner.py, shard 2 of 8"
-    },
-    {
-      "id": "M1-MUTATION-RUNNER-S3",
-      "version": 1,
-      "blocking": true,
-      "name": "automated mutation score over runner.py, shard 3 of 8"
-    },
-    {
-      "id": "M1-MUTATION-RUNNER-S4",
-      "version": 1,
-      "blocking": true,
-      "name": "automated mutation score over runner.py, shard 4 of 8"
-    },
-    {
-      "id": "M1-MUTATION-RUNNER-S5",
-      "version": 1,
-      "blocking": true,
-      "name": "automated mutation score over runner.py, shard 5 of 8"
-    },
-    {
-      "id": "M1-MUTATION-RUNNER-S6",
-      "version": 1,
-      "blocking": true,
-      "name": "automated mutation score over runner.py, shard 6 of 8"
-    },
-    {
-      "id": "M1-MUTATION-RUNNER-S7",
-      "version": 1,
-      "blocking": true,
-      "name": "automated mutation score over runner.py, shard 7 of 8"
-    },
-    {
-      "id": "M1-MUTATION-RUNNER-S8",
-      "version": 1,
-      "blocking": true,
-      "name": "automated mutation score over runner.py, shard 8 of 8"
     }
   ]
 }

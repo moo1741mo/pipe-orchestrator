@@ -40,6 +40,11 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 
 TARGETS = {
+    # The ordering correction's own module: the rules that make the migration inventory
+    # authoritative. Every mutant here is a rule the tests must notice, so the kill suite is the
+    # module's own test file plus the writer's, which is where the generated pointer is checked.
+    "migration_inventory.py": ("tests/test_migration_inventory.py",
+                               "tests/test_checklist_evidence.py"),
     "state.py": ("tests/test_state_guards.py", "tests/test_rounds.py",
                  "tests/test_takeover.py"),
     "invalidation.py": ("tests/test_state_guards.py",),

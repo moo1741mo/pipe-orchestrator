@@ -360,6 +360,20 @@ def main() -> int:
                   f"(exit {earlier['tests'].get('exit_code')}); a battery step does not carry a "
                   "red report forward")
             return 2
+    # The checklist ordering rule: the lines that come from the tree are generated from the tree
+    # before the suite that validates them runs. A stale line would make the suite red for a reason
+    # no run can fix, and the writer refuses a red run, so this refuses before measuring instead of
+    # producing a run that cannot be used. It needs no run, which is the whole point.
+    precheck = subprocess.run(
+        [sys.executable, "scripts/m1_checklist_evidence.py", "--check-inventory"],
+        cwd=ROOT, capture_output=True, text=True, check=False)
+    if precheck.returncode != 0:
+        print("REFUSED: the committed checklist's tree-derived lines are not this tree's, so this "
+              "run would be red for a reason the run cannot fix:")
+        print((precheck.stderr or precheck.stdout).strip())
+        print("Generate them from the tree first, commit, then run the battery:\n"
+              f"  {sys.executable} scripts/m1_checklist_evidence.py --inventory")
+        return 2
     run_dir = run_dir_for(args.label, tree["tree_sha256"])
     run_dir.mkdir(parents=True, exist_ok=False)
 

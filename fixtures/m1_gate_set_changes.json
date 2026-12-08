@@ -141,6 +141,24 @@
       "id": "M1-CHECKLIST",
       "change": "added (the set grows from 28 to 29 gates)",
       "reason": "D-43, on the ck43 ruling: the checklist evidence checker becomes a blocking gate. The 28-gate battery could be green while scripts/m1_checklist_evidence.py --check was red, which meant the gate set did not enforce checklist consistency. This is a deliberate gate-set change, not a fixture repair: the reviewer ruled that the gate count may go above 28 and that 28 is not a target. The earlier 28-gate set and the round-3 set of 13 gates stay in the record as they were measured."
+    },
+    {
+      "id": "M1-INVENTORY",
+      "kind": "added",
+      "change": "added (the set grows from 29 to 30 gates)",
+      "reason": "the checklist ordering leg: the tree-derived checklist lines are generated from the migrations inventory before the suite that validates them runs, and this gate validates the committed lines against two independent readings of the directory. It needs no run, so it is the only gate that can run before the suite and before any battery exists, which is the ordering the leg exists for. It is a deliberate gate-set change, recorded here rather than folded in."
+    },
+    {
+      "id": "M1-CHECKLIST",
+      "kind": "bumped",
+      "change": "version 1 to 2",
+      "reason": "the gate's own reason text said the checker reads the newest run under var/runs, and since D-49 it resolves the committed pointer and fails closed. The version moves because the stated description was wrong, not because the check got weaker: it still blocks, and it still refuses a run measured on another tree."
+    },
+    {
+      "id": "M1-MUTATION-INVENTORY",
+      "kind": "added",
+      "change": "added (the set grows from 30 to 31 gates)",
+      "reason": "the ordering correction's rules are the thing the generated pointer rests on, so the module that holds them is mutated in the battery like state.py and invalidation.py. 12 mutants, all killed, measured as its own gate so the protection is enforced rather than described."
     }
   ]
 }
