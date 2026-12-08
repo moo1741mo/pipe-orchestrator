@@ -1,1 +1,0 @@
-/home/sandbox/.local/lib/python3.10/site-packages/pgserver/pginstall/bin/postgres "-D" "/tmp/work/pipe-orchestrator/var/m1ev/followup/parts/pg" "-h" "" "-k" "/tmp/work/pipe-orchestrator/var/m1ev/followup/parts/pg"
