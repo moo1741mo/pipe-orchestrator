@@ -1,0 +1,69 @@
+HOSTED CI INSPECTION FOR LEG 4f (record, 8 December 2026, about 02:42 EET)
+
+Why this record exists. The leg 4f close-out said no hosted run had happened for that leg and that
+run 7 was still the latest. The reviewer refused that claim. This records the inspection that was
+actually performed and what it found, and it corrects var/delta/evidence/hosted-ci-run.txt rather
+than editing that file's earlier sections.
+
+How the history was inspected. The repository is private: an unauthenticated fetch of both the
+repository page and its Actions page returned not found. The history was therefore read in the
+user's own signed-in browser session, on the Actions page for this repository and on the run and
+job pages linked from it. No API token was used, no credential was created, and nothing on GitHub
+was written, re-run, cancelled or deleted.
+
+What is actually there. Eight workflow runs, all of the single workflow named ci, all triggered by
+a push to main, all concluded failure, one per push, all pushed by the same account. Runs 1 to 7
+are the ones already enumerated in hosted-ci-run.txt, with ids 47939854733, 47944872124,
+47945483018, 47945768892, 47945983459, 47946690737 and 47947021804. Run 8 is the one my claim
+missed, and it is the run my own push created.
+
+Run 8 in detail. Run id 47955185295, workflow ci, event push, commit c050c67, branch main,
+conclusion failure, total duration 21 seconds, dated 8 December 2026. It has two jobs: canary
+(blocking), 18 seconds, failed; and gates (blocking), 0 seconds, which never ran.
+
+Where run 8 stopped. The canary job ran its setup steps: job setup 1s, checkout 1s, the start
+record 0s, setup-python 5s, install 8s. The step named "canary capabilities present (fails, never
+skips)" then failed in 0s. The failing command's output is an unshare error: it could not write
+/proc/self/uid_map because the operation is not permitted. That is the hosted runner refusing
+unprivileged user namespaces, the same capability gap as the earlier runs, not a defect in the
+workflow and not a canary failure. The next step, the canary scenarios through the production
+harness, did not run. The execution-status record and the artifact upload both ran.
+
+The artifact. Exactly one, named canary-not-executed, 396 bytes, sha256
+513c8f3ebc49578d8cd2da8cb8d969750fa850eb8c1029f250cc591fa64864ff. The name is the same as run 7's
+artifact, and the digest differs from run 7's (5e39a506...), which is consistent with the record
+carrying this execution's own timestamps. The artifact body was not downloaded: the name, the size
+and the step order are what distinguish the two cases, and the job log is the direct evidence that
+the canary never started. The gates job never ran in run 8, so no hosted gate evidence exists for
+any commit.
+
+Three corrections to the earlier record.
+1. "Run 7 is still the latest" was wrong. Run 8 exists for commit c050c67 and it is the run my own
+   push produced. It failed in the same place as the others.
+2. The closing statement in hosted-ci-run.txt that no further pushes to main would be made until a
+   runner with the capability is authorized was overtaken: the leg 4f push went out under the
+   owner's standing push authorization and produced run 8.
+3. An evidence-only commit is not a free push. Runs 3, 4, 5 and 8 were each triggered by an
+   evidence commit, and each one is a red run on main.
+
+Coverage gap, recorded as a gap and not fixed in this leg. The hosted workflow does not invoke the
+project's own workflow validator. .github/workflows/ci.yml runs checkout, setup-python, install,
+the capability precheck, make canary and the artifact upload in the canary job, and runs the gate
+script in the gates job; make workflow-lint appears in neither job. The validator added in leg 4f
+therefore runs only in the local CI driver. What rejects an out-of-scope expression on GitHub is
+GitHub's own parse of the workflow file at validation time, which is why the broken file created no
+jobs at all; that is GitHub validating a workflow file, not this project validating its own
+workflow, and the two must not be conflated in any later record.
+
+Recommendation, for the owner to authorize rather than for this leg to fold in: add make
+workflow-lint to the hosted workflow so it runs before the canary and blocks it on failure. That is
+a source change: it moves the source-tree digest and needs its own battery, checklist, gates and
+push, so it does not belong inside step 8. It also cannot be proved on a hosted runner today,
+because the canary job stops at the capability precheck and the gates job is skipped; it would be
+proved locally and take effect hosted-side only when a runner that permits unprivileged user
+namespaces is authorized.
+
+What this record does not do. It does not claim a hosted run of the canary or of the gates ever
+happened, it does not turn a runner-capability failure into evidence about the canary, and it does
+not change the source tree: var/ is outside the source-tree digest, so committing this file moves
+no digest and re-renders no bundle.

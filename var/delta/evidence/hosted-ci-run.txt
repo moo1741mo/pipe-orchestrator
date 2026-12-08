@@ -162,3 +162,11 @@ record. It is not enumerated here by id because this record was written before i
 
 What this record does not do: it does not claim a hosted run of the canary or of the gates ever
 happened, and it does not turn a runner-capability failure into evidence about the canary.
+
+CORRECTION, 8 December 2026, about 02:42 EET. Two statements above no longer hold and are kept
+as written rather than rewritten. Run 7 is not the latest run: the leg 4f push created run 8, id
+47955185295, on commit c050c67, and it failed at the same capability precheck in 21 seconds with
+the artifact named canary-not-executed. And the statement that no further pushes to main would be
+made until a runner with the capability is authorized was overtaken by that same push. The
+inspection behind this correction, the run and job detail, the artifact name, size and digest, and
+the resulting coverage gap are recorded in var/delta/evidence/hosted-ci-inspection-leg4f.txt.
