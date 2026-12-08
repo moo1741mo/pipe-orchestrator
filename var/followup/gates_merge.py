@@ -93,8 +93,14 @@ def measurement_hash(command: dict[str, Any], artifacts: dict[str, str]) -> str:
     return hashlib.sha256(canonical(body).encode("utf-8")).hexdigest()
 
 
-def composite_hash(rule: tuple[str, str], inputs: list[dict[str, Any]]) -> str:
-    body = {"rule": rule[0], "rule_text": rule[1],
+def composite_hash(gate_id: str, rule: tuple[str, str], inputs: list[dict[str, Any]]) -> str:
+    """The composite's hash: its own id, the rule, and each input's id and measurement hash.
+
+    The gate id is in the preimage so two gates composed from the same commands by the same rule
+    (M1-TESTS and M1-COVERAGE share the four suite chunks) still carry their own composite hash,
+    which is what a composite measurement hash is for.
+    """
+    body = {"composite_id": gate_id, "rule": rule[0], "rule_text": rule[1],
             "inputs": [{"id": item["id"], "measurement_sha256": item["measurement_sha256"]}
                        for item in inputs]}
     return hashlib.sha256(canonical(body).encode("utf-8")).hexdigest()
@@ -249,7 +255,7 @@ def composite_suite_gate(gate: dict[str, Any], tree: dict[str, Any], tests: list
             "inputs": inputs,
             "input_ids": [item["id"] for item in inputs],
             "artifacts": verify_merged_suite_artifacts(),
-            "composite_sha256": composite_hash(rule, inputs),
+            "composite_sha256": composite_hash(gate["id"], rule, inputs),
             "checker": "var/followup/gates_merge.py --check",
         },
         "measured_by": [{"argv": c["argv"], "exit_code": c["exit_code"],
@@ -294,7 +300,7 @@ def composite_mutation_gate(gate: dict[str, Any], tree: dict[str, Any]) -> dict[
             "inputs": inputs,
             "input_ids": [item["id"] for item in inputs],
             "artifacts": verify_mutation_artifact("state.py"),
-            "composite_sha256": composite_hash(rule, inputs),
+            "composite_sha256": composite_hash(gate["id"], rule, inputs),
             "checker": "var/followup/gates_merge.py --check",
         },
         "measured_by": [{"argv": s["argv"], "exit_code": s["exit_code"],
@@ -354,7 +360,7 @@ def check(path: Path, tree: dict[str, Any]) -> int:
         if declared.get("artifacts") != want.get("artifacts"):
             problems.append(f"{gate_id}: declared artifact hashes do not recompute to the "
                             f"artifacts on disk")
-        recomputed = composite_hash((want["rule"], want["rule_text"]), want["inputs"])
+        recomputed = composite_hash(gate_id, (want["rule"], want["rule_text"]), want["inputs"])
         if declared.get("composite_sha256") != recomputed:
             problems.append(f"{gate_id}: composite hash declares "
                             f"{declared.get('composite_sha256')} and recomputes to {recomputed}")

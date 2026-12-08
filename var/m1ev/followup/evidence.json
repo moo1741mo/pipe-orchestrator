@@ -1,7 +1,7 @@
 {
   "source_tree_hash": "9d296ac0cd8752a1ed96b3cf2a186430ce051481868feb77db26995c99105efd",
   "source_definition": "v2-workflows",
-  "source_commit": "8be612f56b57f4e9ac59da38fadc2d935292d418",
+  "source_commit": "7cec62a8c12b91c34abea91d4033a4d171e06c43",
   "identity": {
     "compared_fields": [
       "source_tree_hash",
@@ -9,7 +9,7 @@
     ],
     "tree_sha256": "9d296ac0cd8752a1ed96b3cf2a186430ce051481868feb77db26995c99105efd",
     "definition": "v2-workflows",
-    "commit_at_merge": "8be612f56b57f4e9ac59da38fadc2d935292d418",
+    "commit_at_merge": "7cec62a8c12b91c34abea91d4033a4d171e06c43",
     "commit_is_provenance_not_identity": true,
     "payload_measured_commits": {
       "batch1.json": "2f5e2f7b7fb6c2d699da3e023ea8cde987685064",
@@ -355,7 +355,7 @@
           "coverage.xml": "b4d2455b87b9cf262292651dd9684448e520332a98e37751281969931cc1b1ba",
           "coverage.json": "0bdebb17c6a4ef28d01a34a66956f3514d4112f27a7bf6528a61c72ad526ed21"
         },
-        "composite_sha256": "a3ffa1768b35e0b0a04c8483309298a5b8a90cab60e9f3d6fd8297aa9037c56b",
+        "composite_sha256": "8985efe310d23561c995a5aa282797d7bc360c07c6f60f7c23993972f2deb0fc",
         "checker": "var/followup/gates_merge.py --check"
       },
       "measured_by": [
@@ -821,7 +821,7 @@
           "coverage.xml": "b4d2455b87b9cf262292651dd9684448e520332a98e37751281969931cc1b1ba",
           "coverage.json": "0bdebb17c6a4ef28d01a34a66956f3514d4112f27a7bf6528a61c72ad526ed21"
         },
-        "composite_sha256": "a3ffa1768b35e0b0a04c8483309298a5b8a90cab60e9f3d6fd8297aa9037c56b",
+        "composite_sha256": "050bcf6525c65fa823b08a88254ba13e95174d568e43a5926b31c2796ef4ceda",
         "checker": "var/followup/gates_merge.py --check"
       },
       "measured_by": [
@@ -1472,7 +1472,7 @@
         "artifacts": {
           "state.py.jsonl": "6711f3d783d2294c4172f422edf12c5ea6c6dd8fbc3ba99f1c84a8cac545b268"
         },
-        "composite_sha256": "26660a4e0fe83af8987cb13981b6939d7d2f296184bfcbef023663987732220c",
+        "composite_sha256": "95e2ec25ff19b6ab10838eb779fc573f8eef00c3d26b7b841dcd2b378ba1745a",
         "checker": "var/followup/gates_merge.py --check"
       },
       "measured_by": [
