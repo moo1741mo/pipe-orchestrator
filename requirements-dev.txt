@@ -4,3 +4,7 @@ pytest-cov==7.1.0
 mypy==2.4.1
 ruff==0.17.6
 pgserver==0.1.4
+# scripts/workflow_lint.py parses workflows, and tests/test_workflow_validator.py reads one. Both
+# import yaml. It is declared here because the hosted install is what surfaced its absence: the
+# build sandbox happened to have it, the runner did not, and run 10 failed on it.
+PyYAML==5.4.1
