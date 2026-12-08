@@ -54,3 +54,34 @@ The reproduction of every recorded digest under `v1-legacy`, and the tests that 
 of the change, are recorded outside the source tree, in the leg's evidence. This file states
 the rule; it deliberately carries no run identifiers or hashes, because a file inside the tree
 would change the tree it describes.
+
+## The scope of `.github`, and the name, resolved
+
+`.github` means the whole directory, walked recursively: workflow YAML, an action's own config,
+dependabot, CODEOWNERS, issue and pull-request templates, anything else under it. The definition
+includes the directory rather than a list of file names, so a file added under `.github` later is
+measured without anyone remembering to add it. The exclusion rules still apply inside it, as they
+do everywhere else.
+
+The published identifier is `v2-workflows`, and it stays. Its name is narrower than its scope,
+which is why each definition now carries an explicit `measures` statement, but renaming it would
+change the preimage, and the preimage is inside the hash: every v2 digest already published,
+including the one the settled tree recorded, would stop being reproducible under the new name.
+That is precisely the silent redefinition this decision forbids, so the name is frozen with the
+rest of the definition. A scope that has to change later gets a new name; it never edits this one.
+
+## Coverage map: the tests against the seven properties
+
+`tests/test_digest_definition.py`, 17 tests. Each property below names the tests that hold it,
+and each was shown to bite by planting the defect it is meant to catch.
+
+| property | tests |
+| --- | --- |
+| v1 reproduces historical hashes | `test_the_legacy_preimage_is_the_original_one` recomputes the legacy preimage from the files; `test_the_legacy_definition_is_frozen` refuses any edit to the legacy definition. The seven recorded digests themselves are reproduced from their own commits outside the tree, because a file inside the tree cannot carry the hashes it would change. |
+| v1 and v2 have distinct preimages | `test_the_two_definitions_disagree_on_the_same_tree`, `test_the_new_preimage_names_the_definition` |
+| changing a `.github` file changes v2 | `test_the_new_definition_moves_when_the_workflow_changes`, `test_the_new_definition_moves_for_a_workflow_that_is_not_ci_yml`, `test_every_file_under_github_is_measured_not_only_workflow_yaml` (CODEOWNERS, an action config, a template, a workflow in a subdirectory, one file at a time) |
+| the same change does not change v1 | `test_the_legacy_definition_ignores_the_workflow_file`, `test_the_same_github_files_never_move_the_legacy_digest` |
+| an excluded-path change moves neither | `test_neither_definition_measures_generated_state_or_caches`, `test_a_file_no_definition_includes_does_not_move_either_digest` |
+| an unknown definition fails closed | `test_an_unknown_definition_is_refused_rather_than_defaulted` |
+| repeated calculation is deterministic | `test_repeated_calculation_is_deterministic` (same result twice, and again after every file's mtime changes) |
+| the definitions stay what they say | `test_the_new_definition_adds_exactly_one_entry`, `test_each_definition_states_the_scope_it_measures`, `test_the_digest_says_which_definition_measured_it`, `test_a_source_byte_moves_both_definitions` |

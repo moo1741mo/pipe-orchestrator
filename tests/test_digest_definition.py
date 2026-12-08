@@ -160,3 +160,62 @@ def test_the_new_definition_adds_exactly_one_entry(tmp_path):
     assert current["exclude_parts"] == legacy["exclude_parts"]
     assert current["exclude_prefixes"] == legacy["exclude_prefixes"]
     assert current["names_itself"] is True
+
+
+def test_every_file_under_github_is_measured_not_only_workflow_yaml(tmp_path):
+    """The review asked whether .github means the whole directory. It does: the definition
+    includes the directory and walks it recursively, so CODEOWNERS, an action's own config and
+    a workflow in a subdirectory each move the digest on their own."""
+    root = probe(tmp_path)
+    files = {
+        ".github/CODEOWNERS": "* @owner\n",
+        ".github/actions/build/action.yml": "name: build\nruns:\n  using: composite\n",
+        ".github/ISSUE_TEMPLATE/bug.md": "---\nname: bug\n---\n",
+        ".github/workflows/nested/deep.yml": "on: workflow_dispatch\n",
+        ".github/pull_request_template.md": "thanks\n",
+    }
+    for path, text in files.items():
+        before = selfbundle.source_tree(root, "v2-workflows")["tree_sha256"]
+        target = root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text(text)
+        after = selfbundle.source_tree(root, "v2-workflows")["tree_sha256"]
+        assert before != after, f"{path} did not move the v2 digest"
+        target.unlink()
+        assert selfbundle.source_tree(root, "v2-workflows")["tree_sha256"] == before, path
+
+
+def test_the_same_github_files_never_move_the_legacy_digest(tmp_path):
+    root = probe(tmp_path)
+    before = selfbundle.source_tree(root, "v1-legacy")["tree_sha256"]
+    for path in (".github/CODEOWNERS", ".github/actions/build/action.yml",
+                 ".github/workflows/nested/deep.yml"):
+        target = root / path
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("x\n")
+    assert selfbundle.source_tree(root, "v1-legacy")["tree_sha256"] == before
+
+
+def test_repeated_calculation_is_deterministic(tmp_path):
+    """Two calculations of the same tree agree, including after the files' mtimes change and
+    after an unrelated read, so a digest difference always means a content difference."""
+    import os
+
+    root = probe(tmp_path)
+    first = selfbundle.source_tree(root, "v2-workflows")
+    second = selfbundle.source_tree(root, "v2-workflows")
+    assert first["tree_sha256"] == second["tree_sha256"]
+    assert first["files"] == second["files"]
+    for path in root.rglob("*"):
+        if path.is_file():
+            os.utime(path, (1, 1))
+    third = selfbundle.source_tree(root, "v2-workflows")
+    assert third["tree_sha256"] == first["tree_sha256"]
+    assert third["files"] == first["files"]
+
+
+def test_each_definition_states_the_scope_it_measures():
+    for name, spec in selfbundle.SOURCE_DEFINITIONS.items():
+        assert spec["measures"].strip(), name
+    assert ".github/ recursively" in selfbundle.SOURCE_DEFINITIONS["v2-workflows"]["measures"]
+    assert ".github is not measured" in selfbundle.SOURCE_DEFINITIONS["v1-legacy"]["measures"]

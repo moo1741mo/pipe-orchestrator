@@ -60,6 +60,8 @@ SOURCE_DEFINITIONS: dict[str, dict[str, Any]] = {
         # that describes the tree must not change the tree it describes.
         "exclude_prefixes": ("M1-review-bundle", "m1_gate-r", "m1_gate.part", "coverage.xml",
                              ".coverage"),
+        "measures": ("src, tests, migrations, fixtures, scripts, docs and the named root files; "
+                     ".github is not measured at all"),
         # The original preimage was the sorted file list and nothing else. It stays that way:
         # the hashes recorded under this definition were computed exactly so.
         "names_itself": False,
@@ -72,6 +74,13 @@ SOURCE_DEFINITIONS: dict[str, dict[str, Any]] = {
                           ".git", "pipe_orchestrator.egg-info", "htmlcov"},
         "exclude_prefixes": ("M1-review-bundle", "m1_gate-r", "m1_gate.part", "coverage.xml",
                              ".coverage"),
+        # The name says "workflows" but the scope is the whole .github directory, walked
+        # recursively: workflow YAML, action configs, dependabot, CODEOWNERS, anything else
+        # under it. The name is kept because it is already published inside a recorded digest
+        # and renaming it would change the preimage and silently invalidate that digest; a
+        # scope that has to change gets a new name instead (D-50).
+        "measures": (".github/ recursively: every file under .github, including workflow YAML, "
+                     "action configuration, dependabot and CODEOWNERS"),
         # The definition name goes into the hash, so a v2 digest carries the definition that
         # produced it and can never be mistaken for a v1 digest of the same file set.
         "names_itself": True,
