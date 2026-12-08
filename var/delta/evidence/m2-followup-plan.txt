@@ -97,3 +97,18 @@ that validates them runs.
      describes.
   d. Regenerate again, prove the no-op, then the 31 gates in batches, the digest, the closure
      record. No hosted canary.
+
+7. PROGRESS AT 2026-12-08T08:32Z (second run), STEPS a TO c OF SECTION 6 DONE
+  a. state.py 39 of 39 killed (13 shards, about 3 mutants each, 6 commands) and invalidation.py 8 of 8
+     on tree 018f55b1; run 20261208T081722Z-followup-inv-018f55b1.
+  b. Checklist regenerated from it: the only line that changed is M1-02, 630 to 650. A second
+     generation could not run on that tree because regenerating moved the tree, as predicted.
+     Committed as 1ece48c, tree 49c47601.
+  c. Settled tree 49c47601: chain 20261208T081817Z-followup-chain-49c47601 (325 + 325 passed, 650
+     tests, 0 failed, 90.3 s across two commands) and mutations state.py 39 of 39, invalidation.py
+     8 of 8, run 20261208T083025Z-settled-inv-49c47601. Regenerating the checklist from that run left
+     fixtures/m1_checklist.json unchanged (git diff empty), and --check passes. The pointer now names
+     that run.
+  d. Remaining: the 31 gates in batches on the settled tree (copy gates_merge.py, update paths and
+     run ids, add the two new gates and the 3 composite gates), the digest, the closure record.
+     Not done in this run: the gates take 15 to 19 minutes of commands and the run budget ended.
