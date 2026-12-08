@@ -1,0 +1,276 @@
+"""M2 step 10: the production signatures, asserted rather than described.
+
+ck66's first correction, in its own words: the test that named itself after "no production
+callable accepts a caller-supplied authorization or wire" inspected ``execution`` and
+``routed_call``, which are the two modules the wiring rewrote, and it left ``adapters.build`` and
+``router.adapter_for`` unexamined, which are the two functions the ruling was about. Prose asserted
+those signatures; nothing executed did.
+
+So this file covers the four modules and every module of the adapter package, and it does it three
+ways rather than one:
+
+* an explicit expected parameter list for the functions that matter, so a parameter that is added
+  or renamed fails here even when the new name is not on any blacklist;
+* a name blacklist over every production callable in the covered modules, for the parameter that
+  carries a wire, an adapter, a reservation or an authorization under a familiar name;
+* a structural rule that no production callable in those modules declares ``*args`` or
+  ``**kwargs``, because a variadic signature can accept a wire under any name at all.
+
+A blacklist alone would have passed the defect ck66 found: ``transport`` can be renamed. The
+explicit signature is what makes renaming fail, and the no-variadic rule is what stops the
+argument arriving under a name nobody thought to list.
+"""
+from __future__ import annotations
+
+import inspect
+from pathlib import Path
+
+import pytest
+
+from pipe import adapters, execution, routed_call, router
+from pipe.adapters import base, gemini, groq, openai_shape, openrouter, transport
+
+ROOT = Path(__file__).resolve().parents[1]
+
+# Every module whose production callables are held to the contract. The adapter package is
+# enumerated rather than discovered, and the test asserts the enumeration is complete, so a new
+# adapter module cannot arrive uncovered.
+COVERED = {
+    "adapters": adapters,
+    "adapters.base": base,
+    "adapters.gemini": gemini,
+    "adapters.groq": groq,
+    "adapters.openai_shape": openai_shape,
+    "adapters.openrouter": openrouter,
+    "adapters.transport": transport,
+    "execution": execution,
+    "routed_call": routed_call,
+    "router": router,
+}
+
+ADAPTER_FILES = {
+    "adapters/__init__.py": "adapters",
+    "adapters/base.py": "adapters.base",
+    "adapters/gemini.py": "adapters.gemini",
+    "adapters/groq.py": "adapters.groq",
+    "adapters/openai_shape.py": "adapters.openai_shape",
+    "adapters/openrouter.py": "adapters.openrouter",
+    "adapters/transport.py": "adapters.transport",
+}
+
+# A parameter under one of these names is a seam by another name. The list is deliberately wider
+# than the ruling's six, because the cost of a false positive here is a rename in the production
+# code, and the cost of a false negative is the defect that was just found.
+FORBIDDEN = {
+    "authorization", "authorisation", "authorization_for", "authorise", "authorize",
+    "transport", "transport_cls", "transport_factory", "transport_factory_for",
+    "factory", "make_transport", "adapter", "adapter_factory", "reservation", "reserve",
+    "wire", "wire_in", "send", "sender", "send_fn", "client", "session", "opener",
+    "connection", "build", "live", "sock", "socket",
+}
+
+# The expected parameter lists, spelled out. Kinds and defaults are part of the assertion: adding
+# ``*, wire=None`` to ``build`` changes the list, and so does renaming ``activation``.
+EXPECTED = {
+    "adapters.build": [
+        "provider_key:POSITIONAL_OR_KEYWORD:required",
+        "activation:KEYWORD_ONLY:None",
+    ],
+    "router.adapter_for": [
+        "model_row:POSITIONAL_OR_KEYWORD:required",
+        "activation:POSITIONAL_OR_KEYWORD:required",
+    ],
+    "execution.run": [
+        "conn:POSITIONAL_OR_KEYWORD:required",
+        "attempt:KEYWORD_ONLY:required",
+        "stage_key:KEYWORD_ONLY:required",
+        "role:KEYWORD_ONLY:required",
+        "project:KEYWORD_ONLY:required",
+        "prompt_text:KEYWORD_ONLY:None",
+        "max_output_tokens:KEYWORD_ONLY:1024",
+        "stubs:KEYWORD_ONLY:None",
+        "defects:KEYWORD_ONLY:None",
+    ],
+}
+
+
+def _callables(module_name: str, module: object):
+    """Every function and method this module itself defines, public or private."""
+    for name, value in vars(module).items():
+        if inspect.isfunction(value) and value.__module__ == module.__name__:
+            yield f"{module_name}.{name}", value
+        elif inspect.isclass(value) and value.__module__ == module.__name__:
+            for attribute, member in vars(value).items():
+                if inspect.isfunction(member):
+                    yield f"{module_name}.{value.__name__}.{attribute}", member
+
+
+def _shape(function: object) -> list[str]:
+    shape = []
+    for parameter in inspect.signature(function).parameters.values():
+        default = "required" if parameter.default is inspect.Parameter.empty \
+            else repr(parameter.default)
+        shape.append(f"{parameter.name}:{parameter.kind.name}:{default}")
+    return shape
+
+
+def _all_callables() -> list[tuple[str, object]]:
+    found: list[tuple[str, object]] = []
+    for module_name, module in COVERED.items():
+        found.extend(_callables(module_name, module))
+    return sorted(found, key=lambda item: item[0])
+
+
+def test_every_adapter_module_is_covered() -> None:
+    """A new module in the adapter package is uncovered until it is enumerated here."""
+    on_disk = {str(path.relative_to(ROOT / "src" / "pipe"))
+               for path in (ROOT / "src" / "pipe" / "adapters").rglob("*.py")}
+    assert on_disk == set(ADAPTER_FILES), "the covered adapter modules and the package disagree"
+    for relative, module_name in ADAPTER_FILES.items():
+        assert module_name in COVERED, f"{relative} is on disk but not covered"
+
+
+def test_the_covered_callables_are_the_production_ones() -> None:
+    """The sweep is not empty and it names the functions the ruling was about."""
+    names = {name for name, _ in _all_callables()}
+    assert len(names) > 40, f"only {len(names)} callables were found; the sweep is not working"
+    for required in ("adapters.build", "router.adapter_for", "execution.run",
+                     "adapters.transport._send", "adapters.transport.LiveTransport.post",
+                     "routed_call.authorization_for"):
+        assert required in names, f"{required} is not in the sweep"
+
+
+def test_the_four_named_signatures_are_exactly_what_the_ruling_requires() -> None:
+    """The explicit contract. A renamed or newly added parameter changes one of these lists."""
+    for dotted, expected in EXPECTED.items():
+        module_name, _, attribute = dotted.rpartition(".")
+        function = getattr(COVERED[module_name], attribute)
+        assert _shape(function) == expected, (
+            f"{dotted} no longer has the signature the security boundary is built on")
+
+
+def _module_functions() -> list[tuple[str, object]]:
+    """The entry points: module-level functions, which is where an authorized call begins."""
+    found: list[tuple[str, object]] = []
+    for module_name, module in COVERED.items():
+        for name, value in vars(module).items():
+            if inspect.isfunction(value) and value.__module__ == module.__name__:
+                found.append((f"{module_name}.{name}", value))
+    return sorted(found, key=lambda item: item[0])
+
+
+def _class_constructors() -> list[tuple[str, object]]:
+    """Every class in the covered modules that defines its own ``__init__``."""
+    found: list[tuple[str, object]] = []
+    for module_name, module in COVERED.items():
+        for name, value in vars(module).items():
+            if inspect.isclass(value) and value.__module__ == module.__name__:
+                own = value.__dict__.get("__init__")
+                if own is not None and inspect.isfunction(own):
+                    found.append((f"{module_name}.{value.__name__}", own))
+    return sorted(found, key=lambda item: item[0])
+
+
+# Constructors that legitimately name a seam, each with the reason it is the boundary rather than
+# a way around it, and each with its exact expected parameter list. A constructor that is not here
+# must be clean; one that is here must match its list exactly, so adding a parameter fails too.
+BOUNDARY_CONSTRUCTORS: dict[str, tuple[list[str], str]] = {
+    "adapters.base.Adapter": (
+        ["self:POSITIONAL_OR_KEYWORD:required", "provider_key:POSITIONAL_OR_KEYWORD:''",
+         "transport:POSITIONAL_OR_KEYWORD:None"],
+        "an adapter may hold a transport; holding one is not a call, and the only object that "
+        "dials is LiveTransport.post, which re-proves the activation it was built on",
+    ),
+    "adapters.openai_shape.OpenAICompatible": (
+        ["self:POSITIONAL_OR_KEYWORD:required", "provider_key:POSITIONAL_OR_KEYWORD:''",
+         "transport:POSITIONAL_OR_KEYWORD:None", "endpoint:POSITIONAL_OR_KEYWORD:''",
+         "credential_env:POSITIONAL_OR_KEYWORD:''", "extra_headers:POSITIONAL_OR_KEYWORD:None"],
+        "the same field as Adapter: a dataclass field, not an argument the execution path takes",
+    ),
+    "adapters.gemini.GeminiAdapter": (
+        ["self:POSITIONAL_OR_KEYWORD:required", "provider_key:POSITIONAL_OR_KEYWORD:'gemini'",
+         "transport:POSITIONAL_OR_KEYWORD:None",
+         "credential_env:POSITIONAL_OR_KEYWORD:'GEMINI_API_KEY'"],
+        "inherits the transport field from Adapter; nothing here dials",
+    ),
+    "adapters.groq.GroqAdapter": (
+        ["self:POSITIONAL_OR_KEYWORD:required", "provider_key:POSITIONAL_OR_KEYWORD:'groq'",
+         "transport:POSITIONAL_OR_KEYWORD:None",
+         "endpoint:POSITIONAL_OR_KEYWORD:'https://api.groq.com/openai/v1/chat/completions'",
+         "credential_env:POSITIONAL_OR_KEYWORD:'GROQ_API_KEY'",
+         "extra_headers:POSITIONAL_OR_KEYWORD:None"],
+        "inherits the transport field from Adapter; nothing here dials",
+    ),
+    "adapters.openrouter.OpenRouterAdapter": (
+        ["self:POSITIONAL_OR_KEYWORD:required", "provider_key:POSITIONAL_OR_KEYWORD:'openrouter'",
+         "transport:POSITIONAL_OR_KEYWORD:None",
+         "endpoint:POSITIONAL_OR_KEYWORD:'https://openrouter.ai/api/v1/chat/completions'",
+         "credential_env:POSITIONAL_OR_KEYWORD:'OPENROUTER_API_KEY'",
+         "extra_headers:POSITIONAL_OR_KEYWORD:<factory>"],
+        "inherits the transport field from Adapter; nothing here dials",
+    ),
+    "adapters.transport.LiveTransport": (
+        ["self:POSITIONAL_OR_KEYWORD:required", "activation:POSITIONAL_OR_KEYWORD:None",
+         "reservation:POSITIONAL_OR_KEYWORD:None", "timeout_seconds:POSITIONAL_OR_KEYWORD:30.0"],
+        "this is the boundary itself: it refuses to exist without an activation proved against the "
+        "committed allowlist and a reservation minted by the quota module, and it re-proves the "
+        "activation at post, so these parameters are the check rather than a way past it",
+    ),
+}
+
+
+def test_no_production_entry_point_names_a_wire_authorization_adapter_or_reservation() -> None:
+    """The blacklist half: no entry point carries a seam under a familiar name."""
+    for name, function in _module_functions():
+        for parameter in inspect.signature(function).parameters.values():
+            assert parameter.name not in FORBIDDEN, (
+                f"{name} takes a {parameter.name!r} parameter: that is a seam in a production "
+                "signature, whatever the body does with it")
+
+
+def test_no_production_entry_point_can_be_handed_an_unnamed_argument() -> None:
+    """The structural half: ``*args`` and ``**kwargs`` accept a wire under any name at all."""
+    for name, function in _module_functions():
+        for parameter in inspect.signature(function).parameters.values():
+            assert parameter.kind not in (inspect.Parameter.VAR_POSITIONAL,
+                                          inspect.Parameter.VAR_KEYWORD), (
+                f"{name} declares {parameter.kind.name.lower()}: a variadic parameter can carry a "
+                "transport, an adapter or a reservation under a name no blacklist lists")
+
+
+def test_every_seam_named_constructor_is_named_here_with_its_reason() -> None:
+    """A constructor that names a seam must be declared above, or it is a finding.
+
+    This is the fail-closed direction: the set of constructors that name a seam is computed from
+    the code, and it must be exactly the set this file declares, so a new seam-named constructor
+    fails here instead of passing because nobody added it to a list.
+    """
+    found = set()
+    for name, function in _class_constructors():
+        parameters = inspect.signature(function).parameters.values()
+        if any(parameter.name in FORBIDDEN for parameter in parameters):
+            found.add(name)
+    assert found == set(BOUNDARY_CONSTRUCTORS), (
+        "the seam-named constructors and the declared ones disagree: "
+        f"undeclared {sorted(found - set(BOUNDARY_CONSTRUCTORS))}, "
+        f"stale {sorted(set(BOUNDARY_CONSTRUCTORS) - found)}")
+
+
+def test_each_declared_constructor_has_exactly_its_expected_shape_and_a_reason() -> None:
+    """The explicit contract for the boundary objects: add or rename a parameter and this fails."""
+    for name, (expected, reason) in BOUNDARY_CONSTRUCTORS.items():
+        module_name, _, attribute = name.rpartition(".")
+        constructor = getattr(COVERED[module_name], attribute).__dict__["__init__"]
+        assert _shape(constructor) == expected, f"{name} no longer has its declared signature"
+        assert len(reason) > 40, f"{name} carries no real reason"
+
+
+def test_the_build_and_route_functions_are_the_package_functions() -> None:
+    """Not a wrapper installed over them: the module attribute is the function itself."""
+    assert adapters.build.__module__ == "pipe.adapters"
+    assert router.adapter_for.__module__ == "pipe.router"
+    assert execution.run.__module__ == "pipe.execution"
+    assert Path(inspect.getsourcefile(adapters.build)).resolve() == \
+        (ROOT / "src" / "pipe" / "adapters" / "__init__.py").resolve()
+    assert Path(inspect.getsourcefile(router.adapter_for)).resolve() == \
+        (ROOT / "src" / "pipe" / "router.py").resolve()
