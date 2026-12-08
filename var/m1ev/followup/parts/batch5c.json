@@ -1,0 +1,23 @@
+{
+  "source_tree_hash": "9d296ac0cd8752a1ed96b3cf2a186430ce051481868feb77db26995c99105efd",
+  "source_definition": "v2-workflows",
+  "source_commit": "2f5e2f7b7fb6c2d699da3e023ea8cde987685064",
+  "tree_changed_during_run": false,
+  "gates": [
+    {
+      "id": "M1-MUTATION-RUNNER-S3",
+      "name": "automated mutation score over runner.py, shard 3 of 8",
+      "command": "/opt/instinct/compat-bin/python tests/mutation/run_mutations.py --fresh --module runner.py --shard 3/8 --results var/m1ev/followup/work/mutations-runner-s3.jsonl",
+      "status": "pass",
+      "exit_code": 0,
+      "started_at": "2026-12-08T15:21:34.024283+00:00",
+      "duration_ms": 64815,
+      "tool_version": "python 3.10.12",
+      "source_tree_hash": "9d296ac0cd8752a1ed96b3cf2a186430ce051481868feb77db26995c99105efd",
+      "blocking": true,
+      "raw_output": "$ /opt/instinct/compat-bin/python tests/mutation/run_mutations.py --fresh --module runner.py --shard 3/8 --results var/m1ev/followup/work/mutations-runner-s3.jsonl\nexit code: 0\nmutants generated: 54 over 1 modules (runner.py)\nshard 3/8: 7 of 54 mutants\nkilled    runner.py:comparison:L182:C7\nkilled    runner.py:negation:L354:C7\nkilled    runner.py:comparison:L408:C7\nkilled    runner.py:comparison:L399:C11\nkilled    runner.py:negation:L321:C15\nkilled    runner.py:integer:L142:C22\nkilled    runner.py:constant:L100:C60\nelapsed 31s\nmutants generated 7; statuses {\"killed\": 7}; 0 equivalent excluded; score 100.0% of 7 live mutants\n  class comparison  3/3 killed\n  class constant    1/1 killed\n  class integer     1/1 killed\n  class negation    2/2 killed\n  module runner.py          7/7 killed\nper-mutant results:\n  killed    runner.py:comparison:L182:C7               offset   6926 'pin is None' -> 'pin is not None'\n  killed    runner.py:comparison:L399:C11              offset  19160 'park is not None' -> 'park is None'\n  killed    runner.py:comparison:L408:C7               offset  19673 'stage[\"state\"] == \"authoring\"' -> 'stage[\"state\"] != \"authoring\"'\n  killed    runner.py:constant:L100:C60                offset   3444 'True' -> 'False'\n  killed    runner.py:integer:L142:C22                 offset   5197 '0' -> '1'\n  killed    runner.py:negation:L321:C15                offset  14641 'not defect_id' -> 'defect_id'\n  killed    runner.py:negation:L354:C7                 offset  16477 'not result.is_capacity' -> 'result.is_capacity'\n",
+      "version": 1,
+      "version_reason": "new in the hand-fixed delta: D-33. runner.py's 37 mutants do not fit one command's time limit, so the module is mutated in fixed shards that together cover every mutant; a shard that does not run all of its mutants exits non-zero"
+    }
+  ]
+}

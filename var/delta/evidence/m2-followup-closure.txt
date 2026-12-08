@@ -129,3 +129,104 @@ The workaround this leg uses instead, stated so a reader knows the evidence is s
 than lucky: every checklist regeneration in this leg is made from a run on the same tree that
 holds both the suite and the mutations, so the writer's missing branch is never taken. The
 cost is one extra mutation sweep, because the tree moves when the checklist changes.
+
+10.1 BOTH DEBTS CLOSED, AND WHAT CLOSED THEM
+
+D-FOLLOW-1, --resume-from resolved once and refused by name outside the repository: closed in
+source at eee4cff with tests/test_battery_run.py, and shown live rather than only in a test. A
+prior shard is reused only when its record is complete, exited 0, names the same module, the
+same shard of the same count, covers exactly this tree's mutant ids for that shard, and its
+results file still hashes to what the record says (scripts/m1_battery_run.py, _reusable). The
+relative and absolute forms of the argument now behave the same because the path is resolved
+once before anything is done with it, and a non-directory or a path outside the repository is
+refused with exit 2 before any run directory is created.
+
+D-FOLLOW-2, a killed run leaves an interrupted record instead of no record: closed in source at
+eee4cff. run.json is written with status interrupted, argv and started_at before anything is
+measured and replaced with complete at the end, and the checklist writer refuses an interrupted
+record by name before any tree comparison. The two real attempts this evidence rests on were
+killed by the command limit at 108 s and 116 s while the suite ran as a single command; both
+left directories that now say what they were (var/runs/20261208T124709Z-debt-a-24b98165 and
+var/runs/20261208T130158Z-debt-suite-a-dceaa80), where before this change every killed attempt
+left a directory with no record at all.
+
+The pycache finding, recorded because it is a hole a plant can fall through and not a footnote:
+the mutation harness keys bytecode by mtime and size, so a plant whose replacement is the same
+size as the previous plant can be handed the previous plant's compiled module and the plant
+silently does not bite. It was caught as a NOT PROVEN with no source change to explain it. The
+plant scripts now clear scripts/__pycache__ and run with PYTHONDONTWRITEBYTECODE=1, and the
+later plant logs (var/followup/plants_all.log, 9 plants; var/followup/resume_plants.log, 5
+plants) were produced after that fix. The earlier logs (debt_plants.log 6, split_plants.log 3)
+were produced before it, and every plant in them did bite, which is why the hole was found by
+inspection rather than by a miss.
+
+10.2 THE THREE SHAPE CHANGES, DECLARED
+
+The measuring machinery changed three times today, and a reader should see all three together:
+
+ (a) split suite (07ac8fc): the battery runs the suite as two measured commands, one producing
+     the JUnit report and one producing coverage, each with its own exit code and duration, with
+     identical test selection (no -k, -m, --deselect, --ignore, -x or --no-cov) and the coverage
+     threshold unchanged.
+ (b) resume in place (dceaa80): the battery can continue a run directory it started, writing the
+     record after each measured command. The hard condition is tree identity: same commit, clean
+     worktree, the start tree hash checked again at resume, and a refusal by name if anything
+     differs, with a plant for exactly that. The record names the invocation count, each
+     invocation's start and end, and which command each measured; no command is re-run and no
+     output is assembled by hand.
+ (c) the chain measures the suite in balanced chunks (var/followup/chain.py, no source change):
+     because the suite now outlasts one command on its own.
+
+Each was approved before it was built and each carries its own tests and plants. None of them
+changes the tests, the selection or the threshold.
+
+10.3 THE SUITE, MEASURED IN FOUR CHUNKS, AND WHY THE OLD SPLIT WAS NOT A SPLIT
+
+The chain that measured the previous leg split the suite by test count and produced halves of
+334 tests each. Those halves took 48 s and were still running when the command was killed at
+95 s. Equal counts, not equal work: 334 in 48 seconds against 334 still running at 95 is the
+whole reason the split was rebuilt. The chain now splits by file into four chunks, each its own
+measured command with its own argv, exit code, duration and JUnit report, merged by
+concatenating the <testsuite> elements under one <testsuites> root with coverage appended by
+pytest --cov-append.
+
+On the tree that settled (9d296ac0, chain run 20261208T145845Z-followup-chain-9d296ac0):
+
+  tests:a  168 tests   10.7 s   exit 0
+  tests:b  167 tests   59.3 s   exit 0
+  tests:c  167 tests   35.8 s   exit 0
+  tests:d  166 tests   31.3 s   exit 0   (this chunk also wrote coverage.xml and coverage.json)
+  merged   668 tests, 0 failed, 0 errored, 0 skipped   total 137.1 s
+
+The 334 plus 334 observation, stated plainly: the earlier two-half chain counted 334 + 334 = 668
+and that arithmetic was right. What it did not show was that the two halves cost 48 s and more
+than 95 s, so a reader of that record could not tell the split was lopsided. The chunk file
+lists are in the chain run directory, so the selection can be read instead of trusted.
+
+10.4 THE POINTER RUN AND THE GATES ON THIS TREE
+
+Pointer run: var/runs/20261208T151259Z-settled-followup-9d296ac0 on tree 9d296ac0. Its tests
+are recorded as "reused from 20261208T145845Z-followup-chain-9d296ac0 on the same tree", which
+is what --reuse does: it copies the JUnit and coverage artifacts from a run on the same tree and
+refuses a different one. Its mutation records are the chain's own 13 state.py shard records
+(39 of 39 killed) and 2 invalidation.py shard records (8 of 8 killed), carried across with their
+hashes re-checked. The checklist was regenerated from that run and the regeneration is a no-op:
+fixtures/m1_checklist.json did not change.
+
+31 of 31 gates pass on tree 9d296ac0 at commit 848dace, in var/m1ev/followup/evidence.json,
+assembled from eight batch payloads measured on that one tree. The three composite gates are
+composed from the runs above and say so in their own text: M1-TESTS and M1-COVERAGE from the
+four measured suite commands (137.1 s together, 668 tests), M1-MUTATION-STATE from the thirteen
+measured state.py shard commands (590.4 s together, 39 of 39). No gate was run as a single
+command that could not fit, and no payload from another tree was accepted: the assembler refuses
+on tree hash or commit mismatch.
+
+10.5 THE RED COMMIT, KEPT IN THE RECORD
+
+Commit 0c24e3c set M1-02 to 668 from a run that measured the suite and not the mutations, and was
+red on tests/test_selfbundle.py::test_the_checklist_evidence_matches_the_artifacts because the
+checklist quoted 39 of 39 from an older run beside a pointer to a run with no mutation records.
+It is reverted at 2ae8134, the reason is section 9 of var/delta/m2-debt-plan.txt, and the defect
+behind it is D-FOLLOW-3 above, out of scope for this leg and needing its own plant and its own
+accepted run. The commit is named here rather than removed from history, because the reviewer
+reads history.

@@ -36,8 +36,8 @@ import m1_gates  # noqa: E402
 PARTS = ROOT / "var" / "m1ev" / "followup" / "parts"
 WORKDIR = ROOT / "var" / "m1ev" / "followup" / "work"
 CHAIN_COMMANDS = ROOT / "var" / "followup" / "chain" / "commands.jsonl"
-CHAIN_RUN = ROOT / "var" / "runs" / "20261208T081817Z-followup-chain-49c47601"
-BATTERY_RUN = ROOT / "var" / "runs" / "20261208T083025Z-settled-inv-49c47601"
+CHAIN_RUN = ROOT / "var" / "runs" / "20261208T145845Z-followup-chain-9d296ac0"
+BATTERY_RUN = ROOT / "var" / "runs" / "20261208T151259Z-settled-followup-9d296ac0"
 
 
 def refuse(message: str) -> None:
@@ -47,10 +47,22 @@ def refuse(message: str) -> None:
 def chain_test_commands() -> list[dict[str, Any]]:
     commands = [json.loads(line) for line in CHAIN_COMMANDS.read_text(encoding="utf-8").splitlines()
                 if line.strip()]
-    tests = [c for c in commands if c["step"] in ("tests:a", "tests:b")]
-    if len(tests) != 2:
-        refuse(f"expected two measured suite commands in {CHAIN_COMMANDS}, found {len(tests)}")
+    tests = [c for c in commands if c["step"].startswith("tests:") and c["step"] != "tests:combine"]
+    tests.sort(key=lambda c: c["step"])
+    if len(tests) < 2:
+        refuse(f"expected measured suite commands in {CHAIN_COMMANDS}, found {len(tests)}")
     return tests
+
+
+def chain_mutation_commands(module: str) -> list[dict[str, Any]]:
+    commands = [json.loads(line) for line in CHAIN_COMMANDS.read_text(encoding="utf-8").splitlines()
+                if line.strip()]
+    steps = [c for c in commands if c["step"].startswith(f"mut:{module}:")
+             and not c["step"].endswith(":combine")]
+    steps.sort(key=lambda c: int(c["step"].rsplit(":", 1)[1].split("/")[0]))
+    if not steps:
+        refuse(f"no measured mutation commands for {module} in {CHAIN_COMMANDS}")
+    return steps
 
 
 def composite_suite_gate(gate: dict[str, Any], tree: dict[str, Any],
@@ -61,18 +73,18 @@ def composite_suite_gate(gate: dict[str, Any], tree: dict[str, Any],
     for suite in ([root] if root.tag == "testsuite" else list(root.iter("testsuite"))):
         for key in junit:
             junit[key] += int(suite.get(key, "0") or 0)
-    lines = [
-        "$ " + " ".join(tests[0]["argv"]),
-        f"exit code: {tests[0]['exit_code']}  duration: {tests[0]['duration_s']}s  "
-        f"{tests[0]['tool_version']}",
-        "$ " + " ".join(tests[1]["argv"]),
-        f"exit code: {tests[1]['exit_code']}  duration: {tests[1]['duration_s']}s  "
-        f"{tests[1]['tool_version']}",
+    lines: list[str] = []
+    for command in tests:
+        lines.append("$ " + " ".join(command["argv"]))
+        lines.append(f"exit code: {command['exit_code']}  duration: {command['duration_s']}s  "
+                     f"{command['tool_version']}")
+    lines += [
         "",
-        "Why two commands: one command here is killed at about two minutes and this suite takes",
-        "134 s under coverage. The halves are combined with the tools' own mechanisms, not by hand:",
-        "pytest --cov-append on both halves and one coverage report generated from the combined data",
-        "file, and the two JUnit reports concatenated under one <testsuites> root.",
+        f"Why {len(tests)} commands: one command here is killed at about two minutes and this suite",
+        "takes about 166 s under coverage. The chunks are combined with the tools' own mechanisms,",
+        "not by hand: pytest --cov-append on every chunk and one coverage report generated from the",
+        "combined data file, and the chunk JUnit reports concatenated under one <testsuites> root.",
+        "The test selection is unchanged: no -k, -m, --deselect, --ignore, -x or --no-cov.",
         f"merged JUnit: {junit['tests']} tests, {junit['failures']} failed, "
         f"{junit['errors']} errored, {junit['skipped']} skipped  ({CHAIN_RUN.name}/junit.xml)",
     ]
@@ -81,12 +93,12 @@ def composite_suite_gate(gate: dict[str, Any], tree: dict[str, Any],
                      "data file both halves appended to")
         lines.append(f"the threshold gates read this report: copied to {WORKDIR.name}/coverage.xml")
     return {
-        "id": gate["id"], "name": gate["name"], "cmd": [tests[0]["argv"], tests[1]["argv"]],
+        "id": gate["id"], "name": gate["name"], "cmd": [c["argv"] for c in tests],
         "status": "pass" if all(c["exit_code"] == 0 for c in tests) else "fail",
         "exit_code": 0 if all(c["exit_code"] == 0 for c in tests) else 1,
         "started_at": tests[0]["started_at"],
         "duration_ms": int(round(sum(c["duration_s"] for c in tests) * 1000)),
-        "tool_version": tests[1]["tool_version"],
+        "tool_version": tests[-1]["tool_version"],
         "source_tree_hash": tree["tree_sha256"], "blocking": gate["blocking"],
         "raw_output": "\n".join(lines),
         "version": gate["version"], "version_reason": gate["version_reason"],
@@ -97,33 +109,35 @@ def composite_suite_gate(gate: dict[str, Any], tree: dict[str, Any],
 
 
 def composite_mutation_gate(gate: dict[str, Any], tree: dict[str, Any]) -> dict[str, Any]:
-    record = json.loads((BATTERY_RUN / "run.json").read_text(encoding="utf-8"))
+    record = json.loads((CHAIN_RUN / "run.json").read_text(encoding="utf-8"))
     item = record["mutations"]["state.py"]
-    shards = item["shards"]
+    shards = chain_mutation_commands("state.py")
     lines = []
     for shard in shards:
-        lines.append("$ " + " ".join(shard["command"].split()))
+        lines.append("$ " + " ".join(shard["argv"]))
         lines.append(f"exit code: {shard['exit_code']}  duration: {shard['duration_s']}s  "
-                     f"shard {shard['shard']}  killed {shard['status_counts'].get('killed', 0)}")
+                     f"{shard['step']}  {shard['tool_version']}")
     lines.append("")
-    lines.append("Why several commands: state.py's 39 mutants do not fit one command (a command here is "
-                 "killed at about two minutes). The module is mutated in the harness's own "
-                 "13 shards, 33 of them reused from earlier attempts on this same tree (the record says which), and the composed record is the harness's own count, not a sum done "
-                 "here: " + item["tail"] + f"  ({BATTERY_RUN.name})")
+    lines.append("Why several commands: state.py's 39 mutants do not fit one command (a command here "
+                 "is killed at about two minutes). The module is mutated in the harness's own "
+                 f"{len(shards)} shards, each measured on this tree in this leg and none reused from "
+                 "another tree, and the composed record is the harness's own count, not a sum done "
+                 "here: " + item["tail"] + f"  ({CHAIN_RUN.name}, carried into {BATTERY_RUN.name} "
+                 "by --reuse on the same tree)")
     return {
-        "id": gate["id"], "name": gate["name"], "cmd": [s["command"].split() for s in shards],
-        "status": "pass" if all(s["exit_code"] == 0 for s in shards) and not item["survivors"]
-                  else "fail",
+        "id": gate["id"], "name": gate["name"], "cmd": [s["argv"] for s in shards],
+        "status": "pass" if all(s["exit_code"] == 0 for s in shards)
+                  and item["status_counts"].get("survived", 0) == 0 else "fail",
         "exit_code": 0 if all(s["exit_code"] == 0 for s in shards) else 1,
         "started_at": shards[0].get("started_at") or record["started_at"],
         "duration_ms": int(round(sum(s["duration_s"] for s in shards) * 1000)),
-        "tool_version": "python " + record["tools"]["python"],
+        "tool_version": shards[-1]["tool_version"],
         "source_tree_hash": tree["tree_sha256"], "blocking": gate["blocking"],
         "raw_output": "\n".join(lines), "version": gate["version"],
         "version_reason": gate["version_reason"],
-        "measured_by": [{"argv": s["command"].split(), "exit_code": s["exit_code"],
-                         "duration_s": s["duration_s"], "records": str(BATTERY_RUN.relative_to(ROOT))}
-                        for s in shards],
+        "measured_by": [{"argv": s["argv"], "exit_code": s["exit_code"],
+                         "duration_s": s["duration_s"], "tool_version": s["tool_version"],
+                         "records": str(CHAIN_COMMANDS.relative_to(ROOT))} for s in shards],
     }
 
 
