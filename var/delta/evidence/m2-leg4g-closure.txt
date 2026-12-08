@@ -128,3 +128,15 @@ first by the capability precheck or by a defect above it.
 No provider activation, no allowlist change, no live provider call. No accepted
 bundle was re-rendered. No historical digest or earlier closure record was edited or
 reinterpreted.
+
+10. THE RECORD'S OWN RUN
+
+run 14 47978443192 22b2da6  this closure record's own push. Same shape as run 13:
+                              workflow-lint passed, the capability precheck refused
+                              with unshare EPERM, job exit 1, artifact
+                              `canary-not-executed` 396 bytes, sha256
+                              09b3fbc62af585fe60277b1219e88ba94a5de75f6695d0e9b5c23f2747ea5c96.
+                              Note the artifact is one byte shorter and carries a
+                              different digest than run 13's, because the record
+                              inside it names its own run and commit: the same
+                              artifact name is not the same evidence.
