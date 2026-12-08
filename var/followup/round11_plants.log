@@ -1,0 +1,29 @@
+# Round 11 plants: the runner's own tests, the external pin, and the per-operation rules.
+# Each plant edits the file that carries the rule, runs the case that must catch it, and restores
+# the file. A plant that leaves the suite green is a rule that is only described.
+P18 an unreached deciding file is refused: BITES  exit=1  1 failed, 7 deselected in 0.05s
+P18 an unreached deciding file is refused: restored  exit=0  1 passed, 7 deselected in 0.03s
+P19 a declared file that is gone is refused: BITES  exit=1  1 failed, 7 deselected in 0.05s
+P19 a declared file that is gone is refused: restored  exit=0  1 passed, 7 deselected in 0.03s
+P20 a changed file is refused: BITES  exit=1  1 failed, 7 deselected in 0.05s
+P20 a changed file is refused: restored  exit=0  1 passed, 7 deselected in 0.04s
+P21 the runner is out of its own manifest: BITES  exit=1  1 failed, 7 deselected in 1.41s
+P21 the runner is out of its own manifest: restored  exit=0  1 passed, 7 deselected in 1.38s
+P22 the runner's bytes are pinned independently: BITES  exit=1  1 failed, 7 deselected in 0.04s
+P22 the runner's bytes are pinned independently: restored  exit=0  1 passed, 7 deselected in 0.03s
+
+
+# P23: a planted change to a deciding file inside one operation's subset moves that subset's
+# identity and is refused against the record, while every operation that does not contain the
+# file keeps its identity. The file is chosen as one that exactly one operation reaches.
+P23 files reached by exactly one operation: scripts/check_threshold.py (payload-assembly), scripts/gate_set_diff.py (payload-assembly), scripts/m1_battery_run.py (battery-measurement), scripts/m1_checklist_evidence.py (payload-assembly), scripts/migrations_roundtrip.py (payload-assembly), scripts/schema_roundtrip.py (payload-assembly)
+P23 planting scripts/check_threshold.py, reached only by payload-assembly
+P23 battery-measurement  before d34f67f56d0a919d after d34f67f56d0a919d unchanged
+P23 chain-record         before a531162fef4f7011 after a531162fef4f7011 unchanged
+P23 check                before 3e8c65b27969edff after 3e8c65b27969edff unchanged
+P23 merge                before 3e8c65b27969edff after 3e8c65b27969edff unchanged
+P23 payload-assembly     before 939d9a8ab1da07a7 after 4fb8d9f5641d2d14 CHANGED
+P23 check against the record: exit=2 ['REFUSED: operation payload-assembly: declared 939d9a8ab1da07a7b0bd66bd14f69362fd8579f6d6e268114ffca101515eb0b9 and recomputes to 4fb8d9f5641d2d145ec638e779fd54e427ae5697afb1481002b3b4f6ca8a1dcd']
+P23 restored: check exit=0
+
+whole file after every restore: exit=0  8 passed in 5.78s

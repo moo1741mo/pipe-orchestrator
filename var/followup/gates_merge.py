@@ -39,11 +39,54 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import subprocess
 import sys
 from pathlib import Path
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
+
+# The runner that computes the tooling identity is outside its own manifest, by rule: the identifier
+# must not be the identified. So its exact bytes are pinned here, supplied to this check from outside
+# the runner, together with the commit that contains those bytes and the definition version. A runner
+# whose bytes differ is refused before any evidence is read, even when the runner reports its own
+# manifest valid. tests/test_tooling_identity.py carries the same three values, so the pin is also
+# checked by a test inside the measured set.
+RUNNER_PIN = {
+    "path": "var/followup/tooling_identity.py",
+    "sha256": "8d7878e3a8d135b48311ef314c88ad49657119218f18f139eb51c8825da892b6",
+    "commit": "9229d1fcec038b1f5730515866324718b2b88120",
+    "definition": "tooling-v1",
+}
+
+
+def check_runner_pin(root: Path = ROOT, runner_path: Path | None = None) -> int:
+    """Refuse unless the identity runner is byte-for-byte the one this pin names."""
+    path = Path(runner_path) if runner_path is not None else root / RUNNER_PIN["path"]
+    if not path.is_file():
+        print(f"REFUSED: the identity runner {path} is not a file", file=sys.stderr)
+        return 2
+    actual = sha256_file(path)
+    if actual != RUNNER_PIN["sha256"]:
+        print(f"REFUSED: the identity runner hashes to {actual} and is pinned as "
+              f"{RUNNER_PIN['sha256']}; evidence from an unpinned runner is not admitted",
+              file=sys.stderr)
+        return 2
+    shown = subprocess.run(["git", "-C", str(root), "show",
+                            f"{RUNNER_PIN['commit']}:{RUNNER_PIN['path']}"],
+                           capture_output=True, check=False)
+    if shown.returncode != 0:
+        print(f"REFUSED: {RUNNER_PIN['commit']} does not contain {RUNNER_PIN['path']}",
+              file=sys.stderr)
+        return 2
+    if hashlib.sha256(shown.stdout).hexdigest() != RUNNER_PIN["sha256"]:
+        print(f"REFUSED: the bytes at {RUNNER_PIN['commit']} hash to "
+              f"{hashlib.sha256(shown.stdout).hexdigest()} and the pin says "
+              f"{RUNNER_PIN['sha256']}", file=sys.stderr)
+        return 2
+    print(f"OK: identity runner pinned at {RUNNER_PIN['commit']} "
+          f"({RUNNER_PIN['definition']} {RUNNER_PIN['sha256'][:16]})")
+    return 0
 sys.path.insert(0, str(ROOT / "src"))
 sys.path.insert(0, str(ROOT / "scripts"))
 
@@ -373,6 +416,8 @@ def expected_composites(tree: dict[str, Any]) -> dict[str, dict[str, Any]]:
 
 def check(path: Path, tree: dict[str, Any]) -> int:
     """Recompute every composite from its declared inputs and refuse a mismatch."""
+    if check_runner_pin() != 0:
+        return 2
     if not path.is_file():
         refuse(f"{path} is not a file")
     evidence = json.loads(path.read_text(encoding="utf-8"))
@@ -443,6 +488,8 @@ def main() -> int:
     BATTERY_RUN = Path(options.battery_run).resolve()
     parts = Path(options.parts).resolve()
 
+    if check_runner_pin() != 0:
+        return 2
     tree = source_tree(ROOT)
     tooling = tooling_identity(Path(options.tooling_record).resolve())
     if options.check:
