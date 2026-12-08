@@ -38,15 +38,48 @@ STAGE_KEY = "m1_gate"
 PROJECT_NAME = "pipe-orchestrator-m1"
 STAGE_TITLE = "M1 gate: the orchestrator itself"
 
-# What the source tree artifact covers. Generated state and caches are left out: the
-# tree hash must change when code changes and not when a test run writes a cache.
-SOURCE_INCLUDE = ("src", "tests", "migrations", "fixtures", "scripts", "docs", "Makefile",
-                  "pyproject.toml", "requirements.txt", "requirements-dev.txt", "README.md")
-SOURCE_EXCLUDE_PARTS = {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "var",
-                        ".git", "pipe_orchestrator.egg-info", "htmlcov"}
-# Rendered bundles and evidence live in the tree's docs/ in earlier rounds; a bundle
-# that describes the tree must not change the tree it describes.
-SOURCE_EXCLUDE_PREFIXES = ("M1-review-bundle", "m1_gate-r", "m1_gate.part", "coverage.xml", ".coverage")
+# What the source tree artifact covers, per digest definition. Generated state and caches
+# are left out: the tree hash must change when code changes and not when a test run writes
+# a cache.
+#
+# The definition is versioned (D-50). A definition that has appeared in evidence is frozen:
+# new coverage gets a new name and never an edit to an old one, so a hash recorded yesterday
+# still means exactly what it measured.
+#
+# v1-legacy is what every digest recorded before this leg measured. It does not look at
+# .github, so the workflow file, which decides which checks run, in what order, and whether
+# a failure blocks later jobs, could change without moving any digest. Linting the workflow
+# does not close that gap: a valid workflow can still be edited after it was validated.
+SOURCE_DEFINITIONS: dict[str, dict[str, Any]] = {
+    "v1-legacy": {
+        "include": ("src", "tests", "migrations", "fixtures", "scripts", "docs", "Makefile",
+                    "pyproject.toml", "requirements.txt", "requirements-dev.txt", "README.md"),
+        "exclude_parts": {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "var",
+                          ".git", "pipe_orchestrator.egg-info", "htmlcov"},
+        # Rendered bundles and evidence live in the tree's docs/ in earlier rounds; a bundle
+        # that describes the tree must not change the tree it describes.
+        "exclude_prefixes": ("M1-review-bundle", "m1_gate-r", "m1_gate.part", "coverage.xml",
+                             ".coverage"),
+        # The original preimage was the sorted file list and nothing else. It stays that way:
+        # the hashes recorded under this definition were computed exactly so.
+        "names_itself": False,
+    },
+    "v2-workflows": {
+        "include": ("src", "tests", "migrations", "fixtures", "scripts", "docs", "Makefile",
+                    "pyproject.toml", "requirements.txt", "requirements-dev.txt", "README.md",
+                    ".github"),
+        "exclude_parts": {"__pycache__", ".pytest_cache", ".mypy_cache", ".ruff_cache", "var",
+                          ".git", "pipe_orchestrator.egg-info", "htmlcov"},
+        "exclude_prefixes": ("M1-review-bundle", "m1_gate-r", "m1_gate.part", "coverage.xml",
+                             ".coverage"),
+        # The definition name goes into the hash, so a v2 digest carries the definition that
+        # produced it and can never be mistaken for a v1 digest of the same file set.
+        "names_itself": True,
+    },
+}
+
+# The definition every new digest is computed with.
+SOURCE_DEFINITION = "v2-workflows"
 
 
 class BundleError(RuntimeError):
@@ -67,11 +100,31 @@ def git_state(root: Path) -> tuple[str, bool]:
     return head.stdout.strip(), bool(status.stdout.strip())
 
 
-def source_tree(root: Path) -> dict[str, Any]:
+def digest_definition(name: str = SOURCE_DEFINITION) -> dict[str, Any]:
+    """One digest definition by name, or a refusal that names the ones that exist.
+
+    There is no fallback to a default: a caller that asks for a definition that is not here
+    gets an error, not a digest computed under some other rule.
+    """
+    try:
+        return SOURCE_DEFINITIONS[name]
+    except KeyError:
+        known = ", ".join(sorted(SOURCE_DEFINITIONS))
+        raise BundleError(
+            f"unknown source-tree digest definition {name!r}; known definitions: {known}"
+        ) from None
+
+
+def source_tree(root: Path, definition: str = SOURCE_DEFINITION) -> dict[str, Any]:
     """Every source file with its sha256, one tree hash over the sorted list, and the
-    git commit the tree is at (or a tree hash when the tree is not a git checkout)."""
+    git commit the tree is at (or a tree hash when the tree is not a git checkout).
+
+    The file set and the hash preimage come from the named definition, and the result says
+    which definition measured it, so a digest is never separated from its scope.
+    """
+    spec = digest_definition(definition)
     files: dict[str, str] = {}
-    for name in SOURCE_INCLUDE:
+    for name in spec["include"]:
         path = root / name
         if path.is_file():
             files[name] = hashlib.sha256(path.read_bytes()).hexdigest()
@@ -81,15 +134,21 @@ def source_tree(root: Path) -> dict[str, Any]:
         for child in sorted(path.rglob("*")):
             if not child.is_file():
                 continue
-            if SOURCE_EXCLUDE_PARTS & set(child.parts):
+            if spec["exclude_parts"] & set(child.parts):
                 continue
-            if child.name.startswith(SOURCE_EXCLUDE_PREFIXES):
+            if child.name.startswith(spec["exclude_prefixes"]):
                 continue
             files[child.relative_to(root).as_posix()] = hashlib.sha256(child.read_bytes()).hexdigest()
     ordered = [[path, files[path]] for path in sorted(files)]
-    tree_sha256 = sha256_text(json.dumps(ordered, separators=(",", ":")))
+    if spec["names_itself"]:
+        preimage = json.dumps({"definition": definition, "files": ordered},
+                              separators=(",", ":"), sort_keys=True)
+    else:
+        preimage = json.dumps(ordered, separators=(",", ":"))
+    tree_sha256 = sha256_text(preimage)
     commit, dirty = git_state(root)
     return {
+        "definition": definition,
         "commit": commit or f"tree-{tree_sha256[:12]}",
         "commit_kind": "git" if commit else "tree-hash (not a git checkout)",
         "working_tree_clean": (not dirty) if commit else False,

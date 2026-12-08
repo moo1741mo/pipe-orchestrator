@@ -367,6 +367,7 @@ def main() -> int:
         "run_id": run_dir.name,
         "label": args.label,
         "tree_sha256": tree["tree_sha256"],
+        "tree_definition": tree["definition"],
         "commit": tree["commit"],
         "commit_kind": tree["commit_kind"],
         "working_tree_clean": tree["working_tree_clean"],

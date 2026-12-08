@@ -213,7 +213,8 @@ def main() -> int:
               f"{result['duration_ms']:>7} ms  {result['tool_version']}", flush=True)
 
     after = selfbundle.source_tree(ROOT)["tree_sha256"]
-    payload = {"source_tree_hash": tree_hash, "source_commit": tree["commit"],
+    payload = {"source_tree_hash": tree_hash, "source_definition": tree["definition"],
+               "source_commit": tree["commit"],
                "tree_changed_during_run": after != tree_hash, "gates": results}
     out = Path(options.out)
     out.parent.mkdir(parents=True, exist_ok=True)

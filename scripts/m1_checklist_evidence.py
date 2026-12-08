@@ -74,7 +74,7 @@ def resolve_pointer(root: Path) -> Path:
     return run_dir
 
 
-def load_run(run_dir: Path, tree_sha256: str) -> dict[str, Any]:
+def load_run(run_dir: Path, tree_sha256: str, definition: str = "v1-legacy") -> dict[str, Any]:
     """The run's own record, checked against this tree and against the files it produced."""
     record_path = run_dir / "run.json"
     if not record_path.is_file():
@@ -84,6 +84,15 @@ def load_run(run_dir: Path, tree_sha256: str) -> dict[str, Any]:
         raise RunRefused(
             f"the run at {run_dir.name} was produced on tree {record.get('tree_sha256')}, "
             f"and this tree is {tree_sha256}; its numbers are another tree's numbers")
+    # A run recorded before the definition was versioned measured the tree the only way there
+    # was, which is v1-legacy. Either way the definition has to match: two definitions cover
+    # different files, so their digests are not comparable and neither are their numbers.
+    recorded_definition = record.get("tree_definition", "v1-legacy")
+    if recorded_definition != definition:
+        raise RunRefused(
+            f"the run at {run_dir.name} measured the tree under digest definition "
+            f"{recorded_definition!r}, and this tree is measured under {definition!r}; the two "
+            "cover different files, so its numbers are not this tree's numbers")
     for name, expected in record.get("files", {}).items():
         path = run_dir / name
         if not path.is_file():
@@ -273,10 +282,11 @@ def main() -> int:
                         help="compare the committed checklist against this run and write nothing")
     args = parser.parse_args()
 
-    tree_sha256 = source_tree(ROOT)["tree_sha256"]
+    tree = source_tree(ROOT)
+    tree_sha256 = tree["tree_sha256"]
     try:
         run_dir = Path(args.run) if args.run else resolve_pointer(ROOT)
-        record = load_run(run_dir, tree_sha256)
+        record = load_run(run_dir, tree_sha256, tree["definition"])
         tests = junit_numbers(run_dir)
         cov = coverage_numbers(run_dir)
         mut = mutation_numbers(run_dir, record)
@@ -326,7 +336,8 @@ def main() -> int:
             print(f"FAIL: {len(wrong)} checklist line(s) disagree with run {record['run_id']}",
                   file=sys.stderr)
             return 1
-        print(f"OK: the committed checklist says what run {record['run_id']} measured")
+        print(f"OK: the committed checklist says what run {record['run_id']} measured "
+              f"(digest definition {tree['definition']})")
         return 0
 
     checklist = apply_evidence(checklist, written, unmeasured, done)
