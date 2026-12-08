@@ -23,7 +23,7 @@ from pathlib import Path
 import pytest
 import wire_harness
 
-from pipe import activation, db, execution, paths, projects, quota, runner
+from pipe import activation, adapters, db, execution, paths, projects, quota, runner
 from pipe.adapters import transport as transport_mod
 from pipe.adapters.base import Request, TransportError
 from pipe.adapters.transport import DormantAdapter, LiveTransport, PreparedRequest
@@ -263,6 +263,51 @@ def test_a_pin_on_an_implemented_provider_with_no_activation_stops_the_run(
     with pytest.raises(runner.RunRefused, match="refused before any transport was constructed"):
         runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
     assert built == [] and wire.calls == []
+
+
+def test_a_second_provider_is_a_row_not_a_change_to_the_execution_path(conn, project,
+                                                                     monkeypatch) -> None:
+    """A provider this build does not ship can serve a call without editing src/.
+
+    The owner's requirement is that the provider is a row rather than a commitment: if the first
+    free provider turns out to be blocked, the answer is a different allowlist entry and a different
+    pin, not a rebuild. This proves the execution path has no provider in it: the key below appears
+    nowhere in src/, the path serves it because it is in the implemented set and the pin names it,
+    and the reservation, the transport and the settlement are the same ones every call gets.
+    """
+    _pin_to_gemini(conn)
+    db.x(conn, "INSERT INTO provider (id, name, allowed_data_classes, terms_url, status) "
+               "VALUES ('free-second', 'Second free provider', '{synthetic,public}', "
+               "'https://example.invalid', 'active') ON CONFLICT (id) DO NOTHING")
+    db.x(conn, "INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens, "
+               "supports_json_schema, capabilities, enabled, checked_on) VALUES "
+               "('free-second-v1', 'T1', 'free-second', 'free-second-v1', 'openai-shape', 32000, true, "
+               "'{json_schema}', true, '2026-12-08') ON CONFLICT (id) DO NOTHING")
+    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = 'free-second-v1', pinned_on = '2026-12-08' "
+               "WHERE stage_key = 'requirements' AND role = 'author'")
+    monkeypatch.setattr(adapters, "IMPLEMENTED",
+                        {**adapters.IMPLEMENTED, "free-second": adapters.GeminiAdapter})
+    monkeypatch.setattr("pipe.routed_call.authorization_for", lambda provider_id: _activation("free-second"))
+    answer = {"candidates": [{"content": {"parts": [{"text": "{\"summary\": \"ok\"}"}]},
+                              "finishReason": "STOP"}],
+              "usageMetadata": {"promptTokenCount": 11, "candidatesTokenCount": 7,
+                                "totalTokenCount": 18},
+              "responseId": "second-provider"}
+    wire, built = wire_harness.install(monkeypatch, answers={
+        "https://generativelanguage.googleapis.com/": (200, json.dumps(answer))})
+    attempt = _attempt(conn, project)
+
+    outcome = execution.run(conn, attempt=attempt, stage_key="requirements", role="author",
+                            project=project, prompt_text=PROMPT)
+    assert outcome["decision"]["decision"] == "allowed"
+    assert outcome["serving_provider_id"] == "free-second"
+    assert outcome["tokens_in"] == 11 and outcome["tokens_out"] == 7
+    assert len(wire.calls) == 1
+    state = db.q(conn, "SELECT * FROM quota_state WHERE provider_id = 'free-second'")
+    assert state and all(row["reserved"] == 0 for row in state), "and it was settled like any other"
+    source = "".join(path.read_text(encoding="utf-8")
+                     for path in (ROOT / "src" / "pipe").rglob("*.py"))
+    assert "free-second" not in source, "the execution path knows no provider by name"
 
 
 def test_the_runner_holds_no_route_of_its_own() -> None:
