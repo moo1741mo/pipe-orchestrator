@@ -1,0 +1,29 @@
+Recomputing every recorded source-tree digest under the legacy definition
+2026-12-08, leg: digest definition change (Option 1)
+
+METHOD
+Each commit below is checked out into a throwaway git worktree and measured with
+pipe.selfbundle.source_tree(path, "v1-legacy"), the frozen legacy definition. The
+recorded value is the digest that commit's own evidence named at the time. The v2
+column is the same tree under the new definition, for contrast. Worktrees are removed
+after each measurement.
+
+RESULT: all seven reproduce exactly.
+
+commit   v1-legacy (recomputed)  recorded at the time  match   v2-workflows   files(v1)
+22c6917  aa70ba97...             aa70ba97              True    fdd990f3       229
+b4f51ad  ef746a79...             ef746a79              True    a4809c35       229
+6334ef4  f6f8e955...             f6f8e955              True    f1563eb2       229
+c050c67  14a6b098...             14a6b098              True    ea75040b       227
+772030d  e9867b1c...             e9867b1c              True    797bea6e       224
+92a1069  3c0bf654...             3c0bf654              True    6f18233e       224
+95b4d83  21d7e171...             21d7e17                True    9b328e9a       229
+
+WHAT THIS SHOWS
+- The legacy definition is intact. Hashes recorded before this change still mean what
+  they measured, and the legacy version is not a re-derivation with a different rule
+  that happens to give similar numbers: it reproduces the recorded values byte for byte.
+- The two definitions are different measurements of different file sets. Every v2 value
+  above differs from its v1 value, so a digest can never be read as the other kind.
+- The legacy values stay valid only for the scope they measured. They say nothing about
+  .github, which is exactly why the new definition exists.

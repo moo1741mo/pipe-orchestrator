@@ -1,0 +1,121 @@
+Digest definition change, Option 1 (D-50)
+closure record, written 2026-12-08
+
+1. WHAT CHANGED
+
+The source-tree digest definition is now versioned. Two definitions exist and the current
+one measures .github.
+
+v1-legacy, frozen, is what every digest recorded before this change measured:
+  include: src, tests, migrations, fixtures, scripts, docs, Makefile, pyproject.toml,
+           requirements.txt, requirements-dev.txt, README.md
+  exclude: any path containing __pycache__, .pytest_cache, .mypy_cache, .ruff_cache, var,
+           .git, pipe_orchestrator.egg-info, htmlcov; any file name starting
+           M1-review-bundle, m1_gate-r, m1_gate.part, coverage.xml, .coverage
+  preimage: the sorted list of [path, sha256] pairs, nothing else
+
+v2-workflows, current, is v1-legacy plus .github, with the same exclusions:
+  preimage: {"definition": "v2-workflows", "files": [the same sorted list]}
+
+The definition name is inside the v2 preimage, so a v2 digest carries the rule that produced
+it and can never be read as a v1 digest of the same files. source_tree() returns the
+definition it used; an unknown name raises instead of falling back to a default. The
+definition travels with the evidence: the battery run record (tree_definition), the gates
+payload (source_definition), the bundle's source_tree.json, and the checklist's own statement.
+
+2. THE NEW DIGEST, WITH ITS EXACT INPUT SET
+
+Settled tree: f4057eb3d8358083a4cf0b19eed4fceb65baea35a3bef44ecc743faa71c83752
+Definition: v2-workflows. Files measured: 232.
+The one entry v2 adds to v1 on this tree is .github/workflows/ci.yml, and it is the only
+.github file present. The same tree under v1-legacy is
+4fd12edf22eb010d00c8852a034ec256849d8fdb9751c220752e9219881206a5 over 231 files, and that
+value is a different measurement of a different file set, not a replacement for the new one.
+
+3. THE OLD DIGESTS ARE INTACT
+
+Every digest recorded before this change was recomputed from its own commit in a throwaway
+worktree under v1-legacy, and every one matches exactly: aa70ba97, ef746a79, f6f8e955,
+14a6b098, e9867b1c, 3c0bf654, 21d7e17. Nothing was redefined, re-derived or rewritten, and
+each old hash stays valid only for the scope it measured, which says nothing about .github.
+Method and per-commit table: var/delta/evidence/digest-definition-reproduction.log.
+
+4. TESTS, AND PROOF THAT THEY BITE
+
+tests/test_digest_definition.py, 13 tests: the new digest moves when
+.github/workflows/ci.yml changes and when .github/dependabot.yml appears; the legacy digest
+does not move on the same edit; neither digest moves for var/, __pycache__, .git, htmlcov,
+egg-info, coverage.xml, M1-review-bundle* or a root scratch file; a source byte moves both;
+the digest names its definition; an unknown definition is refused; the legacy preimage is
+recomputed from the files in the test and matches; the v2 preimage names the definition; the
+legacy definition is frozen against edits; v2 adds exactly one entry to v1 and changes nothing
+else.
+
+Each test was shown to bite: removing .github from v2 failed 3 tests, adding .github to v1
+failed 3, and turning off the v2 preimage name failed 2. With the code restored, all 13 pass.
+
+5. BATTERY UNDER THE NEW DEFINITION
+
+run 20261208T033817Z-battery-digest-def-v2-fa0557bb, commit 211c2e4, tree fa0557bb,
+tree_definition v2-workflows in the run record: 614 tests passed, exit 0, state.py 39 of 39
+mutants killed, invalidation.py 8 of 8, none survived, none incomplete.
+
+Regenerating the checklist moved the tree, because fixtures/m1_checklist.json is inside the
+digest scope. That is the digest doing its job, not a defect. Committed at 0d53ed0.
+
+Second battery on the settled tree, run 20261208T034454Z-battery-digest-def-v2-settled-f4057eb3,
+commit 0d53ed0, tree f4057eb3: 614 passed, exit 0, 39 of 39 and 8 of 8 killed, none survived.
+Regenerating the checklist again changed nothing in fixtures/m1_checklist.json (git diff
+empty; only the var/ pointer moved), so regeneration is a no-op on the settled tree. Pointer
+commit b947dab.
+
+The checklist check exits 0 in the tree and its own statement names the rule it used:
+"OK: the committed checklist says what run 20261208T034454Z-battery-digest-def-v2-settled-f4057eb3
+measured (digest definition v2-workflows)".
+
+6. GATES ON THE SETTLED TREE
+
+Log var/m1ev/gates11.log, record var/m1ev/evidence.json (the leg 4g evidence preserved as
+var/m1ev/evidence-leg4g-21d7e17.json), committed at d165c59.
+Result: "gates 29, failed none, tree stable: True", every gate line carrying its own exit
+code, duration and tool version. The evidence names tree f4057eb3, commit b947dab and
+source_definition v2-workflows.
+
+7. CHECKS ON THE COMMITTED STATE
+
+In the settled tree the checklist check exits 0. In a fresh clone of the pushed commit d165c59
+the same check exits 2, refusing because the pointer names a run under var/runs and var/ is not
+committed; with a bogus pointer it also exits 2. Both refusals are measured on the check's own
+exit code, not through a pipe.
+
+8. HOSTED RUN OF THIS PUSH
+
+run 15 (47985170278) on commit d165c59, canary job 147203727523. The job reached and passed
+the workflow-lint step in 1 s, its log showing this project's checker, actionlint 1.7.7 fetched
+and run, and no findings. The job then failed at the capability precheck with
+
+  unshare: write failed /proc/self/uid_map: Operation not permitted
+  Error: Process completed with exit code 1
+
+so the run's failure is the runner's capability, not this project's code. The gates job was
+skipped because the canary job failed, and the execution-status record was still written and
+retained.
+
+Artifact identity, kept together: run 47985170278 / commit d165c59 / canary-not-executed /
+397 bytes / sha256 698f24df9ee805fb13dda1731860765329494e3be1c09cc06f42e8db0e175b7f.
+
+9. WHAT IS PROVED AND WHAT IS NOT
+
+Proved: the new definition measures .github and moves when the workflow changes; the legacy
+definition still reproduces every recorded hash; the battery is green under the new definition
+and regeneration of the checklist is a no-op on the settled tree; 29 gates pass on that tree;
+the hosted workflow still reaches and passes the lint step before the capability precheck.
+
+Not proved, and not claimed: the canary has never executed on a hosted runner.
+
+10. A NOTE ON THE PUSH ITSELF
+
+The push of d165c59 carried the earlier local commit 697ba69 with it, because 697ba69 was an
+ancestor on main. That commit is the run-14 note in the leg 4g closure record, which was
+meant to stay local. Its only effect is that the leg 4g record on the remote now includes the
+run-14 section. No history was rewritten to undo it.
