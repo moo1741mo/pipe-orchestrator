@@ -647,8 +647,9 @@ done. This section states which digests produced the evidence before it describe
                   This tree contains the runner's tests, which is why the digest moved.
   tooling digest  tooling-v1 43fcaacc31487c251da3fe6de2eeaeea30badec306ade2640ea4c4357286d928 over
                   99 files, computed by var/followup/tooling_identity.py at commit e9e6531.
-  runner pin      var/followup/tooling_identity.py sha256 8d7878e3a8d135b48311ef314c88ad498...
-                  (full value below), bytes at commit 9229d1fcec038b1f5730515866324718b2b88120.
+  runner pin      var/followup/tooling_identity.py sha256
+                  8d7878e3a8d135b48311ef314c88ad49657119218f18f139eb51c8825da892b6,
+                  bytes at commit 9229d1fcec038b1f5730515866324718b2b88120.
   assembled by    var/m1ev/followup/evidence.json, 31 of 31 gates pass, verified by
                   gates_merge.py --check, which recomputes M1-TESTS dc7ac92e6cb05bac, M1-COVERAGE
                   ba6761214245f915 and M1-MUTATION-STATE 48f4392b77e7a116 from their declared inputs.
