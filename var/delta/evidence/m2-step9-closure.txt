@@ -224,3 +224,51 @@ size and digest because the execution-status record inside each names its own ru
   eligibility boundary refuses every provider because the allowlist has no entries.
 - The checklist-writer follow-up of section 1.2 is deferred, not done.
 - This leg does not judge whether a deviating model was a good choice, which is step 10's work.
+
+12. AMENDMENTS AFTER THE ROUND 7 REVIEW: THREE CORRECTIONS, NO MEASUREMENT CHANGED
+
+12.1 THE TWELVE TESTS BEHIND 618 TO 630, AND TWO SENTENCES IN THIS RECORD THAT WERE WRONG.
+Section 6 said the 12 were the golden parametrisation growing when the goldens were regenerated.
+That is false. The two JUnit reports, compared test id by test id, say: run
+20261208T042824Z-battery-digest-closure-settled-c131c9d2 (618 ids, the pre-leg run) against run
+20261208T054833Z-battery-step9-42b66aa1 (630 ids) has 12 ids added and 0 removed, and every added
+id is in tests/test_m2_step9_deviation_provenance.py:
+  test_a_dormant_provider_is_refused_at_the_attempt_boundary
+  test_a_stub_attempt_cannot_be_relabelled_a_live_call
+  test_an_activated_provider_passes_and_the_fixture_stays_off_the_allowlist
+  test_deviation_and_reduced_context_are_independent
+  test_every_finish_call_that_completes_states_its_transport
+  test_finish_refuses_a_flag_that_disagrees_with_the_ids
+  test_not_valid_leaves_only_pre_step_9_completed_rows_unchecked
+  test_nothing_under_src_passes_a_resolver
+  test_the_bundle_enumerates_every_deviating_served_call
+  test_the_bundle_states_zero_deviation_when_there_is_none
+  test_the_flag_and_the_ids_cannot_disagree_in_the_database
+  test_the_pin_is_captured_at_call_time
+No golden test id changed, and no test id in any other file changed: nothing was added besides those
+twelve and nothing was silently removed. The count moves 618 + 12 = 630.
+Section 4 also said the whole golden diff is the three deviation lines and that no other line of any
+golden moved. That is false too. The diff is 51 insertions and 11 deletions across the ten files:
+every attempt line in every golden gained pinned=, serving= and transport= (11 lines replaced), and
+every bundle gained a four-line "--- model deviations ---" block (header, served counts, deviating
+counts, zero-deviation statement). The deviation=no field on the attempt lines is unchanged. The
+diff is kept unedited as var/delta/evidence/m2-step9-golden-diff.txt; read that, not this summary.
+Both wrong sentences are left standing above so the correction is visible rather than silent.
+
+12.2 THE SOURCE TREE, THE EVIDENCE COMMITS AND THE CLOSURE COMMIT, STATED EXACTLY.
+The battery is on tree 42b66aa1, which is the tree of source commit 305b348. The fresh clone is at
+083a418, the closure commit. So the clone proves that the closure tree reproduces the same source
+tree hash; it does not prove that the battery ran on every later evidence commit. The evidence
+commits 8c631c5, 3c50548 and 083a418 change nothing under the digest definition, which is why the
+tree hash is the same at 305b348 and at 083a418, and the clone is the check of that claim rather
+than a second measurement of the battery. Every number in sections 6 and 7 comes from a run recorded
+on 42b66aa1. No number in this record comes from the clone.
+
+12.3 THE TWO REVIEW ARTIFACTS.
+(a) var/delta/evidence/m2-step9-components.txt. Every component of the chained battery with its own
+source_tree_hash, source_commit, tree_changed_during_run flag and the gate ids it measured, plus the
+two suite commands from the chain's command log. The invariant that every component names the same
+source tree is attached to each component, so it can be read row by row instead of being taken from
+the assembler's refusal. Twelve components, one distinct tree hash, no component saw the tree move.
+(b) var/delta/evidence/m2-step9-golden-diff.txt. The golden diff as it stands, unedited, with the
+counts stated above it.

@@ -1,0 +1,206 @@
+THE TEN-FILE GOLDEN DIFF, AS IT STANDS, UNEDITED
+
+Source: git show 305b348 -- tests/golden  (source commit 305b348, tree 42b66aa1).
+Ten files, 51 insertions, 11 deletions. Two changes, not one: every attempt line in
+every golden gains pinned=, serving= and transport=, and every bundle gains a
+four-line '--- model deviations ---' block (header, served counts, deviating counts,
+zero-deviation statement). The deviation=no field on the attempt lines is unchanged.
+Section 4 of the closure record said the whole diff was the three deviation lines and
+that no other line moved. That sentence is wrong, and this file is the evidence that
+corrects it. Nothing below is edited: the diff follows verbatim.
+commit 305b34802732d66621b230bd66b6a923eb4225f9
+Author: builder <builder@example.test>
+Date:   Tue Dec 8 07:42:37 2026 +0200
+
+    step 9: attempt provenance, the deviation flag and the eligibility boundary
+    
+    The attempt row is the authoritative record of the pin it was made under and of what served
+    it. Migration 0015 adds pinned_model_id, pinned_provider_id, serving_model_id,
+    serving_provider_id, deviation_reason, pin_revision and serving_transport, ties is_deviation
+    to the ids by CHECK so a flag that disagrees with them cannot exist, refuses a completed
+    attempt that names no serving model, and makes the pinned, serving and reason facts
+    immutable once set, including the transport, so a stub cannot be relabelled a live call.
+    
+    src/pipe/eligibility.py is the enforcement boundary: registry presence then activation, called
+    where an attempt is completed rather than where a route is chosen. attempts.finish derives the
+    flag from the ids, refuses disagreement, refuses a deviation with no reason, and refuses a
+    completed attempt with no serving model. bundles.py renders every deviating served call with
+    its transport and states zero deviation explicitly when there are none.
+    
+    12 new tests, six plants each shown red. Golden bundles regenerated: the only change is the
+    three deviation lines. Checklist regenerated from battery run
+    20261208T054031Z-battery-step9-4771cf91 (630 tests, state.py 39 of 39 and invalidation.py 8
+    of 8 mutants killed).
+
+diff --git a/tests/golden/bundles/backend-r1.bundle.txt b/tests/golden/bundles/backend-r1.bundle.txt
+index a1381c3..d8940e2 100644
+--- a/tests/golden/bundles/backend-r1.bundle.txt
++++ b/tests/golden/bundles/backend-r1.bundle.txt
+@@ -18,7 +18,11 @@ round_source: outer_round is derived from the review rows for this stage (one ro
+ attempts:
+ --- context reduction ---
+ - attempt=4d17b7ee-59ae-5f05-ad0e-5cb0273d0d28 pack=6bacc70c6985 reduced=no tokens=4053 removed=- summarised=- kept_protected=p1-packs
+-- id=4d17b7ee-59ae-5f05-ad0e-5cb0273d0d28 kind=author round=1 inner=0 tier=T2 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=6bacc70c6985 deviation=no prompt_hash=6bacc70c6985 input_bundle_hash=35d2165153d3
++--- model deviations ---
++served calls in this round: 1 (live 0, stub 1)
++deviating served calls: 0 (live 0, stub 0)
++zero-deviation statement: no attempt in this round served a model other than the one it was pinned to, so there is no deviating served call to enumerate.
++- id=4d17b7ee-59ae-5f05-ad0e-5cb0273d0d28 kind=author round=1 inner=0 tier=T2 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=6bacc70c6985 pinned=stub-author-v1@local-stub serving=stub-author-v1@local-stub transport=stub deviation=no prompt_hash=6bacc70c6985 input_bundle_hash=35d2165153d3
+ --- routing decision ---
+ attempt 4d17b7ee-59ae-5f05-ad0e-5cb0273d0d28 role author: refused
+   pin model: stub-author-v1, provider: local-stub, pinned on: 2026-12-05
+diff --git a/tests/golden/bundles/contract_schema-r1.bundle.txt b/tests/golden/bundles/contract_schema-r1.bundle.txt
+index 60602da..a1baa88 100644
+--- a/tests/golden/bundles/contract_schema-r1.bundle.txt
++++ b/tests/golden/bundles/contract_schema-r1.bundle.txt
+@@ -18,7 +18,11 @@ round_source: outer_round is derived from the review rows for this stage (one ro
+ attempts:
+ --- context reduction ---
+ - attempt=24dd4759-de8b-5aeb-9478-73b711d570d7 pack=888721fd2674 reduced=no tokens=2414 removed=- summarised=- kept_protected=p1-packs
+-- id=24dd4759-de8b-5aeb-9478-73b711d570d7 kind=author round=1 inner=0 tier=T1 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=888721fd2674 deviation=no prompt_hash=888721fd2674 input_bundle_hash=1d38667c0cc6
++--- model deviations ---
++served calls in this round: 1 (live 0, stub 1)
++deviating served calls: 0 (live 0, stub 0)
++zero-deviation statement: no attempt in this round served a model other than the one it was pinned to, so there is no deviating served call to enumerate.
++- id=24dd4759-de8b-5aeb-9478-73b711d570d7 kind=author round=1 inner=0 tier=T1 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=888721fd2674 pinned=stub-author-v1@local-stub serving=stub-author-v1@local-stub transport=stub deviation=no prompt_hash=888721fd2674 input_bundle_hash=1d38667c0cc6
+ --- routing decision ---
+ attempt 24dd4759-de8b-5aeb-9478-73b711d570d7 role author: refused
+   pin model: stub-author-v1, provider: local-stub, pinned on: 2026-12-05
+diff --git a/tests/golden/bundles/design-r1.bundle.txt b/tests/golden/bundles/design-r1.bundle.txt
+index 718ebbb..ce2739c 100644
+--- a/tests/golden/bundles/design-r1.bundle.txt
++++ b/tests/golden/bundles/design-r1.bundle.txt
+@@ -18,7 +18,11 @@ round_source: outer_round is derived from the review rows for this stage (one ro
+ attempts:
+ --- context reduction ---
+ - attempt=75e008ca-092f-5510-ad30-3d31d1dbee24 pack=31c578144980 reduced=no tokens=1641 removed=- summarised=- kept_protected=p1-packs
+-- id=75e008ca-092f-5510-ad30-3d31d1dbee24 kind=author round=1 inner=0 tier=T2 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=31c578144980 deviation=no prompt_hash=31c578144980 input_bundle_hash=18bb71294503
++--- model deviations ---
++served calls in this round: 1 (live 0, stub 1)
++deviating served calls: 0 (live 0, stub 0)
++zero-deviation statement: no attempt in this round served a model other than the one it was pinned to, so there is no deviating served call to enumerate.
++- id=75e008ca-092f-5510-ad30-3d31d1dbee24 kind=author round=1 inner=0 tier=T2 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=31c578144980 pinned=stub-author-v1@local-stub serving=stub-author-v1@local-stub transport=stub deviation=no prompt_hash=31c578144980 input_bundle_hash=18bb71294503
+ --- routing decision ---
+ attempt 75e008ca-092f-5510-ad30-3d31d1dbee24 role author: refused
+   pin model: stub-author-v1, provider: local-stub, pinned on: 2026-12-05
+diff --git a/tests/golden/bundles/frontend-r1.bundle.txt b/tests/golden/bundles/frontend-r1.bundle.txt
+index f718b73..c2bd291 100644
+--- a/tests/golden/bundles/frontend-r1.bundle.txt
++++ b/tests/golden/bundles/frontend-r1.bundle.txt
+@@ -18,7 +18,11 @@ round_source: outer_round is derived from the review rows for this stage (one ro
+ attempts:
+ --- context reduction ---
+ - attempt=e1128281-b5e0-55ad-b414-019801f65aa3 pack=e3a216d0141f reduced=no tokens=5030 removed=- summarised=- kept_protected=p1-packs
+-- id=e1128281-b5e0-55ad-b414-019801f65aa3 kind=author round=1 inner=0 tier=T2 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=e3a216d0141f deviation=no prompt_hash=e3a216d0141f input_bundle_hash=0ed29ffbe434
++--- model deviations ---
++served calls in this round: 1 (live 0, stub 1)
++deviating served calls: 0 (live 0, stub 0)
++zero-deviation statement: no attempt in this round served a model other than the one it was pinned to, so there is no deviating served call to enumerate.
++- id=e1128281-b5e0-55ad-b414-019801f65aa3 kind=author round=1 inner=0 tier=T2 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=e3a216d0141f pinned=stub-author-v1@local-stub serving=stub-author-v1@local-stub transport=stub deviation=no prompt_hash=e3a216d0141f input_bundle_hash=0ed29ffbe434
+ --- routing decision ---
+ attempt e1128281-b5e0-55ad-b414-019801f65aa3 role author: refused
+   pin model: stub-author-v1, provider: local-stub, pinned on: 2026-12-05
+diff --git a/tests/golden/bundles/handoff-r1.bundle.txt b/tests/golden/bundles/handoff-r1.bundle.txt
+index 87d6bec..c93541b 100644
+--- a/tests/golden/bundles/handoff-r1.bundle.txt
++++ b/tests/golden/bundles/handoff-r1.bundle.txt
+@@ -18,7 +18,11 @@ round_source: outer_round is derived from the review rows for this stage (one ro
+ attempts:
+ --- context reduction ---
+ - attempt=be86b36e-3e7c-51a0-b677-fffa614cef4c pack=38cd1e0090ac reduced=no tokens=6908 removed=- summarised=- kept_protected=p1-packs
+-- id=be86b36e-3e7c-51a0-b677-fffa614cef4c kind=author round=1 inner=0 tier=T3 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=38cd1e0090ac deviation=no prompt_hash=38cd1e0090ac input_bundle_hash=b2ba73b59c82
++--- model deviations ---
++served calls in this round: 1 (live 0, stub 1)
++deviating served calls: 0 (live 0, stub 0)
++zero-deviation statement: no attempt in this round served a model other than the one it was pinned to, so there is no deviating served call to enumerate.
++- id=be86b36e-3e7c-51a0-b677-fffa614cef4c kind=author round=1 inner=0 tier=T3 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=38cd1e0090ac pinned=stub-author-v1@local-stub serving=stub-author-v1@local-stub transport=stub deviation=no prompt_hash=38cd1e0090ac input_bundle_hash=b2ba73b59c82
+ --- routing decision ---
+ attempt be86b36e-3e7c-51a0-b677-fffa614cef4c role author: refused
+   pin model: stub-author-v1, provider: local-stub, pinned on: 2026-12-05
+diff --git a/tests/golden/bundles/integration-r1.bundle.txt b/tests/golden/bundles/integration-r1.bundle.txt
+index 199260b..66c2f13 100644
+--- a/tests/golden/bundles/integration-r1.bundle.txt
++++ b/tests/golden/bundles/integration-r1.bundle.txt
+@@ -18,7 +18,11 @@ round_source: outer_round is derived from the review rows for this stage (one ro
+ attempts:
+ --- context reduction ---
+ - attempt=9040e8c2-4d2e-5492-8b08-a0d714c5ebd4 pack=a4993d76fbb2 reduced=no tokens=5464 removed=- summarised=- kept_protected=p1-packs
+-- id=9040e8c2-4d2e-5492-8b08-a0d714c5ebd4 kind=author round=1 inner=0 tier=T2 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=a4993d76fbb2 deviation=no prompt_hash=a4993d76fbb2 input_bundle_hash=d9e64bdd5621
++--- model deviations ---
++served calls in this round: 1 (live 0, stub 1)
++deviating served calls: 0 (live 0, stub 0)
++zero-deviation statement: no attempt in this round served a model other than the one it was pinned to, so there is no deviating served call to enumerate.
++- id=9040e8c2-4d2e-5492-8b08-a0d714c5ebd4 kind=author round=1 inner=0 tier=T2 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=a4993d76fbb2 pinned=stub-author-v1@local-stub serving=stub-author-v1@local-stub transport=stub deviation=no prompt_hash=a4993d76fbb2 input_bundle_hash=d9e64bdd5621
+ --- routing decision ---
+ attempt 9040e8c2-4d2e-5492-8b08-a0d714c5ebd4 role author: refused
+   pin model: stub-author-v1, provider: local-stub, pinned on: 2026-12-05
+diff --git a/tests/golden/bundles/qa_security-r1.bundle.txt b/tests/golden/bundles/qa_security-r1.bundle.txt
+index fc3bf04..e41d294 100644
+--- a/tests/golden/bundles/qa_security-r1.bundle.txt
++++ b/tests/golden/bundles/qa_security-r1.bundle.txt
+@@ -18,7 +18,11 @@ round_source: outer_round is derived from the review rows for this stage (one ro
+ attempts:
+ --- context reduction ---
+ - attempt=e4621c06-5e34-56fd-b21d-3e1f7d697eb4 pack=f42bb988bccf reduced=no tokens=6123 removed=- summarised=- kept_protected=p1-packs
+-- id=e4621c06-5e34-56fd-b21d-3e1f7d697eb4 kind=author round=1 inner=0 tier=T3 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=f42bb988bccf deviation=no prompt_hash=f42bb988bccf input_bundle_hash=fc7f9f6fd85c
++--- model deviations ---
++served calls in this round: 1 (live 0, stub 1)
++deviating served calls: 0 (live 0, stub 0)
++zero-deviation statement: no attempt in this round served a model other than the one it was pinned to, so there is no deviating served call to enumerate.
++- id=e4621c06-5e34-56fd-b21d-3e1f7d697eb4 kind=author round=1 inner=0 tier=T3 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=f42bb988bccf pinned=stub-author-v1@local-stub serving=stub-author-v1@local-stub transport=stub deviation=no prompt_hash=f42bb988bccf input_bundle_hash=fc7f9f6fd85c
+ --- routing decision ---
+ attempt e4621c06-5e34-56fd-b21d-3e1f7d697eb4 role author: refused
+   pin model: stub-author-v1, provider: local-stub, pinned on: 2026-12-05
+diff --git a/tests/golden/bundles/qa_security-r2.bundle.txt b/tests/golden/bundles/qa_security-r2.bundle.txt
+index 6930ee0..a57447e 100644
+--- a/tests/golden/bundles/qa_security-r2.bundle.txt
++++ b/tests/golden/bundles/qa_security-r2.bundle.txt
+@@ -16,7 +16,11 @@ inner_repairs_used: 0 of 3
+ rounds_so_far: 2 of 3
+ round_source: outer_round is derived from the review rows for this stage (one row per review, highest round + 1 for the next bundle), not from a counter
+ attempts:
+-- id=8942783d-e417-50f6-8d11-14ecd78d513c kind=repair round=2 inner=0 tier=T3 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=- deviation=no prompt_hash=bdf0b5dfbd81 input_bundle_hash=fc7f9f6fd85c
++--- model deviations ---
++served calls in this round: 1 (live 0, stub 1)
++deviating served calls: 0 (live 0, stub 0)
++zero-deviation statement: no attempt in this round served a model other than the one it was pinned to, so there is no deviating served call to enumerate.
++- id=8942783d-e417-50f6-8d11-14ecd78d513c kind=repair round=2 inner=0 tier=T3 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=- pinned=stub-author-v1@local-stub serving=stub-author-v1@local-stub transport=stub deviation=no prompt_hash=bdf0b5dfbd81 input_bundle_hash=fc7f9f6fd85c
+ --- routing decision ---
+ none recorded for this round: no attempt in this round reached the router
+ 
+diff --git a/tests/golden/bundles/requirements-r1.bundle.txt b/tests/golden/bundles/requirements-r1.bundle.txt
+index 73b7efb..ddc5dc5 100644
+--- a/tests/golden/bundles/requirements-r1.bundle.txt
++++ b/tests/golden/bundles/requirements-r1.bundle.txt
+@@ -18,8 +18,12 @@ round_source: outer_round is derived from the review rows for this stage (one ro
+ attempts:
+ --- context reduction ---
+ - attempt=3eb7e40c-b05d-51a3-bb0d-a6670edc7e51 pack=3e5d2d7d9ca9 reduced=no tokens=426 removed=- summarised=- kept_protected=p1-packs
+-- id=3eb7e40c-b05d-51a3-bb0d-a6670edc7e51 kind=author round=1 inner=0 tier=T1 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=3e5d2d7d9ca9 deviation=no prompt_hash=3e5d2d7d9ca9 input_bundle_hash=4f53cda18c2b
+-- id=4e5c4b16-e2c6-50be-b5fc-28f06d47dabf kind=repair round=1 inner=1 tier=T1 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=- deviation=no prompt_hash=ec613db5303f input_bundle_hash=4f53cda18c2b
++--- model deviations ---
++served calls in this round: 2 (live 0, stub 2)
++deviating served calls: 0 (live 0, stub 0)
++zero-deviation statement: no attempt in this round served a model other than the one it was pinned to, so there is no deviating served call to enumerate.
++- id=3eb7e40c-b05d-51a3-bb0d-a6670edc7e51 kind=author round=1 inner=0 tier=T1 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=3e5d2d7d9ca9 pinned=stub-author-v1@local-stub serving=stub-author-v1@local-stub transport=stub deviation=no prompt_hash=3e5d2d7d9ca9 input_bundle_hash=4f53cda18c2b
++- id=4e5c4b16-e2c6-50be-b5fc-28f06d47dabf kind=repair round=1 inner=1 tier=T1 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=- pinned=stub-author-v1@local-stub serving=stub-author-v1@local-stub transport=stub deviation=no prompt_hash=ec613db5303f input_bundle_hash=4f53cda18c2b
+ --- routing decision ---
+ attempt 3eb7e40c-b05d-51a3-bb0d-a6670edc7e51 role author: refused
+   pin model: stub-author-v1, provider: local-stub, pinned on: 2026-12-05
+diff --git a/tests/golden/bundles/staging_acceptance-r1.bundle.txt b/tests/golden/bundles/staging_acceptance-r1.bundle.txt
+index 3551704..b343bf4 100644
+--- a/tests/golden/bundles/staging_acceptance-r1.bundle.txt
++++ b/tests/golden/bundles/staging_acceptance-r1.bundle.txt
+@@ -18,7 +18,11 @@ round_source: outer_round is derived from the review rows for this stage (one ro
+ attempts:
+ --- context reduction ---
+ - attempt=4e44f98f-83dd-520b-a16f-e94c1a3e0924 pack=1e3e34e388af reduced=no tokens=6612 removed=- summarised=- kept_protected=p1-packs
+-- id=4e44f98f-83dd-520b-a16f-e94c1a3e0924 kind=author round=1 inner=0 tier=T3 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=1e3e34e388af deviation=no prompt_hash=1e3e34e388af input_bundle_hash=464d5ab9db87
++--- model deviations ---
++served calls in this round: 1 (live 0, stub 1)
++deviating served calls: 0 (live 0, stub 0)
++zero-deviation statement: no attempt in this round served a model other than the one it was pinned to, so there is no deviating served call to enumerate.
++- id=4e44f98f-83dd-520b-a16f-e94c1a3e0924 kind=author round=1 inner=0 tier=T3 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=1e3e34e388af pinned=stub-author-v1@local-stub serving=stub-author-v1@local-stub transport=stub deviation=no prompt_hash=1e3e34e388af input_bundle_hash=464d5ab9db87
+ --- routing decision ---
+ attempt 4e44f98f-83dd-520b-a16f-e94c1a3e0924 role author: refused
+   pin model: stub-author-v1, provider: local-stub, pinned on: 2026-12-05

@@ -1,0 +1,57 @@
+STEP 9 CHAINED BATTERY: THE SOURCE TREE NAMED BY EACH COMPONENT, ONE ROW PER COMPONENT
+
+The invariant: every component run of the chained battery names the same source tree,
+and the tree it names is the tree the battery is claimed on. It is attached to each
+component here rather than only to the assembler, so it can be checked row by row.
+
+The tree the battery is claimed on: 42b66aa17d4542372e4d9daf5580f280ad3efe5890acc00f6c78890d8893dc52
+(digest definition v2-workflows; source commit 305b34802732d66621b230bd66b6a923eb4225f9).
+
+GATE BATCHES (each row is one var/m1ev/step9/parts2 payload written by scripts/m1_gates.py)
+
+component    gates  tree_changed source_tree_hash                                                 source_commit
+a.json           6  False        42b66aa17d4542372e4d9daf5580f280ad3efe5890acc00f6c78890d8893dc52 8c631c512f3c2caf7fd1e9f2c4eae7af478c71de
+b.json           7  False        42b66aa17d4542372e4d9daf5580f280ad3efe5890acc00f6c78890d8893dc52 8c631c512f3c2caf7fd1e9f2c4eae7af478c71de
+c.json           4  False        42b66aa17d4542372e4d9daf5580f280ad3efe5890acc00f6c78890d8893dc52 8c631c512f3c2caf7fd1e9f2c4eae7af478c71de
+d.json           1  False        42b66aa17d4542372e4d9daf5580f280ad3efe5890acc00f6c78890d8893dc52 8c631c512f3c2caf7fd1e9f2c4eae7af478c71de
+s1.json          1  False        42b66aa17d4542372e4d9daf5580f280ad3efe5890acc00f6c78890d8893dc52 8c631c512f3c2caf7fd1e9f2c4eae7af478c71de
+s2.json          1  False        42b66aa17d4542372e4d9daf5580f280ad3efe5890acc00f6c78890d8893dc52 8c631c512f3c2caf7fd1e9f2c4eae7af478c71de
+s3.json          1  False        42b66aa17d4542372e4d9daf5580f280ad3efe5890acc00f6c78890d8893dc52 8c631c512f3c2caf7fd1e9f2c4eae7af478c71de
+s4.json          1  False        42b66aa17d4542372e4d9daf5580f280ad3efe5890acc00f6c78890d8893dc52 8c631c512f3c2caf7fd1e9f2c4eae7af478c71de
+s5.json          1  False        42b66aa17d4542372e4d9daf5580f280ad3efe5890acc00f6c78890d8893dc52 8c631c512f3c2caf7fd1e9f2c4eae7af478c71de
+s6.json          1  False        42b66aa17d4542372e4d9daf5580f280ad3efe5890acc00f6c78890d8893dc52 8c631c512f3c2caf7fd1e9f2c4eae7af478c71de
+s7.json          1  False        42b66aa17d4542372e4d9daf5580f280ad3efe5890acc00f6c78890d8893dc52 8c631c512f3c2caf7fd1e9f2c4eae7af478c71de
+s8.json          1  False        42b66aa17d4542372e4d9daf5580f280ad3efe5890acc00f6c78890d8893dc52 8c631c512f3c2caf7fd1e9f2c4eae7af478c71de
+
+gate ids measured by each component:
+  a.json   M1-TYPECHECK, M1-LINT, M1-CHECKLIST, M1-GATE-SET, M1-SELFBUNDLE, M1-ROUNDS
+  b.json   M1-MUTATION-SELFTEST, M1-INVARIANTS, M1-MIGRATIONS, M1-SCHEMA-EQUALITY, M1-PROTECTED-PATHS, M1-BUNDLE-GOLDEN, M1-RESUME
+  c.json   M1-COVERAGE-STATE, M1-COVERAGE-INVALIDATION, M1-THRESHOLDS, M1-CLAIMS
+  d.json   M1-MUTATION-INVALIDATION
+  s1.json  M1-MUTATION-RUNNER-S1
+  s2.json  M1-MUTATION-RUNNER-S2
+  s3.json  M1-MUTATION-RUNNER-S3
+  s4.json  M1-MUTATION-RUNNER-S4
+  s5.json  M1-MUTATION-RUNNER-S5
+  s6.json  M1-MUTATION-RUNNER-S6
+  s7.json  M1-MUTATION-RUNNER-S7
+  s8.json  M1-MUTATION-RUNNER-S8
+
+SUITE COMMANDS (var/step9/chain/commands.jsonl; the two halves of the suite, each its own command)
+
+step       exit  duration_s  tree_sha256                                                     
+tests:a    0           34.6  42b66aa17d4542372e4d9daf5580f280ad3efe5890acc00f6c78890d8893dc52
+tests:b    0           99.1  42b66aa17d4542372e4d9daf5580f280ad3efe5890acc00f6c78890d8893dc52
+
+WHAT THE ROWS SHOW
+
+  components read: 12 gate batches and 2 suite commands.
+  distinct source tree hashes across all of them: 1
+    42b66aa17d4542372e4d9daf5580f280ad3efe5890acc00f6c78890d8893dc52
+  every component records tree_changed_during_run = False, so no component measured a
+  tree that moved under it.
+
+The assembler (var/step9/gates_merge.py) refuses a payload whose source_tree_hash or
+source_commit is not this tree's, a gate that appears in two payloads, a gate the gate
+set does not define, and a gate in the gate set with no measurement. That refusal is the
+backstop; the table above is the per-component fact it is a backstop for.
