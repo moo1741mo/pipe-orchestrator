@@ -40,6 +40,11 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt -r requirements-dev.txt
           python -m pip install -e .
+      # The project's own workflow check runs here, before the capability precheck and before the
+      # canary. A workflow file that would not validate has to fail as a workflow problem, named by
+      # this project's checker, rather than be reported as a missing runner capability.
+      - name: workflow-lint
+        run: make workflow-lint
       - name: canary capabilities present (fails, never skips)
         id: precheck
         run: |

@@ -11,6 +11,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import yaml
+
 ROOT = Path(__file__).resolve().parents[1]
 VALIDATOR = ROOT / "scripts" / "workflow_lint.py"
 BROKEN = ROOT / "fixtures" / "workflows" / "broken-context.yml"
@@ -64,3 +66,24 @@ def test_the_make_target_pins_the_version_and_verifies_the_digest() -> None:
         "the fetched archive is pinned to a digest")
     assert "sha256sum -c -" in makefile, "the digest is checked before the archive is unpacked"
     assert "scripts/workflow_lint.py" in makefile, "the target runs the offline check too"
+
+
+def test_the_hosted_workflow_runs_the_validator_before_the_canary() -> None:
+    """The gap this closes: the check existed and the hosted workflow never called it.
+
+    The step has to sit before the capability precheck as well as before the canary. If it ran
+    after the precheck, a workflow that would not validate would be reported as a missing runner
+    capability, which is the wrong diagnosis and the one that hid run 6 for a whole leg.
+    """
+    workflow = yaml.safe_load(WORKFLOW.read_text(encoding="utf-8"))
+    steps = workflow["jobs"]["canary"]["steps"]
+    runs = [str(step.get("run") or "") for step in steps]
+    lint = [index for index, run in enumerate(runs) if "make workflow-lint" in run]
+    canary = [index for index, run in enumerate(runs) if "make canary" in run]
+    precheck = [index for index, step in enumerate(steps) if step.get("id") == "precheck"]
+    assert lint, "the hosted canary job must run the project's own workflow check"
+    assert canary, "the hosted canary job must still run the canary"
+    assert precheck, "the capability precheck must stay in the hosted canary job"
+    assert lint[0] < precheck[0] < canary[0], (
+        "the check must run before the capability precheck and before the canary")
+    assert not steps[lint[0]].get("if"), "the check must be unconditional: it blocks"
