@@ -1,0 +1,73 @@
+PLANT-PROOF LOG, D-FOLLOW-1 and D-FOLLOW-2, 2026-12-08
+Each plant is applied to the working tree, the named test is run, the plant is reverted,
+and the file is compared byte for byte with what it held before the plant.
+
+sha256 before the plants: {'m1_battery_run.py': 'f82a367f33a39d8a', 'm1_checklist_evidence.py': '9c2badb9581ae9ed'} 
+
+P1 D-FOLLOW-1: resume path used as given, not resolved
+  test: test_a_relative_resume_path_reuses_the_same_shards_as_the_absolute_one
+  planted:     prior_dirs = list(resume_from or []) ...
+  exit: 1
+  a subpath of the other path), raise ValueError.
+  #   Path('c:/').relative_to('/')   raise ValueError
+  raise TypeError("need at least one argument")
+  >           raise ValueError("{!r} is not in the subpath of {!r}"
+  reverted, sha256 back to f82a367f33a39d8a: True
+  verdict: RED as required
+
+P2 D-FOLLOW-2: no record written before measuring
+  test: test_a_killed_attempt_leaves_a_record_that_says_it_was_interrupted
+  planted: (removed) ...
+  exit: 1
+  E       FileNotFoundError: [Errno 2] No such file or directory: '/tmp/work/pipe-orchestrator/var/runs-test/test_a_killed_attempt_leaves_a0/killed/run.json'
+  /usr/lib/python3.10/pathlib.py:1119: FileNotFoundError
+  FAILED tests/test_battery_run.py::test_a_killed_attempt_leaves_a_record_that_says_it_was_interrupted
+  1 failed in 0.10s
+  reverted, sha256 back to f82a367f33a39d8a: True
+  verdict: RED as required
+
+P3 D-FOLLOW-2: the finished record keeps saying interrupted
+  test: test_a_finished_attempt_replaces_the_interrupted_record_with_a_complete_one
+  planted:     record["status"] = "interrupted" ...
+  exit: 1
+  E       AssertionError: assert 'interrupted' == 'complete'
+  E
+  E         - complete
+  E         + interrupted
+  reverted, sha256 back to f82a367f33a39d8a: True
+  verdict: RED as required
+
+P4 D-FOLLOW-2: the writer does not name an interrupted attempt
+  test: test_the_writer_names_an_interrupted_attempt_as_interrupted
+  planted: (removed) ...
+  exit: 1
+  E       assert 'interrupted' in "the run at killed measured the tree under digest definition 'v1-legacy', and this tree is measured under 'v2-workflows'; the two cover different fi
+  tests/test_battery_run.py:172: AssertionError
+  FAILED tests/test_battery_run.py::test_the_writer_names_an_interrupted_attempt_as_interrupted
+  1 failed in 0.04s
+  reverted, sha256 back to 9c2badb9581ae9ed: True
+  verdict: RED as required
+
+P5 resume path outside the repository is not refused
+  test: test_a_resume_path_outside_the_repository_is_refused_before_anything_is_measured
+  planted: (removed) ...
+  exit: 1
+  >       raise AssertionError("the battery was started")
+  E       AssertionError: the battery was started
+  tests/test_battery_run.py:179: AssertionError
+  FAILED tests/test_battery_run.py::test_a_resume_path_outside_the_repository_is_refused_before_anything_is_measured
+  reverted, sha256 back to f82a367f33a39d8a: True
+  verdict: RED as required
+
+P6 a resume path that is not a directory is not refused
+  test: test_a_resume_path_that_is_not_a_directory_is_refused
+  planted: (removed) ...
+  exit: 1
+  E       AssertionError: assert 'is not a directory' in 'REFUSED: --resume-from /tmp/pytest-of-sandbox/pytest-10230/test_a_resume_path_that_is_not0/not-there resolves to /tmp...ches
+  E        +  where 'REFUSED: --resume-from /tmp/pytest-of-sandbox/pytest-10230/test_a_resume_path_that_is_not0/not-there resolves to /tmp...chestrator; a prior run is named inside t
+  E        +    where CaptureResult(out='REFUSED: --resume-from /tmp/pytest-of-sandbox/pytest-10230/test_a_resume_path_that_is_not0/not-ther...r; a prior run is named inside the repo
+  E        +      where readouterr = <_pytest.capture.CaptureFixture object at 0x7fbed53883a0>.readouterr
+  reverted, sha256 back to f82a367f33a39d8a: True
+  verdict: RED as required
+
+plants that did not bite: 0

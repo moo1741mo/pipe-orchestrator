@@ -1,0 +1,19 @@
+LIVE DEMONSTRATION OF D-FOLLOW-2, 2026-12-08, commit eee4cff, tree 24b98165bfbb2d86caecb78b8e1eaaec48ebacadb48ca7276c1474af50918008
+
+A real attempt was killed at the command limit at 12:47:09Z: the shell that started it was ended,
+so the battery never reached its final write. Its directory is var/runs/20261208T124709Z-debt-a-24b98165.
+its record now says: {'status': 'interrupted', 'started_at': '2026-12-08T12:47:09+00:00', 'tree_sha256': '24b98165bfbb2d86caecb78b8e1eaaec48ebacadb48ca7276c1474af50918008', 'argv': ['m1_battery_run.py', '--label', 'debt-a', '--mutation-shards', '13', '--mutations', 'state.py']}
+
+--- BEFORE the fix, that directory had no run.json at all. Shown on a copy of the same directory
+    with the record removed, so nothing is planted in the source: this is exactly what every
+    killed attempt looked like until this commit.
+REFUSED: /tmp/killed-copy has no run.json, so nothing ties it to a tree
+exit 2
+    Nothing in that message says the attempt was interrupted. A reader cannot tell it from a run
+    that failed, which is the defect D-FOLLOW-2 names.
+
+--- AFTER the fix, the same killed attempt, read as it stands:
+REFUSED: the run at 20261208T124709Z-debt-a-24b98165 was interrupted before it finished: its record says status 'interrupted' and it started at 2026-12-08T12:47:09+00:00. It measured nothing to completion, so none of its numbers are quoted
+exit 2
+
+No number from it is quoted anywhere: the refusal happens before any file of the run is read.

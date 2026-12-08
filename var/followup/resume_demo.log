@@ -1,0 +1,27 @@
+LIVE DEMONSTRATION OF D-FOLLOW-1, 2026-12-08, commit eee4cff
+origin run measured on this tree: var/runs/20261208T124844Z-debt-r1-24b98165
+
+--- the relative form, exactly as the debt report gives it:
+run directory: /tmp/work/pipe-orchestrator/var/runs/20261208T125016Z-debt-r4-24b98165
+tree_sha256:   24b98165bfbb2d86caecb78b8e1eaaec48ebacadb48ca7276c1474af50918008
+commit:        eee4cff695fa6b5a8727aa42bbf95211220270e0
+tests:         skipped (exit 0)
+mutations invalidation.py: 8 mutants measured across 1 shards; 8 mutants reused; 8 killed; 0 survived; 0 incomplete (exit 0)
+exit 0
+
+--- the absolute form, for comparison:
+run directory: /tmp/work/pipe-orchestrator/var/runs/20261208T125017Z-debt-r5-24b98165
+tree_sha256:   24b98165bfbb2d86caecb78b8e1eaaec48ebacadb48ca7276c1474af50918008
+commit:        eee4cff695fa6b5a8727aa42bbf95211220270e0
+tests:         skipped (exit 0)
+mutations invalidation.py: 8 mutants measured across 1 shards; 8 mutants reused; 8 killed; 0 survived; 0 incomplete (exit 0)
+exit 0
+
+--- the three records side by side
+20261208T124844Z-debt-r1-24b98165        status=complete measured_here=True reused_from=None sha=5333709c81116763 ids=8
+20261208T125016Z-debt-r4-24b98165        status=complete measured_here=False reused_from=var/runs/20261208T124844Z-debt-r1-24b98165/mutation-invalidation.py-shard-1of1 sha=5333709c81116763 ids=8
+20261208T125017Z-debt-r5-24b98165        status=complete measured_here=False reused_from=var/runs/20261208T124844Z-debt-r1-24b98165/mutation-invalidation.py-shard-1of1 sha=5333709c81116763 ids=8
+
+The relative path and the absolute path name the same origin, carry the same results hash and
+the same mutant ids, and neither re-measured. Before this commit the relative form raised
+ValueError: 'var/runs/...' is not in the subpath of '/tmp/work/pipe-orchestrator'.

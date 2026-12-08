@@ -1,0 +1,64 @@
+THE TWO DEBTS, D-FOLLOW-1 AND D-FOLLOW-2: WHAT IS DONE AND WHAT REMAINS
+Source commit eee4cff, tree 24b98165bfbb2d86caecb78b8e1eaaec48ebacadb48ca7276c1474af50918008 (v2-workflows).
+
+1. THE CHANGE, BOUNDED TO THE BATTERY TOOL
+scripts/m1_battery_run.py
+  D-FOLLOW-1: --resume-from is resolved once (Path(raw).expanduser().resolve()) before anything is
+  done with it, so the record's repository-relative form behaves exactly like the absolute one; a
+  path that is not a directory, or that resolves outside the repository, is refused by name with
+  exit 2 before a run directory is made and before anything is measured.
+  D-FOLLOW-2: run.json is written as status "interrupted" (with argv and started_at) before
+  anything is measured, and replaced with status "complete" at the end. A killed attempt therefore
+  leaves a directory that says what it was and that it was interrupted.
+scripts/m1_checklist_evidence.py
+  D-FOLLOW-2: load_run refuses a record whose status is interrupted, naming it interrupted and
+  quoting nothing from it, before any comparison to this tree, so it can never read as another
+  tree's run or as a run that failed.
+tests/test_battery_run.py, six tests, none of them there before (the reuse path had no test at all).
+
+2. PROOF THAT THE TESTS BITE: var/followup/debt_plants.log
+Six plants, each applied to the working tree, the named test run against it, the plant reverted and
+the file compared byte for byte with what it held before. Every plant made its test red (exit 1)
+and every revert restored the file's sha256:
+  P1 relative resume not resolved -> ValueError ... is not in the subpath of ...
+  P2 no record written before measuring -> FileNotFoundError on run.json
+  P3 finished record left saying interrupted -> assert 'interrupted' == 'complete'
+  P4 writer does not name an interrupted attempt -> the refusal named a digest definition instead
+  P5 resume path outside the repository not refused -> the battery was started
+  P6 resume path that is not a directory not refused -> the refusal named the outside-repository
+     case instead of the missing directory
+
+3. THE TWO DEBTS AS THEY ACTUALLY HAPPENED, NOT ONLY IN TESTS
+var/followup/debt_live.log
+  A real attempt was killed at the command limit at 12:47:09Z (the sandbox ended the shell that
+  started it): var/runs/20261208T124709Z-debt-a-24b98165. Its record now says status interrupted,
+  started_at 2026-12-08T12:47:09+00:00, and carries its own argv. Read as it stands the writer
+  refuses it by name; the same directory with its record removed, which is what every killed
+  attempt looked like until this commit, is refused with "has no run.json, so nothing ties it to a
+  tree" and nothing says it was interrupted.
+var/followup/resume_demo.log
+  A real measurement (invalidation.py, 8 mutants, 1 shard, 53.3 s) resumed twice on this tree: once
+  with --resume-from var/runs/<dir> and once with the absolute path. Both name the same origin, the
+  same results_sha256 5333709c81116763 and the same 8 mutant ids, and neither re-measured. Before
+  this commit the relative form raised ValueError.
+
+4. WHAT REMAINS, AND ONE ENVIRONMENT CONSTRAINT THAT CHANGES HOW IT IS DONE
+The tree is not settled. fixtures/m1_checklist.json still says 650 tests and the tree now has 656,
+so M1-02 has to be regenerated from a run on this tree before the gate battery is worth running.
+That run has to be a battery run directory (junit, coverage and the mutation records), and the
+battery's single pytest command (tests and coverage together) takes about 190 s on this suite. This
+run's shell command cap is 120 s and detached background work is terminated when the command
+returns, so the battery cannot complete in one command here: two attempts were killed at 108 s and
+116 s, each leaving an interrupted record, which is the fix working.
+The way through, and the plan for the next run:
+  a. give the battery a documented split-suite option: run pytest --junitxml as one measured
+     command and pytest --cov as a second measured command, recording both commands, both exit
+     codes and both durations in the record, so neither command has to fit in one shell call. The
+     numbers stay measured, never assembled by hand, and the split is visible in the record;
+  b. a test for the split (both commands recorded, a red one still red, the record says which
+     produced junit and which produced coverage), with its own plant;
+  c. battery on the new tree, checklist regenerated from that run (M1-02 650 -> 656), commit;
+  d. battery again on the settled tree, confirm the regeneration is a no-op;
+  e. the gate battery in batches on the settled tree, gates_merge.py, evidence commit, closure
+     section 10 naming both debts closed.
+Nothing in 4 has been done yet. What is above the line in 1 to 3 is done, committed and pushed.
