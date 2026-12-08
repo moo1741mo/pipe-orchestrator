@@ -1,21 +1,21 @@
 {
-  "source_tree_hash": "9d296ac0cd8752a1ed96b3cf2a186430ce051481868feb77db26995c99105efd",
+  "source_tree_hash": "866771accf4d24d73e37f10c9cedc05707b9106ef81395596fccf701f25c599e",
   "source_definition": "v2-workflows",
-  "source_commit": "2f5e2f7b7fb6c2d699da3e023ea8cde987685064",
+  "source_commit": "325bc831cb55dc5c0e1cc82aaf60c4808c72b1a9",
   "tree_changed_during_run": false,
   "gates": [
     {
       "id": "M1-MUTATION-INVALIDATION",
       "name": "automated mutation score over invalidation.py",
-      "command": "/opt/instinct/compat-bin/python tests/mutation/run_mutations.py --fresh --module invalidation.py --results var/m1ev/followup/work/mutations-invalidation.jsonl",
+      "command": "/opt/instinct/compat-bin/python tests/mutation/run_mutations.py --fresh --module invalidation.py --results var/m1ev/followup/parts/mutations-invalidation.jsonl",
       "status": "pass",
       "exit_code": 0,
-      "started_at": "2026-12-08T15:15:40.047473+00:00",
-      "duration_ms": 71503,
+      "started_at": "2026-12-08T16:19:35.530720+00:00",
+      "duration_ms": 43183,
       "tool_version": "python 3.10.12",
-      "source_tree_hash": "9d296ac0cd8752a1ed96b3cf2a186430ce051481868feb77db26995c99105efd",
+      "source_tree_hash": "866771accf4d24d73e37f10c9cedc05707b9106ef81395596fccf701f25c599e",
       "blocking": true,
-      "raw_output": "$ /opt/instinct/compat-bin/python tests/mutation/run_mutations.py --fresh --module invalidation.py --results var/m1ev/followup/work/mutations-invalidation.jsonl\nexit code: 0\nmutants generated: 8 over 1 modules (invalidation.py)\nkilled    invalidation.py:boolean:L117:C7\nkilled    invalidation.py:comparison:L132:C7\nkilled    invalidation.py:boolean:L65:C11\nkilled    invalidation.py:comparison:L101:C11\nkilled    invalidation.py:comparison:L104:C15\nkilled    invalidation.py:comparison:L65:C11\nkilled    invalidation.py:comparison:L65:C30\nkilled    invalidation.py:comparison:L97:C32\nelapsed 35s\nmutants generated 8; statuses {\"killed\": 8}; 0 equivalent excluded; score 100.0% of 8 live mutants\n  class boolean     2/2 killed\n  class comparison  6/6 killed\n  module invalidation.py    8/8 killed\nper-mutant results:\n  killed    invalidation.py:boolean:L117:C7            offset   4310 'marked or invalidated' -> 'marked and invalidated'\n  killed    invalidation.py:boolean:L65:C11            offset   2372 'version is None or version[\"status\"]' -> 'version is None and version[\"status\"'\n  killed    invalidation.py:comparison:L101:C11        offset   3651 'owner[\"state\"] not in AFFECTED_STATE' -> 'owner[\"state\"] in AFFECTED_STATES'\n  killed    invalidation.py:comparison:L104:C15        offset   3807 'stage is not None' -> 'stage is None'\n  killed    invalidation.py:comparison:L132:C7         offset   4970 'stage[\"state\"] != \"invalidated\"' -> 'stage[\"state\"] == \"invalidated\"'\n  killed    invalidation.py:comparison:L65:C11         offset   2372 'version is None' -> 'version is not None'\n  killed    invalidation.py:comparison:L65:C30         offset   2391 'version[\"status\"] == \"stale\"' -> 'version[\"status\"] != \"stale\"'\n  killed    invalidation.py:comparison:L97:C32         offset   3538 'row[\"id\"] not in {o[\"id\"] for o in o' -> 'row[\"id\"] in {o[\"id\"] for o in owner'\n",
+      "raw_output": "$ /opt/instinct/compat-bin/python tests/mutation/run_mutations.py --fresh --module invalidation.py --results var/m1ev/followup/parts/mutations-invalidation.jsonl\nexit code: 0\nmutants generated: 8 over 1 modules (invalidation.py)\nkilled    invalidation.py:boolean:L117:C7\nkilled    invalidation.py:comparison:L132:C7\nkilled    invalidation.py:boolean:L65:C11\nkilled    invalidation.py:comparison:L101:C11\nkilled    invalidation.py:comparison:L104:C15\nkilled    invalidation.py:comparison:L65:C11\nkilled    invalidation.py:comparison:L65:C30\nkilled    invalidation.py:comparison:L97:C32\nelapsed 21s\nmutants generated 8; statuses {\"killed\": 8}; 0 equivalent excluded; score 100.0% of 8 live mutants\n  class boolean     2/2 killed\n  class comparison  6/6 killed\n  module invalidation.py    8/8 killed\nper-mutant results:\n  killed    invalidation.py:boolean:L117:C7            offset   4310 'marked or invalidated' -> 'marked and invalidated'\n  killed    invalidation.py:boolean:L65:C11            offset   2372 'version is None or version[\"status\"]' -> 'version is None and version[\"status\"'\n  killed    invalidation.py:comparison:L101:C11        offset   3651 'owner[\"state\"] not in AFFECTED_STATE' -> 'owner[\"state\"] in AFFECTED_STATES'\n  killed    invalidation.py:comparison:L104:C15        offset   3807 'stage is not None' -> 'stage is None'\n  killed    invalidation.py:comparison:L132:C7         offset   4970 'stage[\"state\"] != \"invalidated\"' -> 'stage[\"state\"] == \"invalidated\"'\n  killed    invalidation.py:comparison:L65:C11         offset   2372 'version is None' -> 'version is not None'\n  killed    invalidation.py:comparison:L65:C30         offset   2391 'version[\"status\"] == \"stale\"' -> 'version[\"status\"] != \"stale\"'\n  killed    invalidation.py:comparison:L97:C32         offset   3538 'row[\"id\"] not in {o[\"id\"] for o in o' -> 'row[\"id\"] in {o[\"id\"] for o in owner'\n",
       "version": 2,
       "version_reason": "v2 (round 4): same harness, second module. runner.py is NOT mutated in this battery: it has 37 mutants and one mutant's kill suite takes about 9 seconds, so a complete run is about six minutes and cannot finish inside this environment's per-command limit. The harness supports it with --module runner.py; the round-4 summary records the gap rather than a weaker claim"
     }

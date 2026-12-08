@@ -1,0 +1,12 @@
+{"name": "migration_inventory.py:negation:L47:C7", "file": "migration_inventory.py", "label": "negation", "start": 2563, "end": 2585, "old": "not directory.is_dir()", "new": "directory.is_dir()", "status": "killed"}
+{"name": "migration_inventory.py:negation:L79:C7", "file": "migration_inventory.py", "label": "negation", "start": 4109, "end": 4119, "old": "not rounds", "new": "rounds", "status": "killed"}
+{"name": "migration_inventory.py:integer:L82:C15", "file": "migration_inventory.py", "label": "integer", "start": 4243, "end": 4244, "old": "1", "new": "2", "status": "killed"}
+{"name": "migration_inventory.py:comparison:L57:C11", "file": "migration_inventory.py", "label": "comparison", "start": 3032, "end": 3045, "old": "match is None", "new": "match is not None", "status": "killed"}
+{"name": "migration_inventory.py:comparison:L64:C11", "file": "migration_inventory.py", "label": "comparison", "start": 3393, "end": 3412, "old": "already is not None", "new": "already is None", "status": "killed"}
+{"name": "migration_inventory.py:comparison:L70:C11", "file": "migration_inventory.py", "label": "comparison", "start": 3667, "end": 3680, "old": "entry is None", "new": "entry is not None", "status": "killed"}
+{"name": "migration_inventory.py:comparison:L84:C11", "file": "migration_inventory.py", "label": "comparison", "start": 4283, "end": 4301, "old": "number != expected", "new": "number == expected", "status": "killed"}
+{"name": "migration_inventory.py:comparison:L74:C13", "file": "migration_inventory.py", "label": "comparison", "start": 3858, "end": 3894, "old": "entry[\"name\"] != match.group(\"name\")", "new": "entry[\"name\"] == match.group(\"name\")", "status": "killed"}
+{"name": "migration_inventory.py:integer:L88:C28", "file": "migration_inventory.py", "label": "integer", "start": 4513, "end": 4514, "old": "1", "new": "2", "status": "killed"}
+{"name": "migration_inventory.py:comparison:L92:C15", "file": "migration_inventory.py", "label": "comparison", "start": 4625, "end": 4649, "old": "entry[direction] is None", "new": "entry[direction] is not None", "status": "killed"}
+{"name": "migration_inventory.py:integer:L96:C26", "file": "migration_inventory.py", "label": "integer", "start": 4844, "end": 4845, "old": "0", "new": "1", "status": "killed"}
+{"name": "migration_inventory.py:integer:L96:C48", "file": "migration_inventory.py", "label": "integer", "start": 4866, "end": 4867, "old": "1", "new": "2", "status": "killed"}

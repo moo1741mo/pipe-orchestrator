@@ -1,0 +1,74 @@
+{
+  "run_id": "20261208T161200Z-settled-followup-866771ac-866771ac",
+  "label": "settled-followup-866771ac",
+  "tree_sha256": "866771accf4d24d73e37f10c9cedc05707b9106ef81395596fccf701f25c599e",
+  "tree_definition": "v2-workflows",
+  "commit": "325bc831cb55dc5c0e1cc82aaf60c4808c72b1a9",
+  "commit_kind": "git",
+  "working_tree_clean": false,
+  "started_at": "2026-12-08T16:12:00+00:00",
+  "tools": {
+    "python": "3.10.12",
+    "pytest": "9.2.0",
+    "pytest-cov": "7.1.0",
+    "coverage": "7.16.2"
+  },
+  "files": {
+    "junit.xml": "74aa26c070741457f4e40b23b13a17b5cd279a9229761f615e119485be549ed5",
+    "coverage.xml": "5e2d741f0ec78fb640a016b04e3009edb9638cacc68ccc4184778cfd8a01993e",
+    "coverage.json": "ea2d2bd549128717da63ccd0c8b714875760ae015283a4f8f3e104e39f52c030"
+  },
+  "status": "complete",
+  "argv": [
+    "m1_battery_run.py",
+    "--label",
+    "settled-followup-866771ac",
+    "--reuse",
+    "var/runs/20261208T160646Z-followup-chain-866771ac"
+  ],
+  "invocations": [
+    {
+      "started_at": "2026-12-08T16:12:00+00:00",
+      "argv": [
+        "m1_battery_run.py",
+        "--label",
+        "settled-followup-866771ac",
+        "--reuse",
+        "var/runs/20261208T160646Z-followup-chain-866771ac"
+      ],
+      "commands": [],
+      "finished_at": "2026-12-08T16:12:00+00:00"
+    }
+  ],
+  "tests": {
+    "command": "reused from 20261208T160646Z-followup-chain-866771ac on the same tree",
+    "exit_code": 0,
+    "duration_s": 0.0,
+    "stdout_tail": "reused"
+  },
+  "mutations": {
+    "state.py": {
+      "results": "state.py.jsonl",
+      "results_sha256": "95de0e4e6f8892a3ac195be9d8c9758f1464b18f813298d3667759167cc99b39",
+      "records": 39,
+      "status_counts": {
+        "killed": 39
+      },
+      "exit_code": 0,
+      "tail": "39 killed",
+      "shards": []
+    },
+    "invalidation.py": {
+      "results": "invalidation.py.jsonl",
+      "results_sha256": "5333709c81116763e01e6d6aefb7ab960a390318bf1182fd68674f201589b2ee",
+      "records": 8,
+      "status_counts": {
+        "killed": 8
+      },
+      "exit_code": 0,
+      "tail": "8 killed",
+      "shards": []
+    }
+  },
+  "finished_at": "2026-12-08T16:12:00+00:00"
+}

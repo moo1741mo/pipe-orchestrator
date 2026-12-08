@@ -1,0 +1,7 @@
+{"name": "runner.py:comparison:L215:C7", "file": "runner.py", "label": "comparison", "start": 8652, "end": 8670, "old": "packed is not None", "new": "packed is None", "status": "killed"}
+{"name": "runner.py:comparison:L388:C7", "file": "runner.py", "label": "comparison", "start": 18266, "end": 18328, "old": "stage[\"state\"] in (\"in_review\", \"passed\", \"awaiting_approval\")", "new": "stage[\"state\"] not in (\"in_review\", \"passed\", \"awaiting_approval\")", "status": "killed"}
+{"name": "runner.py:comparison:L472:C7", "file": "runner.py", "label": "comparison", "start": 23769, "end": 23783, "old": "latest is None", "new": "latest is not None", "status": "killed"}
+{"name": "runner.py:comparison:L426:C11", "file": "runner.py", "label": "comparison", "start": 20679, "end": 20694, "old": "attempt is None", "new": "attempt is not None", "status": "killed"}
+{"name": "runner.py:integer:L125:C47", "file": "runner.py", "label": "integer", "start": 4549, "end": 4551, "old": "55", "new": "56", "status": "killed"}
+{"name": "runner.py:negation:L447:C58", "file": "runner.py", "label": "negation", "start": 22238, "end": 22250, "old": "not failures", "new": "failures", "status": "killed"}
+{"name": "runner.py:comparison:L332:C75", "file": "runner.py", "label": "comparison", "start": 15222, "end": 15233, "old": "key != \"id\"", "new": "key == \"id\"", "status": "killed"}

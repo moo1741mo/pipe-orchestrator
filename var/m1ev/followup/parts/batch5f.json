@@ -1,21 +1,21 @@
 {
-  "source_tree_hash": "9d296ac0cd8752a1ed96b3cf2a186430ce051481868feb77db26995c99105efd",
+  "source_tree_hash": "866771accf4d24d73e37f10c9cedc05707b9106ef81395596fccf701f25c599e",
   "source_definition": "v2-workflows",
-  "source_commit": "2f5e2f7b7fb6c2d699da3e023ea8cde987685064",
+  "source_commit": "325bc831cb55dc5c0e1cc82aaf60c4808c72b1a9",
   "tree_changed_during_run": false,
   "gates": [
     {
       "id": "M1-MUTATION-RUNNER-S6",
       "name": "automated mutation score over runner.py, shard 6 of 8",
-      "command": "/opt/instinct/compat-bin/python tests/mutation/run_mutations.py --fresh --module runner.py --shard 6/8 --results var/m1ev/followup/work/mutations-runner-s6.jsonl",
+      "command": "/opt/instinct/compat-bin/python tests/mutation/run_mutations.py --fresh --module runner.py --shard 6/8 --results var/m1ev/followup/parts/mutations-runner-s6.jsonl",
       "status": "pass",
       "exit_code": 0,
-      "started_at": "2026-12-08T15:25:03.184107+00:00",
-      "duration_ms": 71577,
+      "started_at": "2026-12-08T16:24:25.349549+00:00",
+      "duration_ms": 50009,
       "tool_version": "python 3.10.12",
-      "source_tree_hash": "9d296ac0cd8752a1ed96b3cf2a186430ce051481868feb77db26995c99105efd",
+      "source_tree_hash": "866771accf4d24d73e37f10c9cedc05707b9106ef81395596fccf701f25c599e",
       "blocking": true,
-      "raw_output": "$ /opt/instinct/compat-bin/python tests/mutation/run_mutations.py --fresh --module runner.py --shard 6/8 --results var/m1ev/followup/work/mutations-runner-s6.jsonl\nexit code: 0\nmutants generated: 54 over 1 modules (runner.py)\nshard 6/8: 7 of 54 mutants\nkilled    runner.py:comparison:L215:C7\nkilled    runner.py:comparison:L388:C7\nkilled    runner.py:comparison:L472:C7\nkilled    runner.py:comparison:L426:C11\nkilled    runner.py:integer:L125:C47\nkilled    runner.py:negation:L447:C58\nkilled    runner.py:comparison:L332:C75\nelapsed 37s\nmutants generated 7; statuses {\"killed\": 7}; 0 equivalent excluded; score 100.0% of 7 live mutants\n  class comparison  5/5 killed\n  class integer     1/1 killed\n  class negation    1/1 killed\n  module runner.py          7/7 killed\nper-mutant results:\n  killed    runner.py:comparison:L215:C7               offset   8652 'packed is not None' -> 'packed is None'\n  killed    runner.py:comparison:L332:C75              offset  15222 'key != \"id\"' -> 'key == \"id\"'\n  killed    runner.py:comparison:L388:C7               offset  18266 'stage[\"state\"] in (\"in_review\", \"pas' -> 'stage[\"state\"] not in (\"in_review\", '\n  killed    runner.py:comparison:L426:C11              offset  20679 'attempt is None' -> 'attempt is not None'\n  killed    runner.py:comparison:L472:C7               offset  23769 'latest is None' -> 'latest is not None'\n  killed    runner.py:integer:L125:C47                 offset   4549 '55' -> '56'\n  killed    runner.py:negation:L447:C58                offset  22238 'not failures' -> 'failures'\n",
+      "raw_output": "$ /opt/instinct/compat-bin/python tests/mutation/run_mutations.py --fresh --module runner.py --shard 6/8 --results var/m1ev/followup/parts/mutations-runner-s6.jsonl\nexit code: 0\nmutants generated: 54 over 1 modules (runner.py)\nshard 6/8: 7 of 54 mutants\nkilled    runner.py:comparison:L215:C7\nkilled    runner.py:comparison:L388:C7\nkilled    runner.py:comparison:L472:C7\nkilled    runner.py:comparison:L426:C11\nkilled    runner.py:integer:L125:C47\nkilled    runner.py:negation:L447:C58\nkilled    runner.py:comparison:L332:C75\nelapsed 25s\nmutants generated 7; statuses {\"killed\": 7}; 0 equivalent excluded; score 100.0% of 7 live mutants\n  class comparison  5/5 killed\n  class integer     1/1 killed\n  class negation    1/1 killed\n  module runner.py          7/7 killed\nper-mutant results:\n  killed    runner.py:comparison:L215:C7               offset   8652 'packed is not None' -> 'packed is None'\n  killed    runner.py:comparison:L332:C75              offset  15222 'key != \"id\"' -> 'key == \"id\"'\n  killed    runner.py:comparison:L388:C7               offset  18266 'stage[\"state\"] in (\"in_review\", \"pas' -> 'stage[\"state\"] not in (\"in_review\", '\n  killed    runner.py:comparison:L426:C11              offset  20679 'attempt is None' -> 'attempt is not None'\n  killed    runner.py:comparison:L472:C7               offset  23769 'latest is None' -> 'latest is not None'\n  killed    runner.py:integer:L125:C47                 offset   4549 '55' -> '56'\n  killed    runner.py:negation:L447:C58                offset  22238 'not failures' -> 'failures'\n",
       "version": 1,
       "version_reason": "new in the hand-fixed delta: D-33. runner.py's 37 mutants do not fit one command's time limit, so the module is mutated in fixed shards that together cover every mutant; a shard that does not run all of its mutants exits non-zero"
     }

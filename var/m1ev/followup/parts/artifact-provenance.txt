@@ -1,0 +1,36 @@
+Artifacts the gate set reads that the gate set does not itself produce
+=====================================================================
+
+Round 11 review asked where var/m1ev/followup/parts/tests.xml came from, its hash, whether it was
+placed deliberately, and whether the claims gate is reading the measured suite for this tree or a
+stale bundle from an earlier one. This file answers those four questions for that artifact and for
+coverage.xml, which had the same problem on the first attempt at batch 2.
+
+1. var/m1ev/followup/parts/tests.xml
+   source run:   var/runs/20261208T160646Z-followup-chain-866771ac
+   source file:  junit.xml in that run directory
+   sha256:       74aa26c070741457f4e40b23b13a17b5cd279a9229761f615e119485be549ed5
+   same bytes:   the run's own junit.xml hashes to the same value, so this is a copy, not a rebuild
+   that run:     tree_sha256 866771accf4d24d73e37f10c9cedc05707b9106ef81395596fccf701f25c599e
+                 commit      325bc831cb55dc5c0e1cc82aaf60c4808c72b1a9
+                 tests       676 tests in four measured commands, 0 failed, 0 errored, 0 skipped
+   placed:       deliberately, by hand, as a step of this run rather than a repair made to get a
+                 pass. The gates script writes tests.xml into its work directory only when the gate
+                 that runs the suite executes in that same directory; M1-CLAIMS is a separate
+                 invocation and reads the file. So the measured suite for the tree is placed at that
+                 path before the claims gate runs, and the first attempt at batch 1 failed because it
+                 was not there: "claims: 19 defects claimed fixed, 81 verification ids" with every id
+                 shown as collected rather than passed. That failure is kept in this run's log.
+   stale check:  the run named above is the settled-tree chain for 866771ac, the same tree the batch 1
+                 payloads name, so the gate reads this tree's suite and not the 9d296ac0 bundle.
+
+2. var/m1ev/followup/parts/coverage.xml
+   source run:   var/runs/20261208T160646Z-followup-chain-866771ac
+   source file:  coverage.xml in that run directory
+   placed:       deliberately, same reason. Without it the two coverage gates failed in 18 ms with
+                 "a module with no measurement cannot pass a coverage threshold", which is the gate
+                 refusing to pass an unmeasured module rather than a threshold being met. That failed
+                 attempt is kept in this run's log.
+
+Neither artifact is a pass by itself: the claims gate re-reads the junit bundle and checks each cited
+id passed in it, and the coverage gates recompute the module percentages from the XML.

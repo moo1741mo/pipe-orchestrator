@@ -1,0 +1,7 @@
+{"name": "runner.py:comparison:L95:C7", "file": "runner.py", "label": "comparison", "start": 3205, "end": 3228, "old": "summary_version is None", "new": "summary_version is not None", "status": "killed"}
+{"name": "runner.py:comparison:L291:C7", "file": "runner.py", "label": "comparison", "start": 13153, "end": 13164, "old": "pin is None", "new": "pin is not None", "status": "killed"}
+{"name": "runner.py:comparison:L394:C7", "file": "runner.py", "label": "comparison", "start": 18743, "end": 18779, "old": "stage[\"state\"] == \"waiting_capacity\"", "new": "stage[\"state\"] != \"waiting_capacity\"", "status": "killed"}
+{"name": "runner.py:integer:L175:C47", "file": "runner.py", "label": "integer", "start": 6604, "end": 6605, "old": "1", "new": "2", "status": "killed"}
+{"name": "runner.py:integer:L130:C23", "file": "runner.py", "label": "integer", "start": 4703, "end": 4705, "old": "40", "new": "41", "status": "killed"}
+{"name": "runner.py:integer:L336:C78", "file": "runner.py", "label": "integer", "start": 15487, "end": 15490, "old": "400", "new": "401", "status": "killed"}
+{"name": "runner.py:integer:L142:C78", "file": "runner.py", "label": "integer", "start": 5253, "end": 5254, "old": "1", "new": "2", "status": "killed"}

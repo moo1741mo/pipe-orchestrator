@@ -1,0 +1,7 @@
+{"name": "runner.py:negation:L173:C7", "file": "runner.py", "label": "negation", "start": 6525, "end": 6535, "old": "not window", "new": "window", "status": "killed"}
+{"name": "runner.py:comparison:L305:C7", "file": "runner.py", "label": "comparison", "start": 13713, "end": 13738, "old": "attempt[\"status\"] != \"ok\"", "new": "attempt[\"status\"] == \"ok\"", "status": "killed"}
+{"name": "runner.py:comparison:L403:C7", "file": "runner.py", "label": "comparison", "start": 19385, "end": 19410, "old": "stage[\"state\"] == \"ready\"", "new": "stage[\"state\"] != \"ready\"", "status": "killed"}
+{"name": "runner.py:constant:L362:C77", "file": "runner.py", "label": "constant", "start": 17080, "end": 17084, "old": "True", "new": "False", "status": "killed"}
+{"name": "runner.py:negation:L318:C15", "file": "runner.py", "label": "negation", "start": 14536, "end": 14562, "old": "not brief.get(\"review_id\")", "new": "brief.get(\"review_id\")", "status": "killed"}
+{"name": "runner.py:comparison:L142:C27", "file": "runner.py", "label": "comparison", "start": 5202, "end": 5218, "old": "status == \"pass\"", "new": "status != \"pass\"", "status": "killed"}
+{"name": "runner.py:integer:L100:C47", "file": "runner.py", "label": "integer", "start": 3431, "end": 3432, "old": "2", "new": "3", "status": "killed"}

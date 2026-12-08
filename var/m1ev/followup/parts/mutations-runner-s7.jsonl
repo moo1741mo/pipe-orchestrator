@@ -1,0 +1,6 @@
+{"name": "runner.py:comparison:L222:C7", "file": "runner.py", "label": "comparison", "start": 9070, "end": 9095, "old": "attempt[\"status\"] != \"ok\"", "new": "attempt[\"status\"] == \"ok\"", "status": "killed"}
+{"name": "runner.py:comparison:L390:C7", "file": "runner.py", "label": "comparison", "start": 18449, "end": 18480, "old": "stage[\"state\"] == \"invalidated\"", "new": "stage[\"state\"] != \"invalidated\"", "status": "killed"}
+{"name": "runner.py:comparison:L74:C11", "file": "runner.py", "label": "comparison", "start": 2316, "end": 2331, "old": "version is None", "new": "version is not None", "status": "killed"}
+{"name": "runner.py:boolean:L430:C11", "file": "runner.py", "label": "boolean", "start": 20923, "end": 20992, "old": "failures and stage[\"inner_repairs_used\"] < stage[\"max_inner_repairs\"]", "new": "failures or stage[\"inner_repairs_used\"] < stage[\"max_inner_repairs\"]", "status": "killed"}
+{"name": "runner.py:integer:L175:C44", "file": "runner.py", "label": "integer", "start": 6601, "end": 6602, "old": "4", "new": "5", "status": "killed"}
+{"name": "runner.py:comparison:L142:C55", "file": "runner.py", "label": "comparison", "start": 5230, "end": 5247, "old": "status == \"error\"", "new": "status != \"error\"", "status": "killed"}

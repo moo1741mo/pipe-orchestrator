@@ -1,0 +1,7 @@
+{"name": "runner.py:comparison:L189:C7", "file": "runner.py", "label": "comparison", "start": 7316, "end": 7330, "old": "budget is None", "new": "budget is not None", "status": "killed"}
+{"name": "runner.py:boolean:L381:C12", "file": "runner.py", "label": "boolean", "start": 17992, "end": 18013, "old": "stubs or StubAgents()", "new": "stubs and StubAgents()", "status": "killed"}
+{"name": "runner.py:comparison:L419:C10", "file": "runner.py", "label": "comparison", "start": 20373, "end": 20399, "old": "stage[\"state\"] == \"gating\"", "new": "stage[\"state\"] != \"gating\"", "status": "killed"}
+{"name": "runner.py:comparison:L405:C11", "file": "runner.py", "label": "comparison", "start": 19523, "end": 19539, "old": "park is not None", "new": "park is None", "status": "killed"}
+{"name": "runner.py:comparison:L416:C9", "file": "runner.py", "label": "comparison", "start": 20255, "end": 20281, "old": "stage[\"state\"] != \"gating\"", "new": "stage[\"state\"] == \"gating\"", "status": "killed"}
+{"name": "runner.py:integer:L262:C64", "file": "runner.py", "label": "integer", "start": 11751, "end": 11752, "old": "4", "new": "5", "status": "killed"}
+{"name": "runner.py:constant:L246:C90", "file": "runner.py", "label": "constant", "start": 10722, "end": 10726, "old": "True", "new": "False", "status": "killed"}

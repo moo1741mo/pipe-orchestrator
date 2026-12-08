@@ -258,12 +258,12 @@
       "external_inputs": [
         {
           "path": "var/delta/checklist-run.txt",
-          "sha256": "6d43f4e8273b5a737615b554f6ee64fdf4f6efb49dc44342fddeb8a30c28edc8",
-          "bytes": 43
+          "sha256": "80426b9e2ef4ea8f58940cfa8b0b60fcef418514afcfb9d7605f15654e23663f",
+          "bytes": 41
         },
         {
           "path": "fixtures/m1_checklist.json",
-          "sha256": "23a9df2e6e82cbda71cf82c9084c4981ac9cee1bd67da0df1999272429f4a934",
+          "sha256": "9a2df3d8cace4a1d80216fb6164fdaf6b51d89a31c1a97c4c50a5e35ad42bc0d",
           "bytes": 4115
         }
       ],
@@ -586,17 +586,17 @@
       "external_inputs": [
         {
           "path": "var/followup/chain/state.json",
-          "sha256": "488ccbf9a5713c2a061e8eff4ec7999322788e1f58a3a8d767c2f158f8722d51",
-          "bytes": 32355
+          "sha256": "79196e93f66d2fe16a4b8f0a694d0f04c961365b160f95b590f6c3465da4b988",
+          "bytes": 16366
         },
         {
           "path": "var/followup/chain/commands.jsonl",
-          "sha256": "cba4efa627df2440f4a0319cf680d39b3bb762f65c7595dc73d31246c885f7ed",
-          "bytes": 24551
+          "sha256": "52e4b30ea6d1e5613532324b4213a45e5f1ec56b89c82bf5a25b0fdca2bd8d71",
+          "bytes": 10640
         },
         {
           "path": "fixtures/m1_checklist.json",
-          "sha256": "23a9df2e6e82cbda71cf82c9084c4981ac9cee1bd67da0df1999272429f4a934",
+          "sha256": "9a2df3d8cace4a1d80216fb6164fdaf6b51d89a31c1a97c4c50a5e35ad42bc0d",
           "bytes": 4115
         }
       ],
@@ -789,13 +789,13 @@
       "external_inputs": [
         {
           "path": "var/m1ev/followup/evidence.json",
-          "sha256": "b2e98992c9a9ac92734c247703ccc259f3be2db2e88addb0f36c1ad425b318f1",
-          "bytes": 157407
+          "sha256": "de47a8645d0c8acb9312608c1ba649df9f257f7039a88a05630fbe429be40eb7",
+          "bytes": 133528
         },
         {
           "path": "var/followup/chain/commands.jsonl",
-          "sha256": "cba4efa627df2440f4a0319cf680d39b3bb762f65c7595dc73d31246c885f7ed",
-          "bytes": 24551
+          "sha256": "52e4b30ea6d1e5613532324b4213a45e5f1ec56b89c82bf5a25b0fdca2bd8d71",
+          "bytes": 10640
         },
         {
           "path": "var/runs/20261208T145845Z-followup-chain-9d296ac0/junit.xml",
@@ -860,68 +860,68 @@
       "external_inputs": [
         {
           "path": "var/m1ev/followup/parts/batch1.json",
-          "sha256": "8d08428aca8f8c4d8663141af4cf88d9138d06bb5d3b64c018c6f8e0320ce2ee",
-          "bytes": 15462
+          "sha256": "eaf5a980ee7883d8a8b451d5b1f57747fadeaf7107b260d241d6c6c956122bca",
+          "bytes": 15460
         },
         {
           "path": "var/m1ev/followup/parts/batch2.json",
-          "sha256": "08827724e3b0c0464e0992e9ec2582743c15d3bb2d44681d69582de014dc0bfd",
-          "bytes": 23359
+          "sha256": "87ac168140f0cd18bd3eff4b031c4df2dc3810f58c90e3ead4cbcc4014236990",
+          "bytes": 23365
         },
         {
           "path": "var/m1ev/followup/parts/batch3.json",
-          "sha256": "37a0cdfb2a3d18e28f4e322c66b8c16c7e7d1487d989226e09f8cc45ed046159",
-          "bytes": 7473
+          "sha256": "03f5ee7464581f29786f434431386229e76d22717659e3bbdd8e9d440b5fc8f7",
+          "bytes": 7593
         },
         {
           "path": "var/m1ev/followup/parts/batch4.json",
-          "sha256": "f532b76fc0812837415713ecad9e12a3a9208abb3ed38bd1232f39773a02ec3f",
-          "bytes": 3206
+          "sha256": "7253de1e36f5e3ba13df559e6509ad95c0c6db9c27c9a15ee12a0089214d5293",
+          "bytes": 3208
         },
         {
           "path": "var/m1ev/followup/parts/batch5.json",
-          "sha256": "582d42c845ce745350fc7fc0620ea9c60060dc575a4b6f1e2e2e40ef9d49f243",
-          "bytes": 2630
+          "sha256": "fc4c3dc5ba946dc58f531d1fa354058c898ea93b86b274d0fd28bc17e7733741",
+          "bytes": 2632
         },
         {
           "path": "var/m1ev/followup/parts/batch5b.json",
-          "sha256": "464da7c39383cca826d3ab284377a7543ecce2677202c12cb6c4c710632e7337",
-          "bytes": 2759
+          "sha256": "f535529c3c3e17cea2e9a2b2560da1aa7daae1cd55b69d4baf2f9505d4476647",
+          "bytes": 2761
         },
         {
           "path": "var/m1ev/followup/parts/batch5c.json",
-          "sha256": "83ca4a499c1b7e6c95e09c2a3bc412f8948282491c817b253c408a1ebe3133f0",
-          "bytes": 2721
+          "sha256": "537a8fe6b8a1d5f317414013de9db68af59af19f214b9510f60e1737582b28a1",
+          "bytes": 2723
         },
         {
           "path": "var/m1ev/followup/parts/batch5d.json",
-          "sha256": "db7e77abeb20ff4ebe50a83ebc4373d722b2f6c4f921f1238253e29c774ae2d1",
-          "bytes": 2764
+          "sha256": "c2506178a09ac3560f9b494881632bb7140172ef10ac2b0c91a817f028ae3ce3",
+          "bytes": 2766
         },
         {
           "path": "var/m1ev/followup/parts/batch5e.json",
-          "sha256": "ca1d32fda807d9ef91cf0e1639fd1b024a1cb99cca917545e769b5886426ebb8",
-          "bytes": 2847
+          "sha256": "c68190ee829f8a81ea8924c5a375ee25b9162fb17bd72656ba156b0fc68a0cd3",
+          "bytes": 2849
         },
         {
           "path": "var/m1ev/followup/parts/batch5f.json",
-          "sha256": "2d488607d5a8d5dfa20acaa3cccc6ac9c60ab0ba7cad6fbf5142fe18710cff00",
-          "bytes": 2729
+          "sha256": "79ef90b9363f9fb788be38dae851c9ecdd15261a19a4b916b44d19013316c7ec",
+          "bytes": 2731
         },
         {
           "path": "var/m1ev/followup/parts/batch5g.json",
-          "sha256": "739c8ab5a8608f137ea5d3d92d18ef52e80a343f9f18b90cb322ac45eb4fc217",
-          "bytes": 2655
+          "sha256": "c35e2b82d6936580436871913575621d76b0f0b7cef4ff42636aacf9d1f11962",
+          "bytes": 2657
         },
         {
           "path": "var/m1ev/followup/parts/batch5h.json",
-          "sha256": "45d43662a3ce3ebd38976cb110cf47873ee1eeff6cf96d8d036c7b0c01914c1b",
-          "bytes": 2489
+          "sha256": "b6f951b7ffcf2e222b753a36214e5e92fc00bf54e0e8bb3c1286054476bbb7fb",
+          "bytes": 2491
         },
         {
           "path": "var/followup/chain/commands.jsonl",
-          "sha256": "cba4efa627df2440f4a0319cf680d39b3bb762f65c7595dc73d31246c885f7ed",
-          "bytes": 24551
+          "sha256": "52e4b30ea6d1e5613532324b4213a45e5f1ec56b89c82bf5a25b0fdca2bd8d71",
+          "bytes": 10640
         },
         {
           "path": "var/runs/20261208T145845Z-followup-chain-9d296ac0/run.json",
@@ -955,8 +955,8 @@
         },
         {
           "path": "var/delta/evidence/tooling-identity.json",
-          "sha256": "7a2517cc922698b0ca34335b036a12f25fc6f2f3f3b19ed7c7ff542f82568ef3",
-          "bytes": 64434
+          "sha256": "3dbfbed76c2d360f33f81321cca66f4de356cfdf8cc3f019e2cb36137af8809a",
+          "bytes": 64806
         }
       ],
       "source_inputs": [
@@ -1151,8 +1151,8 @@
   "runner": "var/followup/tooling_identity.py",
   "runner_sha256": "8d7878e3a8d135b48311ef314c88ad49657119218f18f139eb51c8825da892b6",
   "runner_excluded_because": "the identifier must not be the identified: this runner hashes and compares, it makes no admission decision, and its exact bytes are pinned in var/followup/gates_merge.py (RUNNER_PIN) and in tests/test_tooling_identity.py, so a changed runner is refused by a check it cannot rewrite",
-  "commit": "9229d1fcec038b1f5730515866324718b2b88120",
+  "commit": "325bc831cb55dc5c0e1cc82aaf60c4808c72b1a9",
   "worktree_clean": false,
-  "computed_at": "2026-12-08T15:59:24+00:00",
+  "computed_at": "2026-12-08T16:26:50+00:00",
   "root": "/tmp/work/pipe-orchestrator"
 }
