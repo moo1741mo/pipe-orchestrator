@@ -350,7 +350,10 @@ def step_record(state: dict[str, Any]) -> dict[str, Any]:
         "mutations": {
             module: {"results": item["results"],
                      "results_sha256": sha256_file(target / item["results"]),
-                     "records": item["records"], "status_counts": item["status_counts"]}
+                     "records": item["records"], "status_counts": item["status_counts"],
+                     "exit_code": 0 if item["status_counts"].get("survived", 0) == 0 else 1,
+                     "tail": ", ".join(f"{n} {s}" for s, n in sorted(item["status_counts"].items())),
+                     "shards": sorted(p.name for p in target.glob(f"{module}-*of*.jsonl"))}
             for module, item in state.get("mutations", {}).items()
         },
         "chain_commands": str(COMMANDS.relative_to(ROOT)),

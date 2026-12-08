@@ -35,3 +35,25 @@ M1-09 at this commit: the chain run that regenerated fixtures/m1_checklist.json 
 the suite, not the mutations, so the checklist carries the writer's own reason line on
 M1-09 saying so. The mutation sweep runs on the settled tree, and the regeneration there
 clears that line; the commit that follows this one is the one that matters for M1-09.
+
+9. The 668 checklist commit was red, and is reverted until a run on this tree holds both numbers
+
+Commit 0c24e3c set M1-02 to 668 from a chain run that measured the suite and not the
+mutations. tests/test_selfbundle.py::test_the_checklist_evidence_matches_the_artifacts
+compares the checklist against the run the pointer names: for a module the run did not
+mutate, the checklist's M1-09 line must say so, and the writer leaves that line as it found
+it instead. So the checklist quoted 39 of 39 mutants from an older run beside a pointer to
+a run with no mutation records, and the suite went red on that one test. The writer is the
+thing that should have rewritten the line, and it did not; that is a defect in the writer,
+not in the test, and it is not fixed here.
+
+The commit is reverted rather than patched: the checklist's numbers have to come from one
+run that holds both, which is the run this tree is about to produce. A test count that
+changes forces this: the checklist cannot be updated from a run that only measured the
+suite, and a run that measures both cannot be green while the checklist it validates is
+the one being changed. The way through is a run on the tree with the old checklist, the
+checklist written from that run's own records, and then the settled tree re-measured.
+
+What is not lost: the four-chunk measurement of the 668-test suite stands and is section 8
+above, and the chain machinery that made it is committed. fixtures/m1_checklist.json is
+back at 650 until a run on this tree carries both numbers.
