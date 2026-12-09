@@ -69,8 +69,11 @@ def _measured(command: list[str], log_path: Path,
               env: dict[str, str] | None = None) -> dict[str, Any]:
     """Run one command, keep its whole output beside the run, and record what it measured."""
     started = time.monotonic()
+    # the environment is only passed when a caller needs it: an unchanged call keeps the exact
+    # signature the existing tests fake, and a coverage unit asks for its own data file
+    extra = {} if env is None else {"env": {**os.environ, **env}}
     finished = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False,
-                              env={**os.environ, **(env or {})})
+                              **extra)
     duration = time.monotonic() - started
     log_path.write_text(finished.stdout + finished.stderr, encoding="utf-8")
     return {
