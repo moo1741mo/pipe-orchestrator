@@ -824,8 +824,8 @@ def test_a_corrected_ask_that_cannot_fit_the_ceiling_holds_with_the_arithmetic(c
     assert outcome["attempt"]["corrected_completion"] is None, "no correction is recorded for a hold"
     assert outcome["attempt"]["retry_policy"] == "held"
     assert outcome["attempt"]["reasoning_tokens"] == 500, "the measurement is kept even when held"
-    assert "does not fit the 8000-token ceiling" in outcome["stage"]["waiting_reason"], (
-        "the admission test is the ceiling the provider measured, not the context window")
+    assert "8000-token per-request ceiling a 413 measured" in outcome["stage"]["waiting_reason"], (
+        "the admission test names the budget it used and where the number came from")
     assert "1652 completion tokens" in outcome["stage"]["waiting_reason"]
 
 

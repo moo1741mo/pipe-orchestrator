@@ -18,6 +18,7 @@ from typing import Any
 import psycopg
 
 from . import attempts, db, state
+from . import headroom as headroom_mod
 from .adapters.base import MalformedResponse, TransportError, TruncatedCompletion
 from .budget import COMPLETION_FLOOR_TOKENS, TRUNCATION_MARGIN_TOKENS, is_reasoning_model, output_budget
 from .quota import QuotaExhausted, record_usage
@@ -253,6 +254,54 @@ def classify(error: BaseException, *, resets_at: datetime | None = None,
     raise FailureRefused(f"{type(error).__name__} has no place in the taxonomy: {error}")
 
 
+def _request_budget(conn: psycopg.Connection,
+                    attempt: dict[str, Any]) -> tuple[int | None, str]:
+    """The request budget a corrected ask has to fit, and where the number came from.
+
+    The measured minute window comes first, because it is a fact about the provider's model on the
+    service tier it is served on, and it applies to the first truncation a stage ever has. A stage
+    that has never been refused has no per-request ceiling of its own, and reading only that made
+    the admission unreachable in exactly the case the retry exists for; the window is written when a
+    refusal measures it, so it is a control and not only a record.
+
+    The per-request ceiling a 413 measured is the fallback, and when neither exists the caller holds:
+    the model's context window is not this number, and 131072 tokens of context does not stop a
+    provider refusing a 20000-token completion.
+    """
+    tier = attempt.get("provider_service_tier")
+    row = db.q1(
+        conn,
+        """
+        SELECT limit_units, service_tier, measured_at FROM provider_window
+         WHERE provider_id = %s AND model_id = %s AND window_kind = 'tokens_per_minute'
+           AND (%s::text IS NULL OR service_tier = %s)
+         ORDER BY measured_at DESC
+         LIMIT 1
+        """,
+        (attempt.get("provider_id"), attempt.get("model_id"), tier, tier),
+    )
+    if row is not None:
+        measured = row["measured_at"]
+        when = measured.date().isoformat() if hasattr(measured, "date") else str(measured)
+        return int(row["limit_units"]), (
+            f"the {row['limit_units']}-token minute window measured on {when} at service tier "
+            f"{row['service_tier']!r}")
+    row = db.q1(
+        conn,
+        """
+        SELECT shrink_to FROM attempt
+         WHERE stage_id = %s AND error_class IN ('request_too_large', 'token_window_exhausted')
+           AND model_id = %s AND shrink_to IS NOT NULL
+         ORDER BY finished_at DESC NULLS LAST
+         LIMIT 1
+        """,
+        (attempt.get("stage_id"), attempt.get("model_id")),
+    )
+    if row is not None and row["shrink_to"] is not None:
+        return int(row["shrink_to"]), f"the {row['shrink_to']}-token per-request ceiling a 413 measured"
+    return None, ""
+
+
 def _truncation_correction(conn: psycopg.Connection, stage: dict[str, Any],
                            attempt: dict[str, Any], answer: Answer,
                            moment: datetime) -> Answer:
@@ -301,7 +350,13 @@ def _truncation_correction(conn: psycopg.Connection, stage: dict[str, Any],
     # floor under it. The retry therefore always carries strictly more room than the call it
     # replaces, whichever number caused the cut.
     retry_index = int(attempt.get("retry_index") or 0) + 1
-    stage_headroom = int(attempt.get("reasoning_headroom") or 0)
+    # The stage's sample, read now rather than taken from the row that failed: the row carries the
+    # headroom the cut call was built with, and the sample can have moved since, because the stage's
+    # other calls land in it. A correction built on the stale number repeats the ask that was cut.
+    stage_headroom, headroom_basis = headroom_mod.for_stage(
+        conn, stage_id=stage["id"], model_id=model_id,
+        reasoning_effort=attempt.get("reasoning_effort_applied"),
+        exclude_attempt_id=attempt["id"])
     # The ask the retry makes is built the way every other ask is built, so the floor under a
     # reasoning model's completion and the headroom sample both apply, and the margin goes on top of
     # that. A model that does not reason is never floored and never given headroom.
@@ -309,26 +364,12 @@ def _truncation_correction(conn: psycopg.Connection, stage: dict[str, Any],
     ask = output_budget(model_id, wanted, headroom=room)
     corrected = ask + TRUNCATION_MARGIN_TOKENS
     prompt = int(attempt.get("tokens_estimated_in") or 0)
-    # The admission test is against the per-request ceiling a 413 measured, not the model's context
-    # window: 131072 tokens of window does not stop a provider refusing a 20000-token completion, and
-    # the 413 remedy shrinks the prompt, which is the wrong repair for a completion ask.
-    row = db.q1(
-        conn,
-        """
-        SELECT shrink_to FROM attempt
-         WHERE stage_id = %s AND error_class IN ('request_too_large', 'token_window_exhausted')
-           AND model_id = %s AND shrink_to IS NOT NULL
-         ORDER BY finished_at DESC NULLS LAST
-         LIMIT 1
-        """,
-        (stage["id"], attempt.get("model_id")),
-    )
-    ceiling = int(row["shrink_to"]) if row is not None and row["shrink_to"] is not None else None
+    ceiling, ceiling_basis = _request_budget(conn, attempt)
     if reasons:
-        basis = (f"answer {wanted} + max(stage headroom {stage_headroom}, what the cut call spent "
-                 f"{reported}, which is a lower bound and not what it needed) under the "
-                 f"{COMPLETION_FLOOR_TOKENS}-token floor for a model that reasons + margin "
-                 f"{TRUNCATION_MARGIN_TOKENS}")
+        basis = (f"answer {wanted} + max(stage headroom {stage_headroom} read fresh ({headroom_basis}), "
+                 f"what the cut call spent {reported}, which is a lower bound and not what it "
+                 f"needed) under the {COMPLETION_FLOOR_TOKENS}-token floor for a model that reasons "
+                 f"+ margin {TRUNCATION_MARGIN_TOKENS}")
     else:
         basis = (f"{model_id} does not reason, so nothing of the completion went to thinking and "
                  f"this is not a sample of zero reasoning: answer {wanted} + margin "
@@ -343,14 +384,14 @@ def _truncation_correction(conn: psycopg.Connection, stage: dict[str, Any],
                                    f"shape and not a larger constant: {arithmetic}"})
     if ceiling is None:
         return Answer(**{**answer.__dict__,
-                         "reason": f"{answer.reason}; no per-request ceiling has been measured for "
-                                   f"this stage at {attempt.get('model_id')!r}, and the model's "
-                                   "context window is not that number, so the corrected ask cannot "
-                                   f"be checked: {arithmetic}"})
+                         "reason": f"{answer.reason}; no minute window and no per-request ceiling "
+                                   f"has been measured for {attempt.get('model_id')!r}, and the "
+                                   "model's context window is not that number, so the corrected ask "
+                                   f"cannot be checked: {arithmetic}"})
     if corrected + prompt > ceiling:
         return Answer(**{**answer.__dict__,
-                         "reason": f"{answer.reason}; {arithmetic}, which does not fit the "
-                                   f"{ceiling}-token ceiling, so the stage holds for a decision"})
+                         "reason": f"{answer.reason}; {arithmetic}, which does not fit "
+                                   f"{ceiling_basis}, so the stage holds for a decision"})
     return Answer(**{**answer.__dict__, "retry_policy": "scheduled", "retry_at": moment,
                      "retry_counted": True, "stage_state": "waiting_provider",
                      "corrected_completion": corrected, "retry_index": retry_index,
