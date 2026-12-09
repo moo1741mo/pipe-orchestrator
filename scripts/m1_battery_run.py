@@ -28,9 +28,11 @@ from __future__ import annotations
 import argparse
 import hashlib
 import json
+import os
 import re
 import shutil
 import subprocess
+import xml.etree.ElementTree as ET
 import sys
 import time
 from datetime import datetime, timezone
@@ -63,10 +65,12 @@ def run_dir_for(label: str, tree_sha256: str) -> Path:
     return ROOT / "var" / "runs" / f"{stamp}-{label}-{tree_sha256[:8]}"
 
 
-def _measured(command: list[str], log_path: Path) -> dict[str, Any]:
+def _measured(command: list[str], log_path: Path,
+              env: dict[str, str] | None = None) -> dict[str, Any]:
     """Run one command, keep its whole output beside the run, and record what it measured."""
     started = time.monotonic()
-    finished = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False)
+    finished = subprocess.run(command, cwd=ROOT, capture_output=True, text=True, check=False,
+                              env={**os.environ, **(env or {})})
     duration = time.monotonic() - started
     log_path.write_text(finished.stdout + finished.stderr, encoding="utf-8")
     return {
@@ -91,18 +95,122 @@ def _split_entry(steps: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+CHUNK_PLAN = Path("var") / "phase-b" / "run" / "split.json"
+
+
+def _chunk_plan() -> list[tuple[str, list[str]]]:
+    """The fixed chunk split, read from the plan file the ck76 measurement used.
+
+    Fixed file lists, not a discovery of whatever tests happen to exist: the same files are
+    measured in the same command on every run, so a chunk's record can be compared with the same
+    chunk's record from another tree and the chunks reconcile against the suite as a whole.
+    """
+    source = ROOT / CHUNK_PLAN
+    if not source.is_file():
+        raise SystemExit(f"REFUSED: no chunk plan at {CHUNK_PLAN.as_posix()}")
+    chunks = json.loads(source.read_text(encoding="utf-8")).get("chunks") or {}
+    if not chunks:
+        raise SystemExit(f"REFUSED: {CHUNK_PLAN.as_posix()} lists no chunks")
+    return sorted((name, list(files)) for name, files in chunks.items())
+
+
+def merge_junit(run_dir: Path, chunks: list[str]) -> Path:
+    """The chunk reports as one junit.xml, parsed before the run is allowed to call it written.
+
+    The writer and the claims gate both read junit.xml, so a merge that produced something
+    pytest-shaped but unparseable would fail those gates for a reason that has nothing to do with
+    the tests, and it would fail late. The merged file is parsed here for that reason.
+    """
+    suite = ET.Element("testsuite", {"name": "merged"})
+    total = failures = errors = skipped = 0
+    for name in chunks:
+        root = ET.parse(run_dir / f"junit-{name}.xml").getroot()
+        nodes = [root] if root.tag == "testsuite" else list(root)
+        for node in nodes:
+            total += int(node.get("tests", 0) or 0)
+            failures += int(node.get("failures", 0) or 0)
+            errors += int(node.get("errors", 0) or 0)
+            skipped += int(node.get("skipped", 0) or 0)
+            for case in node:
+                suite.append(case)
+    suite.set("tests", str(total))
+    suite.set("failures", str(failures))
+    suite.set("errors", str(errors))
+    suite.set("skipped", str(skipped))
+    out = run_dir / "junit.xml"
+    ET.ElementTree(suite).write(out, encoding="utf-8", xml_declaration=True)
+    ET.parse(out)
+    return out
+
+
 def run_pytest(run_dir: Path, split: bool = False,
                persist: Any = None,
                already: list[dict[str, Any]] | None = None,
-               invocation: int = 0) -> dict[str, Any]:
-    """The suite once, or as two measured commands when one command is too long to finish.
+               invocation: int = 0,
+               chunked: bool = False) -> dict[str, Any]:
+    """The suite once, or as measured units small enough that each one finishes.
 
-    Split mode runs the suite twice: once for the JUnit report and once for coverage. Each command
-    keeps its own log, exit code and duration, and the record names which command produced which
-    file, so nothing is assembled by hand and a red command stays red. It exists because a single
-    command carrying both can outlast the shell limit a run is executed under, and a run that is
-    killed part way leaves no usable record at all.
+    A unit is a chunk times a purpose: one command for that chunk's JUnit report, one for its
+    coverage, and a final merge. Each unit persists into run.json the moment it finishes, and a
+    unit already recorded whose files still hash to the record is not measured again. That is what
+    lets a suite longer than one shell command be measured across several of them with nothing
+    assembled by hand, and without a killed call losing the units that did finish.
     """
+    steps: list[dict[str, Any]] = list(already or [])
+    chunks = _chunk_plan() if chunked else []
+
+    def done(produces: list[str]) -> bool:
+        return any(step.get("produces") == produces for step in steps)
+
+    def record(entry: dict[str, Any], produces: list[str], chunk: str) -> None:
+        steps.append({**entry, "produces": produces, "chunk": chunk, "invocation": invocation,
+                      "sha256": {name: sha256_file(run_dir / name) for name in produces
+                                 if (run_dir / name).is_file()}})
+        if persist is not None:
+            persist(_split_entry(steps))
+
+    if chunked:
+        for name, files in chunks:
+            produces = [f"junit-{name}.xml"]
+            if done(produces):
+                continue
+            command = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
+                       f"--junitxml={run_dir / produces[0]}", *files]
+            record(_measured(command, run_dir / f"pytest-junit-{name}.log"), produces, name)
+        for name, files in chunks:
+            produces = [f"coverage-{name}.xml", f"coverage-{name}.json"]
+            if done(produces):
+                continue
+            command = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
+                       "--cov=pipe",
+                       f"--cov-report=xml:{run_dir / produces[0]}",
+                       f"--cov-report=json:{run_dir / produces[1]}", *files]
+            record(_measured(command, run_dir / f"pytest-coverage-{name}.log",
+                             env={"COVERAGE_FILE": str(run_dir / f".coverage-{name}")}),
+                   produces, name)
+        produces = ["junit.xml", "coverage.xml", "coverage.json"]
+        if not done(produces):
+            merge = run_dir / "pytest-merge.log"
+            data_file = run_dir / ".coverage"
+            command = [sys.executable, "-m", "coverage", "combine",
+                       f"--data-file={data_file}",
+                       *[str(run_dir / f".coverage-{name}") for name, _ in chunks]]
+            entry = _measured(command, merge)
+            for tail, args in (("coverage.xml", ["xml", "-o", str(run_dir / "coverage.xml")]),
+                               ("coverage.json", ["json", "-o", str(run_dir / "coverage.json")])):
+                if entry["exit_code"] == 0:
+                    extra = _measured([sys.executable, "-m", "coverage", *args,
+                                       f"--data-file={data_file}"], merge)
+                    entry = {**entry, "exit_code": extra["exit_code"],
+                             "command": entry["command"] + " ; then ; " + extra["command"],
+                             "duration_s": round(entry["duration_s"] + extra["duration_s"], 1)}
+            merge_junit(run_dir, [name for name, _ in chunks])
+            record(entry, produces, "merge")
+        entry = _split_entry(steps)
+        entry["chunks"] = [name for name, _ in chunks]
+        entry["unit"] = "chunk"
+        return entry
+
     junit_command = [
         sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
         f"--junitxml={run_dir / 'junit.xml'}",
@@ -119,20 +227,12 @@ def run_pytest(run_dir: Path, split: bool = False,
         if persist is not None:
             persist(entry)
         return entry
-    steps: list[dict[str, Any]] = list(already or [])
     plan = [(junit_command, ["junit.xml"], "pytest-junit.log"),
             (coverage_command, ["coverage.xml", "coverage.json"], "pytest-coverage.log")]
     for command, produces, log_name in plan:
-        # a step already measured in this directory, whose files still hash to what was recorded,
-        # is not measured again: that is what lets the suite finish across two invocations
-        if any(step.get("produces") == produces for step in steps):
+        if done(produces):
             continue
-        entry = _measured(command, run_dir / log_name)
-        steps.append({**entry, "produces": produces, "invocation": invocation,
-                      "sha256": {name: sha256_file(run_dir / name) for name in produces
-                                 if (run_dir / name).is_file()}})
-        if persist is not None:
-            persist(_split_entry(steps))
+        record(_measured(command, run_dir / log_name), produces, "-")
     return _split_entry(steps)
 
 
@@ -409,6 +509,9 @@ def main() -> int:
                              "its record must say interrupted on this same tree, and a suite "
                              "command whose outputs are already recorded and still hash to what was "
                              "recorded is not run again")
+    parser.add_argument("--chunked-suite", action="store_true",
+                        help="measure the suite as chunk times purpose units, each persisted as it "
+                             "finishes, so a suite longer than one command finishes across several")
     parser.add_argument("--skip-tests", action="store_true",
                         help="record a run whose tests were already run (junit and coverage must exist)")
     parser.add_argument("--reuse", default=None,
@@ -565,7 +668,8 @@ def main() -> int:
                     print(f"note: {produces} no longer match what was recorded, so that command "
                           "runs again")
         record["tests"] = run_pytest(run_dir, split=args.split_suite, persist=persist_tests,
-                                     already=already, invocation=invocation_index)
+                                     already=already, invocation=invocation_index,
+                                     chunked=bool(args.chunked_suite))
 
     if args.mutations:
         record.setdefault("mutations", {}).update(
