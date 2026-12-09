@@ -65,6 +65,7 @@ PINNED_EXTERNALS: dict[str, str] = {
 # Manifest files no operation reaches, each with the reason it is still tooling. Anything else that
 # no operation reaches is refused.
 CLASSIFIED_OUTSIDE: dict[str, str] = {
+    "scripts/m1_runner_sweep_summary.py": "the runner-sweep summary producer: it composes the eight shard records the mutation harness wrote into the one summary the checklist writer quotes, so no evidence operation runs it; it is in the manifest so a change to it is caught like any other tooling change",
     "scripts/inspect_call_paths.py": "the step 10 call-path inspection: a reviewer's instrument that no evidence operation runs, so no operation reaches it; it is in the manifest so a change to its searches is caught like any other tooling change",
     "var/followup/fix_plant_script.py": "one-off plant or patch helper used to prove a test bites; it sits on no evidence path, and it is in the manifest so a change to it is still caught",
     "var/followup/fix_tests.py": "one-off plant or patch helper used to prove a test bites; it sits on no evidence path, and it is in the manifest so a change to it is still caught",
