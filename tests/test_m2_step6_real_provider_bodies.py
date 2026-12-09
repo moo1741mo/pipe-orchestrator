@@ -255,3 +255,35 @@ def test_the_per_minute_ceiling_comes_from_the_body_not_from_the_daily_header() 
     # from the error, before classification); the answer records it in the reason it leaves behind
     assert "per-minute ceiling is 30" in answer.reason
     assert "1000" not in answer.reason, "a per-minute policy must not read the per-day header"
+
+
+# --- json_validate_failed: a 400 whose body is a refusal, not a completion ----------------------
+
+
+def test_the_json_validation_capture_is_the_body_that_arrived_not_a_completion() -> None:
+    held = _capture("json_validate_failed")
+    assert held.status == 400
+    body = json.loads(held.raw)
+    assert set(body) == {"error"}, "no usage, no choices, no id: this is not a completion"
+    assert body["error"]["code"] == "json_validate_failed"
+    assert body["error"]["type"] == "invalid_request_error"
+    assert "usage" not in body and "choices" not in body
+    assert len(body["error"]["failed_generation"]) == 118, (
+        "the model's own text, which is the only record of what it emitted")
+    assert len(held.raw.encode("utf-8")) == int(held.header("content-length")), (
+        "the body is kept byte for byte: its length is the length the provider declared")
+
+
+def test_the_json_validation_refusal_is_a_held_refusal_naming_the_providers_own_code() -> None:
+    error = _through_the_adapter("json_validate_failed")
+    assert error.status == 400
+    assert str(error.provider_code) == "json_validate_failed"
+    answer = failures.classify(error, now=MOMENT)
+    assert answer.kind == failures.CLIENT_ERROR
+    assert answer.error_class == "provider_json_validation_failed"
+    assert answer.stage_state == "waiting_provider"
+    assert answer.retry_at is None, "not a retry path: the same call would fail validation again"
+    assert answer.retry_policy == "held"
+    assert "json_validate_failed" in answer.reason
+    assert "failed_generation" in answer.reason
+    assert answer.usage is None, "a body with no usage block is not priced, not priced at zero"

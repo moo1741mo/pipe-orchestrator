@@ -41,6 +41,12 @@ TOKEN_WINDOW_EXHAUSTED = "token_window_exhausted"
 KINDS = (CAPACITY, CAPACITY_UNKNOWN, TRANSIENT, AMBIGUOUS, INVALID_OUTPUT, CONTEXT_OVERFLOW,
          CLIENT_ERROR, REQUEST_TOO_LARGE, CLIENT_IDENTITY, OUTPUT_TRUNCATED)
 
+# The provider's own code for a constrained decode that failed validation. It arrives as a 400 whose
+# body is not a completion at all: no usage, no choices, no id, and the model's raw text in
+# failed_generation. It is a refusal with a reason, not a transport failure and not a malformed
+# completion, so it is held rather than retried or repaired.
+PROVIDER_JSON_VALIDATION_FAILED = "json_validate_failed"
+
 # Cloudflare's code for a refused browser signature. It arrives as a 403, which is why a taxonomy
 # that maps every 403 to "auth" sends the next engineer to the vault for a credential that is fine.
 CLOUDFLARE_BROWSER_SIGNATURE = 1010
@@ -501,6 +507,16 @@ def _client_refusal(error: TransportError, status: int, *, moment: datetime,
                       retry_at=None, retry_policy="held",
                       reason="the provider refused the request as too large and named no ceiling to "
                              "shrink to, so it is not retried blind; no fallback to another model")
+    if str(code) == PROVIDER_JSON_VALIDATION_FAILED:
+        return Answer(kind=CLIENT_ERROR, stage_state="waiting_provider",
+                      attempt_status="provider_error",
+                      error_class="provider_json_validation_failed", retry_policy="held",
+                      retry_at=None,
+                      reason=("the provider refused the call with 400 and its own code "
+                              "json_validate_failed: its constrained decode of the model's answer "
+                              "failed validation, so the body is a refusal and not a completion, and "
+                              "nothing is retried or repaired. The model's raw text is in the body's "
+                              "failed_generation, which is the only record of what it emitted"))
     if status == 401:
         return Answer(kind=CLIENT_IDENTITY, stage_state="waiting_provider",
                       attempt_status="provider_error", error_class="client_identity_401",
