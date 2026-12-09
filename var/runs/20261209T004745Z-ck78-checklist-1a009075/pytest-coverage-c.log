@@ -1,0 +1,15 @@
+........................................................................ [ 39%]
+........................................................................ [ 79%]
+.....................................                                    [100%]
+=============================== warnings summary ===============================
+tests/test_d38.py::test_under_the_dependency_stage_test_configuration_is_still_protected
+  /usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+    return Path(self.user_runtime_dir)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.10.12-final-0 _______________
+
+Coverage XML written to file /tmp/work/pipe-orchestrator/var/runs/20261209T004745Z-ck78-checklist-1a009075/coverage-c.xml
+Coverage JSON written to file /tmp/work/pipe-orchestrator/var/runs/20261209T004745Z-ck78-checklist-1a009075/coverage-c.json
+181 passed, 1 warning in 40.11s

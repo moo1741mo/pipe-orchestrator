@@ -1,0 +1,36 @@
+{
+  "module": "state.py",
+  "shard": "2/3",
+  "run_dir": "var/runs/20261209T004745Z-ck78-checklist-1a009075/mutation-state.py-shard-2of3",
+  "command": "/usr/bin/python3 /tmp/work/pipe-orchestrator/tests/mutation/run_mutations.py --module state.py --fresh --results /tmp/work/pipe-orchestrator/var/runs/20261209T004745Z-ck78-checklist-1a009075/mutation-state.py-shard-2of3/state.py.jsonl --shard 2/3",
+  "exit_code": 0,
+  "duration_s": 81.5,
+  "known": 39,
+  "covered": 13,
+  "complete": true,
+  "mutant_ids": [
+    "state.py:comparison:L90:C11",
+    "state.py:comparison:L113:C7",
+    "state.py:comparison:L160:C7",
+    "state.py:negation:L188:C7",
+    "state.py:comparison:L267:C7",
+    "state.py:boolean:L312:C7",
+    "state.py:comparison:L369:C7",
+    "state.py:comparison:L374:C7",
+    "state.py:negation:L210:C41",
+    "state.py:negation:L312:C28",
+    "state.py:comparison:L353:C43",
+    "state.py:comparison:L65:C43",
+    "state.py:integer:L266:C70"
+  ],
+  "status_counts": {
+    "killed": 13
+  },
+  "survivors": [],
+  "results": "state.py.jsonl",
+  "results_sha256": "252b325a5f27216cb7bc36eccd94dd80406d1c0fe0f7a1771cc4c4af6b324b54",
+  "tree_sha256": "1a0090759306d4d4e6e99d27caa36e276baa30cb6ba374b5a91ee5391a567f5e",
+  "measured_in_this_run": true,
+  "reused_from": null,
+  "tail": "  return Path(self.user_runtime_dir)"
+}

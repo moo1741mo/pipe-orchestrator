@@ -1,0 +1,14 @@
+mutants generated: 8 over 1 modules (invalidation.py)
+shard 3/3: 2 of 8 mutants
+killed    invalidation.py:boolean:L65:C11
+killed    invalidation.py:comparison:L65:C11
+elapsed 12s
+mutants generated 2; statuses {"killed": 2}; 0 equivalent excluded; score 100.0% of 2 live mutants
+  class boolean     1/1 killed
+  class comparison  1/1 killed
+  module invalidation.py    2/2 killed
+per-mutant results:
+  killed    invalidation.py:boolean:L65:C11            offset   2372 'version is None or version["status"]' -> 'version is None and version["status"'
+  killed    invalidation.py:comparison:L65:C11         offset   2372 'version is None' -> 'version is not None'
+/usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+  return Path(self.user_runtime_dir)

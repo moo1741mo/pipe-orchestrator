@@ -1,0 +1,25 @@
+{
+  "module": "invalidation.py",
+  "shard": "3/3",
+  "run_dir": "var/runs/20261209T004745Z-ck78-checklist-1a009075/mutation-invalidation.py-shard-3of3",
+  "command": "/usr/bin/python3 /tmp/work/pipe-orchestrator/tests/mutation/run_mutations.py --module invalidation.py --fresh --results /tmp/work/pipe-orchestrator/var/runs/20261209T004745Z-ck78-checklist-1a009075/mutation-invalidation.py-shard-3of3/invalidation.py.jsonl --shard 3/3",
+  "exit_code": 0,
+  "duration_s": 49.9,
+  "known": 8,
+  "covered": 2,
+  "complete": true,
+  "mutant_ids": [
+    "invalidation.py:boolean:L65:C11",
+    "invalidation.py:comparison:L65:C11"
+  ],
+  "status_counts": {
+    "killed": 2
+  },
+  "survivors": [],
+  "results": "invalidation.py.jsonl",
+  "results_sha256": "96fa5ad82e0ecf9300f26d6561d7798cda88fa615e3e7a2e977a129544f543e2",
+  "tree_sha256": "1a0090759306d4d4e6e99d27caa36e276baa30cb6ba374b5a91ee5391a567f5e",
+  "measured_in_this_run": true,
+  "reused_from": null,
+  "tail": "  return Path(self.user_runtime_dir)"
+}
