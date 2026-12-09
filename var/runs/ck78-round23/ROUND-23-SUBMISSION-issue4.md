@@ -25,26 +25,26 @@ earlier issue was wrong it says so.
 
 1. **Two canary sentences.** Section 4 had run4's first cluster in `junit-a`'s window when the
    attached junits put it in `junit-c`'s, and put run4's second cluster in a coverage phase the gate
-   artifact contradicts. Both are corrected, and the second now carries the same honest statement
-   as run3's later clusters.
-2. **The identity row** now names a commit rather than a role.
-3. **The run's own start commit** is quoted with its surrounding fields and the file is attached.
+   artifact contradicts. Both are corrected; the second now carries the same honest statement as
+   run3's later clusters.
+2. **The identity row** names a commit rather than a role.
+3. **The run's own start commit** is quoted with its surrounding fields, and `run.json` is attached.
 4. **Run3's four junits** are attached, so the retraction can be checked rather than taken.
 5. **The `grep`** claim is shown with both counts and the four extra lines.
-0. **The commit identity.** Issue 2's identity block named `225735e` while the artifact names
-   `9d3d733`. Both are on the same tree and the commits between them change only `var/`, but a
-   reader opening the artifact beside the identity block found two commits and nothing explaining
-   them. The identity block above now names each commit by the role it plays, and Section 0
-   explains the two test executions.
-2. **The record-schema sentence.** Issue 2 said nothing in a record line is a timestamp, a run id or
-   a duration. That is false as written: the equivalent-mutant line carries `duration_ms` and
-   `reason`. Section 2 states the exact position.
-3. **The corrective logs** are attached, as asked.
-4. **Derivation before the run** now rests on the run's own record of the commit it started from,
-   not on two timestamps in the same second.
-5. **The `grep` in Section 5** now says why two files are excluded.
-6. **Run4's second canary cluster** now carries the same caveat as run3's, and the run4 junit table
-   is labelled as the pre-gate run.
+
+## What issue 3 fixed in issue 2
+
+1. The commit identity: issue 2's block named `225735e` while the artifact names `9d3d733`, both on
+   the same tree, with every commit between them changing only `var/`. Section 0 now explains the
+   two test executions.
+2. The record-schema sentence: issue 2 said nothing in a record line is a timestamp, a run id or a
+   duration. The equivalent-mutant line carries `duration_ms` and `reason`, and Section 2 states the
+   exact position.
+3. The eight corrective logs, attached.
+4. Derivation before the run, now resting on the run's own record rather than two timestamps in one
+   second.
+5. The `grep` exclusion reason in Section 5.
+6. Run4's second canary cluster, and the label on the run4 junit table as the pre-gate run.
 
 ## Corrections in issue 2 to issue 1
 
