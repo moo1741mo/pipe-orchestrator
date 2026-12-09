@@ -247,11 +247,6 @@ def _answer_effort(conn: psycopg.Connection, stage: dict[str, Any],
         raise RunRefused(str(refused)) from refused
 
 
-def _record_retry_of(conn: psycopg.Connection, attempt_id: str, from_attempt: str) -> None:
-    """The retry is its own attempt, and it says which attempt it answers (R9-12)."""
-    db.x(conn, "UPDATE attempt SET retry_of = %s WHERE id = %s", (from_attempt, attempt_id))
-
-
 def _recorded_correction(conn: psycopg.Connection, stage: dict[str, Any],
                          wanted: int) -> tuple[int, str, str] | None:
     """The corrected ask a cut completion earned for this stage: (headroom, basis, attempt id).
@@ -396,6 +391,7 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
     headroom, headroom_basis = _reasoning_headroom(conn, stage_id=stage["id"], model_id=model_id,
                                                    reasoning_effort=effort)
     correction = _recorded_correction(conn, stage, wanted)
+    corrected_from: str | None = None
     if correction is not None:
         headroom, headroom_basis, corrected_from = correction
     events.log_event(conn, "orchestrator", "budget.headroom",
@@ -428,10 +424,11 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
         prompt_hash=sha256_text(prompt_text),
         input_bundle_hash=_input_bundle_hash(upstream),
         input_version_ids=[v["id"] for v in upstream],
+        # a retry answers the attempt that was cut, and the key carries that, so the second attempt
+        # is a new row by construction rather than by a later update on the row it replaces
+        retry_of=corrected_from,
     )
     _record_effort(conn, attempt["id"], declared=declared_effort, applied=effort)
-    if correction is not None:
-        _record_retry_of(conn, attempt["id"], corrected_from)
     # The routing decision is written by the execution path, against this exact attempt, whether
     # the call may proceed or not. It is not written here: a second writer is a second route, and
     # this module no longer decides whether a provider may be dialled.

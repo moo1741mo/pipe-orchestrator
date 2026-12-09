@@ -247,6 +247,12 @@ def _truncation_correction(conn: psycopg.Connection, stage: dict[str, Any],
     and it is admitted only when that ask plus the prompt fits under the ceiling; otherwise the hold
     carries the arithmetic so the decision is visible rather than implied.
     """
+    # The numbers this decides on are the ones the request actually sent, so they are read from the
+    # row rather than from the dict that was in hand before the call: the estimate and the headroom
+    # are written on the attempt when the request is built, which is after that dict was taken.
+    fresh = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt["id"],))
+    if fresh is not None:
+        attempt = fresh
     usage = answer.usage
     if usage is None or getattr(usage, "status", None) != "valid" or usage.reasoning_tokens is None:
         return Answer(**{**answer.__dict__,
@@ -258,11 +264,14 @@ def _truncation_correction(conn: psycopg.Connection, stage: dict[str, Any],
     asked = int(attempt.get("tokens_estimated_out") or 0)
     headroom = int(attempt.get("reasoning_headroom") or 0)
     wanted = max(asked - headroom, 1)
-    # The retry must always carry strictly more room than the call it replaces, whichever number
-    # caused the cut: a call that ran out of answer with little thinking (asked 1357, reasoned 100)
-    # would otherwise be retried with 1252 and cut in the same place, spending the one retry.
-    base = max(asked, wanted + int(usage.reasoning_tokens))
-    corrected = base + TRUNCATION_MARGIN_TOKENS
+    # What the cut call spent is a lower bound, not what it needed: on a model that thinks first the
+    # budget is spent on thinking and the reasoning count is censored at the ask, so a stage always
+    # cut at a small budget would keep correcting to a small number and keep being cut. The stage's
+    # own headroom, measured on calls that completed, is the primary number; the cut call sets a
+    # floor under it. The retry therefore always carries strictly more room than the call it
+    # replaces, whichever number caused the cut.
+    stage_headroom = int(attempt.get("reasoning_headroom") or 0)
+    corrected = wanted + max(stage_headroom, int(usage.reasoning_tokens)) + TRUNCATION_MARGIN_TOKENS
     prompt = int(attempt.get("tokens_estimated_in") or 0)
     # The admission test is against the per-request ceiling a 413 measured, not the model's context
     # window: 131072 tokens of window does not stop a provider refusing a 20000-token completion, and
@@ -279,14 +288,16 @@ def _truncation_correction(conn: psycopg.Connection, stage: dict[str, Any],
         (stage["id"], attempt.get("model_id")),
     )
     ceiling = int(row["shrink_to"]) if row is not None and row["shrink_to"] is not None else None
-    arithmetic = (f"answer {wanted} + observed reasoning {usage.reasoning_tokens} = "
-                  f"{wanted + int(usage.reasoning_tokens)}, and the call that was cut asked for "
-                  f"{asked}, so the retry asks the larger of the two plus the {TRUNCATION_MARGIN_TOKENS}"
-                  f"-token margin = {corrected} completion tokens beside a {prompt}-token prompt")
+    arithmetic = (f"answer {wanted} + max(stage headroom {stage_headroom}, what the cut call spent "
+                  f"{usage.reasoning_tokens}, which is a lower bound and not what it needed) + margin "
+                  f"{TRUNCATION_MARGIN_TOKENS} = {corrected} completion tokens beside a {prompt}-token "
+                  f"prompt, and the call that was cut asked for {asked}")
     if int(attempt.get("retry_count") or 0) >= 1:
         return Answer(**{**answer.__dict__,
-                         "reason": f"{answer.reason}; the one truncation retry is already spent: "
-                                   f"{arithmetic}"})
+                         "reason": f"{answer.reason}; the one truncation retry is already spent, and a "
+                                   "second cut at the corrected ask means this stage's headroom sample "
+                                   "is missing the shape being run, so the fix is a sample of that "
+                                   f"shape and not a larger constant: {arithmetic}"})
     if ceiling is None:
         return Answer(**{**answer.__dict__,
                          "reason": f"{answer.reason}; no per-request ceiling has been measured for "
@@ -298,7 +309,8 @@ def _truncation_correction(conn: psycopg.Connection, stage: dict[str, Any],
                          "reason": f"{answer.reason}; {arithmetic}, which does not fit the "
                                    f"{ceiling}-token ceiling, so the stage holds for a decision"})
     return Answer(**{**answer.__dict__, "retry_policy": "scheduled", "retry_at": moment,
-                     "retry_counted": True, "stage_state": "", "corrected_completion": corrected,
+                     "retry_counted": True, "stage_state": "waiting_provider",
+                     "corrected_completion": corrected,
                      "reason": f"cut at the budget; one retry with {arithmetic}"})
 
 

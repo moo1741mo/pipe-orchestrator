@@ -692,7 +692,7 @@ def test_a_cut_completion_is_a_measurement_and_earns_one_computed_retry(conn, pr
     assert outcome["attempt"]["retry_policy"] == "scheduled"
     assert outcome["attempt"]["retry_count"] == 1, "one correction retry, counted"
     assert outcome["stage"]["next_attempt_at"] == MOMENT
-    assert "observed reasoning 500" in outcome["stage"]["waiting_reason"]
+    assert "what the cut call spent 500" in outcome["stage"]["waiting_reason"]
     assert str(corrected) in outcome["stage"]["waiting_reason"], (
         "the reason carries the arithmetic a reader can check")
     assert budget.TRUNCATION_MARGIN_TOKENS == 128, "the margin is a source literal with its own test"
@@ -745,38 +745,6 @@ def test_the_next_attempt_asks_for_the_recorded_correction(conn, project) -> Non
     assert headroom == 500 + budget.TRUNCATION_MARGIN_TOKENS
     assert from_attempt == attempt["id"], "the retry can name the attempt it answers"
     assert "cut at the budget" in basis
-
-
-def test_the_retry_attempt_names_the_attempt_it_answers(conn, project) -> None:
-    from pipe.adapters.base import Usage
-
-    stage, attempt = _cut_attempt(conn, project, prompt_tokens=1000, asked=1357, headroom=333)
-    usage = Usage(status=Usage.VALID, input_tokens=1000, output_tokens=600, reasoning_tokens=500)
-    failures.apply(conn, stage=stage, attempt=attempt,
-                   answer=failures.classify(TruncatedCompletion("length", usage=usage), now=MOMENT),
-                   now=MOMENT)
-    retry_id = "00000000-0000-0000-0000-00000000a002"
-    db.x(conn, """
-        INSERT INTO attempt (id, stage_id, outer_round, inner_index, kind, tier, provider_id,
-                             model_id, prompt_hash, input_bundle_hash, idempotency_key, status)
-        VALUES (%s, %s, 1, 1, 'author', 'T1', 'local-stub', 'stub-author-v1', 'p', 'i2', %s, 'parked')
-        """, (retry_id, stage["id"], retry_id))
-    runner._record_retry_of(conn, retry_id, attempt["id"])
-    row = db.q1(conn, "SELECT retry_of FROM attempt WHERE id = %s", (retry_id,))
-    assert row["retry_of"] == attempt["id"], "the retry says which attempt it answers"
-
-
-def test_the_author_path_records_the_retry_relationship() -> None:
-    """A helper nobody calls is not a record: the author path has to use it."""
-    import ast
-
-    source = (paths.ROOT / "src/pipe/runner.py").read_text()
-    tree = ast.parse(source)
-    author = next(node for node in ast.walk(tree)
-                  if isinstance(node, ast.FunctionDef) and node.name == "_author")
-    called = {node.func.id for node in ast.walk(author)
-              if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)}
-    assert "_record_retry_of" in called, "the retry relationship is written where the retry is made"
 
 
 def test_a_retry_always_asks_for_more_room_than_the_call_that_was_cut(conn, project) -> None:
@@ -903,3 +871,61 @@ def test_the_captured_one_token_cut_holds_because_it_reports_no_reasoning(conn, 
                              answer=failures.classify(caught.value, now=MOMENT), now=MOMENT)
     assert outcome["attempt"]["retry_policy"] == "held"
     assert "reported no reasoning count" in outcome["stage"]["waiting_reason"]
+
+
+def test_a_cut_completion_earns_a_second_attempt_row_that_names_the_first(
+        conn, store, project, tmp_path, monkeypatch) -> None:
+    """The composition the AST check could not see: runner._author, a real adapter, a real body.
+
+    The first answer is the captured 24-token probe: 200, finish_reason length, empty content,
+    reasoning 22 of 24. The runner records the correction on that attempt and parks the stage with
+    the retry due now; the next run creates a second attempt row that names the attempt it answers.
+
+    What this does not yet prove, and says so rather than implying it: that the second request's
+    max_completion_tokens carries the corrected budget. That wiring is the next change; the request
+    in this test still asks for the stage's own ask, so the assertion is absent on purpose.
+    """
+    import wire_harness
+
+    from pipe import state
+
+    root = _activated_repo(tmp_path, "groq")
+    _groq_rows(conn)
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    _measured_ceiling(conn, stage, ceiling=8000, model_id="groq-free-v1", provider_id="groq")
+    monkeypatch.setattr("pipe.routed_call.authorization_for", _resolver(root))
+    wire, _built = wire_harness.install(monkeypatch)
+
+    captures = json.loads((paths.ROOT / "fixtures" / "adapters" / "groq-truncation-captures.json")
+                          .read_text(encoding="utf-8"))["captures"]
+    cut = captures["truncation_24"]
+    assert json.loads(cut["body"])["choices"][0]["message"]["content"] == "", (
+        "the captured cut answer carries no content, only thinking")
+    wire.responses[GROQ_ENDPOINT] = (cut["status"], cut["body"])
+    with pytest.raises(runner.RunRefused):
+        runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+
+    first = db.q1(conn, "SELECT * FROM attempt WHERE stage_id = %s AND error_class = "
+                        "'output_truncated' ORDER BY started_at LIMIT 1", (stage["id"],))
+    assert first["reasoning_tokens"] == 22, (
+        "the cut call is stored as a measurement, taken from the captured usage block")
+    corrected = first["corrected_completion"]
+    assert corrected is not None, "the cut earned a retry that fits the measured window"
+    assert corrected > first["tokens_estimated_out"], (
+        "the retry asks for more than the call that was cut")
+    parked = projects.stage_row(conn, project["id"], "requirements")
+    assert parked["state"] == "waiting_provider", "the retry is a parked stage, not a live one"
+    assert parked["retry_policy"] == "scheduled"
+    assert parked["next_attempt_at"] is not None
+
+    state.transition(conn, parked, "ready", actor="orchestrator", reason="the retry is due")
+    whole = json.dumps(runner.StubAgents().author_output("requirements"))
+    wire.responses[GROQ_ENDPOINT] = (200, _answer("stop", reasoning=None, text=whole))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+
+    authored = db.q(conn, "SELECT * FROM attempt WHERE stage_id = %s AND kind = 'author' "
+                          "AND error_class IS DISTINCT FROM 'request_too_large' "
+                          "ORDER BY started_at", (stage["id"],))
+    assert len(authored) == 2, "the retry is its own attempt row, not a rewrite of the first"
+    assert authored[1]["retry_of"] == first["id"], "the retry names the attempt it answers"
+    assert authored[1]["status"] == "ok", "and the second call is the one that produced the answer"
