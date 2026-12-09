@@ -1,0 +1,770 @@
+{
+  "run_id": "20261209T011930Z-ck78-run3-d95db439",
+  "label": "ck78-run3",
+  "tree_sha256": "d95db439bbf39f3711ed2e9594e8967e878fca72dde8dfe5857a899b1e7a7bec",
+  "tree_definition": "v2-workflows",
+  "commit": "4e73e3c62865f5e43821dff4aa0754bb3026a403",
+  "commit_kind": "git",
+  "working_tree_clean": true,
+  "started_at": "2026-12-09T01:19:30+00:00",
+  "tools": {
+    "python": "3.10.12",
+    "pytest": "9.2.0",
+    "pytest-cov": "7.1.0",
+    "coverage": "7.16.2"
+  },
+  "files": {
+    "junit.xml": "2a8d3355771375b89de3fb69eccad6237568f5c67707735696e59f6bbd9dafb0",
+    "coverage.xml": "50ad7a196dae3b97f810b2672bb84b4d0e3c422f150eb21c724eb1d9f59afe8f",
+    "coverage.json": "06aba7919dc6e37cbff60ecfac32845fa30ae7cfa9fb7d06684ce7e90bfeac9c"
+  },
+  "status": "complete",
+  "argv": [
+    "m1_battery_run.py",
+    "--label",
+    "ck78-run3",
+    "--mutations",
+    "state.py",
+    "invalidation.py",
+    "--chunked-suite",
+    "--split-suite",
+    "--mutation-shards",
+    "3"
+  ],
+  "invocations": [
+    {
+      "started_at": "2026-12-09T01:19:30+00:00",
+      "argv": [
+        "m1_battery_run.py",
+        "--label",
+        "ck78-run3",
+        "--mutations",
+        "state.py",
+        "invalidation.py",
+        "--chunked-suite",
+        "--split-suite",
+        "--mutation-shards",
+        "3"
+      ],
+      "commands": [
+        "/usr/bin/python3 -m pytest -q -p no:cacheprovider --junitxml=/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/junit-a.xml tests/test_battery_run.py tests/test_d37.py tests/test_d43.py tests/test_gate_set.py tests/test_golden_map.py tests/test_inspection_fails_closed.py tests/test_kill_matrix.py tests/test_m2_step7_capacity.py tests/test_protected.py tests/test_selfbundle.py tests/test_takeover.py tests/test_terms.py tests/test_workflow_validator.py",
+        "/usr/bin/python3 -m pytest -q -p no:cacheprovider --junitxml=/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/junit-b.xml tests/test_adapters.py tests/test_ambiguous_attempt.py tests/test_conformance.py tests/test_evidence_immutability.py tests/test_m0_docs.py tests/test_m2_step10_provider_rows.py tests/test_m2_step10_signature_contract.py tests/test_m2_step6_chaos.py tests/test_m2_step6_chaos_through_the_paths.py tests/test_m2_step6_prompt_budget.py tests/test_m2_step8_context_budget.py tests/test_m2_step9_deviation_provenance.py tests/test_migrations_populated.py tests/test_mutation_harness.py tests/test_thresholds.py tests/test_tooling_identity.py"
+      ]
+    },
+    {
+      "started_at": "2026-12-09T01:21:12+00:00",
+      "argv": [
+        "m1_battery_run.py",
+        "--resume-run",
+        "var/runs/20261209T011930Z-ck78-run3-d95db439",
+        "--label",
+        "ck78-run3",
+        "--mutations",
+        "state.py",
+        "invalidation.py",
+        "--chunked-suite",
+        "--split-suite",
+        "--mutation-shards",
+        "3"
+      ],
+      "commands": [
+        "/usr/bin/python3 -m pytest -q -p no:cacheprovider --junitxml=/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/junit-c.xml tests/test_checklist_evidence.py tests/test_claims_gate.py tests/test_d38.py tests/test_fixtures.py tests/test_m2_step1_schema.py tests/test_m2_step5_routing.py tests/test_m2_step6_context_reduction.py tests/test_m2_step6_prompt_reduction.py tests/test_m2_step6_reduced_run.py tests/test_m2_step7_canary.py tests/test_migration_inventory.py tests/test_pins.py tests/test_preconditions.py tests/test_rounds.py tests/test_state_and_artifacts.py tests/test_state_guards.py",
+        "/usr/bin/python3 -m pytest -q -p no:cacheprovider --junitxml=/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/junit-d.xml tests/test_activation.py tests/test_battery_resume_run.py tests/test_battery_split_suite.py tests/test_bundles_and_review.py tests/test_catalog_extraction.py tests/test_d44.py tests/test_db_and_invariants.py tests/test_digest_definition.py tests/test_m2_step10_execution_path.py tests/test_m2_step5_transport_boundary.py tests/test_m2_step6_classification_boundary.py tests/test_m2_step6_failure_answers.py tests/test_m2_step6_park_preservation.py tests/test_m2_step6_quota_boundary.py tests/test_m2_step6_retry_persistence.py tests/test_paper_run.py tests/test_policy.py tests/test_quota.py",
+        "/usr/bin/python3 -m pytest -q -p no:cacheprovider --cov=pipe --cov-report=xml:/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/coverage-a.xml --cov-report=json:/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/coverage-a.json tests/test_battery_run.py tests/test_d37.py tests/test_d43.py tests/test_gate_set.py tests/test_golden_map.py tests/test_inspection_fails_closed.py tests/test_kill_matrix.py tests/test_m2_step7_capacity.py tests/test_protected.py tests/test_selfbundle.py tests/test_takeover.py tests/test_terms.py tests/test_workflow_validator.py"
+      ]
+    },
+    {
+      "started_at": "2026-12-09T01:22:59+00:00",
+      "argv": [
+        "m1_battery_run.py",
+        "--resume-run",
+        "var/runs/20261209T011930Z-ck78-run3-d95db439",
+        "--label",
+        "ck78-run3",
+        "--mutations",
+        "state.py",
+        "invalidation.py",
+        "--chunked-suite",
+        "--split-suite",
+        "--mutation-shards",
+        "3"
+      ],
+      "commands": [
+        "/usr/bin/python3 -m pytest -q -p no:cacheprovider --cov=pipe --cov-report=xml:/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/coverage-b.xml --cov-report=json:/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/coverage-b.json tests/test_adapters.py tests/test_ambiguous_attempt.py tests/test_conformance.py tests/test_evidence_immutability.py tests/test_m0_docs.py tests/test_m2_step10_provider_rows.py tests/test_m2_step10_signature_contract.py tests/test_m2_step6_chaos.py tests/test_m2_step6_chaos_through_the_paths.py tests/test_m2_step6_prompt_budget.py tests/test_m2_step8_context_budget.py tests/test_m2_step9_deviation_provenance.py tests/test_migrations_populated.py tests/test_mutation_harness.py tests/test_thresholds.py tests/test_tooling_identity.py"
+      ]
+    },
+    {
+      "started_at": "2026-12-09T01:24:47+00:00",
+      "argv": [
+        "m1_battery_run.py",
+        "--resume-run",
+        "var/runs/20261209T011930Z-ck78-run3-d95db439",
+        "--label",
+        "ck78-run3",
+        "--mutations",
+        "state.py",
+        "invalidation.py",
+        "--chunked-suite",
+        "--split-suite",
+        "--mutation-shards",
+        "3"
+      ],
+      "commands": [
+        "/usr/bin/python3 -m pytest -q -p no:cacheprovider --cov=pipe --cov-report=xml:/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/coverage-c.xml --cov-report=json:/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/coverage-c.json tests/test_checklist_evidence.py tests/test_claims_gate.py tests/test_d38.py tests/test_fixtures.py tests/test_m2_step1_schema.py tests/test_m2_step5_routing.py tests/test_m2_step6_context_reduction.py tests/test_m2_step6_prompt_reduction.py tests/test_m2_step6_reduced_run.py tests/test_m2_step7_canary.py tests/test_migration_inventory.py tests/test_pins.py tests/test_preconditions.py tests/test_rounds.py tests/test_state_and_artifacts.py tests/test_state_guards.py",
+        "/usr/bin/python3 -m pytest -q -p no:cacheprovider --cov=pipe --cov-report=xml:/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/coverage-d.xml --cov-report=json:/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/coverage-d.json tests/test_activation.py tests/test_battery_resume_run.py tests/test_battery_split_suite.py tests/test_bundles_and_review.py tests/test_catalog_extraction.py tests/test_d44.py tests/test_db_and_invariants.py tests/test_digest_definition.py tests/test_m2_step10_execution_path.py tests/test_m2_step5_transport_boundary.py tests/test_m2_step6_classification_boundary.py tests/test_m2_step6_failure_answers.py tests/test_m2_step6_park_preservation.py tests/test_m2_step6_quota_boundary.py tests/test_m2_step6_retry_persistence.py tests/test_paper_run.py tests/test_policy.py tests/test_quota.py",
+        "/usr/bin/python3 -m coverage combine --data-file=/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/.coverage /tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/.coverage-a /tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/.coverage-b /tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/.coverage-c /tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/.coverage-d ; then ; /usr/bin/python3 -m coverage xml -o /tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/coverage.xml --data-file=/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/.coverage ; then ; /usr/bin/python3 -m coverage json -o /tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/coverage.json --data-file=/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/.coverage"
+      ]
+    },
+    {
+      "started_at": "2026-12-09T01:26:33+00:00",
+      "argv": [
+        "m1_battery_run.py",
+        "--resume-run",
+        "var/runs/20261209T011930Z-ck78-run3-d95db439",
+        "--label",
+        "ck78-run3",
+        "--mutations",
+        "state.py",
+        "invalidation.py",
+        "--chunked-suite",
+        "--split-suite",
+        "--mutation-shards",
+        "3"
+      ],
+      "commands": []
+    },
+    {
+      "started_at": "2026-12-09T01:28:20+00:00",
+      "argv": [
+        "m1_battery_run.py",
+        "--resume-run",
+        "var/runs/20261209T011930Z-ck78-run3-d95db439",
+        "--label",
+        "ck78-run3",
+        "--mutations",
+        "state.py",
+        "invalidation.py",
+        "--chunked-suite",
+        "--split-suite",
+        "--mutation-shards",
+        "3"
+      ],
+      "commands": []
+    },
+    {
+      "started_at": "2026-12-09T01:30:06+00:00",
+      "argv": [
+        "m1_battery_run.py",
+        "--resume-run",
+        "var/runs/20261209T011930Z-ck78-run3-d95db439",
+        "--label",
+        "ck78-run3",
+        "--mutations",
+        "state.py",
+        "invalidation.py",
+        "--chunked-suite",
+        "--split-suite",
+        "--mutation-shards",
+        "3"
+      ],
+      "commands": []
+    },
+    {
+      "started_at": "2026-12-09T01:31:56+00:00",
+      "argv": [
+        "m1_battery_run.py",
+        "--resume-run",
+        "var/runs/20261209T011930Z-ck78-run3-d95db439",
+        "--label",
+        "ck78-run3",
+        "--mutations",
+        "state.py",
+        "invalidation.py",
+        "--chunked-suite",
+        "--split-suite",
+        "--mutation-shards",
+        "3"
+      ],
+      "commands": []
+    },
+    {
+      "started_at": "2026-12-09T01:33:45+00:00",
+      "argv": [
+        "m1_battery_run.py",
+        "--resume-run",
+        "var/runs/20261209T011930Z-ck78-run3-d95db439",
+        "--label",
+        "ck78-run3",
+        "--mutations",
+        "state.py",
+        "invalidation.py",
+        "--chunked-suite",
+        "--split-suite",
+        "--mutation-shards",
+        "3"
+      ],
+      "commands": [],
+      "finished_at": "2026-12-09T01:34:33+00:00"
+    }
+  ],
+  "tests": {
+    "command": "/usr/bin/python3 -m pytest -q -p no:cacheprovider --junitxml=/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/junit-a.xml tests/test_battery_run.py tests/test_d37.py tests/test_d43.py tests/test_gate_set.py tests/test_golden_map.py tests/test_inspection_fails_closed.py tests/test_kill_matrix.py tests/test_m2_step7_capacity.py tests/test_protected.py tests/test_selfbundle.py tests/test_takeover.py tests/test_terms.py tests/test_workflow_validator.py ; then ; /usr/bin/python3 -m pytest -q -p no:cacheprovider --junitxml=/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/junit-b.xml tests/test_adapters.py tests/test_ambiguous_attempt.py tests/test_conformance.py tests/test_evidence_immutability.py tests/test_m0_docs.py tests/test_m2_step10_provider_rows.py tests/test_m2_step10_signature_contract.py tests/test_m2_step6_chaos.py tests/test_m2_step6_chaos_through_the_paths.py tests/test_m2_step6_prompt_budget.py tests/test_m2_step8_context_budget.py tests/test_m2_step9_deviation_provenance.py tests/test_migrations_populated.py tests/test_mutation_harness.py tests/test_thresholds.py tests/test_tooling_identity.py ; then ; /usr/bin/python3 -m pytest -q -p no:cacheprovider --junitxml=/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/junit-c.xml tests/test_checklist_evidence.py tests/test_claims_gate.py tests/test_d38.py tests/test_fixtures.py tests/test_m2_step1_schema.py tests/test_m2_step5_routing.py tests/test_m2_step6_context_reduction.py tests/test_m2_step6_prompt_reduction.py tests/test_m2_step6_reduced_run.py tests/test_m2_step7_canary.py tests/test_migration_inventory.py tests/test_pins.py tests/test_preconditions.py tests/test_rounds.py tests/test_state_and_artifacts.py tests/test_state_guards.py ; then ; /usr/bin/python3 -m pytest -q -p no:cacheprovider --junitxml=/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/junit-d.xml tests/test_activation.py tests/test_battery_resume_run.py tests/test_battery_split_suite.py tests/test_bundles_and_review.py tests/test_catalog_extraction.py tests/test_d44.py tests/test_db_and_invariants.py tests/test_digest_definition.py tests/test_m2_step10_execution_path.py tests/test_m2_step5_transport_boundary.py tests/test_m2_step6_classification_boundary.py tests/test_m2_step6_failure_answers.py tests/test_m2_step6_park_preservation.py tests/test_m2_step6_quota_boundary.py tests/test_m2_step6_retry_persistence.py tests/test_paper_run.py tests/test_policy.py tests/test_quota.py ; then ; /usr/bin/python3 -m pytest -q -p no:cacheprovider --cov=pipe --cov-report=xml:/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/coverage-a.xml --cov-report=json:/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/coverage-a.json tests/test_battery_run.py tests/test_d37.py tests/test_d43.py tests/test_gate_set.py tests/test_golden_map.py tests/test_inspection_fails_closed.py tests/test_kill_matrix.py tests/test_m2_step7_capacity.py tests/test_protected.py tests/test_selfbundle.py tests/test_takeover.py tests/test_terms.py tests/test_workflow_validator.py ; then ; /usr/bin/python3 -m pytest -q -p no:cacheprovider --cov=pipe --cov-report=xml:/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/coverage-b.xml --cov-report=json:/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/coverage-b.json tests/test_adapters.py tests/test_ambiguous_attempt.py tests/test_conformance.py tests/test_evidence_immutability.py tests/test_m0_docs.py tests/test_m2_step10_provider_rows.py tests/test_m2_step10_signature_contract.py tests/test_m2_step6_chaos.py tests/test_m2_step6_chaos_through_the_paths.py tests/test_m2_step6_prompt_budget.py tests/test_m2_step8_context_budget.py tests/test_m2_step9_deviation_provenance.py tests/test_migrations_populated.py tests/test_mutation_harness.py tests/test_thresholds.py tests/test_tooling_identity.py ; then ; /usr/bin/python3 -m pytest -q -p no:cacheprovider --cov=pipe --cov-report=xml:/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/coverage-c.xml --cov-report=json:/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/coverage-c.json tests/test_checklist_evidence.py tests/test_claims_gate.py tests/test_d38.py tests/test_fixtures.py tests/test_m2_step1_schema.py tests/test_m2_step5_routing.py tests/test_m2_step6_context_reduction.py tests/test_m2_step6_prompt_reduction.py tests/test_m2_step6_reduced_run.py tests/test_m2_step7_canary.py tests/test_migration_inventory.py tests/test_pins.py tests/test_preconditions.py tests/test_rounds.py tests/test_state_and_artifacts.py tests/test_state_guards.py ; then ; /usr/bin/python3 -m pytest -q -p no:cacheprovider --cov=pipe --cov-report=xml:/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/coverage-d.xml --cov-report=json:/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/coverage-d.json tests/test_activation.py tests/test_battery_resume_run.py tests/test_battery_split_suite.py tests/test_bundles_and_review.py tests/test_catalog_extraction.py tests/test_d44.py tests/test_db_and_invariants.py tests/test_digest_definition.py tests/test_m2_step10_execution_path.py tests/test_m2_step5_transport_boundary.py tests/test_m2_step6_classification_boundary.py tests/test_m2_step6_failure_answers.py tests/test_m2_step6_park_preservation.py tests/test_m2_step6_quota_boundary.py tests/test_m2_step6_retry_persistence.py tests/test_paper_run.py tests/test_policy.py tests/test_quota.py ; then ; /usr/bin/python3 -m coverage combine --data-file=/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/.coverage /tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/.coverage-a /tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/.coverage-b /tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/.coverage-c /tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/.coverage-d ; then ; /usr/bin/python3 -m coverage xml -o /tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/coverage.xml --data-file=/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/.coverage ; then ; /usr/bin/python3 -m coverage json -o /tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/coverage.json --data-file=/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/.coverage",
+    "split": true,
+    "commands": [
+      {
+        "command": "/usr/bin/python3 -m pytest -q -p no:cacheprovider --junitxml=/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/junit-a.xml tests/test_battery_run.py tests/test_d37.py tests/test_d43.py tests/test_gate_set.py tests/test_golden_map.py tests/test_inspection_fails_closed.py tests/test_kill_matrix.py tests/test_m2_step7_capacity.py tests/test_protected.py tests/test_selfbundle.py tests/test_takeover.py tests/test_terms.py tests/test_workflow_validator.py",
+        "exit_code": 0,
+        "duration_s": 22.6,
+        "stdout_tail": "177 passed, 1 warning in 22.12s",
+        "produces": [
+          "junit-a.xml"
+        ],
+        "chunk": "a",
+        "invocation": 0,
+        "sha256": {
+          "junit-a.xml": "e36ba159ae7e5dc27a70a2dc872ccba6518b9c84dc1b22c30b2c79547d0d830d"
+        }
+      },
+      {
+        "command": "/usr/bin/python3 -m pytest -q -p no:cacheprovider --junitxml=/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/junit-b.xml tests/test_adapters.py tests/test_ambiguous_attempt.py tests/test_conformance.py tests/test_evidence_immutability.py tests/test_m0_docs.py tests/test_m2_step10_provider_rows.py tests/test_m2_step10_signature_contract.py tests/test_m2_step6_chaos.py tests/test_m2_step6_chaos_through_the_paths.py tests/test_m2_step6_prompt_budget.py tests/test_m2_step8_context_budget.py tests/test_m2_step9_deviation_provenance.py tests/test_migrations_populated.py tests/test_mutation_harness.py tests/test_thresholds.py tests/test_tooling_identity.py",
+        "exit_code": 0,
+        "duration_s": 70.5,
+        "stdout_tail": "177 passed, 1 warning in 70.05s (0:01:10)",
+        "produces": [
+          "junit-b.xml"
+        ],
+        "chunk": "b",
+        "invocation": 0,
+        "sha256": {
+          "junit-b.xml": "f59d79d0e416c1b197d88a937aafa2edf2328305edece862fbc02817d11d842f"
+        }
+      },
+      {
+        "command": "/usr/bin/python3 -m pytest -q -p no:cacheprovider --junitxml=/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/junit-c.xml tests/test_checklist_evidence.py tests/test_claims_gate.py tests/test_d38.py tests/test_fixtures.py tests/test_m2_step1_schema.py tests/test_m2_step5_routing.py tests/test_m2_step6_context_reduction.py tests/test_m2_step6_prompt_reduction.py tests/test_m2_step6_reduced_run.py tests/test_m2_step7_canary.py tests/test_migration_inventory.py tests/test_pins.py tests/test_preconditions.py tests/test_rounds.py tests/test_state_and_artifacts.py tests/test_state_guards.py",
+        "exit_code": 0,
+        "duration_s": 32.7,
+        "stdout_tail": "181 passed, 1 warning in 32.26s",
+        "produces": [
+          "junit-c.xml"
+        ],
+        "chunk": "c",
+        "invocation": 1,
+        "sha256": {
+          "junit-c.xml": "63ac259cf88557e3e3d01c434f0a923bc98f98f2155ef51b696e2901b51f87bb"
+        }
+      },
+      {
+        "command": "/usr/bin/python3 -m pytest -q -p no:cacheprovider --junitxml=/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/junit-d.xml tests/test_activation.py tests/test_battery_resume_run.py tests/test_battery_split_suite.py tests/test_bundles_and_review.py tests/test_catalog_extraction.py tests/test_d44.py tests/test_db_and_invariants.py tests/test_digest_definition.py tests/test_m2_step10_execution_path.py tests/test_m2_step5_transport_boundary.py tests/test_m2_step6_classification_boundary.py tests/test_m2_step6_failure_answers.py tests/test_m2_step6_park_preservation.py tests/test_m2_step6_quota_boundary.py tests/test_m2_step6_retry_persistence.py tests/test_paper_run.py tests/test_policy.py tests/test_quota.py",
+        "exit_code": 0,
+        "duration_s": 26.6,
+        "stdout_tail": "177 passed, 1 warning in 26.16s",
+        "produces": [
+          "junit-d.xml"
+        ],
+        "chunk": "d",
+        "invocation": 1,
+        "sha256": {
+          "junit-d.xml": "a76c186608c9558e9b22c44f0951b307123a998c247e859d02e10665767cac67"
+        }
+      },
+      {
+        "command": "/usr/bin/python3 -m pytest -q -p no:cacheprovider --cov=pipe --cov-report=xml:/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/coverage-a.xml --cov-report=json:/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/coverage-a.json tests/test_battery_run.py tests/test_d37.py tests/test_d43.py tests/test_gate_set.py tests/test_golden_map.py tests/test_inspection_fails_closed.py tests/test_kill_matrix.py tests/test_m2_step7_capacity.py tests/test_protected.py tests/test_selfbundle.py tests/test_takeover.py tests/test_terms.py tests/test_workflow_validator.py",
+        "exit_code": 0,
+        "duration_s": 25.6,
+        "stdout_tail": "177 passed, 1 warning in 25.02s",
+        "produces": [
+          "coverage-a.xml",
+          "coverage-a.json"
+        ],
+        "chunk": "a",
+        "invocation": 1,
+        "sha256": {
+          "coverage-a.xml": "e7ae013f4338c709e6114671f08dc95f6f8dad2bbfc950904dc2c232815efee1",
+          "coverage-a.json": "bdc5cff72002318eeb1f6b0c42071027a7ef4b2178f6e56488b627c8636316f2"
+        }
+      },
+      {
+        "command": "/usr/bin/python3 -m pytest -q -p no:cacheprovider --cov=pipe --cov-report=xml:/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/coverage-b.xml --cov-report=json:/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/coverage-b.json tests/test_adapters.py tests/test_ambiguous_attempt.py tests/test_conformance.py tests/test_evidence_immutability.py tests/test_m0_docs.py tests/test_m2_step10_provider_rows.py tests/test_m2_step10_signature_contract.py tests/test_m2_step6_chaos.py tests/test_m2_step6_chaos_through_the_paths.py tests/test_m2_step6_prompt_budget.py tests/test_m2_step8_context_budget.py tests/test_m2_step9_deviation_provenance.py tests/test_migrations_populated.py tests/test_mutation_harness.py tests/test_thresholds.py tests/test_tooling_identity.py",
+        "exit_code": 0,
+        "duration_s": 82.0,
+        "stdout_tail": "177 passed, 1 warning in 81.44s (0:01:21)",
+        "produces": [
+          "coverage-b.xml",
+          "coverage-b.json"
+        ],
+        "chunk": "b",
+        "invocation": 2,
+        "sha256": {
+          "coverage-b.xml": "86d6dd27919303b3cbfac9260942958430560e4e6cf35a366315b2765250f3d7",
+          "coverage-b.json": "871bcec4d4d33dceaea8768a67df94dd543a149b7a2d07a28e416c946d907a7c"
+        }
+      },
+      {
+        "command": "/usr/bin/python3 -m pytest -q -p no:cacheprovider --cov=pipe --cov-report=xml:/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/coverage-c.xml --cov-report=json:/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/coverage-c.json tests/test_checklist_evidence.py tests/test_claims_gate.py tests/test_d38.py tests/test_fixtures.py tests/test_m2_step1_schema.py tests/test_m2_step5_routing.py tests/test_m2_step6_context_reduction.py tests/test_m2_step6_prompt_reduction.py tests/test_m2_step6_reduced_run.py tests/test_m2_step7_canary.py tests/test_migration_inventory.py tests/test_pins.py tests/test_preconditions.py tests/test_rounds.py tests/test_state_and_artifacts.py tests/test_state_guards.py",
+        "exit_code": 0,
+        "duration_s": 37.5,
+        "stdout_tail": "181 passed, 1 warning in 36.97s",
+        "produces": [
+          "coverage-c.xml",
+          "coverage-c.json"
+        ],
+        "chunk": "c",
+        "invocation": 3,
+        "sha256": {
+          "coverage-c.xml": "8f68db8dabba93c9d44dea02de573a3cb75ab85085009c8b15b1dbeccada112b",
+          "coverage-c.json": "e5d3a0bc00f37fbcf2fb6baf55c6db230ec719a5dfd320bd6c6720b9aa631456"
+        }
+      },
+      {
+        "command": "/usr/bin/python3 -m pytest -q -p no:cacheprovider --cov=pipe --cov-report=xml:/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/coverage-d.xml --cov-report=json:/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/coverage-d.json tests/test_activation.py tests/test_battery_resume_run.py tests/test_battery_split_suite.py tests/test_bundles_and_review.py tests/test_catalog_extraction.py tests/test_d44.py tests/test_db_and_invariants.py tests/test_digest_definition.py tests/test_m2_step10_execution_path.py tests/test_m2_step5_transport_boundary.py tests/test_m2_step6_classification_boundary.py tests/test_m2_step6_failure_answers.py tests/test_m2_step6_park_preservation.py tests/test_m2_step6_quota_boundary.py tests/test_m2_step6_retry_persistence.py tests/test_paper_run.py tests/test_policy.py tests/test_quota.py",
+        "exit_code": 0,
+        "duration_s": 31.8,
+        "stdout_tail": "177 passed, 1 warning in 31.23s",
+        "produces": [
+          "coverage-d.xml",
+          "coverage-d.json"
+        ],
+        "chunk": "d",
+        "invocation": 3,
+        "sha256": {
+          "coverage-d.xml": "2f2579ead7e5cfa817f6394ec1b77e51fb04874598f876547ae89bd4ee9070e0",
+          "coverage-d.json": "57835538acb28a3aa837ff4ac99abef0b5dd8c64af680d525e6cff62a6d6effa"
+        }
+      },
+      {
+        "command": "/usr/bin/python3 -m coverage combine --data-file=/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/.coverage /tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/.coverage-a /tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/.coverage-b /tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/.coverage-c /tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/.coverage-d ; then ; /usr/bin/python3 -m coverage xml -o /tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/coverage.xml --data-file=/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/.coverage ; then ; /usr/bin/python3 -m coverage json -o /tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/coverage.json --data-file=/tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/.coverage",
+        "exit_code": 0,
+        "duration_s": 1.1,
+        "stdout_tail": "",
+        "produces": [
+          "junit.xml",
+          "coverage.xml",
+          "coverage.json"
+        ],
+        "chunk": "merge",
+        "invocation": 3,
+        "sha256": {
+          "junit.xml": "2a8d3355771375b89de3fb69eccad6237568f5c67707735696e59f6bbd9dafb0",
+          "coverage.xml": "50ad7a196dae3b97f810b2672bb84b4d0e3c422f150eb21c724eb1d9f59afe8f",
+          "coverage.json": "06aba7919dc6e37cbff60ecfac32845fa30ae7cfa9fb7d06684ce7e90bfeac9c"
+        }
+      }
+    ],
+    "exit_code": 0,
+    "duration_s": 330.4,
+    "stdout_tail": "",
+    "chunks": [
+      "a",
+      "b",
+      "c",
+      "d"
+    ],
+    "unit": "chunk"
+  },
+  "mutations": {
+    "state.py": {
+      "command": "3 shards: /usr/bin/python3 /tmp/work/pipe-orchestrator/tests/mutation/run_mutations.py --module state.py --fresh --results /tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/mutation-state.py-shard-1of3/state.py.jsonl --shard 1/3 | /usr/bin/python3 /tmp/work/pipe-orchestrator/tests/mutation/run_mutations.py --module state.py --fresh --results /tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/mutation-state.py-shard-2of3/state.py.jsonl --shard 2/3 | /usr/bin/python3 /tmp/work/pipe-orchestrator/tests/mutation/run_mutations.py --module state.py --fresh --results /tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/mutation-state.py-shard-3of3/state.py.jsonl --shard 3/3",
+      "exit_code": 0,
+      "duration_s": 239.5,
+      "results": "state.py.jsonl",
+      "results_sha256": "eaf013f410d096507cdcfe98d296a1236056707a406fb375e1162f170d092ba2",
+      "commit": "4e73e3c62865f5e43821dff4aa0754bb3026a403",
+      "tree_sha256": "d95db439bbf39f3711ed2e9594e8967e878fca72dde8dfe5857a899b1e7a7bec",
+      "module_path": "src/pipe/state.py",
+      "known": 39,
+      "covered": 39,
+      "complete": true,
+      "survivors": [],
+      "canonical": {
+        "count": 39,
+        "digest": "74223c1e74799a0275a684ec496b7ed633a9bcf96f16740b07a2cbb3ddc28e1e",
+        "mutant_ids": [
+          "state.py:comparison:L74:C11",
+          "state.py:comparison:L90:C11",
+          "state.py:negation:L92:C7",
+          "state.py:comparison:L100:C7",
+          "state.py:comparison:L113:C7",
+          "state.py:negation:L132:C7",
+          "state.py:comparison:L149:C7",
+          "state.py:comparison:L160:C7",
+          "state.py:comparison:L169:C7",
+          "state.py:comparison:L185:C7",
+          "state.py:negation:L188:C7",
+          "state.py:boolean:L210:C7",
+          "state.py:comparison:L252:C7",
+          "state.py:comparison:L267:C7",
+          "state.py:comparison:L305:C7",
+          "state.py:comparison:L309:C7",
+          "state.py:boolean:L312:C7",
+          "state.py:comparison:L335:C7",
+          "state.py:boolean:L353:C11",
+          "state.py:comparison:L369:C7",
+          "state.py:negation:L371:C7",
+          "state.py:boolean:L373:C12",
+          "state.py:comparison:L374:C7",
+          "state.py:boolean:L65:C11",
+          "state.py:negation:L210:C7",
+          "state.py:negation:L210:C41",
+          "state.py:integer:L254:C44",
+          "state.py:negation:L312:C7",
+          "state.py:negation:L312:C28",
+          "state.py:negation:L312:C56",
+          "state.py:comparison:L353:C11",
+          "state.py:comparison:L353:C43",
+          "state.py:boolean:L366:C15",
+          "state.py:comparison:L65:C11",
+          "state.py:comparison:L65:C43",
+          "state.py:integer:L254:C26",
+          "state.py:integer:L266:C29",
+          "state.py:integer:L266:C70",
+          "state.py:integer:L163:C38"
+        ]
+      },
+      "partition": [
+        {
+          "shard": "1/3",
+          "count": 13,
+          "mutant_ids": [
+            "state.py:comparison:L74:C11",
+            "state.py:comparison:L100:C7",
+            "state.py:comparison:L149:C7",
+            "state.py:comparison:L185:C7",
+            "state.py:comparison:L252:C7",
+            "state.py:comparison:L309:C7",
+            "state.py:boolean:L353:C11",
+            "state.py:boolean:L373:C12",
+            "state.py:negation:L210:C7",
+            "state.py:negation:L312:C7",
+            "state.py:comparison:L353:C11",
+            "state.py:comparison:L65:C11",
+            "state.py:integer:L266:C29"
+          ]
+        },
+        {
+          "shard": "2/3",
+          "count": 13,
+          "mutant_ids": [
+            "state.py:comparison:L90:C11",
+            "state.py:comparison:L113:C7",
+            "state.py:comparison:L160:C7",
+            "state.py:negation:L188:C7",
+            "state.py:comparison:L267:C7",
+            "state.py:boolean:L312:C7",
+            "state.py:comparison:L369:C7",
+            "state.py:comparison:L374:C7",
+            "state.py:negation:L210:C41",
+            "state.py:negation:L312:C28",
+            "state.py:comparison:L353:C43",
+            "state.py:comparison:L65:C43",
+            "state.py:integer:L266:C70"
+          ]
+        },
+        {
+          "shard": "3/3",
+          "count": 13,
+          "mutant_ids": [
+            "state.py:negation:L92:C7",
+            "state.py:negation:L132:C7",
+            "state.py:comparison:L169:C7",
+            "state.py:boolean:L210:C7",
+            "state.py:comparison:L305:C7",
+            "state.py:comparison:L335:C7",
+            "state.py:negation:L371:C7",
+            "state.py:boolean:L65:C11",
+            "state.py:integer:L254:C44",
+            "state.py:negation:L312:C56",
+            "state.py:boolean:L366:C15",
+            "state.py:integer:L254:C26",
+            "state.py:integer:L163:C38"
+          ]
+        }
+      ],
+      "problems": [],
+      "status_counts": {
+        "killed": 39
+      },
+      "shards": [
+        {
+          "module": "state.py",
+          "shard": "1/3",
+          "run_dir": "var/runs/20261209T011930Z-ck78-run3-d95db439/mutation-state.py-shard-1of3",
+          "command": "/usr/bin/python3 /tmp/work/pipe-orchestrator/tests/mutation/run_mutations.py --module state.py --fresh --results /tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/mutation-state.py-shard-1of3/state.py.jsonl --shard 1/3",
+          "exit_code": 0,
+          "duration_s": 76.1,
+          "known": 39,
+          "covered": 13,
+          "complete": true,
+          "mutant_ids": [
+            "state.py:comparison:L74:C11",
+            "state.py:comparison:L100:C7",
+            "state.py:comparison:L149:C7",
+            "state.py:comparison:L185:C7",
+            "state.py:comparison:L252:C7",
+            "state.py:comparison:L309:C7",
+            "state.py:boolean:L353:C11",
+            "state.py:boolean:L373:C12",
+            "state.py:negation:L210:C7",
+            "state.py:negation:L312:C7",
+            "state.py:comparison:L353:C11",
+            "state.py:comparison:L65:C11",
+            "state.py:integer:L266:C29"
+          ],
+          "status_counts": {
+            "killed": 13
+          },
+          "survivors": [],
+          "results": "state.py.jsonl",
+          "results_sha256": "4a4d7a65fcf0554e8958556970a401cdf5cd1d10940a44ed05af0c00e5b1e74b",
+          "tree_sha256": "d95db439bbf39f3711ed2e9594e8967e878fca72dde8dfe5857a899b1e7a7bec",
+          "measured_in_this_run": false,
+          "reused_from": null,
+          "tail": "  return Path(self.user_runtime_dir)"
+        },
+        {
+          "module": "state.py",
+          "shard": "2/3",
+          "run_dir": "var/runs/20261209T011930Z-ck78-run3-d95db439/mutation-state.py-shard-2of3",
+          "command": "/usr/bin/python3 /tmp/work/pipe-orchestrator/tests/mutation/run_mutations.py --module state.py --fresh --results /tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/mutation-state.py-shard-2of3/state.py.jsonl --shard 2/3",
+          "exit_code": 0,
+          "duration_s": 72.4,
+          "known": 39,
+          "covered": 13,
+          "complete": true,
+          "mutant_ids": [
+            "state.py:comparison:L90:C11",
+            "state.py:comparison:L113:C7",
+            "state.py:comparison:L160:C7",
+            "state.py:negation:L188:C7",
+            "state.py:comparison:L267:C7",
+            "state.py:boolean:L312:C7",
+            "state.py:comparison:L369:C7",
+            "state.py:comparison:L374:C7",
+            "state.py:negation:L210:C41",
+            "state.py:negation:L312:C28",
+            "state.py:comparison:L353:C43",
+            "state.py:comparison:L65:C43",
+            "state.py:integer:L266:C70"
+          ],
+          "status_counts": {
+            "killed": 13
+          },
+          "survivors": [],
+          "results": "state.py.jsonl",
+          "results_sha256": "252b325a5f27216cb7bc36eccd94dd80406d1c0fe0f7a1771cc4c4af6b324b54",
+          "tree_sha256": "d95db439bbf39f3711ed2e9594e8967e878fca72dde8dfe5857a899b1e7a7bec",
+          "measured_in_this_run": false,
+          "reused_from": null,
+          "tail": "  return Path(self.user_runtime_dir)"
+        },
+        {
+          "module": "state.py",
+          "shard": "3/3",
+          "run_dir": "var/runs/20261209T011930Z-ck78-run3-d95db439/mutation-state.py-shard-3of3",
+          "command": "/usr/bin/python3 /tmp/work/pipe-orchestrator/tests/mutation/run_mutations.py --module state.py --fresh --results /tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/mutation-state.py-shard-3of3/state.py.jsonl --shard 3/3",
+          "exit_code": 0,
+          "duration_s": 91.0,
+          "known": 39,
+          "covered": 13,
+          "complete": true,
+          "mutant_ids": [
+            "state.py:negation:L92:C7",
+            "state.py:negation:L132:C7",
+            "state.py:comparison:L169:C7",
+            "state.py:boolean:L210:C7",
+            "state.py:comparison:L305:C7",
+            "state.py:comparison:L335:C7",
+            "state.py:negation:L371:C7",
+            "state.py:boolean:L65:C11",
+            "state.py:integer:L254:C44",
+            "state.py:negation:L312:C56",
+            "state.py:boolean:L366:C15",
+            "state.py:integer:L254:C26",
+            "state.py:integer:L163:C38"
+          ],
+          "status_counts": {
+            "killed": 13
+          },
+          "survivors": [],
+          "results": "state.py.jsonl",
+          "results_sha256": "53d9c0ea65f27b81dec02941df6a65f83d52c057644c5c33b41ebe85276e2b31",
+          "tree_sha256": "d95db439bbf39f3711ed2e9594e8967e878fca72dde8dfe5857a899b1e7a7bec",
+          "measured_in_this_run": false,
+          "reused_from": null,
+          "tail": "  return Path(self.user_runtime_dir)"
+        }
+      ],
+      "measured_here": [],
+      "reused": [
+        {
+          "shard": "1/3",
+          "from": null
+        },
+        {
+          "shard": "2/3",
+          "from": null
+        },
+        {
+          "shard": "3/3",
+          "from": null
+        }
+      ],
+      "shard_count": 3,
+      "tail": "39 mutants measured across 3 shards; 39 mutants reused; 39 killed; 0 survived; 0 incomplete"
+    },
+    "invalidation.py": {
+      "command": "3 shards: /usr/bin/python3 /tmp/work/pipe-orchestrator/tests/mutation/run_mutations.py --module invalidation.py --fresh --results /tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/mutation-invalidation.py-shard-1of3/invalidation.py.jsonl --shard 1/3 | /usr/bin/python3 /tmp/work/pipe-orchestrator/tests/mutation/run_mutations.py --module invalidation.py --fresh --results /tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/mutation-invalidation.py-shard-2of3/invalidation.py.jsonl --shard 2/3 | /usr/bin/python3 /tmp/work/pipe-orchestrator/tests/mutation/run_mutations.py --module invalidation.py --fresh --results /tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/mutation-invalidation.py-shard-3of3/invalidation.py.jsonl --shard 3/3",
+      "exit_code": 0,
+      "duration_s": 140.5,
+      "results": "invalidation.py.jsonl",
+      "results_sha256": "f55511b964fa63714ebdb5942d82fc351e2e3440eef330d7e83d719275923a66",
+      "commit": "4e73e3c62865f5e43821dff4aa0754bb3026a403",
+      "tree_sha256": "d95db439bbf39f3711ed2e9594e8967e878fca72dde8dfe5857a899b1e7a7bec",
+      "module_path": "src/pipe/invalidation.py",
+      "known": 8,
+      "covered": 8,
+      "complete": true,
+      "survivors": [],
+      "canonical": {
+        "count": 8,
+        "digest": "63d2e0eef9c52dde2b07f098bc13698f2d3c58cc5400de3b3e905fba8379c961",
+        "mutant_ids": [
+          "invalidation.py:boolean:L117:C7",
+          "invalidation.py:comparison:L132:C7",
+          "invalidation.py:boolean:L65:C11",
+          "invalidation.py:comparison:L101:C11",
+          "invalidation.py:comparison:L104:C15",
+          "invalidation.py:comparison:L65:C11",
+          "invalidation.py:comparison:L65:C30",
+          "invalidation.py:comparison:L97:C32"
+        ]
+      },
+      "partition": [
+        {
+          "shard": "1/3",
+          "count": 3,
+          "mutant_ids": [
+            "invalidation.py:boolean:L117:C7",
+            "invalidation.py:comparison:L101:C11",
+            "invalidation.py:comparison:L65:C30"
+          ]
+        },
+        {
+          "shard": "2/3",
+          "count": 3,
+          "mutant_ids": [
+            "invalidation.py:comparison:L132:C7",
+            "invalidation.py:comparison:L104:C15",
+            "invalidation.py:comparison:L97:C32"
+          ]
+        },
+        {
+          "shard": "3/3",
+          "count": 2,
+          "mutant_ids": [
+            "invalidation.py:boolean:L65:C11",
+            "invalidation.py:comparison:L65:C11"
+          ]
+        }
+      ],
+      "problems": [],
+      "status_counts": {
+        "killed": 8
+      },
+      "shards": [
+        {
+          "module": "invalidation.py",
+          "shard": "1/3",
+          "run_dir": "var/runs/20261209T011930Z-ck78-run3-d95db439/mutation-invalidation.py-shard-1of3",
+          "command": "/usr/bin/python3 /tmp/work/pipe-orchestrator/tests/mutation/run_mutations.py --module invalidation.py --fresh --results /tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/mutation-invalidation.py-shard-1of3/invalidation.py.jsonl --shard 1/3",
+          "exit_code": 0,
+          "duration_s": 47.7,
+          "known": 8,
+          "covered": 3,
+          "complete": true,
+          "mutant_ids": [
+            "invalidation.py:boolean:L117:C7",
+            "invalidation.py:comparison:L101:C11",
+            "invalidation.py:comparison:L65:C30"
+          ],
+          "status_counts": {
+            "killed": 3
+          },
+          "survivors": [],
+          "results": "invalidation.py.jsonl",
+          "results_sha256": "6c9a96db6f51353d4aee5303c7f83271d8d98ae89e0ac9524af0254638c4bb22",
+          "tree_sha256": "d95db439bbf39f3711ed2e9594e8967e878fca72dde8dfe5857a899b1e7a7bec",
+          "measured_in_this_run": false,
+          "reused_from": null,
+          "tail": "  return Path(self.user_runtime_dir)"
+        },
+        {
+          "module": "invalidation.py",
+          "shard": "2/3",
+          "run_dir": "var/runs/20261209T011930Z-ck78-run3-d95db439/mutation-invalidation.py-shard-2of3",
+          "command": "/usr/bin/python3 /tmp/work/pipe-orchestrator/tests/mutation/run_mutations.py --module invalidation.py --fresh --results /tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/mutation-invalidation.py-shard-2of3/invalidation.py.jsonl --shard 2/3",
+          "exit_code": 0,
+          "duration_s": 45.1,
+          "known": 8,
+          "covered": 3,
+          "complete": true,
+          "mutant_ids": [
+            "invalidation.py:comparison:L132:C7",
+            "invalidation.py:comparison:L104:C15",
+            "invalidation.py:comparison:L97:C32"
+          ],
+          "status_counts": {
+            "killed": 3
+          },
+          "survivors": [],
+          "results": "invalidation.py.jsonl",
+          "results_sha256": "cb489782775a6a4779c2bd4fbf8d8fc547e24b1052a2d0db55fb737dce139a44",
+          "tree_sha256": "d95db439bbf39f3711ed2e9594e8967e878fca72dde8dfe5857a899b1e7a7bec",
+          "measured_in_this_run": false,
+          "reused_from": null,
+          "tail": "  return Path(self.user_runtime_dir)"
+        },
+        {
+          "module": "invalidation.py",
+          "shard": "3/3",
+          "run_dir": "var/runs/20261209T011930Z-ck78-run3-d95db439/mutation-invalidation.py-shard-3of3",
+          "command": "/usr/bin/python3 /tmp/work/pipe-orchestrator/tests/mutation/run_mutations.py --module invalidation.py --fresh --results /tmp/work/pipe-orchestrator/var/runs/20261209T011930Z-ck78-run3-d95db439/mutation-invalidation.py-shard-3of3/invalidation.py.jsonl --shard 3/3",
+          "exit_code": 0,
+          "duration_s": 47.7,
+          "known": 8,
+          "covered": 2,
+          "complete": true,
+          "mutant_ids": [
+            "invalidation.py:boolean:L65:C11",
+            "invalidation.py:comparison:L65:C11"
+          ],
+          "status_counts": {
+            "killed": 2
+          },
+          "survivors": [],
+          "results": "invalidation.py.jsonl",
+          "results_sha256": "96fa5ad82e0ecf9300f26d6561d7798cda88fa615e3e7a2e977a129544f543e2",
+          "tree_sha256": "d95db439bbf39f3711ed2e9594e8967e878fca72dde8dfe5857a899b1e7a7bec",
+          "measured_in_this_run": true,
+          "reused_from": null,
+          "tail": "  return Path(self.user_runtime_dir)"
+        }
+      ],
+      "measured_here": [
+        "3/3"
+      ],
+      "reused": [
+        {
+          "shard": "1/3",
+          "from": null
+        },
+        {
+          "shard": "2/3",
+          "from": null
+        }
+      ],
+      "shard_count": 3,
+      "tail": "8 mutants measured across 3 shards; 6 mutants reused; 8 killed; 0 survived; 0 incomplete"
+    }
+  },
+  "finished_at": "2026-12-09T01:34:33+00:00"
+}
