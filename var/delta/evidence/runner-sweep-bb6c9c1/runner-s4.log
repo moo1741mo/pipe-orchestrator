@@ -1,0 +1,35 @@
+/usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+  return Path(self.user_runtime_dir)
+mutants generated: 86 over 1 modules (runner.py)
+shard 4/8: 11 of 86 mutants
+survived  runner.py:integer:L203:C15
+killed    runner.py:comparison:L365:C7
+killed    runner.py:boolean:L621:C12
+killed    runner.py:comparison:L659:C10
+survived  runner.py:integer:L190:C42
+survived  runner.py:comparison:L329:C22
+killed    runner.py:comparison:L639:C11
+survived  runner.py:integer:L273:C38
+killed    runner.py:comparison:L146:C27
+killed    runner.py:negation:L687:C58
+killed    runner.py:constant:L451:C90
+elapsed 150s
+mutants generated 11; statuses {"killed": 7, "survived": 4}; 0 equivalent excluded; score 63.6% of 11 live mutants
+  class boolean     1/1 killed
+  class comparison  4/5 killed
+  class constant    1/1 killed
+  class integer     0/3 killed
+  class negation    1/1 killed
+  module runner.py          7/11 killed
+per-mutant results:
+  killed    runner.py:boolean:L621:C12                 offset  31432 'stubs or StubAgents()' -> 'stubs and StubAgents()'
+  killed    runner.py:comparison:L146:C27              offset   5283 'status == "pass"' -> 'status != "pass"'
+  survived  runner.py:comparison:L329:C22              offset  14286 'row["shrink_to"] is None' -> 'row["shrink_to"] is not None'
+  killed    runner.py:comparison:L365:C7               offset  16437 'correction is not None' -> 'correction is None'
+  killed    runner.py:comparison:L639:C11              offset  32600 'park is not None' -> 'park is None'
+  killed    runner.py:comparison:L659:C10              offset  33813 'stage["state"] == "gating"' -> 'stage["state"] != "gating"'
+  killed    runner.py:constant:L451:C90                offset  21795 'True' -> 'False'
+  survived  runner.py:integer:L190:C42                 offset   7356 '1024' -> '1025'
+  survived  runner.py:integer:L203:C15                 offset   7745 '0' -> '1'
+  survived  runner.py:integer:L273:C38                 offset  11380 '1' -> '2'
+  killed    runner.py:negation:L687:C58                offset  35678 'not failures' -> 'failures'

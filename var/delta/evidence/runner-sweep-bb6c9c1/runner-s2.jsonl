@@ -1,0 +1,11 @@
+{"name": "runner.py:negation:L165:C7", "file": "runner.py", "label": "negation", "start": 6130, "end": 6140, "old": "not window", "new": "window", "status": "killed"}
+{"name": "runner.py:comparison:L338:C7", "file": "runner.py", "label": "comparison", "start": 14839, "end": 14853, "old": "allowance <= 0", "new": "allowance > 0", "status": "survived"}
+{"name": "runner.py:comparison:L521:C7", "file": "runner.py", "label": "comparison", "start": 25570, "end": 25595, "old": "attempt[\"status\"] != \"ok\"", "new": "attempt[\"status\"] == \"ok\"", "status": "killed"}
+{"name": "runner.py:comparison:L643:C7", "file": "runner.py", "label": "comparison", "start": 32825, "end": 32850, "old": "stage[\"state\"] == \"ready\"", "new": "stage[\"state\"] != \"ready\"", "status": "killed"}
+{"name": "runner.py:integer:L187:C15", "file": "runner.py", "label": "integer", "start": 7145, "end": 7149, "old": "1024", "new": "1025", "status": "survived"}
+{"name": "runner.py:boolean:L317:C19", "file": "runner.py", "label": "boolean", "start": 13877, "end": 13902, "old": "pin.get(\"model_id\") or \"\"", "new": "pin.get(\"model_id\") and \"\"", "status": "survived"}
+{"name": "runner.py:boolean:L515:C23", "file": "runner.py", "label": "boolean", "start": 25114, "end": 25139, "old": "pin.get(\"model_id\") or \"\"", "new": "pin.get(\"model_id\") and \"\"", "status": "survived"}
+{"name": "runner.py:integer:L134:C23", "file": "runner.py", "label": "integer", "start": 4784, "end": 4786, "old": "40", "new": "41", "status": "killed"}
+{"name": "runner.py:integer:L129:C47", "file": "runner.py", "label": "integer", "start": 4630, "end": 4632, "old": "55", "new": "56", "status": "killed"}
+{"name": "runner.py:comparison:L573:C47", "file": "runner.py", "label": "comparison", "start": 28702, "end": 28734, "old": "served[\"tokens_out\"] is not None", "new": "served[\"tokens_out\"] is None", "status": "killed"}
+{"name": "runner.py:integer:L104:C47", "file": "runner.py", "label": "integer", "start": 3512, "end": 3513, "old": "2", "new": "3", "status": "killed"}

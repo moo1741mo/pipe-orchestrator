@@ -1,0 +1,11 @@
+{"name": "runner.py:comparison:L186:C7", "file": "runner.py", "label": "comparison", "start": 7113, "end": 7128, "old": "present is None", "new": "present is not None", "status": "killed"}
+{"name": "runner.py:comparison:L352:C7", "file": "runner.py", "label": "comparison", "start": 15634, "end": 15645, "old": "pin is None", "new": "pin is not None", "status": "killed"}
+{"name": "runner.py:negation:L594:C7", "file": "runner.py", "label": "negation", "start": 29917, "end": 29939, "old": "not result.is_capacity", "new": "result.is_capacity", "status": "killed"}
+{"name": "runner.py:comparison:L648:C7", "file": "runner.py", "label": "comparison", "start": 33113, "end": 33142, "old": "stage[\"state\"] == \"authoring\"", "new": "stage[\"state\"] != \"authoring\"", "status": "killed"}
+{"name": "runner.py:comparison:L189:C39", "file": "runner.py", "label": "comparison", "start": 7288, "end": 7303, "old": "row is not None", "new": "row is None", "status": "killed"}
+{"name": "runner.py:comparison:L329:C7", "file": "runner.py", "label": "comparison", "start": 14271, "end": 14282, "old": "row is None", "new": "row is not None", "status": "killed"}
+{"name": "runner.py:constant:L602:C77", "file": "runner.py", "label": "constant", "start": 30520, "end": 30524, "old": "True", "new": "False", "status": "killed"}
+{"name": "runner.py:constant:L222:C16", "file": "runner.py", "label": "constant", "start": 8860, "end": 8864, "old": "True", "new": "False", "status": "survived"}
+{"name": "runner.py:integer:L167:C44", "file": "runner.py", "label": "integer", "start": 6206, "end": 6207, "old": "4", "new": "5", "status": "killed"}
+{"name": "runner.py:integer:L573:C85", "file": "runner.py", "label": "integer", "start": 28740, "end": 28743, "old": "400", "new": "401", "status": "killed"}
+{"name": "runner.py:constant:L104:C60", "file": "runner.py", "label": "constant", "start": 3525, "end": 3529, "old": "True", "new": "False", "status": "killed"}
