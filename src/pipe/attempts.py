@@ -157,11 +157,15 @@ def finish(
                serving_provider_id = COALESCE(serving_provider_id, %s),
                serving_transport = COALESCE(serving_transport, %s),
                deviation_reason = COALESCE(deviation_reason, %s),
-               is_deviation = %s
+               is_deviation = %s,
+               -- a call that succeeded after waiting out a window is what the wait bought, so the
+               -- outcome is written where the wait was recorded rather than left pending forever
+               wait_outcome = CASE WHEN %s = 'ok' AND waited_seconds IS NOT NULL
+                                   THEN 'accepted' ELSE wait_outcome END
          WHERE id = %s
         """,
         (status, output_version_ids, error_class, tokens_in, tokens_out, serving_model_id,
-         serving_provider_id, serving_transport, deviation_reason, derived, attempt_id),
+         serving_provider_id, serving_transport, deviation_reason, derived, status, attempt_id),
     )
     finished = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))
     assert finished is not None

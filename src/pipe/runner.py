@@ -211,8 +211,8 @@ def _overflow_caused_by_the_answer_budget(overflow: failures.ContextOverflow,
         return overflow
     return failures.ContextOverflow(
         f"{overflow.reason}; the {shrink.budget}-token prompt budget is what the provider's "
-        f"{shrink.ceiling}-token ceiling left after this stage's {shrink.answer}-token answer and "
-        f"{shrink.headroom} tokens of reasoning headroom, so the answer budget is the number to "
+        f"{shrink.ceiling}-token request budget left after this stage's {shrink.answer}-token answer "
+        f"and {shrink.headroom} tokens of reasoning headroom, so the answer budget is the number to "
         f"bring down, not the context ladder",
         reduced=True,
         protected_keys=overflow.protected_keys,
@@ -362,9 +362,9 @@ def _shrink_to_the_ceiling(conn: psycopg.Connection, stage: dict[str, Any],
     row = db.q1(
         conn,
         """
-        SELECT shrink_to FROM attempt
-         WHERE stage_id = %s AND error_class = 'request_too_large' AND model_id = %s
-           AND shrink_to IS NOT NULL
+        SELECT shrink_to, error_class FROM attempt
+         WHERE stage_id = %s AND error_class IN ('request_too_large', 'token_window_exhausted')
+           AND model_id = %s AND shrink_to IS NOT NULL
          ORDER BY finished_at DESC NULLS LAST
          LIMIT 1
         """,
@@ -373,10 +373,14 @@ def _shrink_to_the_ceiling(conn: psycopg.Connection, stage: dict[str, Any],
     if row is None or row["shrink_to"] is None:
         return None
     ceiling = int(row["shrink_to"])
+    # A refusal about the minute's token window measures the request against the window's budget,
+    # not against a per-request ceiling, so the number is the same and its name is not.
+    basis = ("the provider's per-minute window of" if row["error_class"] == "token_window_exhausted"
+             else "the provider's ceiling of")
     allowance = budget_mod.prompt_allowance(ceiling, wanted, headroom)
     if allowance <= 0:
         raise RunRefused(
-            f"the provider's ceiling of {ceiling} tokens leaves nothing for the prompt once the "
+            f"{basis} {ceiling} tokens leaves nothing for the prompt once the "
             f"{wanted}-token answer and {headroom} tokens of headroom are counted, so no retry is "
             f"built: the answer budget is the number to bring down")
     shrunk = allowance if budget is None else min(budget, allowance)

@@ -8,12 +8,14 @@ from __future__ import annotations
 
 import json
 from datetime import datetime, timedelta, timezone
+from pathlib import Path
 
 import psycopg
 import pytest
 from psycopg.rows import dict_row
 
 from pipe import adapters, budget, db, failures, paths, projects, runner, state
+from pipe import attempts as attempts_mod
 from pipe.adapters.base import (
     MalformedResponse,
     Request,
@@ -28,6 +30,10 @@ from pipe.adapters.transport import FixtureTransport
 from pipe.quota import QuotaExhausted
 
 MOMENT = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
+
+GROQ_CAPTURES = json.loads(
+    (Path(__file__).resolve().parents[1] / "fixtures" / "adapters" / "groq-live-captures.json")
+    .read_text(encoding="utf-8"))["captures"]
 
 # the body Cloudflare sends with a refused browser signature: HTTP 403, code 1010 inside it
 CLOUDFLARE_1010 = json.dumps({"error": [{
@@ -509,7 +515,9 @@ def test_an_overflow_from_a_shrunk_prompt_names_the_answer_budget_as_its_cause()
     caused = runner._overflow_caused_by_the_answer_budget(overflow, shrink)
     assert caused is not overflow
     assert "2048-token answer" in caused.reason
-    assert "8000-token ceiling" in caused.reason
+    assert "8000-token request budget" in caused.reason, (
+        "the number is what the whole request had to fit, which is a request budget whether the "
+        "provider measured it as a per-request ceiling or as a per-minute window")
     assert "answer budget is the number to bring down" in caused.reason
     assert caused.protected_keys == ["P0-1"] and caused.budget == 900, (
         "the structured fields survive the re-raise")
@@ -568,6 +576,102 @@ def test_a_held_stage_is_not_retryable_however_its_reason_is_worded(conn, projec
     db.x(conn, "UPDATE stage SET retry_policy = 'scheduled' WHERE id = %s", (stage["id"],))
     scheduled = projects.stage_row(conn, project["id"], "requirements")
     failures.require_retry_ready(scheduled, now=MOMENT)
+
+
+def _window_body(*, requested: int = 10888, tier: str = "on_demand") -> str:
+    """The captured 413 with the two numbers the provider varies between calls."""
+    body = GROQ_CAPTURES["request_too_large"]["body"]
+    body = body.replace("Requested 10888", f"Requested {requested}")
+    return body.replace("service tier `on_demand`", f"service tier `{tier}`")
+
+
+def _window_attempt(conn, project, suffix: str = "00a001") -> tuple[dict, dict]:
+    """A stage and an attempt pinned to the model the capture came from."""
+    _groq_rows(conn)
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    db.x(conn, "UPDATE stage SET state = 'authoring' WHERE id = %s", (stage["id"],))
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    attempt_id = f"00000000-0000-0000-0000-000000{suffix}"
+    db.x(conn, """
+        INSERT INTO attempt (id, stage_id, outer_round, inner_index, kind, tier, provider_id,
+                             model_id, pinned_model_id, pinned_provider_id, prompt_hash,
+                             input_bundle_hash, idempotency_key, status)
+        VALUES (%s, %s, 1, 0, 'author', 'T1', 'groq', 'openai/gpt-oss-120b',
+                'openai/gpt-oss-120b', 'groq', 'p', 'i', %s, 'parked')
+        """, (attempt_id, stage["id"], attempt_id))
+    return stage, db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))
+
+
+def _refuse_on_the_window(conn, stage, attempt, *, requested: int = 10888,
+                          tier: str = "on_demand", retries_used: int = 0):
+    held = GROQ_CAPTURES["request_too_large"]
+    error = http_error("groq", WireAnswer(413, _window_body(requested=requested, tier=tier),
+                                         dict(held["headers"])))
+    answer = failures.classify(error, now=MOMENT, retries_used=retries_used)
+    return answer, failures.apply(conn, stage=stage, attempt=attempt, answer=answer, now=MOMENT)
+
+
+def test_the_window_is_recorded_against_its_model_and_service_tier(conn, project) -> None:
+    """A per-minute budget belongs to a model on a tier, so that is the key it is stored under."""
+    stage, attempt = _window_attempt(conn, project)
+    _refuse_on_the_window(conn, stage, attempt)
+    rows = db.q(conn, "SELECT * FROM provider_window ORDER BY service_tier")
+    assert len(rows) == 1
+    assert rows[0]["model_id"] == "openai/gpt-oss-120b"
+    assert rows[0]["provider_id"] == "groq"
+    assert rows[0]["service_tier"] == "on_demand"
+    assert rows[0]["window_kind"] == "tokens_per_minute"
+    assert rows[0]["limit_units"] == 8000, "the window's budget, not the request that hit it"
+    assert rows[0]["requested_units"] == 10888
+    assert int(rows[0]["retry_after_seconds"]) == 22, "how long the window lasts is stored beside it"
+    assert str(rows[0]["observed_attempt_id"]) == str(attempt["id"])
+
+    # the same model on another tier is another window, with its own budget
+    stage2, attempt2 = _window_attempt(conn, project, suffix="00a002")
+    _refuse_on_the_window(conn, stage2, attempt2, requested=9000, tier="flex")
+    rows = db.q(conn, "SELECT * FROM provider_window ORDER BY service_tier")
+    assert [r["service_tier"] for r in rows] == ["flex", "on_demand"], (
+        "one model, two tiers, two windows: a refusal on one says nothing about the other")
+    assert rows[0]["limit_units"] == 8000
+
+    # a second refusal on the same key updates the measurement instead of appending a row
+    _refuse_on_the_window(conn, stage2, attempt2, requested=12000, tier="on_demand")
+    rows = db.q(conn, "SELECT * FROM provider_window WHERE service_tier = 'on_demand'")
+    assert len(rows) == 1, "the key holds one current measurement"
+    assert rows[0]["requested_units"] == 12000
+    assert str(rows[0]["observed_attempt_id"]) == str(attempt2["id"])
+
+
+def test_the_wait_and_what_came_of_it_are_written_on_the_attempt(conn, project) -> None:
+    stage, attempt = _window_attempt(conn, project)
+    _answer, outcome = _refuse_on_the_window(conn, stage, attempt)
+    assert outcome["attempt"]["provider_service_tier"] == "on_demand"
+    assert float(outcome["attempt"]["waited_seconds"]) == 22.0, "the wait it will honour is recorded"
+    assert outcome["attempt"]["wait_outcome"] == "pending", "nothing has come of it yet"
+    assert outcome["attempt"]["retry_count"] == 1, "one retry after one named wait"
+    assert outcome["stage"]["state"] == "waiting_capacity"
+    assert outcome["stage"]["next_attempt_at"] == MOMENT + timedelta(seconds=22)
+
+    # the retry that waited comes back with an answer, and the row says what the wait bought
+    attempts_mod.finish(conn, attempt["id"], status="ok", tokens_in=900, tokens_out=120,
+                        serving_model_id="openai/gpt-oss-120b", serving_provider_id="groq",
+                        serving_transport="stub")
+    done = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt["id"],))
+    assert done["wait_outcome"] == "accepted"
+    assert float(done["waited_seconds"]) == 22.0, "the wait stays on the record, it is not erased"
+
+
+def test_a_second_refusal_by_the_same_window_records_that_the_wait_did_not_clear_it(
+        conn, project) -> None:
+    stage, attempt = _window_attempt(conn, project)
+    _refuse_on_the_window(conn, stage, attempt)
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    attempt = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt["id"],))
+    _answer, outcome = _refuse_on_the_window(conn, stage, attempt, retries_used=1)
+    assert float(outcome["attempt"]["waited_seconds"]) == 44.0, "both waits are on the row"
+    assert outcome["attempt"]["wait_outcome"] == "refused_again"
+    assert outcome["attempt"]["retry_policy"] == "held"
+    assert outcome["stage"]["next_attempt_at"] is None, "nothing waits a third time on a guess"
 
 
 def _record_ceiling(conn, attempt, ceiling: int, model_id: str) -> None:

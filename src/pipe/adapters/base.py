@@ -90,7 +90,9 @@ class TransportError(AdapterError):
                  resets_at: Any = None, retry_after: float | None = None,
                  provider_code: Any = None, ceiling: int | None = None,
                  minute_limit: int | None = None, day_limit: int | None = None,
-                 phase: str | None = None) -> None:
+                 phase: str | None = None, service_tier: str | None = None,
+                 window_kind: str | None = None, window_limit: int | None = None,
+                 window_requested: int | None = None) -> None:
         super().__init__(message)
         self.status = status
         # a 429 may name when the window resets (Retry-After, or the provider's own header); with
@@ -102,6 +104,13 @@ class TransportError(AdapterError):
         self.minute_limit = minute_limit
         self.day_limit = day_limit
         self.phase = phase
+        # A per-minute window, when the refusal is about one: which window, its budget, the size of
+        # the request it refused, and the service tier whose budget it is. The tier is the provider's
+        # billing class, not this project's model tier.
+        self.service_tier = service_tier
+        self.window_kind = window_kind
+        self.window_limit = window_limit
+        self.window_requested = window_requested
 
 
 @dataclass(frozen=True)
@@ -163,6 +172,15 @@ _TEXT_PLAIN_CODE = re.compile(r"error code: (\d{3,4})\s*")
 # is what grew and is never the ceiling.
 _PER_MINUTE_LIMIT = re.compile(r"per minute \([A-Z]+\): Limit (\d+)")
 
+# The same sentence carries the size of the request that was refused and the tier it was served on:
+# "service tier `on_demand` on tokens per minute (TPM): Limit 8000, Requested 10888". The number
+# after "Limit" is the window's budget and the number after "Requested" is the request, so the two
+# can be compared; a 429's "Used" is how much of the window is already spent and is not the request.
+_PER_MINUTE_WINDOW = re.compile(
+    r"on (tokens|requests) per minute \([A-Z]+\): Limit (\d+)(?:, (?:Requested|Used) (\d+))?")
+_SERVICE_TIER = re.compile(r"service tier `([A-Za-z0-9_]+)`")
+_WINDOW_KINDS = {"tokens": "tokens_per_minute", "requests": "requests_per_minute"}
+
 
 def provider_error_code(raw: str, content_type: str | None = None) -> Any:
     """The provider's own error code from its error body, or None.
@@ -187,6 +205,43 @@ def provider_error_code(raw: str, content_type: str | None = None) -> Any:
     return code
 
 
+def _error_message(raw: str) -> str:
+    """The provider's own sentence, when its body carries one."""
+    data = _parse_json_object(raw)
+    if isinstance(data, dict):
+        error = data.get("error")
+        if isinstance(error, dict) and isinstance(error.get("message"), str):
+            return str(error["message"])
+    return ""
+
+
+def per_minute_window(raw: str) -> tuple[str, int, int | None] | None:
+    """The per-minute window a refusal names: its kind, its budget, and the size that was refused.
+
+    ``tokens_per_minute`` is a budget of tokens and ``requests_per_minute`` a count of calls; they
+    are different windows and the same word "limit" covers both, so the kind travels with the number.
+    The third value is the request the provider refused, when the body names one, and it is never
+    the budget: a request at or under the budget was refused because the window was already partly
+    spent, and a request over the budget cannot be made to fit by any wait.
+    """
+    match = _PER_MINUTE_WINDOW.search(_error_message(raw))
+    if match is None:
+        return None
+    requested = int(match.group(3)) if match.group(3) is not None else None
+    return _WINDOW_KINDS[match.group(1)], int(match.group(2)), requested
+
+
+def service_tier(raw: str) -> str | None:
+    """The service tier the provider says it served the call on, when the body names one.
+
+    ``on_demand`` is the tier the captures name. It is part of a window's key and not a detail of
+    the wording: a per-minute budget belongs to a model on a tier, and a refusal on one tier says
+    nothing about the budget on another.
+    """
+    match = _SERVICE_TIER.search(_error_message(raw))
+    return match.group(1) if match is not None else None
+
+
 def minute_request_limit(raw: str) -> int | None:
     """The per-minute ceiling named in an error body, when the body names one.
 
@@ -194,14 +249,8 @@ def minute_request_limit(raw: str) -> int | None:
     it. It is deliberately not read from ``x-ratelimit-limit-requests``, which on this route carries
     the per-day budget of 1000 and is wrong for a per-minute policy by a factor of thirty.
     """
-    data = _parse_json_object(raw)
-    message = ""
-    if isinstance(data, dict):
-        error = data.get("error")
-        if isinstance(error, dict) and isinstance(error.get("message"), str):
-            message = error["message"]
-    match = _PER_MINUTE_LIMIT.search(message)
-    return int(match.group(1)) if match else None
+    window = per_minute_window(raw)
+    return window[1] if window is not None else None
 
 
 def day_request_limit(header: str | None) -> int | None:
@@ -222,15 +271,17 @@ def day_request_limit(header: str | None) -> int | None:
 def request_ceiling(raw: str) -> int | None:
     """The per-request token ceiling a 413's body names, when it names one as a number.
 
-    Two forms, both observed: a JSON key such as ``limit``, and the number after ``Limit`` in the
-    provider's own sentence. The tightest stated limit wins, because a request has to fit the
-    smallest ceiling the provider states. A 413 that names no number returns None, and nothing is
-    shrunk on a guess.
+    Two forms, both observed: a JSON key such as ``limit``, and a number stated as a per-request
+    maximum in the body. The tightest stated limit wins, because a request has to fit the smallest
+    ceiling the provider states. A 413 that names no number returns None, and nothing is shrunk on a
+    guess.
+
+    The per-minute sentence is deliberately not read here. A window's budget is a rate, not a size:
+    reading it as a per-request ceiling shrank a request that was never too large and left the thing
+    that was full, the window, untouched. A refusal about the window is classified as one, and its
+    budget is what a request has to fit.
     """
     found: list[int] = []
-    from_message = minute_request_limit(raw)
-    if from_message is not None:
-        found.append(from_message)
 
     def walk(value: Any) -> None:
         if isinstance(value, dict):
@@ -274,12 +325,17 @@ def http_error(provider: str, answer: WireAnswer) -> TransportError:
     content_type = answer.header("content-type")
     code = provider_error_code(answer.raw, content_type)
     suffix = f" [provider code {code}]" if code is not None else ""
+    window = per_minute_window(answer.raw)
     return TransportError(f"{provider}: HTTP {answer.status}{suffix}: {answer.raw[:400]}",
                           status=answer.status, provider_code=code,
                           ceiling=request_ceiling(answer.raw),
-                          minute_limit=minute_request_limit(answer.raw),
+                          minute_limit=window[1] if window is not None else None,
                           day_limit=day_request_limit(answer.header("x-ratelimit-limit-requests")),
-                          retry_after=retry_after_seconds(answer.header("retry-after")))
+                          retry_after=retry_after_seconds(answer.header("retry-after")),
+                          service_tier=service_tier(answer.raw),
+                          window_kind=window[0] if window is not None else None,
+                          window_limit=window[1] if window is not None else None,
+                          window_requested=window[2] if window is not None else None)
 
 
 @dataclass(frozen=True)

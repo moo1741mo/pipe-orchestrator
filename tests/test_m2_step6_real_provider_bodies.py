@@ -20,8 +20,10 @@ from pipe.adapters.base import (
     WireAnswer,
     http_error,
     minute_request_limit,
+    per_minute_window,
     provider_error_code,
     request_ceiling,
+    service_tier,
 )
 from pipe.adapters.transport import FixtureTransport
 
@@ -91,32 +93,89 @@ def test_the_text_plain_form_is_only_read_under_text_plain() -> None:
     assert provider_error_code('{"error": {"code": 1010}}', "application/json") == 1010
 
 
-# --- the 413: the ceiling is the number after Limit, not the number after Requested --------------
+# --- the 413: a per-minute window, whose budget is the number after Limit ----------------------
+#
+# The first version of this class read the window's budget as a per-request ceiling and shrank the
+# prompt on it. That is the wrong remedy for the thing that was actually refused: 8000 is how many
+# tokens the minute allows, not how large one request may be, and a request that fits the window was
+# refused because the window was already spent.
 
 
-def test_the_413_ceiling_is_the_number_after_limit_in_both_captured_sentences() -> None:
+def test_the_captured_413_names_a_window_its_budget_the_request_and_the_tier() -> None:
     first = _capture("request_too_large")
     second = _capture("request_too_large_second")
     assert "Requested 10888" in first.raw, "each capture carries its own requested number"
     assert "Requested 12103" in second.raw
-    assert request_ceiling(first.raw) == 8000
-    assert request_ceiling(second.raw) == 8000, (
-        "the requested number differs between requests and the ceiling does not")
-    assert request_ceiling(first.raw) != 10888, "the number after Requested is never the ceiling"
-    assert request_ceiling(second.raw) != 12103
+    assert per_minute_window(first.raw) == ("tokens_per_minute", 8000, 10888)
+    assert per_minute_window(second.raw) == ("tokens_per_minute", 8000, 12103), (
+        "the request differs between the two refusals and the window's budget does not")
+    assert service_tier(first.raw) == "on_demand", "the budget belongs to a model on a tier"
 
 
-def test_the_real_413_shrinks_to_the_ceiling_and_waits_for_the_providers_own_retry_after() -> None:
+def test_the_per_minute_budget_is_never_read_as_a_per_request_ceiling() -> None:
+    """The defect this replaces: 8000 was taken as a per-request cap and the prompt was shrunk."""
+    assert request_ceiling(_capture("request_too_large").raw) is None, (
+        "a window budget is a rate, and a rate is not a size a request has to fit")
+    assert request_ceiling(_capture("request_too_large_second").raw) is None
+    payload = json.dumps({"error": {"message": "too large", "limit": 4096}})
+    assert request_ceiling(payload) == 4096, "a per-request number is still read as one"
+
+
+def test_the_real_413_is_capacity_in_a_window_and_waits_for_the_providers_own_retry_after() -> None:
     error = _through_the_adapter("request_too_large")
-    assert error.ceiling == 8000
     assert error.retry_after == 22.0, "the 413 names when the window reopens"
+    assert error.window_kind == "tokens_per_minute"
+    assert error.window_limit == 8000
+    assert error.window_requested == 10888
+    assert error.service_tier == "on_demand"
     answer = failures.classify(error, now=MOMENT)
-    assert answer.kind == failures.REQUEST_TOO_LARGE
-    assert answer.shrink_to == 8000
+    assert answer.kind == failures.CAPACITY, "a full window is capacity, not a size"
+    assert answer.error_class == "token_window_exhausted"
     assert answer.retry_at == MOMENT + timedelta(seconds=22), (
-        "the retry waits for the provider's window, not for now: a retry inside the same minute "
-        "would come back as a 429 the taxonomy then parks")
-    assert answer.retry_counted is True
+        "the retry waits for the provider's window, not for now")
+    assert answer.shrink_to == 8000, (
+        "this request is larger than the whole window, so the ask has to come down as well")
+    assert "no wait can make it fit" in answer.reason
+    assert "10888" in answer.reason and "8000" in answer.reason and "on_demand" in answer.reason
+
+
+def test_a_request_that_fits_the_window_is_retried_unchanged_after_the_wait() -> None:
+    """The same captured body with a request the window could hold: nothing is shrunk.
+
+    The bytes are the provider's, with the one number the provider varies between calls changed, so
+    the sentence under test is still the sentence that arrived.
+    """
+    held = _capture("request_too_large")
+    raw = held.raw.replace("Requested 10888", "Requested 6000")
+    assert "Requested 6000" in raw
+    answer = failures.classify(http_error("groq", WireAnswer(413, raw, dict(held.headers))),
+                               now=MOMENT)
+    assert answer.kind == failures.CAPACITY
+    assert answer.shrink_to is None, (
+        "a request under the window's budget was refused for the minute, not for its size: "
+        "shrinking it would answer a problem it does not have")
+    assert answer.retry_at == MOMENT + timedelta(seconds=22)
+    assert "sent again unchanged" in answer.reason
+
+
+def test_a_second_refusal_by_the_same_window_holds_with_the_measurement() -> None:
+    error = _through_the_adapter("request_too_large")
+    answer = failures.classify(error, now=MOMENT, retries_used=1)
+    assert answer.kind == failures.CAPACITY
+    assert answer.retry_policy == "held"
+    assert answer.retry_at is None, "the wait already ran and did not clear the window"
+    assert "the wait did not clear it" in answer.reason
+
+
+def test_a_window_refusal_that_names_no_wait_does_not_retry_on_a_guess() -> None:
+    held = _capture("request_too_large")
+    headers = {k: v for k, v in held.headers.items() if k.lower() != "retry-after"}
+    answer = failures.classify(http_error("groq", WireAnswer(413, held.raw, headers)), now=MOMENT)
+    assert answer.kind == failures.CAPACITY
+    assert answer.retry_at is None
+    assert answer.retry_policy == "held"
+    assert "no time" in answer.reason
+    assert answer.shrink_to == 8000, "the window's budget is still recorded for the next attempt"
 
 
 def test_the_shrink_arithmetic_leaves_the_prompt_what_the_ceiling_does_not_give_the_answer() -> None:

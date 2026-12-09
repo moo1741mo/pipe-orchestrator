@@ -9,6 +9,7 @@ it is one place, so a caller cannot invent a sixth answer.
 from __future__ import annotations
 
 import random
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
@@ -31,6 +32,11 @@ CLIENT_ERROR = "client_error"
 REQUEST_TOO_LARGE = "request_too_large"
 OUTPUT_TRUNCATED = "output_truncated"
 CLIENT_IDENTITY = "client_identity"
+# A refusal about the minute's token budget, which is a rate and not a request size. It is capacity,
+# not a size the provider measured against the request itself, so it carries its own class inside
+# the capacity kind: the remedy is the wait the provider named, and only a request larger than the
+# whole window also has to come down.
+TOKEN_WINDOW_EXHAUSTED = "token_window_exhausted"
 KINDS = (CAPACITY, CAPACITY_UNKNOWN, TRANSIENT, AMBIGUOUS, INVALID_OUTPUT, CONTEXT_OVERFLOW,
          CLIENT_ERROR, REQUEST_TOO_LARGE, CLIENT_IDENTITY, OUTPUT_TRUNCATED)
 
@@ -141,6 +147,15 @@ class Answer:
     # which retry of the cut attempt this is, stored on the cut row when the retry is scheduled so
     # the retry's identity is read rather than counted
     retry_index: int | None = None
+    # the per-minute window a refusal named, and what the wait it earned is: these travel with the
+    # answer so applying it records the window against its model and service tier, and the attempt
+    # keeps the wait and what came of it
+    service_tier: str | None = None
+    window_kind: str | None = None
+    window_limit: int | None = None
+    window_requested: int | None = None
+    waited_seconds: float | None = None
+    wait_outcome: str | None = None
     # "scheduled" means a retry is due at retry_at; "held" means nothing retries this stage on its
     # own. It is a field rather than a phrase in the reason, because the gate that decides whether a
     # retry may run reads it, and that gate must not be reading English.
@@ -284,8 +299,8 @@ def _truncation_correction(conn: psycopg.Connection, stage: dict[str, Any],
         conn,
         """
         SELECT shrink_to FROM attempt
-         WHERE stage_id = %s AND error_class = 'request_too_large' AND model_id = %s
-           AND shrink_to IS NOT NULL
+         WHERE stage_id = %s AND error_class IN ('request_too_large', 'token_window_exhausted')
+           AND model_id = %s AND shrink_to IS NOT NULL
          ORDER BY finished_at DESC NULLS LAST
          LIMIT 1
         """,
@@ -318,6 +333,64 @@ def _truncation_correction(conn: psycopg.Connection, stage: dict[str, Any],
                      "reason": f"cut at the budget; one retry with {arithmetic}"})
 
 
+def _token_window_refusal(error: TransportError, *, moment: datetime,
+                          retries_used: int) -> Answer:
+    """A 413 that is about the minute's token budget: a rate, and the wait is the remedy.
+
+    The provider's sentence names the window ("on tokens per minute"), its budget, the size of the
+    request it refused, and the service tier whose budget it is. Those decide the answer. A request
+    at or under the budget was refused because the window was already partly spent, so the retry is
+    the same request, unchanged, when the window reopens: shrinking it would be an answer to a size
+    that was never the problem. A request larger than the whole window can never be made to fit by
+    waiting, so the ask comes down to the window's budget as well, and the reason says both numbers.
+
+    Either way the window is recorded against the model and the tier it belongs to, and the attempt
+    keeps the wait it honoured and what came of it: a second refusal by the same window after
+    waiting is a measurement, not something to wait on again.
+    """
+    window_kind = str(error.window_kind)
+    limit = getattr(error, "window_limit", None)
+    requested = getattr(error, "window_requested", None)
+    tier = getattr(error, "service_tier", None)
+    wait = getattr(error, "retry_after", None)
+    window = f"{limit} tokens per minute"
+    if tier:
+        window = f"{window} at service tier {tier!r}"
+    measured = (f"the request was {requested} tokens against a {window} window"
+                if requested is not None else f"the window is {window}")
+    fits = requested is None or limit is None or int(requested) <= int(limit)
+    fields: dict[str, Any] = {"service_tier": tier, "window_kind": window_kind,
+                              "window_limit": limit, "window_requested": requested}
+    if retries_used >= 1:
+        return Answer(kind=CAPACITY, stage_state="waiting_capacity",
+                      attempt_status="provider_error", error_class=TOKEN_WINDOW_EXHAUSTED,
+                      retry_policy="held", retry_at=None,
+                      waited_seconds=None if wait is None else float(wait),
+                      wait_outcome="refused_again", **fields,
+                      reason=(f"{measured}, and the retry after waiting was refused by the same "
+                              "window: the wait did not clear it, so the stage holds with the "
+                              "measurement instead of waiting again on a guess"))
+    if wait is None:
+        return Answer(kind=CAPACITY, stage_state="waiting_capacity",
+                      attempt_status="provider_error", error_class=TOKEN_WINDOW_EXHAUSTED,
+                      retry_policy="held", retry_at=None,
+                      shrink_to=None if fits or limit is None else int(limit), **fields,
+                      reason=(f"{measured}, and the provider named no time for the window to "
+                              "reopen, so nothing is retried on a guessed wait"))
+    until = moment + timedelta(seconds=wait)
+    remedy = ("so the same request is sent again unchanged when the window reopens"
+              if fits else
+              f"and it is larger than the whole window, so no wait can make it fit: the ask comes "
+              f"down to the {limit}-token budget as well as waiting for the window")
+    return Answer(kind=CAPACITY, stage_state="waiting_capacity", attempt_status="provider_error",
+                  error_class=TOKEN_WINDOW_EXHAUSTED, retry_at=until, retry_policy="scheduled",
+                  retry_counted=True, retry_number=retries_used + 1,
+                  shrink_to=None if fits or limit is None else int(limit),
+                  waited_seconds=float(wait), wait_outcome="pending", **fields,
+                  reason=(f"{measured}, a window that lasts {wait:g}s more (Retry-After {wait:g}s, "
+                          f"it reopens at {until.isoformat()}) {remedy}"))
+
+
 def _client_refusal(error: TransportError, status: int, *, moment: datetime,
                     retries_used: int) -> Answer:
     """A 4xx: three different things, three different answers.
@@ -329,6 +402,8 @@ def _client_refusal(error: TransportError, status: int, *, moment: datetime,
     fallback to another model, because the router never falls back.
     """
     code = getattr(error, "provider_code", None)
+    if status == 413 and getattr(error, "window_kind", None) == "tokens_per_minute":
+        return _token_window_refusal(error, moment=moment, retries_used=retries_used)
     if status == 413:
         ceiling = getattr(error, "ceiling", None)
         if ceiling is not None and retries_used < 1:
@@ -396,6 +471,32 @@ class ContextOverflow(RuntimeError):
         self.budget = budget
 
 
+def _record_window(conn: psycopg.Connection, attempt: dict[str, Any], answer: Answer,
+                   moment: datetime) -> None:
+    """Record the window the provider measured, keyed by the model and the service tier.
+
+    A per-minute budget belongs to a model on a tier: on_demand and flex are two numbers for the same
+    model, and a refusal on one says nothing about the other. The row is upserted on that key rather
+    than appended, so the key holds one current measurement and the attempt that measured it, and the
+    wait the refusal named is kept beside it so the window's length is a stored fact.
+    """
+    db.x(conn, """
+        INSERT INTO provider_window (id, provider_id, model_id, service_tier, window_kind,
+                                     limit_units, requested_units, retry_after_seconds,
+                                     observed_attempt_id, measured_at)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        ON CONFLICT (provider_id, model_id, service_tier, window_kind) DO UPDATE
+           SET limit_units = EXCLUDED.limit_units,
+               requested_units = EXCLUDED.requested_units,
+               retry_after_seconds = EXCLUDED.retry_after_seconds,
+               observed_attempt_id = EXCLUDED.observed_attempt_id,
+               measured_at = EXCLUDED.measured_at
+        """,
+         (str(uuid.uuid4()), attempt["provider_id"], attempt["model_id"],
+          answer.service_tier or "unknown", answer.window_kind, answer.window_limit,
+          answer.window_requested, answer.waited_seconds, attempt["id"], moment))
+
+
 def apply(conn: psycopg.Connection, *, stage: dict[str, Any], attempt: dict[str, Any],
           answer: Answer, now: datetime | None = None,
           rng: Callable[[], float] | None = None) -> dict[str, Any]:
@@ -426,6 +527,11 @@ def apply(conn: psycopg.Connection, *, stage: dict[str, Any], attempt: dict[str,
                                  actor="orchestrator", reason=answer.reason)
         return {"answer": answer, "attempt": row, "stage": stage}
     retry_count = int(attempt.get("retry_count") or 0)
+    if (answer.kind == CAPACITY and answer.error_class == TOKEN_WINDOW_EXHAUSTED
+            and answer.retry_counted):
+        # one retry after one named wait; a second refusal by the same window holds with the
+        # measurement rather than waiting again
+        retry_count += 1
     if answer.kind == REQUEST_TOO_LARGE and answer.retry_counted:
         # the ceiling is a number the provider measured, so the retry is due now rather than after a
         # jittered wait; the count is written so a second 413 cannot shrink a second time
@@ -447,9 +553,15 @@ def apply(conn: psycopg.Connection, *, stage: dict[str, Any], attempt: dict[str,
                                "retry_at": moment + timedelta(seconds=backoff(retry_count, rng))})
     db.x(conn, "UPDATE attempt SET status = %s, error_class = %s, retry_count = %s, "
                "retry_policy = %s, shrink_to = %s, corrected_completion = %s, retry_index = %s, "
+               "provider_service_tier = COALESCE(%s, provider_service_tier), "
+               "waited_seconds = COALESCE(waited_seconds, 0) + COALESCE(%s, 0), "
+               "wait_outcome = COALESCE(%s, wait_outcome), "
                "finished_at = now() WHERE id = %s",
          (answer.attempt_status, answer.error_class, retry_count, answer.retry_policy or None,
-          answer.shrink_to, answer.corrected_completion, answer.retry_index, attempt["id"]))
+          answer.shrink_to, answer.corrected_completion, answer.retry_index, answer.service_tier,
+          answer.waited_seconds, answer.wait_outcome, attempt["id"]))
+    if answer.window_kind is not None and answer.window_limit is not None:
+        _record_window(conn, attempt, answer, moment)
     db.x(conn, "UPDATE stage SET waiting_reason = %s, next_attempt_at = %s, retry_policy = %s "
                "WHERE id = %s",
          (answer.reason, answer.retry_at, answer.retry_policy or None, stage["id"]))
