@@ -81,7 +81,8 @@ def test_0004_applies_to_a_populated_database_and_reverts(dsn):
                        "raw_output_ref) VALUES (gen_random_uuid(), %s, 'G1-01', 1, 'pass', 'store:cc/dd')",
                  (attempt["id"],))
 
-        assert migrate.down(conn, steps=22) == list(reversed(_versions_from("0004")))
+        assert (migrate.down(conn, steps=len(_versions_from("0004"))) ==
+                list(reversed(_versions_from("0004"))))
         columns = {r["column_name"] for r in conn.execute(
             "SELECT column_name FROM information_schema.columns WHERE table_name = 'gate_result'").fetchall()}
         assert "exit_code" not in columns and "source_tree_hash" not in columns
@@ -102,6 +103,7 @@ def test_the_down_file_refuses_instead_of_failing_on_a_bundleless_review(dsn):
                    "VALUES (%s, %s, 2, 'claude', NULL, 'escalate', 'docs/reference/verdict.txt')",
              (stable_id("review", stage_id, 2), stage_id))
         # 0006 and 0005 revert first; 0004 is the file that must refuse.
-        assert migrate.down(conn, steps=21) == list(reversed(_versions_from("0005")))
+        assert (migrate.down(conn, steps=len(_versions_from("0005"))) ==
+                list(reversed(_versions_from("0005"))))
         with pytest.raises(psycopg.errors.RaiseException, match="down refused"):
             migrate.down(conn, steps=1)
