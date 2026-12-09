@@ -12,8 +12,9 @@ caller wanted.
 """
 from __future__ import annotations
 
-# Roughly what a gpt-oss model spends reasoning before it starts answering, measured against
-# truncation on a 1024-token request. It is headroom added to the caller's budget, not a cap.
+# An assumption, not a measurement: roughly what a gpt-oss model spends reasoning before it starts
+# answering. It stands until recorded usage sets it from completion_tokens_details.reasoning_tokens.
+# It is headroom added to the caller's budget, not a cap.
 REASONING_HEADROOM_TOKENS = 3000
 
 # Every model in this family reasons before it answers, whatever a provider prefixes its id with:
