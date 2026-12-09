@@ -158,7 +158,8 @@ def test_a_second_construction_without_a_reservation_fails_the_authorization_cla
     assert made.returncode == 0, made.stderr
     planted = clone / "src" / "pipe" / "execution.py"
     original = planted.read_text(encoding="utf-8")
-    assert 'LiveTransport(activation=authorization, reservation=held["reservation"])' in original
+    assert 'activation=authorization, reservation=held["reservation"]' in original, (
+        "the original construction no longer carries both the activation and the reservation")
     planted.write_text(original + '''
 
 def _second_construction(activation=None):

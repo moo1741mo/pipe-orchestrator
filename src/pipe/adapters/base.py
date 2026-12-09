@@ -30,7 +30,16 @@ class AdapterError(RuntimeError):
 
 
 class DormantAdapter(AdapterError):
-    """The provider is not activated, so this adapter may not open a transport or dial."""
+    """The provider is not activated, so this adapter may not open a transport or dial.
+
+    ``phase`` is None unless the raising site knows the call's fate: a dormant provider was
+    never dialled, so the nine refusals that pass only a message keep carrying no phase,
+    which the classifier reads as "not provably unsent". The one site that does know sets it.
+    """
+
+    def __init__(self, message: str = "", *, phase: str | None = None) -> None:
+        self.phase = phase
+        super().__init__(message)
 
 
 class MalformedResponse(AdapterError):

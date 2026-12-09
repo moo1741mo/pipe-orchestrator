@@ -11,6 +11,8 @@ from __future__ import annotations
 
 import ast
 import inspect
+import threading
+import http.server
 import json
 import socket
 import urllib.error
@@ -23,7 +25,7 @@ import wire_harness
 
 from pipe import activation, adapters, db, execution, paths, projects, quota, routed_call, runner
 from pipe.adapters import transport as transport_mod
-from pipe.adapters.base import PreparedRequest, Request, TransportError
+from pipe.adapters.base import DormantAdapter, PreparedRequest, Request, TransportError
 from pipe.ids import stable_id
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -201,6 +203,14 @@ def test_one_function_in_the_production_tree_constructs_a_live_transport() -> No
     assert "src/pipe/execution.py:_authorized_call" in sites, sites
 
 
+def _opener_that_raises(failure):
+    """The transport builds its own opener since 591a65a, so the failure is injected where it dials."""
+    class _Opener:
+        def open(self, request, timeout=None):
+            return failure(request, timeout)
+    return lambda *handlers: _Opener()
+
+
 def test_the_phase_of_a_failed_call_is_set_where_the_call_is_made(monkeypatch) -> None:
     """A retry may only happen when the call provably never left, so the phase is recorded by the
     one function that dials rather than guessed later by the classifier."""
@@ -209,7 +219,7 @@ def test_the_phase_of_a_failed_call_is_set_where_the_call_is_made(monkeypatch) -
     def refused(*args, **kwargs):
         raise urllib.error.URLError(ConnectionRefusedError(111, "Connection refused"))
 
-    monkeypatch.setattr(urllib.request, "urlopen", refused)
+    monkeypatch.setattr(urllib.request, "build_opener", _opener_that_raises(refused))
     with pytest.raises(TransportError) as connect:
         transport_mod._send(prepared, 5.0)
     assert connect.value.status is None
@@ -218,7 +228,7 @@ def test_the_phase_of_a_failed_call_is_set_where_the_call_is_made(monkeypatch) -
     def unresolvable(*args, **kwargs):
         raise urllib.error.URLError(socket.gaierror(-2, "Name or service not known"))
 
-    monkeypatch.setattr(urllib.request, "urlopen", unresolvable)
+    monkeypatch.setattr(urllib.request, "build_opener", _opener_that_raises(unresolvable))
     with pytest.raises(TransportError) as dns:
         transport_mod._send(prepared, 5.0)
     assert dns.value.phase == "connect", "a name that does not resolve sent nothing either"
@@ -226,7 +236,7 @@ def test_the_phase_of_a_failed_call_is_set_where_the_call_is_made(monkeypatch) -
     def timed_out(*args, **kwargs):
         raise urllib.error.URLError(TimeoutError("the read timed out"))
 
-    monkeypatch.setattr(urllib.request, "urlopen", timed_out)
+    monkeypatch.setattr(urllib.request, "build_opener", _opener_that_raises(timed_out))
     with pytest.raises(TransportError) as read:
         transport_mod._send(prepared, 5.0)
     assert read.value.status is None
@@ -235,7 +245,52 @@ def test_the_phase_of_a_failed_call_is_set_where_the_call_is_made(monkeypatch) -
     def reset(*args, **kwargs):
         raise urllib.error.URLError(ConnectionResetError(104, "Connection reset by peer"))
 
-    monkeypatch.setattr(urllib.request, "urlopen", reset)
+    monkeypatch.setattr(urllib.request, "build_opener", _opener_that_raises(reset))
     with pytest.raises(TransportError) as unknown:
         transport_mod._send(prepared, 5.0)
     assert unknown.value.phase == "unknown", "a half-written body is not proof nothing was sent"
+
+
+def test_a_redirect_is_refused_and_its_target_is_never_requested() -> None:
+    """A redirect is a second destination, and this transport is bound to one.
+
+    A real loopback server answers 302 and would answer 200 at the target. The refusal must be the
+    typed DormantAdapter the guard raises, and the target must never be requested: the point of the
+    guard is that the bytes do not travel to a host nobody named.
+    """
+    requested: list[str] = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_POST(self):
+            requested.append(self.path)
+            if self.path == "/v1/chat":
+                self.send_response(302)
+                self.send_header("Location", f"http://127.0.0.1:{self.server.server_address[1]}/elsewhere")
+                self.send_header("Content-Length", "0")
+                self.end_headers()
+                return
+            self.send_response(200)
+            self.send_header("Content-Length", "11")
+            self.end_headers()
+            self.wfile.write(b'{"ok": true}')
+
+        def log_message(self, *args):
+            pass
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    try:
+        port = server.server_address[1]
+        prepared = PreparedRequest(f"http://127.0.0.1:{port}/v1/chat", {}, b"{}")
+        with pytest.raises(DormantAdapter) as refused:
+            transport_mod._send(prepared, 5.0)
+        assert refused.value.phase == "read", (
+            "a 302 is an answer: the bytes left the process, so the refusal must not claim that "
+            "nothing was sent, and only phase connect is retry-safe")
+        assert "redirect to" in str(refused.value), str(refused.value)
+        assert "/elsewhere" in str(refused.value), str(refused.value)
+        assert requested == ["/v1/chat"], f"the redirect target was requested: {requested}"
+    finally:
+        server.shutdown()
+        server.server_close()

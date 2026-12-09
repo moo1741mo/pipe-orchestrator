@@ -76,12 +76,16 @@ class _NoRedirects(urllib.request.HTTPRedirectHandler):
     The binding checks the URL the request was built for. Without this, a 301 or a 307 would carry
     the same bytes to a host nobody named, so the answer is to refuse the redirect rather than to
     follow it and check again.
+
+    The refusal carries phase "read", not "connect": a 302 is an answer, so the bytes left
+    the process and the provider may have read them. failures.py:219 retries only phase
+    "connect"; every other phase is held as ambiguous, which is what a redirect must be.
     """
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         raise DormantAdapter(
             f"the call to {req.full_url} was answered with a redirect to {newurl}; this transport "
-            "is bound to one destination and does not follow it", phase="connect")
+            "is bound to one destination and does not follow it", phase="read")
 
 
 def _send(prepared: PreparedRequest, timeout_seconds: float) -> WireAnswer:

@@ -213,6 +213,25 @@ def apply_mutant(path: Path, source: str, mutant: dict) -> str:
     return mutated
 
 
+def failing_test_ids(junit: Path) -> list[str]:
+    """The tests that actually failed, so a kill names its judge instead of only its verdict."""
+    if not junit.exists():
+        return []
+    try:
+        root = ET.parse(junit).getroot()
+    except ET.ParseError:
+        return []
+    ids: list[str] = []
+    for case in root.iter("testcase"):
+        if case.find("failure") is None and case.find("error") is None:
+            continue
+        classname = (case.get("classname") or "").strip()
+        if not classname:
+            continue
+        ids.append(f"{classname}::{case.get('name') or ''}")
+    return sorted(ids)
+
+
 def classify(junit: Path) -> str:
     """killed | survived | invalid, from the JUnit report of one mutant run."""
     if not junit.exists():
@@ -265,6 +284,9 @@ def run_mutant(package: Path, mutant: dict, env: dict[str, str], workdir: Path) 
     finally:
         target.write_text(original)
     record["status"] = status
+    if status == "killed":
+        # which test judged this mutant: the artifact should not need a re-run to say
+        record["killed_by"] = failing_test_ids(workdir / "mutant.xml")
     return record
 
 
@@ -455,6 +477,9 @@ def main() -> int:
         sources[file] = source
         plan.extend(mutants_for(file, source))
     print(f"mutants generated: {len(plan)} over {len(targets)} modules ({', '.join(targets)})")
+    for name in targets:
+        # the kill set is a named list of test files, so it goes in the record as one
+        print(json.dumps({"targets": {"module": name, "tests": list(TARGETS[name])}}), flush=True)
     shard_label = "all"
     if options.shard:
         try:
