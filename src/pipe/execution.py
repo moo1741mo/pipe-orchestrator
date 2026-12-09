@@ -42,7 +42,8 @@ def _estimate(request: Any) -> tuple[int, int]:
 
 def run(conn: psycopg.Connection, *, attempt: dict[str, Any], stage_key: str, role: str,
         project: dict[str, Any], prompt_text: str | None = None, max_output_tokens: int = 1024,
-        stubs: StubAgents | None = None, defects: list[str] | None = None) -> dict[str, Any]:
+        stubs: StubAgents | None = None, defects: list[str] | None = None,
+        reasoning_effort: str | None = None) -> dict[str, Any]:
     """Route, reserve and make one call for one attempt. Nothing here takes its own authority.
 
     A caller hands material, not a mechanism: the prompt this pipeline built, the answer budget,
@@ -78,7 +79,8 @@ def run(conn: psycopg.Connection, *, attempt: dict[str, Any], stage_key: str, ro
             f"the pinned model {pin_row['primary_model_id']!r} has no registry row")
     request = prompt.author_request(prompt_text=prompt_text, model_id=str(pin_row["model_id"]),
                                     stage_key=stage_key, max_output_tokens=max_output_tokens,
-                                    repair=defects is not None)
+                                    repair=defects is not None,
+                                    reasoning_effort=reasoning_effort)
     tokens_in, tokens_out = _estimate(request)
     quota.record_estimate(conn, attempt["id"], tokens_in=tokens_in, tokens_out=tokens_out)
     stage = routed_call.stage_row(conn, attempt)

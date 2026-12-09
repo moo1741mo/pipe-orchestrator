@@ -11,13 +11,13 @@ import importlib
 import json
 import socket
 import sys
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from types import ModuleType
 
 import pytest
 
-from pipe import adapters, router
+from pipe import adapters, budget, router
 from pipe.adapters import (
     AdapterError,
     DormantAdapter,
@@ -296,3 +296,22 @@ def test_a_completion_cut_at_the_budget_is_its_own_class(provider: str, cut: str
         adapter.parse(prepared, wire)
     assert not isinstance(caught.value, TruncatedCompletion), (
         "an answer that claims to be finished is a format failure, not a truncation")
+
+
+def test_a_stage_effort_reaches_the_wire_only_when_the_stage_declares_one() -> None:
+    """R9-10: the effort is a stage decision, and a body without one is what the provider defaults."""
+    adapter = adapters.build("groq")
+    asked = json.loads(adapter.prepare(replace(REQUEST, reasoning_effort="low")).body)
+    assert asked["reasoning_effort"] == "low"
+    plain = json.loads(adapter.prepare(REQUEST).body)
+    assert "reasoning_effort" not in plain
+
+
+def test_an_effort_the_family_does_not_accept_is_refused_before_the_call() -> None:
+    assert budget.validate_effort("openai/gpt-oss-120b", "low") == "low"
+    with pytest.raises(ValueError) as caught:
+        budget.validate_effort("openai/gpt-oss-120b", "extreme")
+    assert "low, medium, high" in str(caught.value), (
+        "the refusal names what the family does accept")
+    assert budget.validate_effort("stub-author-v1", "low") is None, (
+        "a model that takes no effort has none to send")

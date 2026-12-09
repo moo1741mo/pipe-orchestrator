@@ -220,6 +220,29 @@ def _overflow_caused_by_the_answer_budget(overflow: failures.ContextOverflow,
         budget=overflow.budget)
 
 
+def _answer_effort(conn: psycopg.Connection, stage: dict[str, Any], model_id: str) -> str | None:
+    """How hard the pinned model should think for this stage, or None when it takes no effort.
+
+    The value is declared per stage, like the model and the answer budget. A family that accepts
+    efforts refuses one it does not list, here, because the provider answers that with a 400 and a
+    400 costs a call to learn what the registry already knows.
+    """
+    present = db.q1(
+        conn,
+        "SELECT 1 AS present FROM information_schema.columns "
+        "WHERE table_name = 'stage_def' AND column_name = 'reasoning_effort'",
+    )
+    if present is None:
+        return None
+    row = db.q1(conn, "SELECT reasoning_effort FROM stage_def WHERE key = %s",
+                (stage["stage_key"],))
+    declared = row["reasoning_effort"] if row is not None else None
+    try:
+        return budget_mod.validate_effort(model_id, declared)
+    except ValueError as refused:
+        raise RunRefused(str(refused)) from refused
+
+
 def _shrink_to_the_ceiling(conn: psycopg.Connection, stage: dict[str, Any],
                            pin: dict[str, Any], budget: int | None,
                            *, wanted: int) -> Shrink | None:
@@ -319,7 +342,9 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
                                    prompt_text=prompt_text,
                                    # the reasoning headroom is applied once, inside
                                    # prompt.author_request, so this is the answer the stage wants
-                                   max_output_tokens=wanted)
+                                   max_output_tokens=wanted,
+                                   reasoning_effort=_answer_effort(
+                                       conn, stage, str(pin.get("model_id") or "")))
         except routed_call.CallRefused as refused:
             # The call may not be made at all: no transport was constructed, and the stage stops
             # here with the reason the decision recorded.
@@ -414,6 +439,8 @@ def _repair(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
                                    role="author", project=project, stubs=stubs,
                                    prompt_text=prompt_text,
                                    max_output_tokens=_answer_budget(conn, stage),
+                                   reasoning_effort=_answer_effort(
+                                       conn, stage, str(pin.get("model_id") or "")),
                                    defects=list(brief["defect_ids"]))
         except routed_call.CallRefused as refused:
             events.log_event(conn, "orchestrator", "attempt.refused",

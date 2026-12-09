@@ -232,3 +232,18 @@ def test_the_request_a_reasoning_model_receives_carries_the_headroom_and_the_sam
     plain = prompt.author_request(prompt_text="p", model_id="stub-author-v1",
                                   stage_key="requirements", max_output_tokens=1024)
     assert plain.max_output_tokens == 1024, "a model that does not reason is asked for what was wanted"
+
+
+def test_a_stage_declares_how_hard_its_pinned_model_thinks(conn, project) -> None:
+    """R9-10: the effort is declared per stage, read from the column, and carried on the request."""
+    handoff = projects.stage_row(conn, project["id"], "handoff")
+    requirements = projects.stage_row(conn, project["id"], "requirements")
+    assert runner._answer_effort(conn, handoff, "openai/gpt-oss-120b") == "low"
+    assert runner._answer_effort(conn, requirements, "openai/gpt-oss-120b") == "medium", (
+        "a family's default is not the same as a declared value")
+    assert runner._answer_effort(conn, handoff, "stub-author-v1") is None, (
+        "a stage's declared effort is not sent to a model that takes none")
+    request = prompt.author_request(prompt_text="p", model_id="openai/gpt-oss-120b",
+                                    stage_key="handoff", max_output_tokens=1024,
+                                    reasoning_effort="low")
+    assert request.reasoning_effort == "low"

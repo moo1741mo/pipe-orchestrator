@@ -426,4 +426,5 @@ class Request:
     response_schema: dict[str, Any]
     max_output_tokens: int = 1024
     temperature: float = 0.0
+    reasoning_effort: str | None = None
     schema_name: str = "stage_output"

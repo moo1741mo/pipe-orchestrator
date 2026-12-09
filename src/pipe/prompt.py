@@ -150,7 +150,8 @@ AUTHOR_SYSTEM = ("You are a stage author in a staged pipeline. Answer only with 
 
 
 def author_request(*, prompt_text: str, model_id: str, stage_key: str,
-                   max_output_tokens: int, repair: bool = False) -> Request:
+                   max_output_tokens: int, repair: bool = False,
+                   reasoning_effort: str | None = None) -> Request:
     """The request a provider is asked to answer: the rendered prompt, and the shape to answer in.
 
     ``prompt_text`` is the prompt this module built, unchanged and complete. The schema is the
@@ -165,6 +166,7 @@ def author_request(*, prompt_text: str, model_id: str, stage_key: str,
         # R9-2: a reasoning model spends its thinking out of this same budget, so the caller's
         # wanted answer size is not the number to ask the provider for.
         max_output_tokens=budget.output_budget(model_id, max_output_tokens),
+        reasoning_effort=reasoning_effort,
         schema_name=f"{stage_key}_{'repair' if repair else 'author'}",
     )
 

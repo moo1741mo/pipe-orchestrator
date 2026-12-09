@@ -49,6 +49,10 @@ class OpenAICompatible(Adapter):
                                 "strict": True},
             },
         }
+        if request.reasoning_effort:
+            # R9-10: how hard the model thinks is a stage decision, and it is paid for out of the
+            # same completion budget as the answer.
+            body["reasoning_effort"] = request.reasoning_effort
         headers = {"content-type": "application/json",
                    # Cloudflare in front of api.groq.com answers HTTP 403 "error code: 1010" to
                    # any request carrying Python's default User-Agent, so the wire names itself.

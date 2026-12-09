@@ -47,8 +47,8 @@ def validate_effort(model_id: str, effort: str | None) -> str | None:
         return None
     allowed = supported_efforts(model_id)
     if not allowed:
-        raise ValueError(
-            f"{model_id} does not take a reasoning effort, so {effort!r} cannot be sent to it")
+        # a model that takes no effort has none to send; the declared value is not applicable
+        return None
     if effort not in allowed:
         raise ValueError(
             f"{effort!r} is not a reasoning effort {model_id} accepts: it takes "

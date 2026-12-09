@@ -108,6 +108,12 @@ def seed(conn: psycopg.Connection, catalog_path: str | Path | None = None,
                 "UPDATE stage_def SET answer_tokens = %s WHERE key = %s",
                 (stage.get("answer_tokens"), stage["key"]),
             )
+        if _has_column(conn, "stage_def", "reasoning_effort"):
+            db.x(
+                conn,
+                "UPDATE stage_def SET reasoning_effort = %s WHERE key = %s",
+                (stage.get("reasoning_effort"), stage["key"]),
+            )
         # D-29 and D-40b: the seed inserts a stage once. Its approval rule and round
         # limits are the owner's; its order, tier and gate set are what the pipeline
         # version means, and a change to those is a new version, not a fixture rewrite.
