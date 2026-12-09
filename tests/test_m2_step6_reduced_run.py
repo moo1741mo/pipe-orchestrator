@@ -267,7 +267,7 @@ def test_a_stage_declares_how_hard_its_pinned_model_thinks(conn, project) -> Non
 
 def test_the_headroom_is_a_percentile_of_what_calls_reported_or_the_constant(conn, project) -> None:
     """R9-11: an unmeasured headroom names itself as one; a measured one stops being a constant."""
-    tokens, basis = runner._reasoning_headroom(conn, model_id="openai/gpt-oss-120b",
+    tokens, basis = runner._reasoning_headroom(conn, stage_id=None, model_id="openai/gpt-oss-120b",
                                                reasoning_effort="medium")
     assert tokens == budget.REASONING_HEADROOM_TOKENS
     assert "no call at" in basis and "not a ceiling" in basis, (
@@ -289,7 +289,7 @@ def test_the_headroom_is_a_percentile_of_what_calls_reported_or_the_constant(con
     db.x(conn, "UPDATE attempt SET reasoning_tokens = 800, provider_id = 'groq', "
                "model_id = 'openai/gpt-oss-120b', reasoning_effort_applied = 'medium' "
                "WHERE id = %s", (attempt["id"],))
-    tokens, basis = runner._reasoning_headroom(conn, model_id="openai/gpt-oss-120b",
+    tokens, basis = runner._reasoning_headroom(conn, stage_id=None, model_id="openai/gpt-oss-120b",
                                                reasoning_effort="medium")
     assert tokens == 800, "the one call that reported sets the headroom"
     assert "observed maximum of 1 call" in basis, (
@@ -336,12 +336,12 @@ def test_the_headroom_is_scoped_to_the_model_and_the_effort(conn, project) -> No
 
     _reported("openai/gpt-oss-120b", "high", 900)
     _reported("openai/gpt-oss-20b", "low", 60)
-    big, _basis = runner._reasoning_headroom(conn, model_id="openai/gpt-oss-120b",
+    big, _basis = runner._reasoning_headroom(conn, stage_id=None, model_id="openai/gpt-oss-120b",
                                              reasoning_effort="high")
-    small, _basis = runner._reasoning_headroom(conn, model_id="openai/gpt-oss-20b",
+    small, _basis = runner._reasoning_headroom(conn, stage_id=None, model_id="openai/gpt-oss-20b",
                                                reasoning_effort="low")
     assert (big, small) == (900, 60), "each pair is measured on its own calls"
-    unmeasured, basis = runner._reasoning_headroom(conn, model_id="openai/gpt-oss-120b",
+    unmeasured, basis = runner._reasoning_headroom(conn, stage_id=None, model_id="openai/gpt-oss-120b",
                                                    reasoning_effort="low")
     assert unmeasured == budget.REASONING_HEADROOM_TOKENS
     assert "no call at openai/gpt-oss-120b at low" in basis, basis
@@ -359,3 +359,41 @@ def test_a_declared_effort_the_model_cannot_take_is_recorded_not_dropped(conn, p
     row = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt["id"],))
     assert (row["reasoning_effort_declared"], row["reasoning_effort_applied"]) == ("low", None), (
         "the attempt says what the stage asked for and what the model could take")
+
+
+def test_a_stages_own_calls_win_over_the_model_figure_and_the_model_is_the_fallback(
+        conn, project) -> None:
+    """The spread across shapes is six times over, so a stage is measured on its own work first.
+
+    A stage with no calls of its own falls back to this model at this effort, and the basis string
+    says which of the two answered, so a reader can tell a stage's own measurement from a figure
+    borrowed from other shapes.
+    """
+    requirements = projects.stage_row(conn, project["id"], "requirements")
+    design = projects.stage_row(conn, project["id"], "design")
+    fresh = projects.stage_row(conn, project["id"], "contract_schema")
+    pin = registry.model_pin(conn, requirements["stage_key"], "author")
+    _registered_model(conn, "openai/gpt-oss-120b")
+
+    def _reported(stage, tokens: int) -> None:
+        attempt, _created = attempts.get_or_create(
+            conn, stage=stage, kind="author", inner_index=0, pin=pin,
+            prompt_hash=f"p-{stage['stage_key']}", input_bundle_hash=f"b-{stage['stage_key']}",
+            input_version_ids=[])
+        db.x(conn, "UPDATE attempt SET reasoning_tokens = %s, provider_id = 'groq', "
+                   "model_id = 'openai/gpt-oss-120b', reasoning_effort_applied = 'medium' "
+                   "WHERE id = %s", (tokens, attempt["id"]))
+
+    _reported(requirements, 200)
+    _reported(design, 900)
+
+    own, basis = runner._reasoning_headroom(conn, stage_id=requirements["id"],
+                                            model_id="openai/gpt-oss-120b",
+                                            reasoning_effort="medium")
+    assert own == 200, "a stage is measured on its own calls, not on another stage's"
+    assert "this stage" in basis, basis
+    borrowed, basis = runner._reasoning_headroom(conn, stage_id=fresh["id"],
+                                                 model_id="openai/gpt-oss-120b",
+                                                 reasoning_effort="medium")
+    assert borrowed == 900, "a stage with no calls of its own borrows the model's figure"
+    assert "this model at this effort" in basis, basis

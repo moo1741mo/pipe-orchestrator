@@ -260,7 +260,7 @@ def _record_effort(conn: psycopg.Connection, attempt_id: str, *, declared: str |
                    "WHERE id = %s", (declared, applied, attempt_id))
 
 
-def _reasoning_headroom(conn: psycopg.Connection, *, model_id: str,
+def _reasoning_headroom(conn: psycopg.Connection, *, stage_id: str | None, model_id: str,
                         reasoning_effort: str | None) -> tuple[int, str]:
     """The tokens added for thinking for this model at this effort, and where the number comes from.
 
@@ -278,15 +278,26 @@ def _reasoning_headroom(conn: psycopg.Connection, *, model_id: str,
         "SELECT 1 AS present FROM information_schema.columns "
         "WHERE table_name = 'attempt' AND column_name = 'reasoning_tokens'",
     )
-    observed: list[int] = []
-    if present is not None:
-        observed = [int(row["reasoning_tokens"]) for row in db.q(
+    def _reported(stage: str | None) -> list[int]:
+        if present is None:
+            return []
+        rows = db.q(
             conn,
             "SELECT reasoning_tokens FROM attempt "
             " WHERE reasoning_tokens IS NOT NULL AND model_id = %s "
             "   AND reasoning_effort_applied IS NOT DISTINCT FROM %s "
-            "   AND kind IN ('author', 'repair')",
-            (model_id, reasoning_effort))]
+            "   AND kind IN ('author', 'repair')"
+            + (" AND stage_id = %s" if stage is not None else ""),
+            (model_id, reasoning_effort) if stage is None else (model_id, reasoning_effort, stage))
+        return [int(row["reasoning_tokens"]) for row in rows]
+
+    # A stage's own calls first, because the spread across shapes is six times over and one number
+    # cannot be right for both ends of it; then this model at this effort; then the recorded sample.
+    observed = _reported(stage_id) if stage_id is not None else []
+    scope = "this stage"
+    if not observed:
+        observed = _reported(None)
+        scope = "this model at this effort"
     measured = budget_mod.observed_headroom(observed)
     where = f"{model_id or 'unknown model'} at {reasoning_effort or 'no declared effort'}"
     if measured is None:
@@ -295,9 +306,10 @@ def _reasoning_headroom(conn: psycopg.Connection, *, model_id: str,
             "of six real calls, the hardest of them a constrained extraction, and not a ceiling")
     if len(observed) < budget_mod.HEADROOM_MIN_SAMPLE:
         return measured, (
-            f"the observed maximum of {len(observed)} call(s) at {where}: below "
+            f"the observed maximum of {len(observed)} call(s) at {where} ({scope}): below "
             f"{budget_mod.HEADROOM_MIN_SAMPLE} samples a percentile is the maximum")
-    return measured, (f"p{budget_mod.HEADROOM_PERCENTILE} of {len(observed)} calls at {where}")
+    return measured, (f"p{budget_mod.HEADROOM_PERCENTILE} of {len(observed)} calls at {where} "
+                      f"({scope})")
 
 
 def _shrink_to_the_ceiling(conn: psycopg.Connection, stage: dict[str, Any],
@@ -354,7 +366,7 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
     wanted = _answer_budget(conn, stage)
     model_id = str(pin.get("model_id") or "")
     declared_effort, effort = _answer_effort(conn, stage, model_id)
-    headroom, headroom_basis = _reasoning_headroom(conn, model_id=model_id,
+    headroom, headroom_basis = _reasoning_headroom(conn, stage_id=stage["id"], model_id=model_id,
                                                    reasoning_effort=effort)
     events.log_event(conn, "orchestrator", "budget.headroom",
                      {"tokens": headroom, "basis": headroom_basis, "stage": stage["stage_key"],
@@ -502,7 +514,8 @@ def _repair(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
     )
     repair_model = str(pin.get("model_id") or "")
     repair_declared, repair_effort = _answer_effort(conn, stage, repair_model)
-    repair_headroom, _repair_basis = _reasoning_headroom(conn, model_id=repair_model,
+    repair_headroom, _repair_basis = _reasoning_headroom(conn, stage_id=stage["id"],
+                                                         model_id=repair_model,
                                                          reasoning_effort=repair_effort)
     _record_effort(conn, attempt["id"], declared=repair_declared, applied=repair_effort)
     if attempt["status"] != "ok":
