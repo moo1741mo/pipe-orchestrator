@@ -118,17 +118,17 @@
     }
   ],
   "composed_by": "scripts/m1_runner_sweep_summary.py from the shard records above",
-  "composed_by_blob": "f9c91fcf2a1891d4a06146f4a40a7311c767a223",
+  "composed_by_blob": "ce13ed44bb561bd06b89d16c2399e26fa7cb494d",
   "binding": {
     "records_measured_on_tree": "22db8740a3f3928806097a31ce7094e95ec25c0aec7f3d1313968fb93dbf3f66",
     "records_measured_on_commit": "583e9a465071d1ecc50134c2a2cb7178b390236f",
     "runner_blob_at_that_commit": "1dfa920cdce58e39effc02631e2c7a3992b3dff3",
-    "summary_written_on_tree": "338abf9eb8a287ac76f94efb3d9f2dd8d8b2d4f9e27c1d73b71274c893a47316",
-    "summary_written_at_commit": "18aa52219c36074c1ac2932e9316781654cf44fc",
+    "summary_written_on_tree": "d3d0b6fefecc5e1d545f4f81d599183b452ccfccbbc4fa7ab4091f24d3751ccd",
+    "summary_written_at_commit": "e8dd1504e0837658503681da23851b8371bf2de2",
     "runner_blob_in_that_tree": "1dfa920cdce58e39effc02631e2c7a3992b3dff3",
     "blob_equal": true,
     "argument": "the sweep is bound to the bytes the mutations were performed on: the runner.py blob at the commit the records were measured on is compared with the blob in the tree this summary is written on, and the checklist writer matches on that blob because a mutation is a property of the file's content, not of the tree that happens to contain it"
   },
-  "tree_sha256": "338abf9eb8a287ac76f94efb3d9f2dd8d8b2d4f9e27c1d73b71274c893a47316",
-  "commit": "18aa52219c36074c1ac2932e9316781654cf44fc"
+  "tree_sha256": "d3d0b6fefecc5e1d545f4f81d599183b452ccfccbbc4fa7ab4091f24d3751ccd",
+  "commit": "e8dd1504e0837658503681da23851b8371bf2de2"
 }
