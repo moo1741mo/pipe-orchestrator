@@ -598,6 +598,26 @@ def test_a_ceiling_that_cannot_cover_the_completion_refuses_instead_of_packing_n
         "the refusal names the ceiling and the answer it cannot cover")
 
 
+def test_a_413_measured_on_another_model_does_not_shrink_this_prompt(conn, project) -> None:
+    """A ceiling is a fact about one model. The fixture registry has one model per provider, so the
+    second row is added here rather than the test being skipped."""
+    db.x(conn, """
+        INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens,
+                                    supports_json_schema, enabled, capabilities)
+        VALUES ('stub-author-v1-alt', 'cheap', 'local-stub', 'stub-author-v1-alt', 'stub', 32000,
+                true, true, ARRAY['json_schema'])
+        ON CONFLICT (id) DO NOTHING
+        """)
+    stage, attempt = _stage_and_attempt(conn, project)
+    _record_ceiling(conn, attempt, 8000, "stub-author-v1-alt")
+    pin = {"model_id": "stub-author-v1", "context_tokens": 32000}
+    assert runner._shrink_to_the_ceiling(conn, stage, pin, 24000, wanted=1024) == 24000, (
+        "a ceiling measured on another model says nothing about this one")
+    db.x(conn, "UPDATE attempt SET model_id = 'stub-author-v1' WHERE id = %s", (attempt["id"],))
+    assert runner._shrink_to_the_ceiling(conn, stage, pin, 24000, wanted=1024) == 6976, (
+        "the same ceiling does apply once it was measured on the model this stage pins")
+
+
 def test_a_413_recorded_on_another_stage_kind_does_not_shrink_this_prompt(conn, project) -> None:
     stage, attempt = _stage_and_attempt(conn, project)
     _record_ceiling(conn, attempt, 8000, "stub-author-v1")
