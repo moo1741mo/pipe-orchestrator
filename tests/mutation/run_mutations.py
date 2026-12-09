@@ -93,6 +93,7 @@ EQUIVALENT: dict[str, str] = {
     # /downloads/round23/equivalent-mutant-expiry-test.patch is the structural fix for that, it is
     # not part of this re-point, and it is reviewed on its own merits in the next cycle as a change
     # to the test rather than as the thing that made a red go away.
+    # Re-pointed at commit 58b825cf88b7794243c1553d766b45a80f824514.
     "runner.py:constant:L379:C99":
         "the entry is inserted into a jsonb column, which normalises key order, "
         "so sort_keys=True and sort_keys=False store the same value",
