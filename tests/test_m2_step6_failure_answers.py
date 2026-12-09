@@ -13,7 +13,7 @@ import psycopg
 import pytest
 from psycopg.rows import dict_row
 
-from pipe import adapters, db, failures, projects, state
+from pipe import adapters, db, failures, projects, runner, state
 from pipe.adapters.base import (
     MalformedResponse,
     Request,
@@ -480,3 +480,47 @@ def test_the_cloudflare_403_reaches_the_taxonomy_through_the_real_adapter() -> N
     answer = failures.classify(raised.value, now=MOMENT)
     assert answer.kind == failures.CLIENT_IDENTITY
     assert answer.error_class == "client_identity_cloudflare_1010"
+
+
+# --- R9-7: the retry policy is a recorded decision, and the ceiling has a consumer ---------------
+
+
+def test_the_retry_policy_is_written_on_the_stage_and_the_attempt(conn, project) -> None:
+    stage, attempt = _stage_and_attempt(conn, project)
+    answer = failures.classify(TransportError("HTTP 401", status=401), now=MOMENT)
+    outcome = failures.apply(conn, stage=stage, attempt=attempt, answer=answer, now=MOMENT)
+    assert outcome["stage"]["retry_policy"] == "held"
+    assert outcome["attempt"]["retry_policy"] == "held"
+    with pytest.raises(failures.RetryNotDue):
+        failures.require_retry_ready(outcome["stage"], now=MOMENT + timedelta(days=1))
+
+
+def test_a_held_stage_is_not_retryable_however_its_reason_is_worded(conn, project) -> None:
+    """The gate reads the column. A 401, a 403 with 1010, a 413 with no ceiling and an unknown 4xx
+    all say "held" without sharing a phrase, which is why the phrase was the wrong thing to read."""
+    stage, _attempt = _stage_and_attempt(conn, project)
+    db.x(conn, "UPDATE stage SET retry_policy = 'held', "
+               "waiting_reason = 'the provider refused the credential', next_attempt_at = NULL "
+               "WHERE id = %s", (stage["id"],))
+    held = projects.stage_row(conn, project["id"], "requirements")
+    with pytest.raises(failures.RetryNotDue):
+        failures.require_retry_ready(held, now=MOMENT)
+
+    db.x(conn, "UPDATE stage SET retry_policy = 'scheduled' WHERE id = %s", (stage["id"],))
+    scheduled = projects.stage_row(conn, project["id"], "requirements")
+    failures.require_retry_ready(scheduled, now=MOMENT)
+
+
+def test_a_413_ceiling_caps_the_next_prompt_and_leaves_room_for_the_completion(conn, project) -> None:
+    """The ceiling is a consumer, not a label: the next attempt is packed to what it leaves."""
+    stage, attempt = _stage_and_attempt(conn, project)
+    db.x(conn, "UPDATE attempt SET shrink_to = 8000, status = 'provider_error', "
+               "finished_at = now() WHERE id = %s", (attempt["id"],))
+    reasoning = {"model_id": "openai/gpt-oss-120b"}
+    plain = {"model_id": "stub-author-v1"}
+    assert runner._shrink_to_the_ceiling(conn, stage, reasoning, None) == 3976, (
+        "8000 less the 1024-token answer and the 3000 tokens of thinking headroom")
+    assert runner._shrink_to_the_ceiling(conn, stage, plain, None) == 6976, (
+        "a model that does not reason needs no headroom")
+    assert runner._shrink_to_the_ceiling(conn, stage, reasoning, 2000) == 2000, (
+        "a budget already below the allowance is not raised by the ceiling")

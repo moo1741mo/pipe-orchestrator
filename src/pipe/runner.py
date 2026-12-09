@@ -31,6 +31,9 @@ from . import (
     routed_call,
     state,
 )
+from . import (
+    budget as budget_mod,
+)
 from .hashing import canonical_hash, sha256_text
 from .store import ArtifactStore
 from .stubs import StubAgents
@@ -162,6 +165,35 @@ def _context_budget(pin: dict[str, Any]) -> int | None:
     return max(int(window) - int(window) // 4, 1)
 
 
+def _shrink_to_the_ceiling(conn: psycopg.Connection, stage: dict[str, Any],
+                           pin: dict[str, Any], budget: int | None) -> int | None:
+    """Apply the ceiling the last 413 measured to this attempt's prompt budget.
+
+    A 413 measured the whole request, so the prompt may only take what the ceiling leaves after the
+    completion the call will ask for: the answer plus the reasoning headroom. Shrinking the prompt to
+    the ceiling itself re-sends a request that is still over it and earns a second 413. The reduced
+    pack is a materially different input, so its record is written on the attempt like any other
+    reduction (R4-3).
+    """
+    row = db.q1(
+        conn,
+        """
+        SELECT shrink_to FROM attempt
+         WHERE stage_id = %s AND shrink_to IS NOT NULL
+         ORDER BY finished_at DESC NULLS LAST
+         LIMIT 1
+        """,
+        (stage["id"],),
+    )
+    if row is None or row["shrink_to"] is None:
+        return budget
+    answer = budget if budget is not None else 1024
+    model_id = str(pin.get("model_id") or "")
+    headroom = budget_mod.output_budget(model_id, answer) - answer
+    allowance = budget_mod.prompt_allowance(int(row["shrink_to"]), answer, headroom)
+    return allowance if budget is None else min(budget, allowance)
+
+
 def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, Any],
             stage: dict[str, Any], stubs: StubAgents, catalog: dict[str, Any]) -> dict[str, Any]:
     upstream = prompt.upstream_versions(conn, project, stage)
@@ -171,7 +203,7 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
     # The pack is built against the pinned model's context window when the registry knows it, and
     # the record of that pack is written on the attempt: a reduced prompt is a materially different
     # input, so it is never silent (R4-3).
-    budget = _context_budget(pin)
+    budget = _shrink_to_the_ceiling(conn, stage, pin, _context_budget(pin))
     packed = None
     if budget is None:
         prompt_text = prompt.build_author_prompt(

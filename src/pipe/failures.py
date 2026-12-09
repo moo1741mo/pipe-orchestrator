@@ -88,7 +88,9 @@ def require_retry_ready(stage: dict[str, Any], now: datetime | None = None) -> N
     reason = (stage.get("waiting_reason") or "")
     scheduled = stage.get("next_attempt_at")
     if scheduled is None:
-        if "no automatic retry" in reason:
+        # the policy is a recorded decision, not a phrase in the reason: a 401, a 403 with 1010, a
+        # 413 with no ceiling and an unknown 4xx all say "held" without sharing any wording
+        if (stage.get("retry_policy") or "") == "held":
             raise RetryNotDue(f"{stage['stage_key']}: held with no automatic retry: {reason}")
         return
     if moment < scheduled:
@@ -131,6 +133,10 @@ class Answer:
     reduced: bool = False
     shrink_to: int | None = None
     minute_limit: int | None = None
+    # "scheduled" means a retry is due at retry_at; "held" means nothing retries this stage on its
+    # own. It is a field rather than a phrase in the reason, because the gate that decides whether a
+    # retry may run reads it, and that gate must not be reading English.
+    retry_policy: str = ""
     reason: str = ""
 
 
@@ -149,10 +155,12 @@ def classify(error: BaseException, *, resets_at: datetime | None = None,
         if reset is not None:
             return Answer(kind=CAPACITY, stage_state="waiting_capacity", attempt_status="parked",
                           error_class="quota_exhausted", retry_at=reset,
+                          retry_policy="scheduled",
                           reason=f"no capacity until {reset.isoformat()}")
         # no reset to wait for: held, never retried on its own, and never called an ambiguous timeout
         return Answer(kind=CAPACITY_UNKNOWN, stage_state="waiting_capacity", attempt_status="parked",
                       error_class="capacity_unknown", retry_at=None,
+                      retry_policy="held",
                       reason="capacity refused with no known reset: held with no automatic retry")
     if isinstance(error, TransportError):
         status = getattr(error, "status", None)
@@ -164,6 +172,7 @@ def classify(error: BaseException, *, resets_at: datetime | None = None,
                           else "")
             return Answer(kind=CAPACITY, stage_state="waiting_capacity", attempt_status="parked",
                           error_class="rate_limited", retry_at=until, minute_limit=minute,
+                          retry_policy="scheduled" if until is not None else "held",
                           reason=(f"the provider asked us to wait {wait:g}s (Retry-After), and the "
                                   "reservation stays held in both the minute and the day window."
                                   f"{per_minute}"
@@ -174,12 +183,13 @@ def classify(error: BaseException, *, resets_at: datetime | None = None,
             if getattr(error, "phase", None) == "connect":
                 # nothing was sent: no connection existed to send it on, so a retry cannot spend twice
                 return Answer(kind=TRANSIENT, stage_state="", attempt_status="provider_error",
-                              error_class="provider_unreachable",
+                              error_class="provider_unreachable", retry_policy="scheduled",
                               retry_at=moment + timedelta(seconds=backoff(retries_used + 1, rng)),
                               retry_counted=True, retry_number=retries_used + 1,
                               reason="the call never left the process; a bounded retry with jitter")
             return Answer(kind=AMBIGUOUS, stage_state="waiting_reconciliation",
                           attempt_status="ambiguous", error_class="ambiguous_timeout",
+                          retry_policy="held",
                           reason="the call was sent and the answer did not arrive, so it may have "
                                  "run: reconciled, never retried blind")
         if 400 <= int(status) < 500:
@@ -188,22 +198,23 @@ def classify(error: BaseException, *, resets_at: datetime | None = None,
             # a retry is still available, so the stage is not sent to a waiting state yet
             return Answer(kind=TRANSIENT, stage_state="",
                           attempt_status="provider_error", error_class="provider_unavailable",
+                          retry_policy="scheduled",
                           retry_at=moment + timedelta(seconds=backoff(retries_used + 1, rng)),
                           retry_counted=True, retry_number=retries_used + 1,
                           reason=f"the provider answered {status}; a bounded retry, then waiting_provider")
     if isinstance(error, MalformedResponse):
         if repairs_used < REPAIRS_ALLOWED:
             return Answer(kind=INVALID_OUTPUT, stage_state="repairing", attempt_status="invalid_output",
-                          error_class="output_invalid", repair=True,
+                          error_class="output_invalid", repair=True, retry_policy="scheduled",
                           reason=f"repair {repairs_used + 1} of {REPAIRS_ALLOWED}")
         return Answer(kind=INVALID_OUTPUT, stage_state="repairing", attempt_status="invalid_output",
-                      error_class="output_invalid",
+                      error_class="output_invalid", retry_policy="scheduled",
                       reason="the inner repair budget is spent, so the stage repairs")
     if isinstance(error, ContextOverflow):
         # the attempt fails; the stage is not moved, because no legal edge leads out of the state
         # a context failure is detected in (authoring or gating) and the plan does not name one
         return Answer(kind=CONTEXT_OVERFLOW, stage_state="", attempt_status="context_overflow",
-                      error_class="context_overflow", reduced=error.reduced,
+                      error_class="context_overflow", reduced=error.reduced, retry_policy="scheduled",
                       reason=error.reason)
     raise FailureRefused(f"{type(error).__name__} has no place in the taxonomy: {error}")
 
@@ -232,17 +243,19 @@ def _client_refusal(error: TransportError, status: int, *, moment: datetime,
             return Answer(kind=REQUEST_TOO_LARGE, stage_state="waiting_provider",
                           attempt_status="provider_error", error_class="request_too_large",
                           retry_at=due, retry_counted=True, retry_number=retries_used + 1,
+                          retry_policy="scheduled",
                           shrink_to=int(ceiling),
                           reason=f"the provider measured the request over its ceiling of {ceiling} "
                                  f"tokens: shrunk to that ceiling and retried once{waited}")
         return Answer(kind=CLIENT_ERROR, stage_state="waiting_provider",
                       attempt_status="provider_error", error_class="request_too_large",
-                      retry_at=None,
+                      retry_at=None, retry_policy="held",
                       reason="the provider refused the request as too large and named no ceiling to "
                              "shrink to, so it is not retried blind; no fallback to another model")
     if status == 401:
         return Answer(kind=CLIENT_IDENTITY, stage_state="waiting_provider",
                       attempt_status="provider_error", error_class="client_identity_401",
+                      retry_policy="held",
                       retry_at=None,
                       reason="the provider refused the credential (401): the Authorization header "
                              "carries a key it will not accept. No retry, and no fallback to "
@@ -251,12 +264,14 @@ def _client_refusal(error: TransportError, status: int, *, moment: datetime,
         return Answer(kind=CLIENT_IDENTITY, stage_state="waiting_provider",
                       attempt_status="provider_error",
                       error_class="client_identity_cloudflare_1010", retry_at=None,
+                      retry_policy="held",
                       reason="the provider refused the request's client identity (403 with "
                              "Cloudflare code 1010): the browser signature, the User-Agent header, "
                              "is banned. This is not a credential problem. No retry, and no "
                              "fallback to another model")
     return Answer(kind=CLIENT_ERROR, stage_state="waiting_provider",
                   attempt_status="provider_error", error_class=f"client_error_{status}",
+                  retry_policy="held",
                   retry_at=None,
                   reason=f"the provider refused the request with {status} and the taxonomy has no "
                          "policy for it: recorded loudly with its status, no retry, and no fallback "
@@ -296,6 +311,7 @@ def apply(conn: psycopg.Connection, *, stage: dict[str, Any], attempt: dict[str,
         if used >= REPAIRS_ALLOWED:
             answer = Answer(kind=INVALID_OUTPUT, stage_state="repairing",
                             attempt_status="invalid_output", error_class="output_invalid",
+                            retry_policy="scheduled",
                             reason="the inner repair budget is spent, so the stage repairs")
         else:
             db.x(conn, "UPDATE stage SET inner_repairs_used = %s WHERE id = %s",
@@ -325,11 +341,13 @@ def apply(conn: psycopg.Connection, *, stage: dict[str, Any], attempt: dict[str,
             # the scheduled time is jittered here, where it is written down
             answer = Answer(**{**answer.__dict__,
                                "retry_at": moment + timedelta(seconds=backoff(retry_count, rng))})
-    db.x(conn, "UPDATE attempt SET status = %s, error_class = %s, retry_count = %s, finished_at = now() "
+    db.x(conn, "UPDATE attempt SET status = %s, error_class = %s, retry_count = %s, "
+               "retry_policy = %s, shrink_to = %s, finished_at = now() WHERE id = %s",
+         (answer.attempt_status, answer.error_class, retry_count, answer.retry_policy or None,
+          answer.shrink_to, attempt["id"]))
+    db.x(conn, "UPDATE stage SET waiting_reason = %s, next_attempt_at = %s, retry_policy = %s "
                "WHERE id = %s",
-         (answer.attempt_status, answer.error_class, retry_count, attempt["id"]))
-    db.x(conn, "UPDATE stage SET waiting_reason = %s, next_attempt_at = %s WHERE id = %s",
-         (answer.reason, answer.retry_at, stage["id"]))
+         (answer.reason, answer.retry_at, answer.retry_policy or None, stage["id"]))
     current = _stage_row(conn, stage["id"])
     if answer.stage_state and current["state"] != answer.stage_state:
         try:
