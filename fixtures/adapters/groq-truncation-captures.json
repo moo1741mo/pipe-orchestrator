@@ -1,0 +1,157 @@
+{
+  "source": "captured at the socket on 2026-12-09 by the provider-activation work, on the Groq route for openai/gpt-oss-120b, one probe each. These are the bytes that arrived, not a reconstruction: raw body, the request that produced it, and the response headers with set-cookie dropped. On every shape probed this model spent its completion budget thinking before writing anything, so a small budget is almost entirely a thinking budget.",
+  "captures": {
+    "truncation_24": {
+      "status": 200,
+      "headers": {
+        "date": "Wed, 09 Dec 2026 12:01:16 GMT",
+        "content-type": "application/json",
+        "content-length": "740",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate",
+        "server": "cloudflare",
+        "vary": "Origin",
+        "x-groq-region": "dls",
+        "x-ratelimit-limit-requests": "1000",
+        "x-ratelimit-limit-tokens": "8000",
+        "x-ratelimit-remaining-requests": "998",
+        "x-ratelimit-remaining-tokens": "7739",
+        "x-ratelimit-reset-requests": "2m52.8s",
+        "x-ratelimit-reset-tokens": "1.957s",
+        "x-request-id": "req_01m9davt77ewnbpfnqz3rj8bts",
+        "via": "1.1 google",
+        "cf-cache-status": "DYNAMIC",
+        "strict-transport-security": "max-age=15552000",
+        "set-cookie": "__cf_bm=RRfRMVzF23a0jW1DUqnYN4RGx5AI_Xod7kjeEMWPxgY-1796817676.507762-1.0.1.1-sZ_9sWYSW308W2eT.vSc8bTSzesQbeQ5HuaApexq_oGqSIHfdEoNYVfsU1ufQet7tokrEMT33JMF_6ZohIfSYdLujg0DKHZyJoEzQDJ2wh2Ayh7KbTPw1OWS0jAmLiyL; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=groq.com; Expires=Wed, 09 Dec 2026 12:31:16 GMT",
+        "cf-ray": "a673daae2b579d6b-PDX",
+        "alt-svc": "h3=\":443\"; ma=86400"
+      },
+      "body": "{\"id\":\"chatcmpl-16e9c4ca-f487-46d6-bb8b-a349c34138ef\",\"object\":\"chat.completion\",\"created\":1796817676,\"model\":\"openai/gpt-oss-120b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning\":\"We need to extract 20 fields as JSON object, with null for missing. Provided text includes:\\n\\nfull\"},\"logprobs\":null,\"finish_reason\":\"length\"}],\"usage\":{\"queue_time\":0.168351456,\"prompt_tokens\":237,\"prompt_time\":0.010774731,\"completion_tokens\":24,\"completion_time\":0.052580547,\"total_tokens\":261,\"total_time\":0.063355278,\"completion_tokens_details\":{\"reasoning_tokens\":22}},\"usage_breakdown\":null,\"system_fingerprint\":\"fp_a655021f7d\",\"x_groq\":{\"id\":\"req_01m9davt77ewnbpfnqz3rj8bts\",\"seed\":1144801257},\"service_tier\":\"on_demand\"}\n",
+      "request": {
+        "model": "openai/gpt-oss-120b",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Extract exactly these 20 fields as one JSON object and nothing else: full_name, date_of_birth, nationality, passport_number, passport_expiry, email, phone, street_address, city, postal_code, country, employer, job_title, annual_income, marital_status, number_of_children, emergency_contact_name, emergency_contact_phone, insurance_provider, policy_number. Every field is required. Use null for any field the text does not state. Text: Ahmed Samir applied on 3 March. He can be reached at ahmed.samir@example.com or +20 100 555 0199, lives at 14 El Geish Street, Mansoura, and works as a site engineer for Nile Contracting. He is married with two children. His passport expires in 2029. No insurance details were provided."
+          }
+        ],
+        "max_completion_tokens": 24,
+        "temperature": 0
+      },
+      "what": "max_completion_tokens 24 on the twenty-field extraction: 200, finish_reason length, content empty, reasoning 22 of 24 completion tokens. The model spent the whole budget thinking and wrote no answer, so this call produced no artifact."
+    },
+    "truncation_1": {
+      "status": 200,
+      "headers": {
+        "date": "Wed, 09 Dec 2026 12:01:17 GMT",
+        "content-type": "application/json",
+        "content-length": "572",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate",
+        "server": "cloudflare",
+        "vary": "Origin",
+        "x-groq-region": "dls",
+        "x-ratelimit-limit-requests": "1000",
+        "x-ratelimit-limit-tokens": "8000",
+        "x-ratelimit-remaining-requests": "997",
+        "x-ratelimit-remaining-tokens": "7552",
+        "x-ratelimit-reset-requests": "4m19.2s",
+        "x-ratelimit-reset-tokens": "3.36s",
+        "x-request-id": "req_01m9davtk9ewas91b9h81wryqc",
+        "via": "1.1 google",
+        "cf-cache-status": "DYNAMIC",
+        "strict-transport-security": "max-age=15552000",
+        "set-cookie": "__cf_bm=sGfIDvR6Wr3CxpsXXsTIQhXwK8ihu15v7yoJEm.ycTY-1796817676.895173-1.0.1.1-gMcZAc6FoettVkj2plMf0Y3oKXHUJGnExZO9kRZAnUqFzOQcvqCarH8Z6TOV1SpOPYPscvqpwd5VvP6plhJAyzYOxdnWLzYuOE5.OtuUIv5EltFHu9X3o0ynn_xdQjEZ; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=groq.com; Expires=Wed, 09 Dec 2026 12:31:17 GMT",
+        "cf-ray": "a673dab09b5731df-PDX",
+        "alt-svc": "h3=\":443\"; ma=86400"
+      },
+      "body": "{\"id\":\"chatcmpl-2f5177ae-9358-433b-89c6-eafbfe8bb477\",\"object\":\"chat.completion\",\"created\":1796817677,\"model\":\"openai/gpt-oss-120b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\"},\"logprobs\":null,\"finish_reason\":\"length\"}],\"usage\":{\"queue_time\":0.118192935,\"prompt_tokens\":237,\"prompt_time\":0.010731802,\"completion_tokens\":1,\"completion_time\":0.002067272,\"total_tokens\":238,\"total_time\":0.012799074},\"usage_breakdown\":null,\"system_fingerprint\":\"fp_19b184c447\",\"x_groq\":{\"id\":\"req_01m9davtk9ewas91b9h81wryqc\",\"seed\":732251806},\"service_tier\":\"on_demand\"}\n",
+      "request": {
+        "model": "openai/gpt-oss-120b",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Extract exactly these 20 fields as one JSON object and nothing else: full_name, date_of_birth, nationality, passport_number, passport_expiry, email, phone, street_address, city, postal_code, country, employer, job_title, annual_income, marital_status, number_of_children, emergency_contact_name, emergency_contact_phone, insurance_provider, policy_number. Every field is required. Use null for any field the text does not state. Text: Ahmed Samir applied on 3 March. He can be reached at ahmed.samir@example.com or +20 100 555 0199, lives at 14 El Geish Street, Mansoura, and works as a site engineer for Nile Contracting. He is married with two children. His passport expires in 2029. No insurance details were provided."
+          }
+        ],
+        "max_completion_tokens": 1,
+        "temperature": 0
+      },
+      "what": "max_completion_tokens 1: the budget was gone before anything was written, and the usage carries no completion_tokens_details at all, so there is no reasoning count to compute a corrected ask from. This is the body the hold-on-no-count branch has."
+    },
+    "after_thinking_80": {
+      "status": 200,
+      "headers": {
+        "date": "Wed, 09 Dec 2026 12:01:17 GMT",
+        "content-type": "application/json",
+        "content-length": "977",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate",
+        "server": "cloudflare",
+        "vary": "Origin",
+        "x-groq-region": "dls",
+        "x-ratelimit-limit-requests": "1000",
+        "x-ratelimit-limit-tokens": "8000",
+        "x-ratelimit-remaining-requests": "996",
+        "x-ratelimit-remaining-tokens": "7401",
+        "x-ratelimit-reset-requests": "5m45.6s",
+        "x-ratelimit-reset-tokens": "4.492s",
+        "x-request-id": "req_01m9davtvwe8fvkq2bs4asazw4",
+        "via": "1.1 google",
+        "cf-cache-status": "DYNAMIC",
+        "strict-transport-security": "max-age=15552000",
+        "set-cookie": "__cf_bm=dkeom6edZW6nXPg.NmBRXW6TGp40gUhTu1XzE1oPC9U-1796817677.1711757-1.0.1.1-kRGZy3MrLk1n5T5uxplSIPbyWcOejK3fjcRpXD5lJBnpug_kam.H2BKyLuDeFNhoRRoiwf7RHUhg.Mz7DFFVwgPBh7sOPHV4fNV7fsyDgXjh3NTUkADWPM0wMKrYJ3_S; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=groq.com; Expires=Wed, 09 Dec 2026 12:31:17 GMT",
+        "cf-ray": "a673dab24a03abbf-PDX",
+        "alt-svc": "h3=\":443\"; ma=86400"
+      },
+      "body": "{\"id\":\"chatcmpl-afbe4142-5a2a-49a3-8a43-c5d5487e629d\",\"object\":\"chat.completion\",\"created\":1796817677,\"model\":\"openai/gpt-oss-120b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning\":\"We need to write first 400 words of a plain-language explanation of how rain forms. Begin immediately with the word \\\"Water\\\". No headings, no preamble, no lists. So just a continuous prose paragraph(s) but no headings. Must be plain language, 400 words exactly? It says first 400 words, so likely we need to produce about 400 words, not\"},\"logprobs\":null,\"finish_reason\":\"length\"}],\"usage\":{\"queue_time\":0.167975309,\"prompt_tokens\":107,\"prompt_time\":0.006511007,\"completion_tokens\":80,\"completion_time\":0.167682655,\"total_tokens\":187,\"total_time\":0.174193662,\"completion_tokens_details\":{\"reasoning_tokens\":78}},\"usage_breakdown\":null,\"system_fingerprint\":\"fp_69334c0be3\",\"x_groq\":{\"id\":\"req_01m9davtvwe8fvkq2bs4asazw4\",\"seed\":752911053},\"service_tier\":\"on_demand\"}\n",
+      "request": {
+        "model": "openai/gpt-oss-120b",
+        "messages": [
+          {
+            "role": "user",
+            "content": "Write the first 400 words of a plain-language explanation of how rain forms. Begin immediately with the word Water. Continuous prose, no headings, no preamble, no lists."
+          }
+        ],
+        "max_completion_tokens": 80,
+        "temperature": 0
+      },
+      "what": "an 80-token plain-prose probe meant to be cut after the thinking finished: the model spent 78 of 80 thinking and wrote nothing, so it is another empty-content case and not the after-thinking shape."
+    },
+    "truncation_16": {
+      "status": 200,
+      "headers": {
+        "date": "Wed, 09 Dec 2026 12:00:42 GMT",
+        "content-type": "application/json",
+        "content-length": "694",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate",
+        "server": "cloudflare",
+        "vary": "Origin",
+        "x-groq-region": "dls",
+        "x-ratelimit-limit-requests": "1000",
+        "x-ratelimit-limit-tokens": "8000",
+        "x-ratelimit-remaining-requests": "999",
+        "x-ratelimit-remaining-tokens": "7893",
+        "x-ratelimit-reset-requests": "1m26.4s",
+        "x-ratelimit-reset-tokens": "802ms",
+        "x-request-id": "req_01m9datrgvezrt44acrc7fqnd9",
+        "via": "1.1 google",
+        "cf-cache-status": "DYNAMIC",
+        "strict-transport-security": "max-age=15552000",
+        "set-cookie": "__cf_bm=976P7FjER6ZHXER17pgZF_U3Ok2zdcqgHUNqwFS_iP0-1796817642.0014808-1.0.1.1-AJFkjXc4wUuJ_AEuPNw2DTJW1ZFlMZE5qKOiHLxhir8F3OrSjV3sp7KRIMop1dLDHnvG40QC8DRD1zUmyq6MaRrT5Dh7uuxYqJu64DyLYGQ9XzGej4G_c1ezvQYHlm8E; HttpOnly; SameSite=None; Partitioned; Secure; Path=/; Domain=groq.com; Expires=Wed, 09 Dec 2026 12:30:42 GMT",
+        "cf-ray": "a673d9d689d0a509-PDX",
+        "alt-svc": "h3=\":443\"; ma=86400"
+      },
+      "body": "{\"id\":\"chatcmpl-a7cc0eb6-f9fa-44da-82ca-ad812de06b22\",\"object\":\"chat.completion\",\"created\":1796817642,\"model\":\"openai/gpt-oss-120b\",\"choices\":[{\"index\":0,\"message\":{\"role\":\"assistant\",\"content\":\"\",\"reasoning\":\"The user asks for a list of every prime number below 500\"},\"logprobs\":null,\"finish_reason\":\"length\"}],\"usage\":{\"queue_time\":0.122397393,\"prompt_tokens\":91,\"prompt_time\":0.038113514,\"completion_tokens\":16,\"completion_time\":0.033233136,\"total_tokens\":107,\"total_time\":0.07134665,\"completion_tokens_details\":{\"reasoning_tokens\":14}},\"usage_breakdown\":null,\"system_fingerprint\":\"fp_9241e9962b\",\"x_groq\":{\"id\":\"req_01m9datrgvezrt44acrc7fqnd9\",\"seed\":259941961},\"service_tier\":\"on_demand\"}\n",
+      "request": {
+        "model": "openai/gpt-oss-120b",
+        "messages": [
+          {
+            "role": "user",
+            "content": "List every prime number below 500, one per line, with no other text and no commentary."
+          }
+        ],
+        "max_completion_tokens": 16,
+        "temperature": 0
+      },
+      "what": "the first tiny-budget probe: a 200 the provider cut, kept for the shape."
+    }
+  }
+}

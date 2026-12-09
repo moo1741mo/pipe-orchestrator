@@ -649,16 +649,17 @@ def test_a_413_recorded_on_another_stage_kind_does_not_shrink_this_prompt(conn, 
         "only a request-too-large answer carries a ceiling to shrink to")
 
 
-def _measured_ceiling(conn, stage: dict, *, ceiling: int, model_id: str = "stub-author-v1") -> None:
+def _measured_ceiling(conn, stage: dict, *, ceiling: int, model_id: str = "stub-author-v1",
+                      provider_id: str = "local-stub") -> None:
     """The 413 that taught this stage its provider's per-request ceiling, as the runner records it."""
     attempt_id = "00000000-0000-0000-0000-00000000a0ff"
     db.x(conn, """
         INSERT INTO attempt (id, stage_id, outer_round, inner_index, kind, tier, provider_id,
                              model_id, prompt_hash, input_bundle_hash, idempotency_key, status,
                              error_class, shrink_to, finished_at)
-        VALUES (%s, %s, 1, 0, 'author', 'T1', 'local-stub', %s, 'p', 'i0', %s, 'provider_error',
+        VALUES (%s, %s, 1, 0, 'author', 'T1', %s, %s, 'p', 'i0', %s, 'provider_error',
                 'request_too_large', %s, now())
-        """, (attempt_id, stage["id"], model_id, attempt_id, ceiling))
+        """, (attempt_id, stage["id"], provider_id, model_id, attempt_id, ceiling))
 
 
 def _cut_attempt(conn, project, *, prompt_tokens: int, asked: int, headroom: int,
@@ -815,3 +816,90 @@ def test_no_measured_ceiling_holds_rather_than_trusting_the_context_window(conn,
     assert outcome["attempt"]["retry_policy"] == "held"
     assert "no per-request ceiling has been measured" in outcome["stage"]["waiting_reason"]
     assert "context window is not that number" in outcome["stage"]["waiting_reason"]
+
+
+# --- the retry, end to end through the author path --------------------------
+
+GROQ_ENDPOINT = "https://api.groq.com/openai/v1/chat/completions"
+ACTIVATION_QUOTE = "I authorise the pipeline to use this provider for synthetic work"
+
+
+def _activated_repo(tmp_path, provider: str):
+    """One commit holding one allowlist entry and the record it quotes, as activation reads it."""
+    import hashlib as _hashlib
+    import subprocess
+
+    root = tmp_path / "retry-repo"
+    (root / "fixtures").mkdir(parents=True)
+    (root / "docs").mkdir()
+    record = root / "docs" / f"decision-{provider}.md"
+    record.write_text(f"# owner decision\n\n{ACTIVATION_QUOTE}\n", encoding="utf-8")
+    (root / "fixtures" / "provider_activation.json").write_text(json.dumps({"entries": [{
+        "provider": provider,
+        "activated_on": "2026-12-08",
+        "record_path": f"docs/decision-{provider}.md",
+        "record_sha256": _hashlib.sha256(record.read_text(encoding="utf-8").encode()).hexdigest(),
+        "decision_quote": ACTIVATION_QUOTE,
+    }]}, indent=2), encoding="utf-8")
+    for args in (("init", "-q"), ("config", "user.email", "retry@example.invalid"),
+                 ("config", "user.name", "retry test"), ("add", "-A"),
+                 ("commit", "-q", "-m", "activate")):
+        done = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
+        assert done.returncode == 0, done.stderr
+    return root
+
+
+def _resolver(root):
+    from pipe import activation
+
+    def resolve(provider_id: str):
+        try:
+            return activation.require_activated(root, provider_id)
+        except activation.ActivationRefused:
+            return None
+    return resolve
+
+
+def _groq_rows(conn) -> None:
+    db.x(conn, "INSERT INTO provider (id, name, allowed_data_classes, terms_url, status) "
+               "VALUES ('groq', 'groq', '{synthetic,public}', 'https://example.invalid', 'active') "
+               "ON CONFLICT (id) DO UPDATE SET status = 'active'")
+    db.x(conn, "INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens, "
+               "supports_json_schema, capabilities, enabled, checked_on) VALUES "
+               "('groq-free-v1', 'T1', 'groq', 'groq-free-v1', 'openai-shape', 8000, true, "
+               "'{json_schema}', true, '2026-12-08') ON CONFLICT (id) DO NOTHING")
+    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = 'groq-free-v1', "
+               "pinned_on = '2026-12-08' WHERE stage_key = 'requirements' AND role = 'author'")
+
+
+def _answer(finish_reason: str, *, reasoning: int | None, text: str) -> str:
+    body = {"id": "chatcmpl-retry", "choices": [{"message": {"content": text},
+                                                 "finish_reason": finish_reason}],
+            "usage": {"prompt_tokens": 900, "completion_tokens": 40, "total_tokens": 940}}
+    if reasoning is not None:
+        body["usage"]["completion_tokens_details"] = {"reasoning_tokens": reasoning}
+    return json.dumps(body)
+
+
+def test_the_captured_one_token_cut_holds_because_it_reports_no_reasoning(conn, project) -> None:
+    """The real body of a call cut at 1 token: no completion_tokens_details, so nothing to compute."""
+    from test_adapters import REQUEST as WIRE_REQUEST
+
+    from pipe.adapters import build
+    from pipe.adapters.base import WireAnswer
+
+    captures = json.loads((paths.ROOT / "fixtures" / "adapters" / "groq-truncation-captures.json")
+                          .read_text(encoding="utf-8"))["captures"]
+    cut = captures["truncation_1"]
+    prepared = build("groq").prepare(WIRE_REQUEST)
+    with pytest.raises(TruncatedCompletion) as caught:
+        build("groq").parse(prepared, WireAnswer(status=cut["status"], raw=cut["body"], headers={}))
+    usage = caught.value.usage
+    assert usage is not None and usage.reasoning_tokens is None, (
+        "the captured body has no reasoning count, which is the hold path")
+
+    stage, attempt = _cut_attempt(conn, project, prompt_tokens=237, asked=1357, headroom=333)
+    outcome = failures.apply(conn, stage=stage, attempt=attempt,
+                             answer=failures.classify(caught.value, now=MOMENT), now=MOMENT)
+    assert outcome["attempt"]["retry_policy"] == "held"
+    assert "reported no reasoning count" in outcome["stage"]["waiting_reason"]
