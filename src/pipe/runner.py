@@ -247,6 +247,33 @@ def _answer_effort(conn: psycopg.Connection, stage: dict[str, Any],
         raise RunRefused(str(refused)) from refused
 
 
+def _record_retry_of(conn: psycopg.Connection, attempt_id: str, from_attempt: str) -> None:
+    """The retry is its own attempt, and it says which attempt it answers (R9-12)."""
+    db.x(conn, "UPDATE attempt SET retry_of = %s WHERE id = %s", (from_attempt, attempt_id))
+
+
+def _recorded_correction(conn: psycopg.Connection, stage: dict[str, Any],
+                         wanted: int) -> tuple[int, str, str] | None:
+    """The corrected ask a cut completion earned for this stage: (headroom, basis, attempt id).
+
+    Read from the latest attempt at the stage, and only while that attempt is the one that carries
+    the correction: once the retry has run, its own row is the latest and the correction is history.
+    """
+    row = db.q1(
+        conn,
+        "SELECT id, corrected_completion FROM attempt WHERE stage_id = %s "
+        "ORDER BY finished_at DESC NULLS LAST, started_at DESC LIMIT 1",
+        (stage["id"],),
+    )
+    if row is None or row["corrected_completion"] is None:
+        return None
+    corrected = int(row["corrected_completion"])
+    return (max(corrected - int(wanted), 0),
+            (f"the corrected ask recorded on the attempt that was cut at the budget: {corrected} "
+             f"completion tokens for a {wanted}-token answer"),
+            str(row["id"]))
+
+
 def _record_effort(conn: psycopg.Connection, attempt_id: str, *, declared: str | None,
                    applied: str | None) -> None:
     """Write what the stage declared and what the call sent, on a schema that has the columns."""
@@ -368,6 +395,9 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
     declared_effort, effort = _answer_effort(conn, stage, model_id)
     headroom, headroom_basis = _reasoning_headroom(conn, stage_id=stage["id"], model_id=model_id,
                                                    reasoning_effort=effort)
+    correction = _recorded_correction(conn, stage, wanted)
+    if correction is not None:
+        headroom, headroom_basis, corrected_from = correction
     events.log_event(conn, "orchestrator", "budget.headroom",
                      {"tokens": headroom, "basis": headroom_basis, "stage": stage["stage_key"],
                       "model": model_id, "reasoning_effort": effort,
@@ -400,6 +430,8 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
         input_version_ids=[v["id"] for v in upstream],
     )
     _record_effort(conn, attempt["id"], declared=declared_effort, applied=effort)
+    if correction is not None:
+        _record_retry_of(conn, attempt["id"], corrected_from)
     # The routing decision is written by the execution path, against this exact attempt, whether
     # the call may proceed or not. It is not written here: a second writer is a second route, and
     # this module no longer decides whether a provider may be dialled.

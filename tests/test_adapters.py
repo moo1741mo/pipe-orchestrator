@@ -276,6 +276,37 @@ def _cut_body(provider: str, finish_reason: str) -> dict:
     return {"choices": [{"message": {"content": CUT_ANSWER}, "finish_reason": finish_reason}]}
 
 
+def _cut_body_with_usage(provider: str, finish_reason: str) -> dict:
+    """The same cut body, but with the usage the provider reports for the call it cut short."""
+    body = _cut_body(provider, finish_reason)
+    if provider == "gemini":
+        body["usageMetadata"] = {"promptTokenCount": 1000, "candidatesTokenCount": 600,
+                                 "totalTokenCount": 1600}
+    else:
+        body["usage"] = {"prompt_tokens": 1000, "completion_tokens": 600, "total_tokens": 1600,
+                         "completion_tokens_details": {"reasoning_tokens": 500}}
+    return body
+
+
+def test_a_cut_completion_reports_what_it_spent_before_it_is_raised() -> None:
+    """R9-12: the failed call is a measurement. The usage is parsed before the class is raised,
+    because the cut attempt's own row has to record how much reasoning it needed."""
+    for provider, cut in [("gemini", "MAX_TOKENS"), ("groq", "length"), ("openrouter", "length")]:
+        adapter = adapters.build(provider)
+        prepared = adapter.prepare(REQUEST)
+        wire = WireAnswer(status=200, raw=json.dumps(_cut_body_with_usage(provider, cut)),
+                          headers={})
+        with pytest.raises(TruncatedCompletion) as caught:
+            adapter.parse(prepared, wire)
+        usage = caught.value.usage
+        assert usage is not None, f"{provider}: a cut call that reported usage must keep it"
+        assert usage.status == Usage.VALID
+        assert (usage.input_tokens, usage.output_tokens) == (1000, 600)
+        if provider != "gemini":
+            assert usage.reasoning_tokens == 500, (
+                f"{provider}: the thinking the cut call billed is what sizes the retry")
+
+
 @pytest.mark.parametrize("provider,cut,whole", [
     ("gemini", "MAX_TOKENS", "STOP"),
     ("groq", "length", "stop"),

@@ -647,3 +647,117 @@ def test_a_413_recorded_on_another_stage_kind_does_not_shrink_this_prompt(conn, 
     pin = {"model_id": "stub-author-v1", "context_tokens": 32000}
     assert runner._shrink_to_the_ceiling(conn, stage, pin, 24000, wanted=1024, headroom=0) is None, (
         "only a request-too-large answer carries a ceiling to shrink to")
+
+
+def _cut_attempt(conn, project, *, prompt_tokens: int, asked: int, headroom: int) -> tuple[dict, dict]:
+    """A stage and an attempt that was cut, with what the call estimated before it was made."""
+    stage, attempt = _stage_and_attempt(conn, project)
+    db.x(conn, "UPDATE model_registry SET context_tokens = 32000 WHERE model_id = 'stub-author-v1'")
+    db.x(conn, "UPDATE attempt SET tokens_estimated_in = %s, tokens_estimated_out = %s, "
+               "reasoning_headroom = %s WHERE id = %s",
+         (prompt_tokens, asked, headroom, attempt["id"]))
+    return stage, db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt["id"],))
+
+
+def test_a_cut_completion_is_a_measurement_and_earns_one_computed_retry(conn, project) -> None:
+    """R9-12: the usage on the failing call says how much room it needed, so the retry is computed."""
+    from pipe.adapters.base import Usage
+
+    stage, attempt = _cut_attempt(conn, project, prompt_tokens=1000, asked=1357, headroom=333)
+    usage = Usage(status=Usage.VALID, input_tokens=1000, output_tokens=600, reasoning_tokens=500)
+    answer = failures.classify(TruncatedCompletion("length", usage=usage), now=MOMENT)
+    assert answer.kind == failures.OUTPUT_TRUNCATED
+    assert answer.usage is usage, "the measurement travels with the classification"
+
+    outcome = failures.apply(conn, stage=stage, attempt=attempt, answer=answer, now=MOMENT)
+    corrected = 1024 + 500 + budget.TRUNCATION_MARGIN_TOKENS
+    assert outcome["attempt"]["reasoning_tokens"] == 500, (
+        "the cut call is stored as an observation even though its body never parsed")
+    assert outcome["attempt"]["corrected_completion"] == corrected
+    assert outcome["attempt"]["retry_policy"] == "scheduled"
+    assert outcome["attempt"]["retry_count"] == 1, "one correction retry, counted"
+    assert outcome["stage"]["next_attempt_at"] == MOMENT
+    assert "observed reasoning 500" in outcome["stage"]["waiting_reason"]
+    assert str(corrected) in outcome["stage"]["waiting_reason"], (
+        "the reason carries the arithmetic a reader can check")
+    assert budget.TRUNCATION_MARGIN_TOKENS == 128, "the margin is a source literal with its own test"
+
+
+def test_a_corrected_ask_that_cannot_fit_the_ceiling_holds_with_the_arithmetic(conn, project) -> None:
+    from pipe.adapters.base import Usage
+
+    stage, attempt = _cut_attempt(conn, project, prompt_tokens=31900, asked=1357, headroom=333)
+    usage = Usage(status=Usage.VALID, input_tokens=31900, output_tokens=600, reasoning_tokens=500)
+    outcome = failures.apply(conn, stage=stage,
+                             attempt=attempt,
+                             answer=failures.classify(TruncatedCompletion("length", usage=usage),
+                                                      now=MOMENT), now=MOMENT)
+    assert outcome["attempt"]["corrected_completion"] is None, "no correction is recorded for a hold"
+    assert outcome["attempt"]["retry_policy"] == "held"
+    assert outcome["attempt"]["reasoning_tokens"] == 500, "the measurement is kept even when held"
+    assert "does not fit the 32000-token ceiling" in outcome["stage"]["waiting_reason"]
+    assert "1652 completion tokens" in outcome["stage"]["waiting_reason"]
+
+
+def test_a_second_truncation_at_the_corrected_ask_is_held(conn, project) -> None:
+    from pipe.adapters.base import Usage
+
+    stage, attempt = _cut_attempt(conn, project, prompt_tokens=1000, asked=1652, headroom=628)
+    db.x(conn, "UPDATE attempt SET retry_count = 1 WHERE id = %s", (attempt["id"],))
+    attempt = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt["id"],))
+    usage = Usage(status=Usage.VALID, input_tokens=1000, output_tokens=600, reasoning_tokens=520)
+    outcome = failures.apply(conn, stage=stage,
+                             attempt=attempt,
+                             answer=failures.classify(TruncatedCompletion("length", usage=usage),
+                                                      now=MOMENT), now=MOMENT)
+    assert outcome["attempt"]["retry_policy"] == "held"
+    assert "already spent" in outcome["stage"]["waiting_reason"]
+
+
+def test_the_next_attempt_asks_for_the_recorded_correction(conn, project) -> None:
+    """The retry's room comes from the row the cut left, and the retry names that row."""
+    from pipe.adapters.base import Usage
+
+    stage, attempt = _cut_attempt(conn, project, prompt_tokens=1000, asked=1357, headroom=333)
+    usage = Usage(status=Usage.VALID, input_tokens=1000, output_tokens=600, reasoning_tokens=500)
+    failures.apply(conn, stage=stage, attempt=attempt,
+                   answer=failures.classify(TruncatedCompletion("length", usage=usage), now=MOMENT),
+                   now=MOMENT)
+    correction = runner._recorded_correction(conn, stage, 1024)
+    assert correction is not None
+    headroom, basis, from_attempt = correction
+    assert headroom == 500 + budget.TRUNCATION_MARGIN_TOKENS
+    assert from_attempt == attempt["id"], "the retry can name the attempt it answers"
+    assert "cut at the budget" in basis
+
+
+def test_the_retry_attempt_names_the_attempt_it_answers(conn, project) -> None:
+    from pipe.adapters.base import Usage
+
+    stage, attempt = _cut_attempt(conn, project, prompt_tokens=1000, asked=1357, headroom=333)
+    usage = Usage(status=Usage.VALID, input_tokens=1000, output_tokens=600, reasoning_tokens=500)
+    failures.apply(conn, stage=stage, attempt=attempt,
+                   answer=failures.classify(TruncatedCompletion("length", usage=usage), now=MOMENT),
+                   now=MOMENT)
+    retry_id = "00000000-0000-0000-0000-00000000a002"
+    db.x(conn, """
+        INSERT INTO attempt (id, stage_id, outer_round, inner_index, kind, tier, provider_id,
+                             model_id, prompt_hash, input_bundle_hash, idempotency_key, status)
+        VALUES (%s, %s, 1, 1, 'author', 'T1', 'local-stub', 'stub-author-v1', 'p', 'i2', %s, 'parked')
+        """, (retry_id, stage["id"], retry_id))
+    runner._record_retry_of(conn, retry_id, attempt["id"])
+    row = db.q1(conn, "SELECT retry_of FROM attempt WHERE id = %s", (retry_id,))
+    assert row["retry_of"] == attempt["id"], "the retry says which attempt it answers"
+
+
+def test_the_author_path_records_the_retry_relationship() -> None:
+    """A helper nobody calls is not a record: the author path has to use it."""
+    import ast
+
+    source = (paths.ROOT / "src/pipe/runner.py").read_text()
+    tree = ast.parse(source)
+    author = next(node for node in ast.walk(tree)
+                  if isinstance(node, ast.FunctionDef) and node.name == "_author")
+    called = {node.func.id for node in ast.walk(author)
+              if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)}
+    assert "_record_retry_of" in called, "the retry relationship is written where the retry is made"

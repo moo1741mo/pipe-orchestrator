@@ -80,8 +80,6 @@ class OpenAICompatible(Adapter):
         if not isinstance(message, dict) or not isinstance(message.get("content"), str):
             raise MalformedResponse(f"{self.provider_key}: the choice carries no message content")
         text = message["content"]
-        require_complete(first.get("finish_reason"), what=f"{self.provider_key} answer")
-        parsed = require_object(text, what=f"{self.provider_key} answer") if text.strip() else None
         usage_block = data.get("usage")
         usage = usage_from(usage_block, input_key="prompt_tokens",
                            output_key="completion_tokens", total_key="total_tokens")
@@ -91,6 +89,10 @@ class OpenAICompatible(Adapter):
                                         reasoning_key="reasoning_tokens")
         if thinking is not None and usage.status == usage.VALID:
             usage = replace(usage, reasoning_tokens=thinking)
+        # parsed before the truncation check on purpose: a cut call still reports what it spent
+        require_complete(first.get("finish_reason"), what=f"{self.provider_key} answer",
+                         usage=usage)
+        parsed = require_object(text, what=f"{self.provider_key} answer") if text.strip() else None
         return Response(text=text, parsed=parsed, usage=usage,
                         provider_request_id=data.get("id") if isinstance(data.get("id"), str) else None,
                         context_pack_hash=prepared.context_pack_hash, raw=raw,

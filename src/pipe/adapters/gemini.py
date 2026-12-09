@@ -62,10 +62,11 @@ class GeminiAdapter(Adapter):
         if not isinstance(parts, list) or not parts:
             raise MalformedResponse("gemini: the candidate carries no parts")
         text = "".join(part.get("text", "") for part in parts if isinstance(part, dict))
-        require_complete(first.get("finishReason"), what="gemini answer")
-        parsed = require_object(text, what="gemini answer") if text.strip() else None
         usage = usage_from(data.get("usageMetadata"), input_key="promptTokenCount",
                            output_key="candidatesTokenCount", total_key="totalTokenCount")
+        # parsed before the truncation check on purpose: a cut call still reports what it spent
+        require_complete(first.get("finishReason"), what="gemini answer", usage=usage)
+        parsed = require_object(text, what="gemini answer") if text.strip() else None
         request_id = data.get("responseId")
         return Response(text=text, parsed=parsed, usage=usage,
                         provider_request_id=request_id if isinstance(request_id, str) else None,

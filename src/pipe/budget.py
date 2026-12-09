@@ -75,6 +75,14 @@ def validate_effort(model_id: str, effort: str | None) -> str | None:
     return effort
 
 
+# What a corrected ask adds on top of the reasoning a cut call actually spent. It is not a
+# measurement: a call cut at the budget reports what it spent before it was stopped, and the true
+# need is above that, so the retry asks for the observed count plus this margin. A source literal
+# with a test that holds it, for the same reason the headroom has one: a margin a caller could set
+# would be a way to buy prompt room by making the retry fail.
+TRUNCATION_MARGIN_TOKENS = 128
+
+
 def observed_headroom(observed: Iterable[int]) -> int | None:
     """The headroom a percentile of recorded reasoning spends supports, or None if nothing recorded.
 

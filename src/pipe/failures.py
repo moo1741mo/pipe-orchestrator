@@ -18,7 +18,8 @@ import psycopg
 
 from . import attempts, db, state
 from .adapters.base import MalformedResponse, TransportError, TruncatedCompletion
-from .quota import QuotaExhausted
+from .budget import TRUNCATION_MARGIN_TOKENS
+from .quota import QuotaExhausted, record_usage
 
 CAPACITY = "capacity"
 CAPACITY_UNKNOWN = "capacity_unknown"
@@ -133,6 +134,10 @@ class Answer:
     repair: bool = False
     reduced: bool = False
     shrink_to: int | None = None
+    # what a cut completion reported, so the attempt keeps the measurement instead of dropping it
+    usage: Any = None
+    # the completion budget a truncation correction earned, when one fits under the ceiling
+    corrected_completion: int | None = None
     # "scheduled" means a retry is due at retry_at; "held" means nothing retries this stage on its
     # own. It is a field rather than a phrase in the reason, because the gate that decides whether a
     # retry may run reads it, and that gate must not be reading English.
@@ -207,11 +212,12 @@ def classify(error: BaseException, *, resets_at: datetime | None = None,
         # so a repair call is cut at the same budget and proves nothing. It is its own class, held:
         # the only thing that would help is a larger ask, and the headroom is the measured p95 (R9-11),
         # assumption R9-2 records, not a measured number to double blindly.
+        # The usage on a cut call is parsed before the raise, so the retry's ask is computed rather
+        # than guessed. apply() turns this into a scheduled retry when the corrected ask fits.
         return Answer(kind=OUTPUT_TRUNCATED, stage_state="waiting_provider",
                       attempt_status="provider_error", error_class="output_truncated",
-                      retry_policy="held", retry_at=None,
-                      reason=f"{error}; no repair and no retry blind, because a larger ask waits on "
-                             f"measured reasoning tokens (R9-2)")
+                      retry_policy="held", retry_at=None, usage=getattr(error, "usage", None),
+                      reason=f"{error}; no repair, because a repair call is cut at the same budget")
     if isinstance(error, MalformedResponse):
         if repairs_used < REPAIRS_ALLOWED:
             return Answer(kind=INVALID_OUTPUT, stage_state="repairing", attempt_status="invalid_output",
@@ -227,6 +233,55 @@ def classify(error: BaseException, *, resets_at: datetime | None = None,
                       error_class="context_overflow", reduced=error.reduced, retry_policy="scheduled",
                       reason=error.reason)
     raise FailureRefused(f"{type(error).__name__} has no place in the taxonomy: {error}")
+
+
+def _truncation_correction(conn: psycopg.Connection, stage: dict[str, Any],
+                           attempt: dict[str, Any], answer: Answer,
+                           moment: datetime) -> Answer:
+    """Turn a cut completion into one computed retry, or a hold with the arithmetic in the reason.
+
+    The usage the adapter parsed before raising is recorded on this attempt even though its body
+    never parsed: a call that spent 300 tokens thinking before it was cut is the best sample this
+    stage will ever give its headroom, and dropping it would leave the sample made only of calls
+    that happened to fit. The retry asks for the answer plus the observed reasoning plus a margin,
+    and it is admitted only when that ask plus the prompt fits under the ceiling; otherwise the hold
+    carries the arithmetic so the decision is visible rather than implied.
+    """
+    usage = answer.usage
+    if usage is None or getattr(usage, "status", None) != "valid" or usage.reasoning_tokens is None:
+        return Answer(**{**answer.__dict__,
+                         "reason": f"{answer.reason}; the provider reported no reasoning count, so "
+                                   "no corrected ask can be computed and the stage holds"})
+    record_usage(conn, attempt["id"], tokens_in=usage.input_tokens or 0,
+                 tokens_out=usage.output_tokens or 0, usage_available=True,
+                 reasoning_tokens=usage.reasoning_tokens)
+    asked = int(attempt.get("tokens_estimated_out") or 0)
+    headroom = int(attempt.get("reasoning_headroom") or 0)
+    wanted = max(asked - headroom, 1)
+    corrected = wanted + int(usage.reasoning_tokens) + TRUNCATION_MARGIN_TOKENS
+    prompt = int(attempt.get("tokens_estimated_in") or 0)
+    row = db.q1(conn, "SELECT context_tokens FROM model_registry WHERE model_id = %s",
+                (attempt.get("model_id"),))
+    ceiling = int(row["context_tokens"]) if row is not None and row["context_tokens"] else None
+    arithmetic = (f"answer {wanted} + observed reasoning {usage.reasoning_tokens} + margin "
+                  f"{TRUNCATION_MARGIN_TOKENS} = {corrected} completion tokens beside a {prompt}-token "
+                  "prompt")
+    if int(attempt.get("retry_count") or 0) >= 1:
+        return Answer(**{**answer.__dict__,
+                         "reason": f"{answer.reason}; the one truncation retry is already spent: "
+                                   f"{arithmetic}"})
+    if ceiling is None:
+        return Answer(**{**answer.__dict__,
+                         "reason": f"{answer.reason}; no ceiling is recorded for "
+                                   f"{attempt.get('model_id')!r}, so the corrected ask cannot be "
+                                   f"checked: {arithmetic}"})
+    if corrected + prompt > ceiling:
+        return Answer(**{**answer.__dict__,
+                         "reason": f"{answer.reason}; {arithmetic}, which does not fit the "
+                                   f"{ceiling}-token ceiling, so the stage holds for a decision"})
+    return Answer(**{**answer.__dict__, "retry_policy": "scheduled", "retry_at": moment,
+                     "retry_counted": True, "stage_state": "", "corrected_completion": corrected,
+                     "reason": f"cut at the budget; one retry with {arithmetic}"})
 
 
 def _client_refusal(error: TransportError, status: int, *, moment: datetime,
@@ -316,6 +371,8 @@ def apply(conn: psycopg.Connection, *, stage: dict[str, Any], attempt: dict[str,
     restart and a transport retry cannot hand the stage a fresh allowance.
     """
     moment = now or datetime.now(timezone.utc)
+    if answer.kind == OUTPUT_TRUNCATED:
+        answer = _truncation_correction(conn, stage, attempt, answer, moment)
     if answer.repair:
         used = int(stage.get("inner_repairs_used") or 0)
         if used >= REPAIRS_ALLOWED:
@@ -339,6 +396,9 @@ def apply(conn: psycopg.Connection, *, stage: dict[str, Any], attempt: dict[str,
         # the ceiling is a number the provider measured, so the retry is due now rather than after a
         # jittered wait; the count is written so a second 413 cannot shrink a second time
         retry_count += 1
+    if answer.kind == OUTPUT_TRUNCATED and answer.retry_counted:
+        # one correction retry, counted, so a second truncation at the corrected ask is held
+        retry_count += 1
     if answer.kind == TRANSIENT and answer.retry_counted:
         if retry_count + 1 > RETRY_BOUND:
             answer = Answer(kind=TRANSIENT, stage_state="waiting_provider",
@@ -352,9 +412,10 @@ def apply(conn: psycopg.Connection, *, stage: dict[str, Any], attempt: dict[str,
             answer = Answer(**{**answer.__dict__,
                                "retry_at": moment + timedelta(seconds=backoff(retry_count, rng))})
     db.x(conn, "UPDATE attempt SET status = %s, error_class = %s, retry_count = %s, "
-               "retry_policy = %s, shrink_to = %s, finished_at = now() WHERE id = %s",
+               "retry_policy = %s, shrink_to = %s, corrected_completion = %s, finished_at = now() "
+               "WHERE id = %s",
          (answer.attempt_status, answer.error_class, retry_count, answer.retry_policy or None,
-          answer.shrink_to, attempt["id"]))
+          answer.shrink_to, answer.corrected_completion, attempt["id"]))
     db.x(conn, "UPDATE stage SET waiting_reason = %s, next_attempt_at = %s, retry_policy = %s "
                "WHERE id = %s",
          (answer.reason, answer.retry_at, answer.retry_policy or None, stage["id"]))

@@ -51,15 +51,19 @@ class TruncatedCompletion(MalformedResponse):
     truncated answer is not repaired, because a repair call would be cut at the same budget.
     """
 
-    def __init__(self, finish_reason: str) -> None:
+    def __init__(self, finish_reason: str, usage: Usage | None = None) -> None:
         self.finish_reason = finish_reason
+        # R9-12: the usage on a cut call is the best measurement of what the stage needed, so the
+        # adapters parse it before they raise and the exception carries it rather than dropping it.
+        self.usage = usage
         super().__init__(f"the completion stopped at the budget (finish_reason {finish_reason!r})")
 
 
-def require_complete(finish_reason: Any, *, what: str = "answer") -> None:
-    """Refuse an answer the provider itself says it stopped writing."""
+def require_complete(finish_reason: Any, *, what: str = "answer",
+                     usage: Usage | None = None) -> None:
+    """Refuse an answer the provider itself says it stopped writing, keeping the usage it reported."""
     if isinstance(finish_reason, str) and finish_reason in TRUNCATION_REASONS:
-        raise TruncatedCompletion(finish_reason)
+        raise TruncatedCompletion(finish_reason, usage=usage)
 
 
 class ImpossibleUsage(AdapterError):
