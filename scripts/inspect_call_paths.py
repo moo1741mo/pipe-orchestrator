@@ -92,6 +92,7 @@ TEST_FILES: frozenset[str] = frozenset({
     "tests/test_m2_step6_classification_boundary.py",
     "tests/test_m2_step6_context_reduction.py",
     "tests/test_m2_step6_failure_answers.py",
+    "tests/test_m2_step6_real_provider_bodies.py",
     "tests/test_m2_step6_park_preservation.py",
     "tests/test_m2_step6_prompt_budget.py",
     "tests/test_m2_step6_prompt_reduction.py",
