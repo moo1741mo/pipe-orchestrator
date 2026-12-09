@@ -502,11 +502,11 @@ def test_a_truncated_completion_is_not_a_format_failure_and_spends_no_repair() -
 
 def test_the_answer_budget_is_the_stages_declaration_and_never_the_window(conn, project) -> None:
     stage = projects.stage_row(conn, project["id"], "requirements")
-    assert runner._answer_budget(conn, stage) == 4096, "the catalog declares 4096 for this stage"
+    assert runner._answer_budget(conn, stage) == 2048, "the catalog declares 2048 for this stage"
     db.x(conn, "UPDATE stage_def SET answer_tokens = NULL WHERE key = 'requirements'")
     assert runner._answer_budget(conn, stage) == 1024, (
         "a stage that declares nothing gets the smallest sensible answer, never the window")
-    db.x(conn, "UPDATE stage_def SET answer_tokens = 4096 WHERE key = 'requirements'")
+    db.x(conn, "UPDATE stage_def SET answer_tokens = 2048 WHERE key = 'requirements'")
 
 
 def test_every_catalog_stage_declares_an_answer_that_fits_the_free_tier_ceiling() -> None:

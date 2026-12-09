@@ -96,7 +96,7 @@ def test_no_window_means_no_budget_and_the_prompt_is_built_whole(conn, store, pr
 WINDOW = 8192
 PINNED_BUDGET = WINDOW - WINDOW // 4  # the window less the answer reserve, 6144
 DEFAULT_BUDGET = 1024  # what a pin without a window used to send
-DECLARED_ANSWER = 4096  # what fixtures/catalog.json declares for the requirements stage
+DECLARED_ANSWER = 2048  # what fixtures/catalog.json declares for the requirements stage
 
 
 def _watch_the_call(monkeypatch):

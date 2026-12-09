@@ -6,8 +6,14 @@
 -- the stage declares here, and the request asks for that plus the reasoning headroom.
 --
 -- Free-tier consequence, stated because the next reader needs it: a provider ceiling covers the
--- prompt and the completion together, so on an 8000-token per-request ceiling a stage that declares
--- a 4096-token answer leaves about 4000 tokens for the prompt on a reasoning model. Whatever a
--- stage cannot produce inside one such request has to be produced across calls, or wait for a paid
--- tier. That is an M2 design fact, not something this column solves.
+-- prompt and the completion together, and the completion is the answer plus the reasoning headroom,
+-- so the prompt allowance is ceiling - answer - headroom. On an 8000-token per-request ceiling a
+-- 2048-token answer with 3000 tokens of headroom leaves 8000 - 2048 - 3000 = 2952 tokens of prompt,
+-- and a 1024-token answer leaves 3976. Whatever a stage cannot produce inside one such request has
+-- to be produced across calls, or wait for a paid tier. That is an M2 design fact, not something
+-- this column solves.
+--
+-- The values are per stage because a checklist stage and an authoring stage do not want the same
+-- number. They are estimates until each stage's real completion is measured; the measurement hook
+-- is recorded completion tokens per stage, not a number chosen here.
 ALTER TABLE stage_def ADD COLUMN answer_tokens int;
