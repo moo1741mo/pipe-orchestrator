@@ -153,6 +153,11 @@ TOOLING: dict[str, str] = {
         _AUTHORING),
     "scripts/m1_checklist_evidence.py": (
         _AUTHORING),
+    "scripts/m1_runner_sweep_summary.py": (
+        "the runner-sweep summary producer: it reads the eight shard records the mutation harness "
+        "wrote and composes the one summary the checklist writer quotes; it reads files and runs "
+        "git for the blob binding, reaches no network and is on the evidence path only as a "
+        "composer of records it did not produce"),
     "scripts/m1_delta_bundle.py": (
         _AUTHORING),
     "scripts/m1_gates.py": (
