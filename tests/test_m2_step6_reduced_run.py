@@ -143,7 +143,7 @@ def test_the_reasoning_headroom_is_applied_once_in_the_request() -> None:
 
     request = prompt.author_request(prompt_text="x", model_id="openai/gpt-oss-120b",
                                     stage_key="requirements", max_output_tokens=2048)
-    assert request.max_output_tokens == 2048 + 100, "the answer plus the headroom, once"
+    assert request.max_output_tokens == 2048 + 333, "the answer plus the headroom, once"
     plain = prompt.author_request(prompt_text="x", model_id="stub-author-v1",
                                   stage_key="requirements", max_output_tokens=2048)
     assert plain.max_output_tokens == 2048, "a model that does not reason is asked for the answer"
@@ -215,18 +215,18 @@ def test_a_reasoning_model_is_asked_for_the_callers_budget_plus_its_headroom() -
     # Literal numbers on purpose. Comparing against budget.REASONING_HEADROOM_TOKENS would move the
     # expectation with the value and could never fail; a change to the headroom has to show up here
     # as a failing test and be re-decided.
-    assert budget.REASONING_HEADROOM_TOKENS == 100
-    assert budget.output_budget("openai/gpt-oss-120b", 1024) == 1124
-    assert budget.output_budget("gpt-oss-20b", 512) == 612
+    assert budget.REASONING_HEADROOM_TOKENS == 333
+    assert budget.output_budget("openai/gpt-oss-120b", 1024) == 1357
+    assert budget.output_budget("gpt-oss-20b", 512) == 845
     assert budget.output_budget("stub-author-v1", 1024) == 1024, "a model that does not reason is untouched"
-    assert budget.output_budget("openai/gpt-oss-120b", 0) == 101, (
+    assert budget.output_budget("openai/gpt-oss-120b", 0) == 334, (
         "the caller's floor is one token before the headroom is added")
 
 
 def test_the_request_a_reasoning_model_receives_carries_the_headroom_and_the_same_model() -> None:
     reasoning = prompt.author_request(prompt_text="p", model_id="openai/gpt-oss-120b",
                                       stage_key="requirements", max_output_tokens=1024)
-    assert reasoning.max_output_tokens == 1124
+    assert reasoning.max_output_tokens == 1357
     assert reasoning.model_id == "openai/gpt-oss-120b", "the model choice is not changed by the budget"
 
     plain = prompt.author_request(prompt_text="p", model_id="stub-author-v1",
@@ -270,7 +270,7 @@ def test_the_headroom_is_a_percentile_of_what_calls_reported_or_the_constant(con
     tokens, basis = runner._reasoning_headroom(conn, model_id="openai/gpt-oss-120b",
                                                reasoning_effort="medium")
     assert tokens == budget.REASONING_HEADROOM_TOKENS
-    assert "no call at" in basis and "mild" in basis, (
+    assert "no call at" in basis and "not a ceiling" in basis, (
         "a number that comes from somewhere else says where, and what kind of work it measured")
 
     assert budget.observed_headroom([]) is None, "no measurement is not a zero"
@@ -306,11 +306,11 @@ def test_the_headroom_constant_is_the_percentile_of_the_recorded_sample() -> Non
     """
     sample = json.loads((ROOT / "fixtures" / "reasoning-headroom-sample.json").read_text())
     reasoning = [call["reasoning"] for call in sample["calls"]]
-    assert len(reasoning) == sample["sample_size"] == 4
-    assert budget.observed_headroom(reasoning) == sample["headroom_tokens"] == 100
+    assert len(reasoning) == sample["sample_size"] == 6
+    assert budget.observed_headroom(reasoning) == sample["headroom_tokens"] == 333
     assert sample["headroom_tokens"] == budget.REASONING_HEADROOM_TOKENS, (
         "the constant is the sample's percentile, not a number beside it")
-    assert "mild" in sample["caveat"], "the sample says what kind of work it measured"
+    assert "not a ceiling" in sample["caveat"], "the sample says what kind of work it measured"
     assert sample["next"], "and what would replace it"
 
 

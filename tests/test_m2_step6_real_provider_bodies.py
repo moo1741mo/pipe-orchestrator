@@ -121,7 +121,7 @@ def test_the_real_413_shrinks_to_the_ceiling_and_waits_for_the_providers_own_ret
 
 def test_the_shrink_arithmetic_leaves_the_prompt_what_the_ceiling_does_not_give_the_answer() -> None:
     # the ceiling covers prompt plus completion, and the completion is the answer plus headroom
-    assert budget.prompt_allowance(8000, 1024, budget.REASONING_HEADROOM_TOKENS) == 6876
+    assert budget.prompt_allowance(8000, 1024, budget.REASONING_HEADROOM_TOKENS) == 6643
     assert budget.prompt_allowance(8000, 1024, 0) == 6976
     assert budget.prompt_allowance(8000, 9000, 0) == 0, "a request that cannot fit gets no prompt"
 

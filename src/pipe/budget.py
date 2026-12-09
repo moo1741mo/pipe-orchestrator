@@ -15,16 +15,17 @@ from __future__ import annotations
 import math
 from collections.abc import Iterable
 
-# The p95 of what four real calls reported, and nothing more than that: 54, 84, 96 and 100 reasoning
-# tokens on gpt-oss-120b, which is 100. The sample is fixtures/reasoning-headroom-sample.json and a
-# test ties this number to it, so the two cannot drift apart. It is a sample of mild one-shot
-# prompts, not a ceiling: reasoning scales with the difficulty of the problem rather than the length
-# of the answer, so a stage that reconciles two documents will sit above it. That is affordable
+# The p95 of what six real calls reported, and nothing more than that: 54, 84, 96, 100, 117 and 333
+# reasoning tokens on gpt-oss-120b, which is 333. The sample is
+# fixtures/reasoning-headroom-sample.json and a test ties this number to it, so the two cannot drift
+# apart. The top of the sample came from adding constraints rather than length, and a stage holding a
+# schema, a conflict and a budget at once sits above it, so it is the nearest hard shape measured
+# rather than a ceiling. That is affordable
 # because a completion cut at the budget is its own class and is held, never repaired, so an
 # underestimated headroom fails visibly and cheaply instead of silently truncating an answer.
 # Once attempts report reasoning tokens, ``observed_headroom`` replaces this with their percentile.
 # It is headroom added to the caller's budget, not a cap.
-REASONING_HEADROOM_TOKENS = 100
+REASONING_HEADROOM_TOKENS = 333
 
 # Which percentile of observed reasoning the headroom has to cover. Most calls think less than the
 # worst one, and paying the maximum on every call buys prompt room nothing needs.
@@ -91,8 +92,8 @@ def observed_headroom(observed: Iterable[int]) -> int | None:
 def output_budget(model_id: str, wanted: int, *, headroom: int | None = None) -> int:
     """The completion budget to ask the provider for, given the answer size the caller wants.
 
-    A caller's 1024 stays 1024 for a model that does not reason, and becomes 1124 for one that
-    does at the measured headroom of 100, so the answer the caller asked for survives the thinking
+    A caller's 1024 stays 1024 for a model that does not reason, and becomes 1357 for one that
+    does at the measured headroom of 333, so the answer the caller asked for survives the thinking
     in front of it. ``headroom`` is
     the observed percentile when one exists; the constant stands only while nothing is recorded.
     """
@@ -107,7 +108,7 @@ def prompt_allowance(ceiling: int, answer_budget: int, headroom: int = 0) -> int
 
     The ceiling covers the prompt plus the completion, and the completion asked for is the answer
     the caller wants plus the reasoning headroom. A 413 at a ceiling of 8000 with a 1024-token
-    answer therefore leaves 8000 - (1024 + 100) = 6876 tokens of prompt at the measured headroom.
+    answer therefore leaves 8000 - (1024 + 333) = 6643 tokens of prompt at the measured headroom.
     Shrinking the prompt to
     the ceiling itself re-sends a request that is still over it and earns a second 413.
     """

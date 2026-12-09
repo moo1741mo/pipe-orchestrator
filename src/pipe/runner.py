@@ -292,7 +292,7 @@ def _reasoning_headroom(conn: psycopg.Connection, *, model_id: str,
     if measured is None:
         return budget_mod.REASONING_HEADROOM_TOKENS, (
             f"no call at {where} has reported reasoning tokens, so the recorded sample stands: p95 "
-            "of four real calls, all mild one-shot prompts, an easy-work sample and not a ceiling")
+            "of six real calls, the hardest of them a constrained extraction, and not a ceiling")
     if len(observed) < budget_mod.HEADROOM_MIN_SAMPLE:
         return measured, (
             f"the observed maximum of {len(observed)} call(s) at {where}: below "
