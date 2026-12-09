@@ -22,8 +22,10 @@ from pipe.adapters.base import (
     minute_request_limit,
     per_minute_window,
     provider_error_code,
+    reasoning_tokens_from,
     request_ceiling,
     service_tier,
+    usage_from,
 )
 from pipe.adapters.transport import FixtureTransport
 
@@ -185,6 +187,45 @@ def test_the_shrink_arithmetic_leaves_the_prompt_what_the_ceiling_does_not_give_
         "the completion ask is floored at 1500 for a model that reasons")
     assert budget.prompt_allowance(8000, budget.output_budget("stub-author-v1", 1024)) == 6976
     assert budget.prompt_allowance(8000, 9000) == 0, "a request that cannot fit gets no prompt"
+
+
+# --- the two 200s that decided the floor and the zero-reasoning branch ---------------------------
+
+
+def test_the_floor_capture_completed_with_two_thirds_of_its_budget_unspent() -> None:
+    """1500 is measured, not only documented: this call finished on its own well inside the ask."""
+    held = _capture("completion_at_the_floor")
+    body = json.loads(held.raw)
+    assert body["choices"][0]["finish_reason"] == "stop", (
+        "the model stopped because it was done, not because the budget ran out")
+    assert len(body["choices"][0]["message"]["content"]) == 974, "it wrote an answer"
+    assert body["usage"]["completion_tokens"] == 359, "of the 1500 it was allowed"
+    assert body["usage"]["completion_tokens_details"]["reasoning_tokens"] == 155
+    assert body["usage"]["completion_tokens"] < 1500, (
+        "reasoning fills the budget only when the budget is too small to finish thinking")
+
+
+def test_a_non_reasoning_response_parses_with_no_reasoning_count_and_does_not_crash() -> None:
+    """The qwen body: usage present, completion_tokens_details ABSENT, and no message.reasoning key.
+
+    A parser that read message.reasoning unconditionally would raise here, and a parser that read a
+    missing details block as missing usage would never reach the capability branch.
+    """
+    held = _capture("non_reasoning_stop")
+    body = json.loads(held.raw)
+    assert "completion_tokens_details" not in body["usage"], "absent, not null and not zero"
+    assert "reasoning" not in body["choices"][0]["message"], (
+        "the message is role and content only: reading a reasoning key here is a KeyError")
+    usage = usage_from(body["usage"], input_key="prompt_tokens", output_key="completion_tokens",
+                       total_key="total_tokens")
+    thinking = reasoning_tokens_from(body["usage"], details_key="completion_tokens_details",
+                                     reasoning_key="reasoning_tokens")
+    assert thinking is None, "the absent details block reads as no count, not as an error"
+    assert usage.status == usage.VALID, "the usage block is present and usable"
+    assert usage.output_tokens == 2 and usage.input_tokens == 19
+    # the content here is not a stage-shaped JSON answer, so this capture proves the usage path and
+    # the absent reasoning key, not the adapter's JSON-answer parse.
+    assert body["choices"][0]["message"]["content"] == "ok"
 
 
 # --- the 429: the wait is Retry-After, the per-minute ceiling is the body's ---------------------
