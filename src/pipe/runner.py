@@ -7,6 +7,7 @@ leaves the stage ``in_review`` with a bundle written to disk.
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, cast
 
@@ -188,9 +189,40 @@ def _answer_budget(conn: psycopg.Connection, stage: dict[str, Any]) -> int:
     return int(declared) if declared else 1024
 
 
+@dataclass(frozen=True)
+class Shrink:
+    """What a provider's measured ceiling left for the prompt, and the terms it left it in."""
+
+    budget: int
+    ceiling: int
+    answer: int
+    headroom: int
+
+
+def _overflow_caused_by_the_answer_budget(overflow: failures.ContextOverflow,
+                                          shrink: Shrink | None) -> failures.ContextOverflow:
+    """An overflow from a shrunk prompt is a budget problem, not a context-ladder problem.
+
+    Without a ceiling the ladder's refusal stands exactly as it is. With one, the reason names the
+    terms that produced the small prompt, so the next reader is sent to the answer budget rather
+    than to the context ladder, which has already done everything it can.
+    """
+    if shrink is None:
+        return overflow
+    return failures.ContextOverflow(
+        f"{overflow.reason}; the {shrink.budget}-token prompt budget is what the provider's "
+        f"{shrink.ceiling}-token ceiling left after this stage's {shrink.answer}-token answer and "
+        f"{shrink.headroom} tokens of reasoning headroom, so the answer budget is the number to "
+        f"bring down, not the context ladder",
+        reduced=True,
+        protected_keys=overflow.protected_keys,
+        protected_tokens=overflow.protected_tokens,
+        budget=overflow.budget)
+
+
 def _shrink_to_the_ceiling(conn: psycopg.Connection, stage: dict[str, Any],
                            pin: dict[str, Any], budget: int | None,
-                           *, wanted: int) -> int | None:
+                           *, wanted: int) -> Shrink | None:
     """Apply the ceiling the last 413 measured to this attempt's prompt budget.
 
     A 413 measured the whole request, so the prompt may only take what the ceiling leaves after the
@@ -218,7 +250,7 @@ def _shrink_to_the_ceiling(conn: psycopg.Connection, stage: dict[str, Any],
         (stage["id"], model_id),
     )
     if row is None or row["shrink_to"] is None:
-        return budget
+        return None
     ceiling = int(row["shrink_to"])
     headroom = budget_mod.output_budget(model_id, wanted) - int(wanted)
     allowance = budget_mod.prompt_allowance(ceiling, wanted, headroom)
@@ -227,7 +259,8 @@ def _shrink_to_the_ceiling(conn: psycopg.Connection, stage: dict[str, Any],
             f"the provider's ceiling of {ceiling} tokens leaves nothing for the prompt once the "
             f"{wanted}-token answer and {headroom} tokens of headroom are counted, so no retry is "
             f"built: the answer budget is the number to bring down")
-    return allowance if budget is None else min(budget, allowance)
+    shrunk = allowance if budget is None else min(budget, allowance)
+    return Shrink(budget=shrunk, ceiling=ceiling, answer=int(wanted), headroom=headroom)
 
 
 def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, Any],
@@ -240,17 +273,21 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
     # the record of that pack is written on the attempt: a reduced prompt is a materially different
     # input, so it is never silent (R4-3).
     wanted = _answer_budget(conn, stage)
-    budget = _shrink_to_the_ceiling(conn, stage, pin, _context_budget(pin), wanted=wanted)
+    shrink = _shrink_to_the_ceiling(conn, stage, pin, _context_budget(pin), wanted=wanted)
+    budget = shrink.budget if shrink is not None else _context_budget(pin)
     packed = None
     if budget is None:
         prompt_text = prompt.build_author_prompt(
             conn, store, project=project, stage=stage, catalog=catalog, upstream_versions=upstream
         )
     else:
-        prompt_text, packed = prompt.packed_author_prompt(
-            conn, store, project=project, stage=stage, catalog=catalog,
-            upstream_versions=upstream, budget=budget
-        )
+        try:
+            prompt_text, packed = prompt.packed_author_prompt(
+                conn, store, project=project, stage=stage, catalog=catalog,
+                upstream_versions=upstream, budget=budget
+            )
+        except failures.ContextOverflow as overflow:
+            raise _overflow_caused_by_the_answer_budget(overflow, shrink) from overflow
     attempt, _created = attempts.get_or_create(
         conn,
         stage=stage,
