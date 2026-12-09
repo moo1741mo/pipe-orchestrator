@@ -422,3 +422,33 @@ def test_every_network_provider_the_registry_lists_is_refused_without_the_opt_in
         reservation = SimpleNamespace(provider_id=provider)
         with pytest.raises(DormantAdapter, match="PIPE_ALLOW_LIVE_PROVIDER"):
             LiveTransport(activation=activation, reservation=reservation)
+
+
+def test_every_network_provider_is_refused_with_the_opt_in_and_no_credential(monkeypatch) -> None:
+    """The wall that holds when the variable is set in-process: a key cannot be forged.
+
+    With the opt-in set, a transport for a provider that declares a credential variable and has no
+    value in this process does not exist, so the suite cannot dial a provider it holds no key for.
+    """
+    from types import SimpleNamespace
+
+    monkeypatch.setenv("PIPE_ALLOW_LIVE_PROVIDER", "1")
+    for provider in _shipped_network_provider_ids():
+        activation = SimpleNamespace(provider=provider, commit="0" * 40)
+        reservation = SimpleNamespace(provider_id=provider)
+        with pytest.raises(DormantAdapter, match="no such credential"):
+            LiveTransport(activation=activation, reservation=reservation,
+                          endpoint="https://example.invalid/v1/chat",
+                          credential_env="GROQ_API_KEY")
+
+
+def test_an_unbound_network_construction_is_refused(monkeypatch) -> None:
+    """A transport that names no destination and no credential is not a transport for a provider."""
+    from types import SimpleNamespace
+
+    monkeypatch.setenv("PIPE_ALLOW_LIVE_PROVIDER", "1")
+    for provider in _shipped_network_provider_ids():
+        activation = SimpleNamespace(provider=provider, commit="0" * 40)
+        reservation = SimpleNamespace(provider_id=provider)
+        with pytest.raises(DormantAdapter, match="names no endpoint"):
+            LiveTransport(activation=activation, reservation=reservation)

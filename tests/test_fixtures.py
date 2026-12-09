@@ -84,6 +84,7 @@ def test_the_test_registry_is_derived_from_the_shipped_one() -> None:
     the moment the file on disk stops being that output.
     """
     from conftest import local_registry
+
     from pipe import registry as registry_module
 
     production = json.loads((ROOT / "fixtures" / "registry.json").read_text(encoding="utf-8"))
@@ -131,4 +132,32 @@ def test_every_real_model_row_resolves_through_the_activation_table() -> None:
         if digest != record["record_sha256"]:
             problems.append(f"{row['id']}: {record['record_path']} hashes to {digest[:12]} and the "
                             f"activation entry records {record['record_sha256'][:12]}")
+    assert problems == [], problems
+
+
+def test_every_real_provider_row_resolves_through_the_activation_table() -> None:
+    """The provider row's record is a different file from the model records, and it is checked too."""
+    import hashlib
+
+    allowlist = json.loads((ROOT / "fixtures" / "provider_activation.json").read_text(encoding="utf-8"))
+    by_provider = {entry["provider"]: entry for entry in allowlist["entries"]}
+    problems = []
+    for row in REGISTRY["providers"]:
+        if row.get("fixture") is not False:
+            continue
+        entry = by_provider.get(row["id"])
+        if entry is None:
+            problems.append(f"{row['id']}: not a fixture, and no activation entry names it")
+            continue
+        record = entry.get("provider_record")
+        if not record:
+            problems.append(f"{row['id']}: the activation entry carries no provider record")
+            continue
+        if record["record_path"] != row.get("fixture_record"):
+            problems.append(f"{row['id']}: the entry names {record['record_path']!r} and the row "
+                            f"names {row.get('fixture_record')!r}")
+        digest = hashlib.sha256((ROOT / record["record_path"]).read_bytes()).hexdigest()
+        if digest != record["record_sha256"]:
+            problems.append(f"{row['id']}: {record['record_path']} hashes to {digest[:12]} and the "
+                            f"entry records {record['record_sha256'][:12]}")
     assert problems == [], problems

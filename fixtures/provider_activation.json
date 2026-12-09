@@ -19,7 +19,12 @@
           "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
           "record_sha256": "891d0b70cbe97b380f229a2cf537c1587ed9a0343207ab23a16878cba7d965e7"
         }
-      ]
+      ],
+      "provider_record": {
+        "id": "groq",
+        "record_path": "docs/00-m0-decisions/12-provider-choice-2026-12-09.md",
+        "record_sha256": "4e2e3be723e793696b4dd3bccf5cc342547ea3d46fe03866ae73dea9d0f0b6ed"
+      }
     }
   ]
 }

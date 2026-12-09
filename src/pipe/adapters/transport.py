@@ -32,7 +32,7 @@ from .base import DormantAdapter, PreparedRequest, TransportError, WireAnswer
 # Every provider key a live transport was constructed for, in this process. The suite asserts over
 # this at the end of the session, so a future test that dials a provider shows up as a construction
 # that happened rather than as a configuration nobody read.
-CONSTRUCTIONS: list[str] = []
+CONSTRUCTIONS: list[tuple[str, bool]] = []
 
 
 @dataclass
@@ -70,16 +70,37 @@ def phase_of(reason: object) -> str:
     return "unknown"
 
 
+class _NoRedirects(urllib.request.HTTPRedirectHandler):
+    """A redirect is a second destination, and this transport is bound to one.
+
+    The binding checks the URL the request was built for. Without this, a 301 or a 307 would carry
+    the same bytes to a host nobody named, so the answer is to refuse the redirect rather than to
+    follow it and check again.
+    """
+
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise DormantAdapter(
+            f"the call to {req.full_url} was answered with a redirect to {newurl}; this transport "
+            "is bound to one destination and does not follow it", phase="connect")
+
+
 def _send(prepared: PreparedRequest, timeout_seconds: float) -> WireAnswer:
     """The one place in this build where bytes leave the process for a provider.
 
     It is a module function rather than a parameter so that no production signature carries a way
     to replace what dials. The test suite patches this name; nothing in ``src/`` does.
+
+    Redirects are refused rather than followed, because a redirect is a second destination and the
+    binding is on the request's origin. One narrowing, stated rather than implied: the binding
+    compares the origin of the request URL, not the socket's destination, so a proxy configured in
+    the environment still sits between this process and the provider, and this check says nothing
+    about where the proxy sends it.
     """
     request = urllib.request.Request(
         prepared.url, data=prepared.body, headers=prepared.headers, method="POST")
+    opener = urllib.request.build_opener(_NoRedirects)
     try:
-        with urllib.request.urlopen(request, timeout=timeout_seconds) as answer:
+        with opener.open(request, timeout=timeout_seconds) as answer:
             return WireAnswer(answer.status, answer.read().decode("utf-8"),
                               dict(answer.headers.items()))
     except urllib.error.HTTPError as error:
@@ -150,7 +171,14 @@ class LiveTransport:
             raise DormantAdapter(
                 f"{self.provider_key!r} needs {self.credential_env} and this process has no such "
                 "credential; a transport for a provider it cannot authenticate to does not exist")
-        CONSTRUCTIONS.append(str(self.provider_key))
+        # "bound" means a destination was named. The credential is the separate wall below: a
+        # provider that authenticates needs its variable present, and a substituted provider that
+        # dials an echo server holds none, which is why the two are not one condition.
+        if not str(self.provider_key).startswith("local-") and not self.endpoint:
+            raise DormantAdapter(
+                f"{self.provider_key!r} is a network provider and this transport names no "
+                "endpoint, so it has no destination it is allowed to dial")
+        CONSTRUCTIONS.append((str(self.provider_key), bool(self.endpoint)))
 
     def post(self, prepared: PreparedRequest) -> WireAnswer:
         # Bound to the destination, not only to a provider name: the URL is the thing that

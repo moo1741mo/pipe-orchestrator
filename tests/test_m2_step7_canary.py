@@ -13,8 +13,6 @@ the violation, a loopback echo server inside the namespace for the permitted cal
 """
 from __future__ import annotations
 
-from pathlib import Path
-
 import json
 import shutil
 import uuid
@@ -27,6 +25,7 @@ import psycopg
 import pytest
 
 from pipe import activation, db, paths, pins, projects, quota, routed_call, state
+from pipe.adapters import transport as transport_mod
 from pipe.adapters.base import DormantAdapter
 from pipe.adapters.transport import LiveTransport
 from pipe.ids import stable_id
@@ -289,10 +288,17 @@ def test_the_canary_fixture_never_reaches_the_production_registry(conn) -> None:
         "either list this goes red rather than passing on an empty intersection")
     assert provider_id not in production, "the canary provider reached the registry"
     assert provider_id not in activated_providers, "the canary provider reached the allowlist"
+    network = {row["id"] for row in registry["providers"]
+               if not row["id"].startswith("local-")}
+    assert network == activated_providers, (
+        "every network provider the registry lists is one the owner activated, and every activated "
+        f"provider is listed: registry {sorted(network)}, activation {sorted(activated_providers)}")
     shipped = {row["id"]: row["terms_checked_on"] for row in registry["providers"]}
     seeded = {row["id"]: row["terms_checked_on"] for row in
               db.q(conn, "SELECT id, terms_checked_on::text AS terms_checked_on FROM provider")}
-    assert seeded == {name: shipped[name] for name in seeded}, \
+    assert set(seeded) == set(shipped), (
+        f"every provider row in the registry was seeded: missing {sorted(set(shipped) - set(seeded))}")
+    assert seeded == shipped, \
         "the seeded providers keep the terms values the registry records; the canary edits none"
 
     _install_canary_fixture(conn)
@@ -458,8 +464,12 @@ def test_the_substituted_resolver_changes_only_the_activation_object(conn, monke
     reserved = quota.reserve(conn, provider_id=provider_id, model_id="canary-model",
                              tokens_in=1, tokens_out=1)
     endpoint = _fixture("endpoints")["external"]["url"]
+    constructions_before = len(transport_mod.CONSTRUCTIONS)
     assert LiveTransport(activation=granted, reservation=reserved,
                          endpoint=endpoint).provider_key == provider_id
+    assert transport_mod.CONSTRUCTIONS[constructions_before:] == [(provider_id, True)], (
+        "the construction this test just made is recorded as the canary provider, bound: the "
+        "session counter is otherwise vacuous in a process that never builds one")
     with pytest.raises(DormantAdapter):
         LiveTransport(activation=None)
 
@@ -512,7 +522,7 @@ def test_no_other_test_module_opt_in_to_a_live_call() -> None:
             "no request leaves; it is the second opt-in site in the suite and the construction "
             "counter below is what keeps it honest"),
     }
-    pattern = re.compile(r"""PIPE_ALLOW_LIVE_PROVIDER["']?\s*[,=]\s*["']1["']""")
+    pattern = re.compile("PIPE_ALLOW_LIVE_PROVIDER")
     offenders = sorted(
         path.name for path in Path(__file__).resolve().parent.glob("*.py")
         if path.name not in allowed and pattern.search(path.read_text(encoding="utf-8")))

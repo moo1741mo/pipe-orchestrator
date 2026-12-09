@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import copy
-import json
 import os
 import tempfile
 import uuid
@@ -123,16 +122,10 @@ def _only_the_canary_builds_a_network_transport():
     yield
     from pipe.adapters.transport import CONSTRUCTIONS
 
-    canary = json.loads(
-        (Path(__file__).resolve().parents[1] / "fixtures" / "canary" / "provider.json").read_text(encoding="utf-8")
-    )["provider"]["id"]
-    # test_m2_step10_execution_path.py is the suite's second opt-in site: it constructs a
-    # transport for the shipped provider with the transport's send patched, to prove the
-    # reservation settles and a withdrawn activation stops it. Nothing there can dial, because the
-    # credential wall below refuses a provider whose key this process does not hold, and the suite
-    # runs with no GROQ_API_KEY. Any third provider built here is a failure.
-    unexpected = sorted({key for key in CONSTRUCTIONS
-                         if not key.startswith("local-") and key not in {canary, "groq"}})
-    assert unexpected == [], (
-        f"a live transport was constructed for {unexpected}; the only network provider any test "
-        "may build one for is the canary's substituted provider")
+    # The canary's own construction happens in its subprocess, so this process should hold none
+    # for a network provider at all; the assertion that the canary built only its substituted
+    # provider lives in tests/canary_worker.py, where that construction actually happens.
+    unbound = sorted({key for key, bound in CONSTRUCTIONS
+                      if not key.startswith("local-") and not bound})
+    assert unbound == [], (
+        f"a live transport was built for {unbound} without a destination or a credential")

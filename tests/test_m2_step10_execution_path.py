@@ -180,7 +180,9 @@ def test_a_transport_dials_with_its_reservation_and_not_again_after_close(conn, 
                              tokens_in=10, tokens_out=10)
     sends = _Sends()
     monkeypatch.setattr(transport_mod, "_send", sends)
-    live = LiveTransport(activation=held, reservation=reserved)
+    # bound to the request's origin: an unbound transport for a network provider does not exist,
+    # and nothing here dials because _send is patched
+    live = LiveTransport(activation=held, reservation=reserved, endpoint=PREPARED.url)
     assert live.post(PREPARED) == WireAnswer(200, '{"ok": true}')
     assert len(sends.sent) == 1
     live.close()
@@ -200,7 +202,7 @@ def test_a_withdrawn_activation_stops_a_transport_that_already_exists(conn, monk
                              tokens_in=10, tokens_out=10)
     sends = _Sends()
     monkeypatch.setattr(transport_mod, "_send", sends)
-    live = LiveTransport(activation=held, reservation=reserved)
+    live = LiveTransport(activation=held, reservation=reserved, endpoint=PREPARED.url)
     assert live.post(PREPARED).status == 200
 
     _deactivate(root)

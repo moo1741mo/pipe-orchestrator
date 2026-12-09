@@ -1110,7 +1110,8 @@ def _groq_rows(conn) -> None:
     row = db.q1(conn, "SELECT id FROM model_registry WHERE provider_id = 'groq' "
                       "AND model_id = 'openai/gpt-oss-120b'")
     db.x(conn, "UPDATE stage_model_pin SET primary_model_id = %s, "
-               "pinned_on = '2026-12-08', record_path = 'docs/00-m0-decisions/02-provider-terms.md', "
+               "pinned_on = '2026-12-08', "
+               "record_path = 'docs/00-m0-decisions/13-model-pin-2026-12-09.md', "
                " basis = 'this test moves the pin to openai/gpt-oss-120b on the same provider, as a model change' "
                "WHERE stage_key = 'requirements' AND role = 'author'", (row["id"],))
 
