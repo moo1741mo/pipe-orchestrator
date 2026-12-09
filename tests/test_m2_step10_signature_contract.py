@@ -356,5 +356,7 @@ def test_no_configuration_can_supply_the_headroom_or_the_effort() -> None:
 
     readers = [path.name for path in modules
                if "SELECT reasoning_tokens FROM attempt" in path.read_text(encoding="utf-8")]
-    assert readers == ["runner.py"], (
-        f"the attempt table's reasoning is read in exactly one place, and that is {readers}")
+    assert readers == ["headroom.py"], (
+        "the attempt table's reasoning is read in exactly one place, headroom.py, which is where "
+        f"the stage sample lives so the build and the truncation correction read the same number: "
+        f"{readers}")
