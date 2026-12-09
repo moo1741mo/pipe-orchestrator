@@ -166,7 +166,8 @@ def _context_budget(pin: dict[str, Any]) -> int | None:
 
 
 def _shrink_to_the_ceiling(conn: psycopg.Connection, stage: dict[str, Any],
-                           pin: dict[str, Any], budget: int | None) -> int | None:
+                           pin: dict[str, Any], budget: int | None,
+                           *, wanted: int) -> int | None:
     """Apply the ceiling the last 413 measured to this attempt's prompt budget.
 
     A 413 measured the whole request, so the prompt may only take what the ceiling leaves after the
@@ -174,23 +175,35 @@ def _shrink_to_the_ceiling(conn: psycopg.Connection, stage: dict[str, Any],
     the ceiling itself re-sends a request that is still over it and earns a second 413. The reduced
     pack is a materially different input, so its record is written on the attempt like any other
     reduction (R4-3).
+
+    ``wanted`` is the answer budget the request asks for, and it is a separate number from
+    ``budget``, which is how large the prompt may be. They are not interchangeable: feeding the
+    prompt budget in as the answer computes a completion larger than the whole ceiling, which leaves
+    zero for the prompt and would build an empty pack. When the ceiling cannot cover the completion
+    the stage asks for at all, this refuses and names both numbers rather than packing nothing.
     """
+    model_id = str(pin.get("model_id") or "")
     row = db.q1(
         conn,
         """
         SELECT shrink_to FROM attempt
-         WHERE stage_id = %s AND shrink_to IS NOT NULL
+         WHERE stage_id = %s AND error_class = 'request_too_large' AND model_id = %s
+           AND shrink_to IS NOT NULL
          ORDER BY finished_at DESC NULLS LAST
          LIMIT 1
         """,
-        (stage["id"],),
+        (stage["id"], model_id),
     )
     if row is None or row["shrink_to"] is None:
         return budget
-    answer = budget if budget is not None else 1024
-    model_id = str(pin.get("model_id") or "")
-    headroom = budget_mod.output_budget(model_id, answer) - answer
-    allowance = budget_mod.prompt_allowance(int(row["shrink_to"]), answer, headroom)
+    ceiling = int(row["shrink_to"])
+    headroom = budget_mod.output_budget(model_id, wanted) - int(wanted)
+    allowance = budget_mod.prompt_allowance(ceiling, wanted, headroom)
+    if allowance <= 0:
+        raise RunRefused(
+            f"the provider's ceiling of {ceiling} tokens leaves nothing for the prompt once the "
+            f"{wanted}-token answer and {headroom} tokens of headroom are counted, so no retry is "
+            f"built: the answer budget is the number to bring down")
     return allowance if budget is None else min(budget, allowance)
 
 
@@ -203,7 +216,9 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
     # The pack is built against the pinned model's context window when the registry knows it, and
     # the record of that pack is written on the attempt: a reduced prompt is a materially different
     # input, so it is never silent (R4-3).
-    budget = _shrink_to_the_ceiling(conn, stage, pin, _context_budget(pin))
+    context_budget = _context_budget(pin)
+    budget = _shrink_to_the_ceiling(conn, stage, pin, context_budget,
+                                    wanted=context_budget if context_budget is not None else 1024)
     packed = None
     if budget is None:
         prompt_text = prompt.build_author_prompt(
