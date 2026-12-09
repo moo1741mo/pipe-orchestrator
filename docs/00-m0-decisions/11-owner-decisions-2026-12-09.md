@@ -47,6 +47,68 @@ Groq, and only Groq, is activated as the provider for M2 step 10, on these terms
    inside the 90-day freshness window, and which carries the Zero Data Retention sentence quoted
    from Groq's own page.
 
+## Provider terms, verified from the live pages on 2026-12-09
+
+Read in this session rather than carried over from an earlier record. Each quote is verbatim, with
+the page it came from and the date it was read.
+
+Groq Services Agreement, `https://console.groq.com/docs/legal/services-agreement`, page header
+"Last Modified: June 22, 2026", section 4.2 "Inputs and Outputs":
+
+> For clarity, Groq is not permitted to use Inputs or Outputs for training or fine-tuning any AI
+> Model Services or other models, unless explicitly granted permission or instructed by Customer.
+
+> Groq does not access, use, store, or retain Inputs or Outputs except as necessary to provide the
+> Cloud Services, in accordance with the Customer's permission or instruction, comply with
+> applicable law, ensure the reliable operation of the Cloud Services, or confirm Customer's
+> compliance with the AUP. Eligible Customers may enable Groq's zero data retention setting in the
+> Console to prevent access by Groq to Inputs and Outputs for the purposes of ensuring reliable
+> operation of the Cloud Services or compliance with the AUP.
+
+So the training commitment is contractual, and it lifts only if the owner grants permission or
+instructs it. That is stronger than a policy sentence saying the provider does not train on
+customer data.
+
+Retention, from the account's Data Controls page, `https://console.groq.com/settings/data-controls`,
+read 2026-12-09:
+
+> Starting October 15, 2025, Groq may store inputs and outputs for up to 30 days, strictly for
+> purposes of maintaining system reliability and compliance. Enable to opt out of storing input and
+> output data.
+
+The same page, read the same day, shows **Global ZDR** disabled and **Inference APIs ZDR** enabled.
+Inference input and output are therefore opted out of the 30-day reliability storage, and the
+platform surfaces that need storage stay switched on.
+
+### Standing condition on future work
+
+ZDR is on for inference only. If the pipeline ever sends client text through a surface that is not
+an inference call, such as batch, files or the playground, that surface sits outside the opt-out and
+stores input and output for up to 30 days. Before any such surface touches client text, re-read
+`https://console.groq.com/settings/data-controls` and either enable **Global ZDR** or record why the
+surface is not used. This is a condition on future work, not a fact about today.
+
+### Per-model terms
+
+Section 4.1 makes the AI Model Terms control over this agreement for each model.
+`https://console.groq.com/settings/model-terms`, read 2026-12-09, lists two models requiring
+acceptance, both Canopy Labs audio models. Neither `openai/gpt-oss-120b` nor `qwen/qwen3.8-27b` is
+listed, so no per-model acceptance gates this path.
+
+## The live key, and the two that are dead
+
+The live key is `pipe-orchestrator-3`, ending `ESeu`, created 2026-12-09, in the organization
+"Personal" under "Default Project". Its value is in the owner's vault as the login
+`Groq API key (pipe-orchestrator)` and in the pipeline's own `var/secrets/groq_api_key.env`. It is
+not in this repository and not in this record.
+
+Two earlier keys existed and are revoked, so a reader who meets them in an old transcript is
+looking at dead credentials: `pipe-orchestrator`, ending `ajbX`, created earlier the same day and
+revoked at 14:40 EET after its value had appeared in a stored transcript, and `pipe-orchestrator-2`,
+ending `rTyo`, created and revoked inside the same rotation for the same reason. The account's keys
+page at 14:40 EET listed only the owner's own key `GHJFJK`, which is untouched, and the live
+`pipe-orchestrator-3`.
+
 ## What this decision does not do
 
 - It does not activate a second provider. Gemini and OpenRouter stay dormant; the router selects

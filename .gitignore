@@ -9,3 +9,4 @@ docs/m1_gate-r*.txt
 
 # editable-install metadata: a pip run rewrites it, so it must not be in the tree
 src/*.egg-info/
+*.egg-info/

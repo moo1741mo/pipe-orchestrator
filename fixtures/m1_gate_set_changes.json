@@ -159,6 +159,11 @@
       "kind": "added",
       "change": "added (the set grows from 30 to 31 gates)",
       "reason": "the ordering correction's rules are the thing the generated pointer rests on, so the module that holds them is mutated in the battery like state.py and invalidation.py. 12 mutants, all killed, measured as its own gate so the protection is enforced rather than described."
+    },
+    {
+      "id": "M1-SECRETS",
+      "change": "added",
+      "reason": "A credential was carried by hand while the credential path was being set up and ended up in a stored transcript, outside the vault and outside the gitignore, so the scan that refuses a credential-shaped string in the tracked tree, the bundles and the evidence artifacts is a gate rather than a promise."
     }
   ]
 }
