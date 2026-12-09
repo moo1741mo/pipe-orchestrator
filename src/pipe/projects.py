@@ -96,7 +96,7 @@ def stages(conn: psycopg.Connection, project_id: str) -> list[dict[str, Any]]:
         conn,
         """
         SELECT s.*, d.ord, d.tier, d.gate_set, d.needs_approval, d.approval_role,
-               d.max_inner_repairs, d.max_outer_rounds, d.title, d.answer_tokens
+               d.max_inner_repairs, d.max_outer_rounds, d.title
           FROM stage s JOIN stage_def d ON d.key = s.stage_key
          WHERE s.project_id = %s ORDER BY d.ord
         """,
@@ -109,7 +109,7 @@ def stage_row(conn: psycopg.Connection, project_id: str, stage_key: str) -> dict
         conn,
         """
         SELECT s.*, d.ord, d.tier, d.gate_set, d.needs_approval, d.approval_role,
-               d.max_inner_repairs, d.max_outer_rounds, d.title, d.answer_tokens
+               d.max_inner_repairs, d.max_outer_rounds, d.title
           FROM stage s JOIN stage_def d ON d.key = s.stage_key
          WHERE s.project_id = %s AND s.stage_key = %s
         """,

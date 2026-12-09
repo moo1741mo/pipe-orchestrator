@@ -165,15 +165,26 @@ def _context_budget(pin: dict[str, Any]) -> int | None:
     return max(int(window) - int(window) // 4, 1)
 
 
-def _answer_budget(stage: dict[str, Any]) -> int:
+def _answer_budget(conn: psycopg.Connection, stage: dict[str, Any]) -> int:
     """How large an answer this stage asks the provider for.
 
     A context window is a cap, not a target. The stage declares the answer its job needs in
     ``stage_def.answer_tokens`` and the window only limits it; asking for the window-derived maximum
     is what produced a 24000-token completion request for a stage that writes one document. A stage
     that declares nothing gets the smallest sensible answer, never the window.
+
+    The column arrives with 0018, and some tests build a database at an older level on purpose, so
+    its absence is answered rather than raised: a schema without the column declares nothing.
     """
-    declared = stage.get("answer_tokens")
+    present = db.q1(
+        conn,
+        "SELECT 1 AS present FROM information_schema.columns "
+        "WHERE table_name = 'stage_def' AND column_name = 'answer_tokens'",
+    )
+    if present is None:
+        return 1024
+    row = db.q1(conn, "SELECT answer_tokens FROM stage_def WHERE key = %s", (stage["stage_key"],))
+    declared = row["answer_tokens"] if row is not None else None
     return int(declared) if declared else 1024
 
 
@@ -228,7 +239,7 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
     # The pack is built against the pinned model's context window when the registry knows it, and
     # the record of that pack is written on the attempt: a reduced prompt is a materially different
     # input, so it is never silent (R4-3).
-    wanted = _answer_budget(stage)
+    wanted = _answer_budget(conn, stage)
     budget = _shrink_to_the_ceiling(conn, stage, pin, _context_budget(pin), wanted=wanted)
     packed = None
     if budget is None:
@@ -365,7 +376,7 @@ def _repair(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
                                    role="author", project=project, stubs=stubs,
                                    prompt_text=prompt_text,
                                    max_output_tokens=budget_mod.output_budget(
-                                       str(pin.get("model_id") or ""), _answer_budget(stage)),
+                                       str(pin.get("model_id") or ""), _answer_budget(conn, stage)),
                                    defects=list(brief["defect_ids"]))
         except routed_call.CallRefused as refused:
             events.log_event(conn, "orchestrator", "attempt.refused",
