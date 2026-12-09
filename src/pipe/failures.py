@@ -205,7 +205,7 @@ def classify(error: BaseException, *, resets_at: datetime | None = None,
     if isinstance(error, TruncatedCompletion):
         # A cut answer is not a format failure. The model was still writing when the budget ran out,
         # so a repair call is cut at the same budget and proves nothing. It is its own class, held:
-        # the only thing that would help is a larger ask, and the headroom is still the 3000-token
+        # the only thing that would help is a larger ask, and the headroom is the measured p95 (R9-11),
         # assumption R9-2 records, not a measured number to double blindly.
         return Answer(kind=OUTPUT_TRUNCATED, stage_state="waiting_provider",
                       attempt_status="provider_error", error_class="output_truncated",

@@ -220,12 +220,16 @@ def _overflow_caused_by_the_answer_budget(overflow: failures.ContextOverflow,
         budget=overflow.budget)
 
 
-def _answer_effort(conn: psycopg.Connection, stage: dict[str, Any], model_id: str) -> str | None:
-    """How hard the pinned model should think for this stage, or None when it takes no effort.
+def _answer_effort(conn: psycopg.Connection, stage: dict[str, Any],
+                   model_id: str) -> tuple[str | None, str | None]:
+    """What the stage declared for this model, and what the call may send: (declared, applied).
 
-    The value is declared per stage, like the model and the answer budget. A family that accepts
-    efforts refuses one it does not list, here, because the provider answers that with a 400 and a
-    400 costs a call to learn what the registry already knows.
+    The value is declared per stage, like the model and the answer budget, and it comes from
+    ``stage_def`` and from nowhere else. A family that accepts efforts refuses one it does not list,
+    here, because the provider answers that with a 400 and a 400 costs a call to learn what the
+    registry already knows. A model that takes no effort gets ``None`` as the applied value, and the
+    declared value is returned beside it so the attempt can record that the stage asked for depth
+    the model could not give rather than losing the fact.
     """
     present = db.q1(
         conn,
@@ -233,22 +237,41 @@ def _answer_effort(conn: psycopg.Connection, stage: dict[str, Any], model_id: st
         "WHERE table_name = 'stage_def' AND column_name = 'reasoning_effort'",
     )
     if present is None:
-        return None
+        return None, None
     row = db.q1(conn, "SELECT reasoning_effort FROM stage_def WHERE key = %s",
                 (stage["stage_key"],))
     declared = row["reasoning_effort"] if row is not None else None
     try:
-        return budget_mod.validate_effort(model_id, declared)
+        return declared, budget_mod.validate_effort(model_id, declared)
     except ValueError as refused:
         raise RunRefused(str(refused)) from refused
 
 
-def _reasoning_headroom(conn: psycopg.Connection) -> tuple[int, str]:
-    """The tokens added for thinking, and where the number comes from.
+def _record_effort(conn: psycopg.Connection, attempt_id: str, *, declared: str | None,
+                   applied: str | None) -> None:
+    """Write what the stage declared and what the call sent, on a schema that has the columns."""
+    present = db.q1(
+        conn,
+        "SELECT 1 AS present FROM information_schema.columns "
+        "WHERE table_name = 'attempt' AND column_name = 'reasoning_effort_declared'",
+    )
+    if present is not None:
+        db.x(conn, "UPDATE attempt SET reasoning_effort_declared = %s, reasoning_effort_applied = %s "
+                   "WHERE id = %s", (declared, applied, attempt_id))
 
-    A percentile of what calls actually reported, and the standing constant only while no call has
-    reported anything. The basis travels with the number so a reader can tell a measurement from an
-    assumption without reading the code: an unmeasured headroom says so in its own words.
+
+def _reasoning_headroom(conn: psycopg.Connection, *, model_id: str,
+                        reasoning_effort: str | None) -> tuple[int, str]:
+    """The tokens added for thinking for this model at this effort, and where the number comes from.
+
+    Scoped to the model and the effort the call will use, because the two are not interchangeable:
+    a 120b thinking hard and a 20b thinking little report very different numbers, and a sample that
+    mixes them makes the expensive stage set the number every stage pays for. Stage calls only
+    (author and repair): a probe call is not a stage and must not set a stage's headroom.
+
+    The basis travels with the number so a reader can tell a measurement from an assumption without
+    reading the code, and below ``HEADROOM_MIN_SAMPLE`` it says the number is the observed maximum
+    rather than calling it a percentile.
     """
     present = db.q1(
         conn,
@@ -257,15 +280,24 @@ def _reasoning_headroom(conn: psycopg.Connection) -> tuple[int, str]:
     )
     observed: list[int] = []
     if present is not None:
-        observed = [int(row["reasoning_tokens"]) for row in
-                    db.q(conn, "SELECT reasoning_tokens FROM attempt "
-                               "WHERE reasoning_tokens IS NOT NULL")]
+        observed = [int(row["reasoning_tokens"]) for row in db.q(
+            conn,
+            "SELECT reasoning_tokens FROM attempt "
+            " WHERE reasoning_tokens IS NOT NULL AND model_id = %s "
+            "   AND reasoning_effort_applied IS NOT DISTINCT FROM %s "
+            "   AND kind IN ('author', 'repair')",
+            (model_id, reasoning_effort))]
     measured = budget_mod.observed_headroom(observed)
+    where = f"{model_id or 'unknown model'} at {reasoning_effort or 'no declared effort'}"
     if measured is None:
         return budget_mod.REASONING_HEADROOM_TOKENS, (
-            "unmeasured: no call has reported reasoning tokens, so the standing constant stands")
-    return measured, (f"p{budget_mod.HEADROOM_PERCENTILE} of {len(observed)} calls that reported "
-                      "reasoning tokens")
+            f"no call at {where} has reported reasoning tokens, so the recorded sample stands: p95 "
+            "of four real calls, all mild one-shot prompts, an easy-work sample and not a ceiling")
+    if len(observed) < budget_mod.HEADROOM_MIN_SAMPLE:
+        return measured, (
+            f"the observed maximum of {len(observed)} call(s) at {where}: below "
+            f"{budget_mod.HEADROOM_MIN_SAMPLE} samples a percentile is the maximum")
+    return measured, (f"p{budget_mod.HEADROOM_PERCENTILE} of {len(observed)} calls at {where}")
 
 
 def _shrink_to_the_ceiling(conn: psycopg.Connection, stage: dict[str, Any],
@@ -320,9 +352,14 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
     # the record of that pack is written on the attempt: a reduced prompt is a materially different
     # input, so it is never silent (R4-3).
     wanted = _answer_budget(conn, stage)
-    headroom, headroom_basis = _reasoning_headroom(conn)
+    model_id = str(pin.get("model_id") or "")
+    declared_effort, effort = _answer_effort(conn, stage, model_id)
+    headroom, headroom_basis = _reasoning_headroom(conn, model_id=model_id,
+                                                   reasoning_effort=effort)
     events.log_event(conn, "orchestrator", "budget.headroom",
-                     {"tokens": headroom, "basis": headroom_basis, "stage": stage["stage_key"]},
+                     {"tokens": headroom, "basis": headroom_basis, "stage": stage["stage_key"],
+                      "model": model_id, "reasoning_effort": effort,
+                      "declared_reasoning_effort": declared_effort},
                      project_id=project["id"], stage_id=stage["id"])
     shrink = _shrink_to_the_ceiling(conn, stage, pin, _context_budget(pin), wanted=wanted,
                                     headroom=headroom)
@@ -350,6 +387,7 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
         input_bundle_hash=_input_bundle_hash(upstream),
         input_version_ids=[v["id"] for v in upstream],
     )
+    _record_effort(conn, attempt["id"], declared=declared_effort, applied=effort)
     # The routing decision is written by the execution path, against this exact attempt, whether
     # the call may proceed or not. It is not written here: a second writer is a second route, and
     # this module no longer decides whether a provider may be dialled.
@@ -372,8 +410,7 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
                                    # the reasoning headroom is applied once, inside
                                    # prompt.author_request, so this is the answer the stage wants
                                    max_output_tokens=wanted,
-                                   reasoning_effort=_answer_effort(
-                                       conn, stage, str(pin.get("model_id") or "")),
+                                   reasoning_effort=effort,
                                    headroom=headroom)
         except routed_call.CallRefused as refused:
             # The call may not be made at all: no transport was constructed, and the stage stops
@@ -463,15 +500,19 @@ def _repair(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
         input_bundle_hash=_input_bundle_hash(upstream),
         input_version_ids=[v["id"] for v in upstream],
     )
+    repair_model = str(pin.get("model_id") or "")
+    repair_declared, repair_effort = _answer_effort(conn, stage, repair_model)
+    repair_headroom, _repair_basis = _reasoning_headroom(conn, model_id=repair_model,
+                                                         reasoning_effort=repair_effort)
+    _record_effort(conn, attempt["id"], declared=repair_declared, applied=repair_effort)
     if attempt["status"] != "ok":
         try:
             served = execution.run(conn, attempt=attempt, stage_key=stage["stage_key"],
                                    role="author", project=project, stubs=stubs,
                                    prompt_text=prompt_text,
                                    max_output_tokens=_answer_budget(conn, stage),
-                                   reasoning_effort=_answer_effort(
-                                       conn, stage, str(pin.get("model_id") or "")),
-                                   headroom=_reasoning_headroom(conn)[0],
+                                   reasoning_effort=repair_effort,
+                                   headroom=repair_headroom,
                                    defects=list(brief["defect_ids"]))
         except routed_call.CallRefused as refused:
             events.log_event(conn, "orchestrator", "attempt.refused",

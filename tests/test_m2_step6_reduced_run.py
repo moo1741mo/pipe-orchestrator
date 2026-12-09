@@ -143,7 +143,7 @@ def test_the_reasoning_headroom_is_applied_once_in_the_request() -> None:
 
     request = prompt.author_request(prompt_text="x", model_id="openai/gpt-oss-120b",
                                     stage_key="requirements", max_output_tokens=2048)
-    assert request.max_output_tokens == 2048 + 3000, "the answer plus the headroom, once"
+    assert request.max_output_tokens == 2048 + 100, "the answer plus the headroom, once"
     plain = prompt.author_request(prompt_text="x", model_id="stub-author-v1",
                                   stage_key="requirements", max_output_tokens=2048)
     assert plain.max_output_tokens == 2048, "a model that does not reason is asked for the answer"
@@ -215,18 +215,18 @@ def test_a_reasoning_model_is_asked_for_the_callers_budget_plus_its_headroom() -
     # Literal numbers on purpose. Comparing against budget.REASONING_HEADROOM_TOKENS would move the
     # expectation with the value and could never fail; a change to the headroom has to show up here
     # as a failing test and be re-decided.
-    assert budget.REASONING_HEADROOM_TOKENS == 3000
-    assert budget.output_budget("openai/gpt-oss-120b", 1024) == 4024
-    assert budget.output_budget("gpt-oss-20b", 512) == 3512
+    assert budget.REASONING_HEADROOM_TOKENS == 100
+    assert budget.output_budget("openai/gpt-oss-120b", 1024) == 1124
+    assert budget.output_budget("gpt-oss-20b", 512) == 612
     assert budget.output_budget("stub-author-v1", 1024) == 1024, "a model that does not reason is untouched"
-    assert budget.output_budget("openai/gpt-oss-120b", 0) == 3001, (
+    assert budget.output_budget("openai/gpt-oss-120b", 0) == 101, (
         "the caller's floor is one token before the headroom is added")
 
 
 def test_the_request_a_reasoning_model_receives_carries_the_headroom_and_the_same_model() -> None:
     reasoning = prompt.author_request(prompt_text="p", model_id="openai/gpt-oss-120b",
                                       stage_key="requirements", max_output_tokens=1024)
-    assert reasoning.max_output_tokens == 4024
+    assert reasoning.max_output_tokens == 1124
     assert reasoning.model_id == "openai/gpt-oss-120b", "the model choice is not changed by the budget"
 
     plain = prompt.author_request(prompt_text="p", model_id="stub-author-v1",
@@ -234,15 +234,31 @@ def test_the_request_a_reasoning_model_receives_carries_the_headroom_and_the_sam
     assert plain.max_output_tokens == 1024, "a model that does not reason is asked for what was wanted"
 
 
+def _registered_model(conn, model_id: str) -> None:
+    """A registry row for a model the attempt is allowed to name.
+
+    A trigger holds an attempt's model to its provider, so a test that writes a reported reasoning
+    count for a real model has to give that model a row and point the attempt at it, exactly as a
+    real attempt would be.
+    """
+    db.x(conn, "INSERT INTO provider (id, name, allowed_data_classes, terms_url, status) "
+               "VALUES ('groq', 'Groq', '{synthetic,public}', 'https://example.invalid', 'active') "
+               "ON CONFLICT (id) DO NOTHING")
+    db.x(conn, "INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens, "
+               "supports_json_schema, capabilities, enabled, checked_on) VALUES (%s, 'T1', 'groq', "
+               "%s, 'openai-shape', 32000, true, '{json_schema}', true, '2026-12-08') "
+               "ON CONFLICT (id) DO NOTHING", (f"groq-{model_id.replace('/', '-')}", model_id))
+
+
 def test_a_stage_declares_how_hard_its_pinned_model_thinks(conn, project) -> None:
     """R9-10: the effort is declared per stage, read from the column, and carried on the request."""
     handoff = projects.stage_row(conn, project["id"], "handoff")
     requirements = projects.stage_row(conn, project["id"], "requirements")
-    assert runner._answer_effort(conn, handoff, "openai/gpt-oss-120b") == "low"
-    assert runner._answer_effort(conn, requirements, "openai/gpt-oss-120b") == "medium", (
+    assert runner._answer_effort(conn, handoff, "openai/gpt-oss-120b") == ("low", "low")
+    assert runner._answer_effort(conn, requirements, "openai/gpt-oss-120b") == ("medium", "medium"), (
         "a family's default is not the same as a declared value")
-    assert runner._answer_effort(conn, handoff, "stub-author-v1") is None, (
-        "a stage's declared effort is not sent to a model that takes none")
+    assert runner._answer_effort(conn, handoff, "stub-author-v1") == ("low", None), (
+        "the stage's declaration is kept even when the pinned model cannot honour it")
     request = prompt.author_request(prompt_text="p", model_id="openai/gpt-oss-120b",
                                     stage_key="handoff", max_output_tokens=1024,
                                     reasoning_effort="low")
@@ -251,9 +267,11 @@ def test_a_stage_declares_how_hard_its_pinned_model_thinks(conn, project) -> Non
 
 def test_the_headroom_is_a_percentile_of_what_calls_reported_or_the_constant(conn, project) -> None:
     """R9-11: an unmeasured headroom names itself as one; a measured one stops being a constant."""
-    tokens, basis = runner._reasoning_headroom(conn)
+    tokens, basis = runner._reasoning_headroom(conn, model_id="openai/gpt-oss-120b",
+                                               reasoning_effort="medium")
     assert tokens == budget.REASONING_HEADROOM_TOKENS
-    assert "unmeasured" in basis, "an assumption says so in its own words"
+    assert "no call at" in basis and "mild" in basis, (
+        "a number that comes from somewhere else says where, and what kind of work it measured")
 
     assert budget.observed_headroom([]) is None, "no measurement is not a zero"
     assert budget.observed_headroom([120]) == 120
@@ -267,7 +285,77 @@ def test_the_headroom_is_a_percentile_of_what_calls_reported_or_the_constant(con
     attempt, _created = attempts.get_or_create(conn, stage=stage, kind="author", inner_index=0,
                                                pin=pin, prompt_hash="p", input_bundle_hash="b",
                                                input_version_ids=[])
-    db.x(conn, "UPDATE attempt SET reasoning_tokens = 800 WHERE id = %s", (attempt["id"],))
-    tokens, basis = runner._reasoning_headroom(conn)
+    _registered_model(conn, "openai/gpt-oss-120b")
+    db.x(conn, "UPDATE attempt SET reasoning_tokens = 800, provider_id = 'groq', "
+               "model_id = 'openai/gpt-oss-120b', reasoning_effort_applied = 'medium' "
+               "WHERE id = %s", (attempt["id"],))
+    tokens, basis = runner._reasoning_headroom(conn, model_id="openai/gpt-oss-120b",
+                                               reasoning_effort="medium")
     assert tokens == 800, "the one call that reported sets the headroom"
-    assert "p95" in basis and "1 calls" in basis, f"and the basis says what it is: {basis}"
+    assert "observed maximum of 1 call" in basis, (
+        f"below twenty samples the number is the maximum, and says so: {basis}")
+
+
+def test_the_headroom_constant_is_the_percentile_of_the_recorded_sample() -> None:
+    """The number and its evidence move together or not at all.
+
+    ``fixtures/reasoning-headroom-sample.json`` holds four real calls and the p95 taken from them.
+    This test recomputes that percentile from the calls and holds the constant to it, so a reader
+    who opens the fixture and a reader who reads the constant cannot find two different numbers,
+    and raising the headroom means adding calls rather than editing a figure.
+    """
+    sample = json.loads((ROOT / "fixtures" / "reasoning-headroom-sample.json").read_text())
+    reasoning = [call["reasoning"] for call in sample["calls"]]
+    assert len(reasoning) == sample["sample_size"] == 4
+    assert budget.observed_headroom(reasoning) == sample["headroom_tokens"] == 100
+    assert sample["headroom_tokens"] == budget.REASONING_HEADROOM_TOKENS, (
+        "the constant is the sample's percentile, not a number beside it")
+    assert "mild" in sample["caveat"], "the sample says what kind of work it measured"
+    assert sample["next"], "and what would replace it"
+
+
+def test_the_headroom_is_scoped_to_the_model_and_the_effort(conn, project) -> None:
+    """A 120b thinking hard and a 20b thinking little are different questions.
+
+    Mixing them makes the most expensive stage set the number every stage pays, so a low-effort pin
+    buys no prompt room at all. A pair with no calls of its own does not inherit another pair's
+    number either: it falls back to the recorded sample, which says what it is.
+    """
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    pin = registry.model_pin(conn, stage["stage_key"], "author")
+
+    def _reported(model: str, effort: str | None, tokens: int) -> None:
+        attempt, _created = attempts.get_or_create(
+            conn, stage=stage, kind="author", inner_index=0, pin=pin,
+            prompt_hash=f"p-{model}-{effort}", input_bundle_hash=f"b-{model}-{effort}",
+            input_version_ids=[])
+        _registered_model(conn, model)
+        db.x(conn, "UPDATE attempt SET reasoning_tokens = %s, provider_id = 'groq', model_id = %s, "
+                   "reasoning_effort_applied = %s WHERE id = %s",
+             (tokens, model, effort, attempt["id"]))
+
+    _reported("openai/gpt-oss-120b", "high", 900)
+    _reported("openai/gpt-oss-20b", "low", 60)
+    big, _basis = runner._reasoning_headroom(conn, model_id="openai/gpt-oss-120b",
+                                             reasoning_effort="high")
+    small, _basis = runner._reasoning_headroom(conn, model_id="openai/gpt-oss-20b",
+                                               reasoning_effort="low")
+    assert (big, small) == (900, 60), "each pair is measured on its own calls"
+    unmeasured, basis = runner._reasoning_headroom(conn, model_id="openai/gpt-oss-120b",
+                                                   reasoning_effort="low")
+    assert unmeasured == budget.REASONING_HEADROOM_TOKENS
+    assert "no call at openai/gpt-oss-120b at low" in basis, basis
+
+
+def test_a_declared_effort_the_model_cannot_take_is_recorded_not_dropped(conn, project) -> None:
+    """Right not to send it; wrong to lose the fact that the stage asked for it."""
+    stage = projects.stage_row(conn, project["id"], "handoff")
+    pin = registry.model_pin(conn, stage["stage_key"], "author")
+    attempt, _created = attempts.get_or_create(conn, stage=stage, kind="author", inner_index=0,
+                                               pin=pin, prompt_hash="p", input_bundle_hash="b",
+                                               input_version_ids=[])
+    declared, applied = runner._answer_effort(conn, stage, "stub-author-v1")
+    runner._record_effort(conn, attempt["id"], declared=declared, applied=applied)
+    row = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt["id"],))
+    assert (row["reasoning_effort_declared"], row["reasoning_effort_applied"]) == ("low", None), (
+        "the attempt says what the stage asked for and what the model could take")

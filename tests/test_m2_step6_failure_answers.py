@@ -580,7 +580,7 @@ def test_the_answer_budget_and_the_prompt_budget_are_two_numbers() -> None:
     """The numbers the mentor worked out: a ceiling of 8000 with a 1024-token answer."""
     reasoning = budget.output_budget("openai/gpt-oss-120b", 1024) - 1024
     plain = budget.output_budget("stub-author-v1", 1024) - 1024
-    assert budget.prompt_allowance(8000, 1024, reasoning) == 3976
+    assert budget.prompt_allowance(8000, 1024, reasoning) == 6876
     assert budget.prompt_allowance(8000, 1024, plain) == 6976
 
 

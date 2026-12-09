@@ -128,5 +128,12 @@
   "wall_ms_total": 196050,
   "one_invocation": false,
   "what_a_reader_can_check_here": "the test counts and the zero failures come from the four junit files beside this record, whose sha256 sums are in it; the tree every chunk ran on is named once here and once per chunk; and the commit after the measured tip changes nothing but this record and those four files, so the measured tree is recoverable from the archive.",
-  "note": "this record and the four junit files beside it were committed in the commit that follows the measured tip; nothing else changed in that commit"
+  "note": "this record and the four junit files beside it were committed in the commit that follows the measured tip; nothing else changed in that commit",
+  "paths_changed_after_measured_tip": [
+    "docs/evidence/junit/r25b-g1.xml",
+    "docs/evidence/junit/r25b-g2.xml",
+    "docs/evidence/junit/r25b-g3a.xml",
+    "docs/evidence/junit/r25b-g3b.xml",
+    "docs/evidence/round25b-suite-chunks.json"
+  ]
 }

@@ -316,3 +316,38 @@ def test_the_checklist_evidence_matches_the_artifacts():
         assert f"{module} {killed} of {len(records)}" in evidence, evidence
         quoted += 1
     assert quoted >= 1, "the checklist quotes no mutation number at all"
+
+
+def test_a_suite_record_declares_a_documentation_only_diff() -> None:
+    """The section 9 rule says a green names a tree, and that the commit carrying the record changes
+    nothing but evidence. That is a property of the archive, not a sentence in a report: the record
+    lists the paths its own commit changed, every one of them under docs/evidence, and where history
+    is present the list is compared with what git says the commit did."""
+    records = sorted((ROOT / "docs" / "evidence").glob("*suite-chunks.json"))
+    assert records, "no suite record to check"
+    for path in records:
+        record = json.loads(path.read_text(encoding="utf-8"))
+        relative = path.relative_to(ROOT).as_posix()
+        declared = record.get("paths_changed_after_measured_tip")
+        assert declared, f"{path.name} does not list the paths its record commit changed"
+        assert relative in declared, f"{path.name} does not list itself"
+        outside = [item for item in declared if not item.startswith("docs/evidence/")]
+        assert not outside, f"{path.name} carries changes outside docs/evidence: {outside}"
+        if not (ROOT / ".git").exists():
+            continue  # an extracted archive has the record but no history to compare it with
+        added = subprocess.run(["git", "-C", str(ROOT), "log", "--diff-filter=A", "-1",
+                                "--format=%H", "--", relative],
+                               capture_output=True, text=True)
+        carrying = added.stdout.strip()
+        assert carrying, f"{path.name} is not in this repository's history"
+        tip = record["measured_tip"]
+        present = subprocess.run(["git", "-C", str(ROOT), "cat-file", "-e", f"{tip}^{{commit}}"],
+                                 capture_output=True, text=True)
+        assert present.returncode == 0, (
+            f"{path.name} names a measured tip {tip[:7]} this repository does not contain")
+        diff = subprocess.run(["git", "-C", str(ROOT), "diff", "--name-only", tip, carrying],
+                              capture_output=True, text=True)
+        assert diff.returncode == 0, diff.stderr
+        assert sorted(diff.stdout.split()) == sorted(declared), (
+            f"{path.name} declares {sorted(declared)} and its record commit changed "
+            f"{sorted(diff.stdout.split())}")

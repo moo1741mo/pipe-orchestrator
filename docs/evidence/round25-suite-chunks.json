@@ -127,5 +127,12 @@
   "passed_total": 774,
   "wall_ms_total": 165303,
   "one_invocation": false,
-  "note": "this record and the four junit files beside it were committed in the commit that follows the measured tip; nothing else changed in that commit"
+  "note": "this record and the four junit files beside it were committed in the commit that follows the measured tip; nothing else changed in that commit",
+  "paths_changed_after_measured_tip": [
+    "docs/evidence/junit/g1.xml",
+    "docs/evidence/junit/g2.xml",
+    "docs/evidence/junit/g3a.xml",
+    "docs/evidence/junit/g3b.xml",
+    "docs/evidence/round25-suite-chunks.json"
+  ]
 }

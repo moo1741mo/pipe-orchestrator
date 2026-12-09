@@ -345,9 +345,9 @@ def test_the_reasoning_a_call_reported_is_stored_beside_the_headroom_it_assumed(
     assert len(wire.calls) == 1
     row = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt["id"],))
     assert row["reasoning_tokens"] == 300, "what the provider reported is stored on the attempt"
-    assert row["reasoning_headroom"] == 3000, (
+    assert row["reasoning_headroom"] == 100, (
         "and the headroom the call was asked for is on the same row as what it turned out to spend")
-    assert json.loads(wire.calls[0].body)["max_completion_tokens"] == 4024, (
+    assert json.loads(wire.calls[0].body)["max_completion_tokens"] == 1124, (
         "the request asked for the answer the stage wanted plus the headroom")
 
 

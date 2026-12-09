@@ -1,0 +1,44 @@
+{
+  "what": "reasoning tokens reported by four real calls, and the headroom the pipeline takes from them",
+  "why": "the constant that stood before this sample was 3000 tokens, four times a single 777-token output count from one earlier call. These calls read completion_tokens_details.reasoning_tokens directly instead of inferring it from a total",
+  "model": "openai/gpt-oss-120b",
+  "max_completion_tokens": 3000,
+  "made_on": "2026-12-09",
+  "made_by": "live calls made for the activation step, outside the pipeline",
+  "caveat": "all four were mild one-shot prompts: an extraction, one line of arithmetic, about 300 words of prose and a short function. Reasoning scales with the difficulty of the problem, not the length of the answer, so this is a sample of easy work and not a ceiling for nine stages. The two shapes that spent the largest share of their completion thinking were the short ones, where the answer is small and the thinking is not.",
+  "calls": [
+    {
+      "shape": "structured extraction, four JSON keys",
+      "prompt": 125,
+      "completion": 130,
+      "reasoning": 84,
+      "total": 255
+    },
+    {
+      "shape": "one small probability calculation with one line of working",
+      "prompt": 110,
+      "completion": 153,
+      "reasoning": 100,
+      "total": 263
+    },
+    {
+      "shape": "about 300 words of prose",
+      "prompt": 107,
+      "completion": 678,
+      "reasoning": 96,
+      "total": 785
+    },
+    {
+      "shape": "a short function with a docstring and two examples",
+      "prompt": 110,
+      "completion": 716,
+      "reasoning": 54,
+      "total": 826
+    }
+  ],
+  "method": "nearest-rank p95 over the reasoning counts",
+  "sample_size": 4,
+  "headroom_tokens": 100,
+  "why_an_underestimate_is_safe": "a completion cut at the budget raises TruncatedCompletion, which is held and never repaired (R9-8), so an underestimated headroom fails visibly and cheaply rather than silently truncating an answer",
+  "next": "measure reasoning per stage on the golden project's own prompts, and replace this sample's percentile with the per-stage figures; the row that carries this number says so"
+}

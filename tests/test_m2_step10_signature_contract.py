@@ -22,6 +22,7 @@ argument arriving under a name nobody thought to list.
 """
 from __future__ import annotations
 
+import ast
 import inspect
 from pathlib import Path
 
@@ -280,3 +281,64 @@ def test_the_build_and_route_functions_are_the_package_functions() -> None:
         (ROOT / "src" / "pipe" / "adapters" / "__init__.py").resolve()
     assert Path(inspect.getsourcefile(router.adapter_for)).resolve() == \
         (ROOT / "src" / "pipe" / "router.py").resolve()
+
+
+def _reads_the_environment(node: ast.AST) -> bool:
+    """A call that reads the process environment: ``getenv(...)`` or ``os.environ.get(...)``.
+
+    ``stage.get("reasoning_effort")`` is a dictionary read and must not be mistaken for one, which
+    is why the receiver is checked and not only the method name.
+    """
+    if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
+        return False
+    if node.func.attr == "getenv":
+        return True
+    return node.func.attr == "get" and isinstance(node.func.value, ast.Attribute) \
+        and node.func.value.attr == "environ"
+
+
+def test_no_configuration_can_supply_the_headroom_or_the_effort() -> None:
+    """Neither number may arrive from a file, an environment variable or a command line.
+
+    A caller who can pass headroom=0 can make a reasoning model's request fit under a provider
+    ceiling and get a truncated answer that reads like a provider fault, and a caller who can pass
+    reasoning_effort can buy prompt room by making the model think less than the stage declared. So
+    both are derived inside the pipeline, from the attempt table and from stage_def, and this test
+    holds the ways in shut: no environment read, no command-line flag, and the headroom constant is
+    a literal in the source rather than a value loaded from anywhere.
+    """
+    names = ("headroom", "reasoning_effort")
+    modules = sorted((ROOT / "src" / "pipe").rglob("*.py"))
+    assert modules, "the sweep found no modules"
+    for path in modules:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if _reads_the_environment(node):
+                for argument in node.args:
+                    if isinstance(argument, ast.Constant) and any(n in str(argument.value) for n in names):
+                        raise AssertionError(
+                            f"{path.name} reads {argument.value!r} from the environment")
+            if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Attribute) \
+                    and node.value.attr == "environ":
+                key = node.slice
+                if isinstance(key, ast.Constant) and any(n in str(key.value) for n in names):
+                    raise AssertionError(f"{path.name} reads {key.value!r} from the environment")
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) \
+                    and node.func.attr == "add_argument":
+                for argument in node.args:
+                    if isinstance(argument, ast.Constant) and any(n in str(argument.value) for n in names):
+                        raise AssertionError(
+                            f"{path.name} accepts {argument.value!r} on the command line")
+
+    budget_tree = ast.parse((ROOT / "src" / "pipe" / "budget.py").read_text(encoding="utf-8"))
+    assigned = [node for node in budget_tree.body if isinstance(node, ast.Assign)
+                and any(getattr(target, "id", None) == "REASONING_HEADROOM_TOKENS"
+                        for target in node.targets)]
+    assert len(assigned) == 1, "the headroom constant is assigned exactly once"
+    assert isinstance(assigned[0].value, ast.Constant), (
+        "the headroom is a number written in the source, not a value read from anywhere")
+
+    readers = [path.name for path in modules
+               if "SELECT reasoning_tokens FROM attempt" in path.read_text(encoding="utf-8")]
+    assert readers == ["runner.py"], (
+        f"the attempt table's reasoning is read in exactly one place, and that is {readers}")
