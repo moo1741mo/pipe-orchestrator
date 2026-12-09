@@ -92,7 +92,9 @@ def test_the_run_stops_before_any_attempt_when_every_provider_is_disabled(conn, 
 # --- D-40: the CLI entry point, insert-only seeding, and the real enum ------------
 
 def _provider_id(conn) -> str:
-    return str(db.scalar(conn, "SELECT id FROM provider ORDER BY id LIMIT 1"))
+    """An active provider: the policy tests act on one that can serve, and the seeded copy keeps
+    the local slots as its only active providers."""
+    return str(db.scalar(conn, "SELECT id FROM provider WHERE status = 'active' ORDER BY id LIMIT 1"))
 
 
 def test_the_policy_cli_exists_for_all_four_owner_commands(conn, dsn):
@@ -187,7 +189,7 @@ def test_a_seed_after_a_policy_change_is_refused_and_the_fixture_is_the_fix(conn
     policy.set_provider_status(conn, provider, "disabled", owner="owner", reason="breach drill")
     with pytest.raises(RuntimeError, match="pipe policy set-provider-status"):
         registry.seed(conn)
-    registry_data = json.loads((Path("fixtures") / "registry.json").read_text())
+    registry_data = json.loads(registry.DEFAULT_REGISTRY_PATH.read_text())
     for entry in registry_data["providers"]:
         if entry["id"] == provider:
             entry["status"] = "disabled"
@@ -202,7 +204,7 @@ def test_a_fixture_that_reparents_a_model_is_refused(conn, tmp_path):
     import json
     from pathlib import Path
 
-    registry_data = json.loads((Path("fixtures") / "registry.json").read_text())
+    registry_data = json.loads(registry.DEFAULT_REGISTRY_PATH.read_text())
     other = next(entry["id"] for entry in registry_data["providers"]
                  if entry["id"] != registry_data["models"][0]["provider_id"])
     registry_data["models"][0]["provider_id"] = other

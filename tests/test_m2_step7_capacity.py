@@ -36,7 +36,9 @@ def test_the_data_class_case_is_classified_as_capacity(conn, project):
     assert result.outcome == projects.ProviderAvailability.NO_PROVIDER_FOR_DATA_CLASS
     assert result.is_capacity is True
     assert result.data_class == CONFIDENTIAL
-    assert set(result.candidates) == {"local-stub", "local-stub-critic", "local-escalation-author"}
+    # the exact set of the three local slots: a fourth candidate is a failure, not a widening
+    assert set(result.candidates) == {"local-stub", "local-stub-critic",
+                                      "local-escalation-author"}
     assert result.eligible == ()
     assert projects.availability(conn, project).outcome == projects.ProviderAvailability.ELIGIBLE
 

@@ -109,7 +109,10 @@ def run(conn: psycopg.Connection, *, attempt: dict[str, Any], stage_key: str, ro
             tokens_in=tokens_in, tokens_out=tokens_out, tier=pin_row["tier"],
             data_class=project["data_class"])
         adapter = router.adapter_for(model_row, authorization)
-        transport = LiveTransport(activation=authorization, reservation=held["reservation"])
+        transport = LiveTransport(
+            activation=authorization, reservation=held["reservation"],
+            endpoint=getattr(adapter, "endpoint", None) or None,
+            credential_env=getattr(adapter, "credential_env", None) or None)
         held["transport"] = transport
         held["adapter"] = adapter
         adapter.transport = transport
@@ -128,7 +131,10 @@ def run(conn: psycopg.Connection, *, attempt: dict[str, Any], stage_key: str, ro
             "tokens_in": usage.input_tokens if usage.input_tokens is not None else 0,
             "tokens_out": usage.output_tokens if usage.output_tokens is not None else 0,
             "reasoning_tokens": usage.reasoning_tokens,
-            "serving_model_id": pin_row["primary_model_id"], "serving_provider_id": provider_id,
+            # the wire id, because attempt.pinned_model_id is the wire id and the deviation check
+            # compares the two: recording the registry handle here made every retry read as a
+            # model switch, and renaming ids to hide it would also hide a real fallback
+            "serving_model_id": pin_row["model_id"], "serving_provider_id": provider_id,
             "provider_id": provider_id, "adapter": held.get("adapter"), "transport": None,
             "reservation": held.get("reservation"), "called": True}
 

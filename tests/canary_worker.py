@@ -167,6 +167,10 @@ def dial(config_path: Path) -> int:
                 def __init__(self, base_url: str) -> None:
                     super().__init__()
                     self.base_url = base_url
+                    # the destination the transport is bound to, and no credential: the echo
+                    # server asks for none, and the canary provider holds no real key
+                    self.endpoint = base_url
+                    self.credential_env = ""
                     self.prepared_url = ""
 
                 def prepare(self, request: Request) -> PreparedRequest:

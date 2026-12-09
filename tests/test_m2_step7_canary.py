@@ -13,6 +13,8 @@ the violation, a loopback echo server inside the namespace for the permitted cal
 """
 from __future__ import annotations
 
+from pathlib import Path
+
 import json
 import shutil
 import uuid
@@ -122,7 +124,10 @@ def _run_dial(conn: psycopg.Connection, run_dir: Path, *, label: str, project_ki
     script = harness.script_for_worker(
         trace=trace, config=config_path, port=port, payload=payload, worker=WORKER,
         record=record, ready=ready, tools=harness.find_tools())
-    finished = harness.run_in_namespace(script, run_dir, env=harness.base_env())
+    # the canary is the one harness whose job is to dial, so its worker opts in and the
+    # substitution it was handed names the only provider it may reach
+    finished = harness.run_in_namespace(
+        script, run_dir, env=harness.base_env(PIPE_ALLOW_LIVE_PROVIDER="1"))
     return {
         "run_dir": run_dir,
         "trace": trace,
@@ -271,11 +276,23 @@ def test_the_canary_fixture_never_reaches_the_production_registry(conn) -> None:
     assert provider_id not in json.dumps(allowlist), "the canary provider reached the allowlist"
     assert allowlist["entries"] == activation.entries_at(paths.ROOT), \
         "the allowlist on disk is the one the owner committed, and the canary leaves it so"
-    production = {row["id"]: row for row in registry["providers"]}
-    assert set(production) == {"local-stub", "local-stub-critic", "local-escalation-author"}
+    # The property is stated over the activation entries, not over provider.status: active and
+    # activated are different sets here. Every provider row is active, because the local slots are
+    # local and groq is the activated one, while the activation table names exactly the provider
+    # allowed to make calls. Written over status this test would be red today for the stubs and
+    # green tomorrow if groq were switched off by a status edit while the record still named it.
+    production = {row["id"] for row in registry["providers"]}
+    activated_providers = {entry["provider"] for entry in allowlist["entries"]}
+    assert "groq" in production, "the production registry names the activated provider explicitly"
+    assert activated_providers & production == {"groq"}, (
+        "the activation table names exactly the registry's activated provider; if groq leaves "
+        "either list this goes red rather than passing on an empty intersection")
+    assert provider_id not in production, "the canary provider reached the registry"
+    assert provider_id not in activated_providers, "the canary provider reached the allowlist"
+    shipped = {row["id"]: row["terms_checked_on"] for row in registry["providers"]}
     seeded = {row["id"]: row["terms_checked_on"] for row in
               db.q(conn, "SELECT id, terms_checked_on::text AS terms_checked_on FROM provider")}
-    assert seeded == {name: row["terms_checked_on"] for name, row in production.items()}, \
+    assert seeded == {name: shipped[name] for name in seeded}, \
         "the seeded providers keep the terms values the registry records; the canary edits none"
 
     _install_canary_fixture(conn)
@@ -393,7 +410,7 @@ def _attempt_for(conn, project, provider_id, label):
     return db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))
 
 
-def test_the_substituted_resolver_changes_only_the_activation_object(conn) -> None:
+def test_the_substituted_resolver_changes_only_the_activation_object(conn, monkeypatch) -> None:
     """The canary's substitution supplies an activation object and changes no other answer.
 
     It asks the production resolver first and returns its answer untouched, so every provider the
@@ -435,11 +452,14 @@ def test_the_substituted_resolver_changes_only_the_activation_object(conn) -> No
     assert granted.provider not in activation.activated(paths.ROOT)
     # the only thing it unlocks is transport construction, which is what it is for
     # a live transport needs the activation and a reservation, and this one has no reservation
+    monkeypatch.setenv("PIPE_ALLOW_LIVE_PROVIDER", "1")
     with pytest.raises(DormantAdapter, match="quota reservation"):
         LiveTransport(activation=granted)
     reserved = quota.reserve(conn, provider_id=provider_id, model_id="canary-model",
                              tokens_in=1, tokens_out=1)
-    assert LiveTransport(activation=granted, reservation=reserved).provider_key == provider_id
+    endpoint = _fixture("endpoints")["external"]["url"]
+    assert LiveTransport(activation=granted, reservation=reserved,
+                         endpoint=endpoint).provider_key == provider_id
     with pytest.raises(DormantAdapter):
         LiveTransport(activation=None)
 
@@ -468,3 +488,34 @@ def test_the_substituted_resolver_changes_only_the_activation_object(conn) -> No
     assert activation.entries_at(paths.ROOT) == before, \
         "the substitution reached the committed allowlist"
 
+
+
+def test_no_other_test_module_opt_in_to_a_live_call() -> None:
+    """The variable is set in the canary module, and in one guard test that proves it is not enough.
+
+    There are two opt-in sites in this suite today. The canary is the first: it dials its own echo
+    server under strace in a network namespace, which is the test that proves the isolation every
+    other test relies on. The second is tests/test_m2_step10_execution_path.py, which is about the
+    live path and patches the transport's send, so no request leaves it either; it is named here
+    and in the construction counter rather than left implicit.
+
+    A test that opts in somewhere else is how a suite starts dialling a provider: the check is over
+    the files, so a new test that sets it shows up here rather than at the next battery.
+    """
+    import re
+
+    allowed = {
+        "test_m2_step7_canary.py": "this harness dials its own echo server",
+        "test_adapters.py": "proves the variable alone does not make a live transport",
+        "test_m2_step10_execution_path.py": (
+            "the execution-path tests are about the live path and patch the transport's send, so "
+            "no request leaves; it is the second opt-in site in the suite and the construction "
+            "counter below is what keeps it honest"),
+    }
+    pattern = re.compile(r"""PIPE_ALLOW_LIVE_PROVIDER["']?\s*[,=]\s*["']1["']""")
+    offenders = sorted(
+        path.name for path in Path(__file__).resolve().parent.glob("*.py")
+        if path.name not in allowed and pattern.search(path.read_text(encoding="utf-8")))
+    assert offenders == [], (
+        f"these test modules opt in to a live call: {offenders}; the canary is the only test that "
+        "may, and test_adapters only to prove the opt-in is not sufficient")

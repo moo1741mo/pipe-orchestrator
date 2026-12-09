@@ -275,7 +275,9 @@
       ],
       "terms_url": "https://console.groq.com/docs/legal/services-agreement",
       "terms_checked_on": "2026-12-09",
-      "status": "active"
+      "status": "disabled",
+      "fixture": false,
+      "fixture_record": "docs/00-m0-decisions/12-provider-choice-2026-12-09.md"
     }
   ],
   "models": [
@@ -352,7 +354,9 @@
       "capabilities": [
         "json_schema"
       ],
-      "fixture_note": "no context window recorded: none was read from a live page for this model id, so the prompt is built whole rather than budgeted against a guessed window; the free tier's 8,000 tokens per minute is the real per-request ceiling (record 11 section 5)"
+      "fixture_note": "no context window recorded: none was read from a live page for this model id, so the prompt is built whole rather than budgeted against a guessed window; the free tier's 8,000 tokens per minute is the real per-request ceiling (record 11 section 5)",
+      "fixture": false,
+      "fixture_record": "docs/00-m0-decisions/13-model-pin-2026-12-09.md"
     },
     {
       "id": "groq-qwen3.8-27b",
@@ -370,7 +374,9 @@
       "capabilities": [
         "json_schema"
       ],
-      "fixture_note": "no context window recorded: none was read from a live page for this model id, so the prompt is built whole rather than budgeted against a guessed window; the free tier's 8,000 tokens per minute is the real per-request ceiling (record 11 section 5)"
+      "fixture_note": "no context window recorded: none was read from a live page for this model id, so the prompt is built whole rather than budgeted against a guessed window; the free tier's 8,000 tokens per minute is the real per-request ceiling (record 11 section 5)",
+      "fixture": false,
+      "fixture_record": "docs/00-m0-decisions/13-model-pin-2026-12-09.md"
     }
   ],
   "stage_pins": {

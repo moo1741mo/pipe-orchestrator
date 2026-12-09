@@ -151,7 +151,8 @@ def _run(conn, project, provider: str, root: Path, monkeypatch) -> dict:
     wire = FixtureTransport({spec["endpoint"]: (200, json.dumps(spec["answer"]))})
     seen: list[dict] = []
 
-    def transport(*, activation=None, reservation=None, timeout_seconds: float = 30.0):
+    def transport(*, activation=None, reservation=None, endpoint=None, credential_env=None,
+                  timeout_seconds: float = 30.0):
         seen.append({"activation": activation, "reservation": reservation})
         return wire
 

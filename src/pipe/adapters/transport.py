@@ -23,9 +23,16 @@ import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import urlsplit
 
 from .. import activation as activation_mod
+from .. import secrets
 from .base import DormantAdapter, PreparedRequest, TransportError, WireAnswer
+
+# Every provider key a live transport was constructed for, in this process. The suite asserts over
+# this at the end of the session, so a future test that dials a provider shows up as a construction
+# that happened rather than as a configuration nobody read.
+CONSTRUCTIONS: list[str] = []
 
 
 @dataclass
@@ -89,6 +96,11 @@ def _send(prepared: PreparedRequest, timeout_seconds: float) -> WireAnswer:
                              phase=phase_of(error.reason)) from error
 
 
+def _origin(url: str) -> tuple[str, str]:
+    parts = urlsplit(url)
+    return (parts.scheme, parts.netloc)
+
+
 @dataclass
 class LiveTransport:
     """A real HTTP call: constructible only with an activation and a quota reservation.
@@ -101,6 +113,8 @@ class LiveTransport:
 
     activation: Any = None
     reservation: Any = None
+    endpoint: str | None = None
+    credential_env: str | None = None
     timeout_seconds: float = 30.0
     _closed: bool = field(default=False, init=False, repr=False)
 
@@ -132,8 +146,24 @@ class LiveTransport:
             raise DormantAdapter(
                 f"the reservation is for {reserved_for!r} and this transport dials "
                 f"{self.provider_key!r}; a reservation does not authorise another provider")
+        if self.credential_env and secrets.credential(self.credential_env) is None:
+            raise DormantAdapter(
+                f"{self.provider_key!r} needs {self.credential_env} and this process has no such "
+                "credential; a transport for a provider it cannot authenticate to does not exist")
+        CONSTRUCTIONS.append(str(self.provider_key))
 
     def post(self, prepared: PreparedRequest) -> WireAnswer:
+        # Bound to the destination, not only to a provider name: the URL is the thing that
+        # actually reaches a host and spends a quota, so a request for another origin is refused
+        # here even though the activation and the reservation were both valid.
+        if self.endpoint:
+            wanted = _origin(self.endpoint)
+            got = _origin(str(getattr(prepared, "url", "")))
+            if got != wanted:
+                raise DormantAdapter(
+                    f"this transport is bound to {self.endpoint!r} and the request is for "
+                    f"{getattr(prepared, 'url', '')!r}; a transport does not dial another "
+                    "destination")
         if self._closed:
             raise DormantAdapter(
                 f"this {self.provider_key!r} transport was settled and closed; one reservation "

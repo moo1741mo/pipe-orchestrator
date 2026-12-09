@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from pipe import attempts, budget, db, hashing, projects, prompt, registry, runner
+from pipe import attempts, budget, db, hashing, policy, projects, prompt, registry, runner
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -246,6 +246,15 @@ def _registered_model(conn, model_id: str) -> None:
     db.x(conn, "INSERT INTO provider (id, name, allowed_data_classes, terms_url, status) "
                "VALUES ('groq', 'Groq', '{synthetic,public}', 'https://example.invalid', 'active') "
                "ON CONFLICT (id) DO NOTHING")
+    # the seeded test registry carries this provider disabled, and the trigger refuses an attempt
+    # on a disabled one, so it is switched on through the audited path rather than by an UPDATE
+    policy.set_provider_status(conn, "groq", "active", owner="owner",
+                               reason="a reasoning-headroom test needs an attempt on a real model")
+    # the seeded test registry already carries this model, so the row is used rather than added:
+    # the natural key is what the trigger reads, and a second insert of it is a conflict
+    if db.scalar(conn, "SELECT id FROM model_registry WHERE provider_id = 'groq' AND model_id = %s",
+                 (model_id,)) is not None:
+        return
     db.x(conn, "INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens, "
                "supports_json_schema, capabilities, enabled, checked_on, terms_reference, "
                "terms_source, terms_checked_on) VALUES (%s, 'T1', 'groq', "

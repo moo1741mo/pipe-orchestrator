@@ -398,3 +398,27 @@ def test_a_usage_block_without_the_detail_reports_no_reasoning() -> None:
 def test_a_reasoning_count_larger_than_the_completion_it_belongs_to_is_refused() -> None:
     with pytest.raises(ValueError):
         Usage(status=Usage.VALID, input_tokens=1, output_tokens=10, reasoning_tokens=11)
+
+
+def _shipped_network_provider_ids() -> list[str]:
+    """Every provider in the shipped registry that could reach the network, read from the file.
+
+    Driven off the registry rather than a list written here: a fourth network provider added to
+    the fixture is covered by these tests the moment it lands, instead of being allowed by default.
+    """
+    data = json.loads((Path(__file__).resolve().parents[1] / "fixtures" / "registry.json")
+                      .read_text(encoding="utf-8"))
+    return sorted({row["id"] for row in data["providers"] if not row["id"].startswith("local-")})
+
+
+def test_every_network_provider_the_registry_lists_is_refused_without_the_opt_in(monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    monkeypatch.delenv("PIPE_ALLOW_LIVE_PROVIDER", raising=False)
+    providers = _shipped_network_provider_ids()
+    assert providers, "the shipped registry lists no network provider, so this proves nothing"
+    for provider in providers:
+        activation = SimpleNamespace(provider=provider, commit="0" * 40)
+        reservation = SimpleNamespace(provider_id=provider)
+        with pytest.raises(DormantAdapter, match="PIPE_ALLOW_LIVE_PROVIDER"):
+            LiveTransport(activation=activation, reservation=reservation)

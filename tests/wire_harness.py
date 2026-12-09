@@ -29,8 +29,8 @@ def install(monkeypatch: Any, *, answers: dict[str, tuple[int, str]] | None = No
         built.append(made)
         return made
 
-    def transport(*, activation: Any = None, reservation: Any = None,
-                  timeout_seconds: float = 30.0) -> FixtureTransport:
+    def transport(*, activation: Any = None, reservation: Any = None, endpoint: Any = None,
+                  credential_env: Any = None, timeout_seconds: float = 30.0) -> FixtureTransport:
         return wire
 
     monkeypatch.setattr("pipe.adapters.build", build)

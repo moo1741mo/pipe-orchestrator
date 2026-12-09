@@ -1104,11 +1104,15 @@ def _groq_rows(conn) -> None:
                "('openai/gpt-oss-120b', 'T1', 'groq', 'openai/gpt-oss-120b', 'openai-shape', 8000, "
                "true, '{json_schema}', true, '2026-12-08', 'the clause as this test read it', "
                " 'https://example.invalid/model-terms', CURRENT_DATE) "
-               "ON CONFLICT (id) DO NOTHING")
-    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = 'openai/gpt-oss-120b', "
+               "ON CONFLICT DO NOTHING")
+    # the registry row for (groq, openai/gpt-oss-120b) may already be seeded, under a different
+    # registry id, so the pin points at whichever row actually holds that wire model
+    row = db.q1(conn, "SELECT id FROM model_registry WHERE provider_id = 'groq' "
+                      "AND model_id = 'openai/gpt-oss-120b'")
+    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = %s, "
                "pinned_on = '2026-12-08', record_path = 'docs/00-m0-decisions/02-provider-terms.md', "
                " basis = 'this test moves the pin to openai/gpt-oss-120b on the same provider, as a model change' "
-               "WHERE stage_key = 'requirements' AND role = 'author'")
+               "WHERE stage_key = 'requirements' AND role = 'author'", (row["id"],))
 
 
 def _answer(finish_reason: str, *, reasoning: int | None, text: str) -> str:
