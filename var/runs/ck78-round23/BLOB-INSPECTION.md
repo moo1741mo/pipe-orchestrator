@@ -14,9 +14,10 @@ Two corpora.
 `var/runs/*/evidence.json`, and the gate-r4 bundle under `var/runs/20261207T183100Z-bundle-0ed5446a/`.
 These are the artifacts that would actually be distributed.
 
-**Storage**, 497 MB of PostgreSQL data directories: `var/pg` and the databases under
-`var/m1ev/`. These are scanned at the storage level rather than decoded, because starting a server on
-a historical data directory would modify the evidence it is meant to inspect.
+**Storage**, 1.52 GB of PostgreSQL data directories across 21 directories: `var/pg`, the three
+databases under `var/m1ev/`, and the seventeen per-run databases under `var/runs/`. These are scanned
+at the storage level rather than decoded, because starting a server on a historical data directory
+would modify the evidence it is meant to inspect.
 
 Twelve pattern families, each named so a reader can judge the coverage rather than trust a verdict:
 AWS access key ids, AWS secret access keys, PEM private key headers, JWTs, DSNs with embedded
@@ -33,7 +34,7 @@ appears at `src/pipe/cli.py:255` and `src/pipe/selfbundle.py:207` as calls. The 
 is a local variable named `secret` holding a project object. No other family matched in any of the
 121 files.
 
-**Storage: no hits.** Zero matches across the 497 MB of data directories for the seven
+**Storage: no hits.** Zero matches across the 1.52 GB of data directories for the seven
 high-signal families that survive storage encoding (AWS key ids, PEM headers, Anthropic, Groq, GitHub,
 Slack and Google key shapes).
 
@@ -50,7 +51,7 @@ This is a pattern scan. It establishes what it found; it does not prove absence.
   that safely needs a read-only snapshot, which this run did not create.
 
 So the honest sentence the package can now carry is: the twelve families above were searched across
-121 text artifacts and 497 MB of database storage, the only hits were two
+121 text artifacts and 1.52 GB of database storage, the only hits were two
 occurrences of a variable name that resolves to a function definition, and no plaintext credential of
 a modelled shape was found. That is not the same sentence as "the bundles are secret-free", and the
 package should not print that one.
