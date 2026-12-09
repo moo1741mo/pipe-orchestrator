@@ -6,3 +6,4 @@ coverage.xml
 var/
 docs/m1_gate-r*.txt
 .cache/
+*.egg-info/
