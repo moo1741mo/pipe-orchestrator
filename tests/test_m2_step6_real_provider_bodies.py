@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from pipe import adapters, failures
+from pipe import adapters, budget, failures
 from pipe.adapters.base import (
     Request,
     TransportError,
@@ -94,26 +94,35 @@ def test_the_text_plain_form_is_only_read_under_text_plain() -> None:
 # --- the 413: the ceiling is the number after Limit, not the number after Requested --------------
 
 
-def test_the_413_ceiling_is_the_number_after_limit_in_both_observed_sentences() -> None:
-    first = _capture("request_too_large")
-    second = _capture("request_too_large_first_seen")
-    assert "Requested 10888" in first.raw
-    assert "Requested 12095" in second.raw, "the derived fixture carries the first number seen"
-    assert request_ceiling(first.raw) == 8000
-    assert request_ceiling(second.raw) == 8000, (
-        "the requested number grows between runs and the ceiling does not")
-    assert request_ceiling(first.raw) != 10888, "the number after Requested is never the ceiling"
-    assert request_ceiling(second.raw) != 12095
+def test_the_413_ceiling_is_the_number_after_limit_not_the_number_after_requested() -> None:
+    held = _capture("request_too_large")
+    assert "Requested 10888" in held.raw, "the capture's own requested number"
+    assert request_ceiling(held.raw) == 8000
+    assert request_ceiling(held.raw) != 10888, "the number after Requested is never the ceiling"
+    # the requested number grows between runs; the ceiling does not. A second real capture is
+    # requested rather than derived, because a derived body points its raw_file at the other number
+    # and carries a content-length that no longer describes it.
+    assert request_ceiling(held.raw.replace("Requested 10888", "Requested 12095")) == 8000
 
 
-def test_the_real_413_shrinks_to_the_ceiling_and_retries_once() -> None:
+def test_the_real_413_shrinks_to_the_ceiling_and_waits_for_the_providers_own_retry_after() -> None:
     error = _through_the_adapter("request_too_large")
     assert error.ceiling == 8000
+    assert error.retry_after == 22.0, "the 413 names when the window reopens"
     answer = failures.classify(error, now=MOMENT)
     assert answer.kind == failures.REQUEST_TOO_LARGE
     assert answer.shrink_to == 8000
-    assert answer.retry_at == MOMENT
+    assert answer.retry_at == MOMENT + timedelta(seconds=22), (
+        "the retry waits for the provider's window, not for now: a retry inside the same minute "
+        "would come back as a 429 the taxonomy then parks")
     assert answer.retry_counted is True
+
+
+def test_the_shrink_arithmetic_leaves_the_prompt_what_the_ceiling_does_not_give_the_answer() -> None:
+    # the ceiling covers prompt plus completion, and the completion is the answer plus headroom
+    assert budget.prompt_allowance(8000, 1024, budget.REASONING_HEADROOM_TOKENS) == 3976
+    assert budget.prompt_allowance(8000, 1024, 0) == 6976
+    assert budget.prompt_allowance(8000, 9000, 0) == 0, "a request that cannot fit gets no prompt"
 
 
 # --- the 429: the wait is Retry-After, the per-minute ceiling is the body's ---------------------

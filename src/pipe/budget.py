@@ -38,3 +38,14 @@ def output_budget(model_id: str, wanted: int) -> int:
     if is_reasoning_model(model_id):
         return asked + REASONING_HEADROOM_TOKENS
     return asked
+
+
+def prompt_allowance(ceiling: int, answer_budget: int, headroom: int = 0) -> int:
+    """What is left for the prompt when the whole request has to fit ``ceiling`` tokens.
+
+    The ceiling covers the prompt plus the completion, and the completion asked for is the answer
+    the caller wants plus the reasoning headroom. A 413 at a ceiling of 8000 with a 1024-token
+    answer therefore leaves 8000 - (1024 + 3000) = 3976 tokens of prompt. Shrinking the prompt to
+    the ceiling itself re-sends a request that is still over it and earns a second 413.
+    """
+    return max(int(ceiling) - (int(answer_budget) + int(headroom)), 0)

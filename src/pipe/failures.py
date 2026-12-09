@@ -222,12 +222,19 @@ def _client_refusal(error: TransportError, status: int, *, moment: datetime,
     if status == 413:
         ceiling = getattr(error, "ceiling", None)
         if ceiling is not None and retries_used < 1:
+            # a 413 says two things: the request is over the ceiling, and the window is in a state.
+            # The provider's own retry-after is when that window reopens, so the retry waits for the
+            # later of now and that number. It is not jitter: jitter is ours, this is the provider's.
+            wait = getattr(error, "retry_after", None)
+            due = moment + timedelta(seconds=wait) if wait is not None else moment
+            waited = (f", after waiting {wait:g}s as the provider asked (Retry-After)" if wait
+                      else "")
             return Answer(kind=REQUEST_TOO_LARGE, stage_state="waiting_provider",
                           attempt_status="provider_error", error_class="request_too_large",
-                          retry_at=moment, retry_counted=True, retry_number=retries_used + 1,
+                          retry_at=due, retry_counted=True, retry_number=retries_used + 1,
                           shrink_to=int(ceiling),
                           reason=f"the provider measured the request over its ceiling of {ceiling} "
-                                 "tokens: shrunk to that ceiling and retried once, never blind")
+                                 f"tokens: shrunk to that ceiling and retried once{waited}")
         return Answer(kind=CLIENT_ERROR, stage_state="waiting_provider",
                       attempt_status="provider_error", error_class="request_too_large",
                       retry_at=None,

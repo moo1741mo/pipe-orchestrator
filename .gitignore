@@ -6,3 +6,6 @@ coverage.xml
 var/
 docs/m1_gate-r*.txt
 .cache/
+
+# editable-install metadata: a pip run rewrites it, so it must not be in the tree
+src/*.egg-info/
