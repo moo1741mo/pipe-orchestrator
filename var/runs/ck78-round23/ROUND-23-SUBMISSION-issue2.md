@@ -120,11 +120,9 @@ Differing: r4, r5, r7.
 
 ## Section 2: r1-r3 provenance, with the artifact attached
 
-were the runner.py shard records r1..r8 executed on 583e9a4, or reused from the baseline s1..s8
+The artifact's own question: were the runner.py shard records r1..r8 executed on 583e9a4, or reused from the baseline s1..s8? Its answer: **executed, twice, and the byte equality in five of the eight shards is a property of the record format rather than evidence of reuse**
 
-**executed, twice, and the byte equality in five of the eight shards is a property of the record format rather than evidence of reuse**
-
-{'fields': ['end', 'file', 'label', 'name', 'new', 'old', 'start', 'status'], 'run_varying_fields': [], 'why_identical_bytes_are_expected': "a record line is the mutant's identity (name, label, byte span), the mutation text and the verdict; nothing in it is a timestamp, a run id or a duration, so the same mutants killed in the same shard order serialise to the same bytes"}
+The record format, from the artifact: the fields are `end`, `file`, `label`, `name`, `new`, `old`, `start`, `status`, and the set of fields that vary between runs is empty. A record line is the mutant's identity (name, label, byte span), the mutation text and the verdict; nothing in it is a timestamp, a run id or a duration, so the same mutants killed in the same shard order serialise to the same bytes.
 
 One verbatim record line, the first line of `var/phase-b/run/work/corrective/mut-runner-r1.json`:
 
@@ -148,14 +146,21 @@ Both sides, per shard, from the attached artifact:
 | S7 | `var/phase-b/run/work/mutations-runner-s7.jsonl` `6c63169c79660147` | `var/phase-b/run/work/corrective/mut-runner-r7.json` `69d9f3bd61ee73fa` | False |
 | S8 | `var/phase-b/run/work/mutations-runner-s8.jsonl` `8b5c604d75ce78e5` | `var/phase-b/run/work/corrective/mut-runner-r8.json` `8b5c604d75ce78e5` | True |
 
-{'identical': ['S1', 'S2', 'S3', 'S6', 'S8'], 'differing': ['S4', 'S5', 'S7'], 'why_this_settles_it': 'the three shards whose records differ are exactly the three that held the four survivors, and the differing lines are exactly those survivors changing from survived to killed. A reused baseline record cannot report a status it did not have, so r4, r5 and r7 are new output; the other five are byte-identical because nothing in them changed, not because they were copied', 'reviewer_count_correction': 'the review said only r4 differs from its baseline; the measurement shows r4, r5 and r7 differ, and s1, s2, s3, s6 and s8 are the identical ones'}
+What the comparison shows: identical records in S1, S2, S3, S6, S8; differing in S4, S5, S7. The three shards whose records differ are exactly the three that held the four survivors, and the differing lines are exactly those survivors changing from survived to killed. A reused baseline record cannot report a status it did not have, so r4, r5 and r7 are new output; the other five are byte-identical because nothing in them changed, not because they were copied. On the count, the review said only r4 differs from its baseline; the measurement shows r4, r5 and r7 differ, and s1, s2, s3, s6 and s8 are the identical ones.
 
-{'first_execution': 'the corrective leg ran all eight shards on 583e9a4 with --fresh, each exit 0, logs and durations in the table below', 'second_execution': 'the ck76 gate run re-ran all eight shards again through scripts/m1_gates.py on the same commit, each gate exit 0 with its own duration and its raw output naming the killed mutants', 'four_survivors_in_the_gate_output': {'runner.py:boolean:L308:C53': {'shard': 'S4', 'line': "killed    runner.py:boolean:L308:C53                 offset  14319 '_context_budget(pin) or 1024' ->", 'gate_duration_ms': 48073, 'tree': '22db8740a3f39288', 'status': 'pass'}, 'runner.py:comparison:L214:C63': {'shard': 'S4', 'line': "killed    runner.py:comparison:L214:C63              offset   8942 'budget is not None' -> 'budget i", 'gate_duration_ms': 48073, 'tree': '22db8740a3f39288', 'status': 'pass'}, 'runner.py:integer:L214:C87': {'shard': 'S5', 'line': "killed    runner.py:integer:L214:C87                 offset   8966 '1024' -> '1025'", 'gate_duration_ms': 56852, 'tree': '22db8740a3f39288', 'status': 'pass'}, 'runner.py:integer:L308:C77': {'shard': 'S7', 'line': "killed    runner.py:integer:L308:C77                 offset  14343 '1024' -> '1025'", 'gate_duration_ms': 47722, 'tree': '22db8740a3f39288', 'status': 'pass'}}}
+Two executions are recorded: the corrective leg ran all eight shards on 583e9a4 with --fresh, each exit 0, with its logs and durations recorded in the artifact; the ck76 gate run re-ran all eight shards again through scripts/m1_gates.py on the same commit, each gate exit 0 with its own duration and its raw output naming the killed mutants. The four survivors appear in that second execution's own output, per shard:
+
+| mutant | shard | gate duration | line from the gate output |
+|---|---|---|---|
+| `runner.py:boolean:L308:C53` | S4 | 48073 ms | `killed    runner.py:boolean:L308:C53                 offset  14319 '_context_budget(pin) or 1024' ->` |
+| `runner.py:comparison:L214:C63` | S4 | 48073 ms | `killed    runner.py:comparison:L214:C63              offset   8942 'budget is not None' -> 'budget i` |
+| `runner.py:integer:L214:C87` | S5 | 56852 ms | `killed    runner.py:integer:L214:C87                 offset   8966 '1024' -> '1025'` |
+| `runner.py:integer:L308:C77` | S7 | 47722 ms | `killed    runner.py:integer:L308:C77                 offset  14343 '1024' -> '1025'` |
 
 A third execution exists on this tree and is in the gate artifact: `M1-MUTATION-RUNNER-S1` through
 `S8` ran again here, each exit 0, with every mutant's verdict printed.
 
-this establishes execution from the run's own logs, durations and the status changes; it cannot prove the wall clock independently of the machine, and the log files are the record of it
+This establishes execution from the run's own logs, durations and the status changes; it cannot prove the wall clock independently of the machine, and the log files are the record of it.
 
 ## Section 3: the gate set on this tree
 
