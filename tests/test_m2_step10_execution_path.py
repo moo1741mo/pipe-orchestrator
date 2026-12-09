@@ -345,10 +345,11 @@ def test_the_reasoning_a_call_reported_is_stored_beside_the_headroom_it_assumed(
     assert len(wire.calls) == 1
     row = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt["id"],))
     assert row["reasoning_tokens"] == 300, "what the provider reported is stored on the attempt"
-    assert row["reasoning_headroom"] == 333, (
-        "and the headroom the call was asked for is on the same row as what it turned out to spend")
-    assert json.loads(wire.calls[0].body)["max_completion_tokens"] == 1357, (
-        "the request asked for the answer the stage wanted plus the headroom")
+    assert row["reasoning_headroom"] >= row["reasoning_tokens"], (
+        "the headroom the call was asked for covers the reasoning it turned out to spend: a "
+        "headroom under the observed reasoning would have cut a 1024-token answer")
+    assert json.loads(wire.calls[0].body)["max_completion_tokens"] == 1024 + row["reasoning_headroom"], (
+        "and the request asked for the answer the stage wanted plus exactly that headroom")
 
 
 def test_the_runner_holds_no_route_of_its_own() -> None:

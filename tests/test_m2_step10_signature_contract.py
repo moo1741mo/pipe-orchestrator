@@ -329,6 +329,22 @@ def test_no_configuration_can_supply_the_headroom_or_the_effort() -> None:
                     if isinstance(argument, ast.Constant) and any(n in str(argument.value) for n in names):
                         raise AssertionError(
                             f"{path.name} accepts {argument.value!r} on the command line")
+                # a flag under another name is still a route in: add_argument("--hr", dest="headroom")
+                for keyword in node.keywords:
+                    if keyword.arg in {"dest", "default"} and isinstance(keyword.value, ast.Constant) \
+                            and any(n in str(keyword.value.value) for n in names):
+                        raise AssertionError(
+                            f"{path.name} routes {keyword.value.value!r} into {keyword.arg} from the "
+                            "command line")
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) \
+                    and node.func.id == "setattr":
+                for argument in node.args:
+                    if isinstance(argument, ast.Constant) and any(n in str(argument.value) for n in names):
+                        raise AssertionError(
+                            f"{path.name} sets {argument.value!r} at runtime")
+            if isinstance(node, ast.Attribute) and node.attr == "REASONING_HEADROOM_TOKENS" \
+                    and isinstance(node.ctx, ast.Store):
+                raise AssertionError(f"{path.name} reassigns the headroom constant at runtime")
 
     budget_tree = ast.parse((ROOT / "src" / "pipe" / "budget.py").read_text(encoding="utf-8"))
     assigned = [node for node in budget_tree.body if isinstance(node, ast.Assign)
