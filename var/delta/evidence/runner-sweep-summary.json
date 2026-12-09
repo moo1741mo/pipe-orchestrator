@@ -1,46 +1,133 @@
 {
-  "tree_sha256": "0ed5446ac7612b410468d44fc93cac6cba4f1edf78d4f5f9219786bab6df2eae",
-  "commit": "05bc5c29ad21dbe349e94e95df46111a559a48e4",
-  "total": 49,
-  "killed": 48,
-  "equivalent": 1,
-  "survivors": 0,
+  "module": "runner.py",
+  "runner_blob": "1dfa920cdce58e39effc02631e2c7a3992b3dff3",
   "shards": 8,
-  "source": "var/runs/20261207T180100Z-runner-sweep-0ed5446a",
-  "runner_blob": "b7b5f752789800c947bbbf3931e8537d13e9a974",
-  "kill_suites": [
-    "tests/test_state_and_artifacts.py",
-    "tests/test_rounds.py",
-    "tests/test_m2_step5_routing.py",
-    "tests/test_db_and_invariants.py",
-    "tests/test_m2_step6_prompt_budget.py",
-    "tests/test_m2_step6_reduced_run.py",
-    "tests/test_m2_step6_chaos_through_the_paths.py",
-    "tests/test_m2_step6_classification_boundary.py",
-    "tests/test_m2_step6_retry_persistence.py"
+  "total": 61,
+  "killed": 60,
+  "survived": 0,
+  "equivalent": 1,
+  "live": 60,
+  "score": "100.0% of 60 live mutants",
+  "survivor_names": [],
+  "equivalent_names": [
+    "runner.py:constant:L347:C99"
   ],
-  "earlier_sweeps": [
+  "mutant_names": [
+    "runner.py:boolean:L308:C53",
+    "runner.py:boolean:L401:C12",
+    "runner.py:boolean:L450:C11",
+    "runner.py:comparison:L141:C27",
+    "runner.py:comparison:L141:C55",
+    "runner.py:comparison:L169:C7",
+    "runner.py:comparison:L176:C7",
+    "runner.py:comparison:L198:C7",
+    "runner.py:comparison:L205:C7",
+    "runner.py:comparison:L214:C63",
+    "runner.py:comparison:L256:C45",
+    "runner.py:comparison:L257:C47",
+    "runner.py:comparison:L289:C7",
+    "runner.py:comparison:L303:C7",
+    "runner.py:comparison:L347:C75",
+    "runner.py:comparison:L352:C45",
+    "runner.py:comparison:L353:C47",
+    "runner.py:comparison:L406:C7",
+    "runner.py:comparison:L408:C7",
+    "runner.py:comparison:L410:C7",
+    "runner.py:comparison:L412:C7",
+    "runner.py:comparison:L414:C7",
+    "runner.py:comparison:L419:C11",
+    "runner.py:comparison:L423:C7",
+    "runner.py:comparison:L425:C11",
+    "runner.py:comparison:L428:C7",
+    "runner.py:comparison:L433:C9",
+    "runner.py:comparison:L436:C9",
+    "runner.py:comparison:L439:C10",
+    "runner.py:comparison:L446:C11",
+    "runner.py:comparison:L450:C24",
+    "runner.py:comparison:L489:C7",
+    "runner.py:comparison:L492:C7",
+    "runner.py:comparison:L73:C11",
+    "runner.py:comparison:L82:C11",
+    "runner.py:comparison:L94:C7",
+    "runner.py:constant:L239:C90",
+    "runner.py:constant:L347:C99",
+    "runner.py:constant:L382:C77",
+    "runner.py:constant:L99:C60",
+    "runner.py:integer:L124:C47",
+    "runner.py:integer:L129:C23",
+    "runner.py:integer:L141:C22",
+    "runner.py:integer:L141:C50",
+    "runner.py:integer:L141:C78",
+    "runner.py:integer:L162:C44",
+    "runner.py:integer:L162:C47",
+    "runner.py:integer:L214:C87",
+    "runner.py:integer:L256:C102",
+    "runner.py:integer:L257:C85",
+    "runner.py:integer:L308:C77",
+    "runner.py:integer:L352:C102",
+    "runner.py:integer:L353:C85",
+    "runner.py:integer:L82:C20",
+    "runner.py:integer:L99:C47",
+    "runner.py:negation:L160:C7",
+    "runner.py:negation:L275:C7",
+    "runner.py:negation:L333:C15",
+    "runner.py:negation:L336:C15",
+    "runner.py:negation:L374:C7",
+    "runner.py:negation:L467:C58"
+  ],
+  "records": [
     {
-      "tree_sha256": "e9e3ba7b6630154411e01e9c8eb5a81341dabaff3fd91749fb7276f5496c2638",
-      "total": 49,
-      "killed": 42,
-      "survivors": 7,
-      "source": "var/runs/20261207T165800Z-runner-sweep-e9e3ba7b",
-      "note": "seven survivors on step-6 code, before the kill suites were widened"
+      "path": "var/phase-b/run/work/corrective/mut-runner-r1.json",
+      "sha256": "760b6d4052532cf698db0658305127783accec52c16139a31864e592485563e0",
+      "records": 8
     },
     {
-      "tree_sha256": "cca89da7e5935f65dc35524c56bc3c3ff24ebeae3ff2db695a7af6af2a94d9f3",
-      "total": 49,
-      "killed": 48,
-      "equivalent": 1,
-      "survivors": 0,
-      "source": "var/runs/20261207T170930Z-runner-sweep-cca89da7",
-      "note": "green, but on the tree before the mypy and ruff legs changed runner.py"
+      "path": "var/phase-b/run/work/corrective/mut-runner-r2.json",
+      "sha256": "58afacb5e8dfc337f5f7843d47601a13b2ceb39bc9e6cd3bab3bc3f010729948",
+      "records": 8
+    },
+    {
+      "path": "var/phase-b/run/work/corrective/mut-runner-r3.json",
+      "sha256": "713e7d7cc582423738ddf1aa03a7d6413b2315e0da208d2cbd2f831056dfeee6",
+      "records": 8
+    },
+    {
+      "path": "var/phase-b/run/work/corrective/mut-runner-r4.json",
+      "sha256": "1bcced09a1f1bea5da737481ff106c7cd85f53e5ebdbdcdd5828028050551173",
+      "records": 8
+    },
+    {
+      "path": "var/phase-b/run/work/corrective/mut-runner-r5.json",
+      "sha256": "dcfe209f966101a467c316901042f251c22e45fc1520d7a5b1814cd258f3a4b5",
+      "records": 8
+    },
+    {
+      "path": "var/phase-b/run/work/corrective/mut-runner-r6.json",
+      "sha256": "ad66e377842ff01f286238198508291f7c1ee615eac6962cc94674268b225616",
+      "records": 7
+    },
+    {
+      "path": "var/phase-b/run/work/corrective/mut-runner-r7.json",
+      "sha256": "69d9f3bd61ee73fa83dd10b3fd64f590c2e26233095908662489d741585294cb",
+      "records": 7
+    },
+    {
+      "path": "var/phase-b/run/work/corrective/mut-runner-r8.json",
+      "sha256": "8b5c604d75ce78e57ea7e01b0b7e1f18f420503b2e2f0779625bbb9d145ec139",
+      "records": 7
     }
   ],
-  "superseded": {
-    "reason": "runner.py changed in M2 step 7; this sweep is evidence about blob b7b5f752789800c947bbbf3931e8537d13e9a974 only and is superseded for the current blob",
-    "superseded_for_runner_blob": "e3866e0afefd78e5c448b143b09a59bdf1e5d8f2",
-    "note": "kept in the record, not deleted; the current runner bytes have no mutation sweep"
-  }
+  "composed_by": "scripts/m1_runner_sweep_summary.py from the shard records above",
+  "binding": {
+    "records_measured_on_tree": "22db8740a3f3928806097a31ce7094e95ec25c0aec7f3d1313968fb93dbf3f66",
+    "records_measured_on_commit": "583e9a465071d1ecc50134c2a2cb7178b390236f",
+    "runner_blob_at_that_commit": "1dfa920cdce58e39effc02631e2c7a3992b3dff3",
+    "summary_written_on_tree": "1d0d3cdee61ce87c724c4da6581053a309bfa92fe66a18a7887d3e801d7674ae",
+    "summary_written_at_commit": "6504fccf95c2d2aef0bfd76b070017ea72df1cd4",
+    "runner_blob_in_that_tree": "1dfa920cdce58e39effc02631e2c7a3992b3dff3",
+    "blob_equal": true,
+    "argument": "the sweep is bound to the bytes the mutations were performed on: the runner.py blob at the commit the records were measured on is compared with the blob in the tree this summary is written on, and the checklist writer matches on that blob because a mutation is a property of the file's content, not of the tree that happens to contain it"
+  },
+  "tree_sha256": "1d0d3cdee61ce87c724c4da6581053a309bfa92fe66a18a7887d3e801d7674ae",
+  "commit": "6504fccf95c2d2aef0bfd76b070017ea72df1cd4"
 }

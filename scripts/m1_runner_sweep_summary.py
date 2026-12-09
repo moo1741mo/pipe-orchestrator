@@ -46,6 +46,16 @@ def runner_blob() -> str:
     return finished.stdout.strip()
 
 
+def blob_at(commit: str) -> str:
+    """The blob hash of runner.py at a named commit, so the binding names where the records ran."""
+    finished = subprocess.run(["git", "rev-parse", f"{commit}:src/pipe/runner.py"], cwd=ROOT,
+                              capture_output=True, text=True, check=False)
+    if finished.returncode != 0:
+        raise SystemExit(f"REFUSED: cannot read src/pipe/runner.py at {commit}: "
+                         f"{finished.stderr.strip()}")
+    return finished.stdout.strip()
+
+
 def read_records(paths: list[Path]) -> tuple[list[dict[str, Any]], list[dict[str, str]]]:
     rows: list[dict[str, Any]] = []
     provenance: list[dict[str, str]] = []
@@ -77,6 +87,14 @@ def main(argv: list[str]) -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--records", nargs="+", required=True,
                         help="the per-mutant shard records, one file per shard")
+    parser.add_argument("--measured-tree", required=True,
+                        help="the tree identity the records were measured on, which is not "
+                             "necessarily the tree this summary is written on")
+    parser.add_argument("--measured-commit", required=True,
+                        help="the commit the records were measured on")
+    parser.add_argument("--measured-blob", default=None,
+                        help="the runner.py blob at the measured commit; computed from the "
+                             "commit when omitted")
     parser.add_argument("--out", default=str(ROOT / "var" / "delta" / "evidence" /
                                              "runner-sweep-summary.json"))
     options = parser.parse_args(argv)
@@ -93,9 +111,17 @@ def main(argv: list[str]) -> int:
     survived = sum(1 for row in rows if row["status"] == "survived")
     equivalent = sum(1 for row in rows if row["status"] == "equivalent")
 
+    # Two identities, not one. The records were measured somewhere, and this summary is written
+    # here; when the two differ the summary says so instead of naming only the tree it was written
+    # on. The mutation is performed on runner.py's bytes, so the blob is the binding the checklist
+    # writer matches on, and the equality is recorded as a row a reader can check rather than as
+    # something the reader is expected to infer.
+    written_blob = runner_blob()
+    measured_blob = options.measured_blob or blob_at(options.measured_commit)
+
     summary = {
         "module": "runner.py",
-        "runner_blob": runner_blob(),
+        "runner_blob": measured_blob,
         "shards": len(paths),
         "total": len(rows),
         "killed": killed,
@@ -109,6 +135,20 @@ def main(argv: list[str]) -> int:
         "mutant_names": sorted(names),
         "records": provenance,
         "composed_by": "scripts/m1_runner_sweep_summary.py from the shard records above",
+        "binding": {
+            "records_measured_on_tree": options.measured_tree,
+            "records_measured_on_commit": options.measured_commit,
+            "runner_blob_at_that_commit": measured_blob,
+            "summary_written_on_tree": None,  # filled below, after the tree is read
+            "summary_written_at_commit": None,
+            "runner_blob_in_that_tree": written_blob,
+            "blob_equal": measured_blob == written_blob,
+            "argument": "the sweep is bound to the bytes the mutations were performed on: the "
+                        "runner.py blob at the commit the records were measured on is compared "
+                        "with the blob in the tree this summary is written on, and the checklist "
+                        "writer matches on that blob because a mutation is a property of the "
+                        "file's content, not of the tree that happens to contain it",
+        },
     }
     tree = subprocess.run([sys.executable, "-c",
                            "import sys,json;sys.path.insert(0,'src');"
@@ -120,6 +160,8 @@ def main(argv: list[str]) -> int:
     identity = json.loads(tree.stdout)
     summary["tree_sha256"] = identity["tree_sha256"]
     summary["commit"] = identity["commit"]
+    summary["binding"]["summary_written_on_tree"] = identity["tree_sha256"]
+    summary["binding"]["summary_written_at_commit"] = identity["commit"]
 
     out = Path(options.out)
     out.parent.mkdir(parents=True, exist_ok=True)
