@@ -70,7 +70,8 @@ def read_records(paths: list[Path]) -> tuple[list[dict[str, Any]], list[dict[str
             try:
                 record = json.loads(line)
             except json.JSONDecodeError as exc:
-                raise SystemExit(f"REFUSED: shard record {path} is not per-mutant JSON lines: {exc}")
+                raise SystemExit(
+                    f"REFUSED: shard record {path} is not per-mutant JSON lines: {exc}") from exc
             if record.get("file") != "runner.py":
                 raise SystemExit(
                     f"REFUSED: {path} carries a record for {record.get('file')!r}, not runner.py")

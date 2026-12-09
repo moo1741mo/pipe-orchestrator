@@ -32,9 +32,9 @@ import os
 import re
 import shutil
 import subprocess
-import xml.etree.ElementTree as ET
 import sys
 import time
+import xml.etree.ElementTree as ET
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -199,7 +199,7 @@ def run_pytest(run_dir: Path, split: bool = False,
                        f"--data-file={data_file}",
                        *[str(run_dir / f".coverage-{name}") for name, _ in chunks]]
             entry = _measured(command, merge)
-            for tail, args in (("coverage.xml", ["xml", "-o", str(run_dir / "coverage.xml")]),
+            for _tail, args in (("coverage.xml", ["xml", "-o", str(run_dir / "coverage.xml")]),
                                ("coverage.json", ["json", "-o", str(run_dir / "coverage.json")])):
                 if entry["exit_code"] == 0:
                     extra = _measured([sys.executable, "-m", "coverage", *args,
