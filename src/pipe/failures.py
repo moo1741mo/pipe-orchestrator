@@ -47,6 +47,12 @@ CLOUDFLARE_BROWSER_SIGNATURE = 1010
 
 # three retries after the initial call, not three calls in total
 RETRY_BOUND = 3
+
+# How old a measured minute window may be and still decide a wait. The number is a bound on how long
+# a provider's stated limit is trusted, not a measurement: limits change when a plan changes, and a
+# months-old row describes a budget that may no longer exist. A window older than this is not used to
+# admit or hold a correction, and the reason says so rather than waiting for a limit nobody checked.
+WINDOW_MEASURED_MAX_AGE_DAYS = 30
 BACKOFF_SECONDS = (2, 8, 30)
 REPAIRS_ALLOWED = 2
 
@@ -272,19 +278,23 @@ def _request_budget(conn: psycopg.Connection,
     row = db.q1(
         conn,
         """
-        SELECT limit_units, service_tier, measured_at FROM provider_window
+        SELECT limit_units, service_tier, measured_at, basis FROM provider_window
          WHERE provider_id = %s AND model_id = %s AND window_kind = 'tokens_per_minute'
            AND (%s::text IS NULL OR service_tier = %s)
+           AND measured_at >= now() - make_interval(days => %s)
          ORDER BY measured_at DESC
          LIMIT 1
         """,
-        (attempt.get("provider_id"), attempt.get("model_id"), tier, tier),
+        (attempt.get("provider_id"), attempt.get("model_id"), tier, tier,
+         WINDOW_MEASURED_MAX_AGE_DAYS),
     )
     if row is not None:
         measured = row["measured_at"]
         when = measured.date().isoformat() if hasattr(measured, "date") else str(measured)
+        learned = ("proved by a call that was accepted above the old number" if row["basis"]
+                   == "accepted_call" else "measured by a refusal")
         return int(row["limit_units"]), (
-            f"the {row['limit_units']}-token minute window measured on {when} at service tier "
+            f"the {row['limit_units']}-token minute window {learned}, on {when} at service tier "
             f"{row['service_tier']!r}")
     row = db.q1(
         conn,
@@ -560,6 +570,16 @@ def _record_window(conn: psycopg.Connection, attempt: dict[str, Any], answer: An
          (str(uuid.uuid4()), attempt["provider_id"], attempt["model_id"],
           answer.service_tier or "unknown", answer.window_kind, answer.window_limit,
           answer.window_requested, answer.waited_seconds, attempt["id"], moment))
+    # A refusal for a request at or under the stored budget is the minute being spent by other
+    # traffic on the same account, not the budget having moved: the number stays and the contention
+    # is counted, so a reader can tell the two apart without reading the reasons.
+    if (answer.window_requested is not None and answer.window_limit is not None
+            and int(answer.window_requested) <= int(answer.window_limit)):
+        db.x(conn, """
+            UPDATE provider_window SET contention_count = contention_count + 1
+             WHERE provider_id = %s AND model_id = %s AND service_tier = %s AND window_kind = %s
+            """, (attempt["provider_id"], attempt["model_id"], answer.service_tier or "unknown",
+                  answer.window_kind))
 
 
 def apply(conn: psycopg.Connection, *, stage: dict[str, Any], attempt: dict[str, Any],

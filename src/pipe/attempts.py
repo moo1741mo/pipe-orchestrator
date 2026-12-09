@@ -167,9 +167,36 @@ def finish(
         (status, output_version_ids, error_class, tokens_in, tokens_out, serving_model_id,
          serving_provider_id, serving_transport, deviation_reason, derived, status, attempt_id),
     )
+    if status == "ok":
+        _supersede_window(conn, finished_row=db.q1(conn, "SELECT * FROM attempt WHERE id = %s",
+                                                   (attempt_id,)))
     finished = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))
     assert finished is not None
     return finished
+
+
+def _supersede_window(conn: psycopg.Connection, *, finished_row: dict[str, Any] | None) -> None:
+    """A call that was accepted above the stored window budget proves the budget is at least that big.
+
+    The signal costs nothing: no probe and no extra call, because the provider accepting a request of
+    N tokens against a stored limit of M < N is a lower bound on the limit. Without this the row a
+    refusal wrote would stay newest for ever and the pipeline would wait for a window that is no
+    longer the constraint.
+    """
+    row = finished_row
+    if row is None or row.get("provider_id") is None or row.get("model_id") is None:
+        return
+    spent = int(row.get("tokens_in") or 0) + int(row.get("tokens_out") or 0)
+    if spent <= 0:
+        return
+    db.x(conn, """
+        UPDATE provider_window
+           SET limit_units = %s, basis = 'accepted_call', measured_at = now()
+         WHERE provider_id = %s AND model_id = %s AND window_kind = 'tokens_per_minute'
+           AND limit_units < %s
+           AND (%s::text IS NULL OR service_tier = %s)
+        """, (spent, row["provider_id"], row["model_id"], spent,
+              row.get("provider_service_tier"), row.get("provider_service_tier")))
 
 
 def attempts_for_round(conn: psycopg.Connection, stage_id: str, outer_round: int) -> list[dict[str, Any]]:

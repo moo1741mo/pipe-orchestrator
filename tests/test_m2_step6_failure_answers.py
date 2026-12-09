@@ -642,6 +642,65 @@ def test_the_window_is_recorded_against_its_model_and_service_tier(conn, project
     assert str(rows[0]["observed_attempt_id"]) == str(attempt2["id"])
 
 
+def test_a_window_older_than_the_bound_does_not_decide_anything(conn, project) -> None:
+    """A months-old number describes a budget that may not exist; the bound says so out loud."""
+    stage, attempt = _window_attempt(conn, project)
+    _refuse_on_the_window(conn, stage, attempt)
+    limit, basis = failures._request_budget(conn, attempt)
+    assert limit == 8000 and "minute window" in basis, "a fresh measurement is the control"
+    db.x(conn, "UPDATE provider_window SET measured_at = now() - make_interval(days => %s)",
+         (failures.WINDOW_MEASURED_MAX_AGE_DAYS + 1,))
+    limit, basis = failures._request_budget(conn, attempt)
+    assert limit == 8000 and "per-request ceiling a 413 measured" in basis, (
+        "an expired window stops being the control and the 413's ceiling is the fallback")
+    assert failures.WINDOW_MEASURED_MAX_AGE_DAYS == 30, "a source literal with a test"
+
+    # with neither a fresh window nor a ceiling, nothing is assumed
+    db.x(conn, "DELETE FROM provider_window")
+    db.x(conn, "UPDATE attempt SET shrink_to = NULL, error_class = NULL WHERE id = %s",
+         (attempt["id"],))
+    limit, basis = failures._request_budget(conn, attempt)
+    assert limit is None and basis == "", "neither number exists, so the caller holds"
+
+
+def test_an_accepted_call_above_the_stored_limit_supersedes_the_window(conn, project) -> None:
+    """The provider accepting a bigger request than the stored budget is a free lower bound on it."""
+    stage, attempt = _window_attempt(conn, project)
+    _refuse_on_the_window(conn, stage, attempt)
+    row = db.q1(conn, "SELECT * FROM provider_window")
+    assert row["limit_units"] == 8000 and row["basis"] == "refusal"
+    db.x(conn, "UPDATE attempt SET tokens_in = 6000, tokens_out = 3000 WHERE id = %s",
+         (attempt["id"],))
+    attempts_mod.finish(conn, attempt["id"], status="ok", tokens_in=6000, tokens_out=3000,
+                        serving_model_id="openai/gpt-oss-120b", serving_provider_id="groq",
+                        serving_transport="stub")
+    row = db.q1(conn, "SELECT * FROM provider_window")
+    assert row["limit_units"] == 9000, "the accepted call proved the limit is at least 9000"
+    assert row["basis"] == "accepted_call", "and the row says how the number was learned"
+
+
+def test_a_call_under_the_stored_limit_leaves_the_window_alone(conn, project) -> None:
+    stage, attempt = _window_attempt(conn, project)
+    _refuse_on_the_window(conn, stage, attempt)
+    attempts_mod.finish(conn, attempt["id"], status="ok", tokens_in=900, tokens_out=120,
+                        serving_model_id="openai/gpt-oss-120b", serving_provider_id="groq",
+                        serving_transport="stub")
+    row = db.q1(conn, "SELECT * FROM provider_window")
+    assert row["limit_units"] == 8000, "a call inside the window says nothing new about the window"
+    assert row["basis"] == "refusal"
+
+
+def test_a_refusal_at_or_under_the_stored_limit_is_contention_not_a_moved_limit(conn, project) -> None:
+    """The minute is shared with other traffic on the same account; the budget itself has not moved."""
+    stage, attempt = _window_attempt(conn, project)
+    _refuse_on_the_window(conn, stage, attempt)
+    stage, attempt2 = _window_attempt(conn, project, suffix="00a003")
+    _refuse_on_the_window(conn, stage, attempt2, requested=6000)
+    row = db.q1(conn, "SELECT * FROM provider_window WHERE service_tier = 'on_demand'")
+    assert row["limit_units"] == 8000, "a request under the budget does not raise or lower it"
+    assert row["contention_count"] == 1, "the contention is counted instead of guessed at"
+
+
 def test_the_wait_and_what_came_of_it_are_written_on_the_attempt(conn, project) -> None:
     stage, attempt = _window_attempt(conn, project)
     _answer, outcome = _refuse_on_the_window(conn, stage, attempt)
