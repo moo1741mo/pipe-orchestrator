@@ -138,6 +138,9 @@ class Answer:
     usage: Any = None
     # the completion budget a truncation correction earned, when one fits under the ceiling
     corrected_completion: int | None = None
+    # which retry of the cut attempt this is, stored on the cut row when the retry is scheduled so
+    # the retry's identity is read rather than counted
+    retry_index: int | None = None
     # "scheduled" means a retry is due at retry_at; "held" means nothing retries this stage on its
     # own. It is a field rather than a phrase in the reason, because the gate that decides whether a
     # retry may run reads it, and that gate must not be reading English.
@@ -270,6 +273,7 @@ def _truncation_correction(conn: psycopg.Connection, stage: dict[str, Any],
     # own headroom, measured on calls that completed, is the primary number; the cut call sets a
     # floor under it. The retry therefore always carries strictly more room than the call it
     # replaces, whichever number caused the cut.
+    retry_index = int(attempt.get("retry_index") or 0) + 1
     stage_headroom = int(attempt.get("reasoning_headroom") or 0)
     corrected = wanted + max(stage_headroom, int(usage.reasoning_tokens)) + TRUNCATION_MARGIN_TOKENS
     prompt = int(attempt.get("tokens_estimated_in") or 0)
@@ -310,7 +314,7 @@ def _truncation_correction(conn: psycopg.Connection, stage: dict[str, Any],
                                    f"{ceiling}-token ceiling, so the stage holds for a decision"})
     return Answer(**{**answer.__dict__, "retry_policy": "scheduled", "retry_at": moment,
                      "retry_counted": True, "stage_state": "waiting_provider",
-                     "corrected_completion": corrected,
+                     "corrected_completion": corrected, "retry_index": retry_index,
                      "reason": f"cut at the budget; one retry with {arithmetic}"})
 
 
@@ -442,10 +446,10 @@ def apply(conn: psycopg.Connection, *, stage: dict[str, Any], attempt: dict[str,
             answer = Answer(**{**answer.__dict__,
                                "retry_at": moment + timedelta(seconds=backoff(retry_count, rng))})
     db.x(conn, "UPDATE attempt SET status = %s, error_class = %s, retry_count = %s, "
-               "retry_policy = %s, shrink_to = %s, corrected_completion = %s, finished_at = now() "
-               "WHERE id = %s",
+               "retry_policy = %s, shrink_to = %s, corrected_completion = %s, retry_index = %s, "
+               "finished_at = now() WHERE id = %s",
          (answer.attempt_status, answer.error_class, retry_count, answer.retry_policy or None,
-          answer.shrink_to, answer.corrected_completion, attempt["id"]))
+          answer.shrink_to, answer.corrected_completion, answer.retry_index, attempt["id"]))
     db.x(conn, "UPDATE stage SET waiting_reason = %s, next_attempt_at = %s, retry_policy = %s "
                "WHERE id = %s",
          (answer.reason, answer.retry_at, answer.retry_policy or None, stage["id"]))

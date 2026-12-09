@@ -26,12 +26,13 @@ class AttemptInvalid(RuntimeError):
 
 
 def idempotency_key(project_id: str, stage_key: str, outer_round: int, inner_index: int,
-                    kind: str, input_bundle_hash: str, retry_of: str | None = None) -> str:
+                    kind: str, input_bundle_hash: str, retry_of: str | None = None,
+                    retry_index: int | None = None) -> str:
     raw = "|".join([project_id, stage_key, str(outer_round), str(inner_index), kind, input_bundle_hash])
     if retry_of:
         # A retry answers a specific attempt, so it is its own row: the key carries which attempt it
         # answers, and a crash that re-runs the retry finds that row instead of making another.
-        raw = f"{raw}|retry:{retry_of}"
+        raw = f"{raw}|retry:{retry_of}#{int(retry_index or 1)}"
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
@@ -65,9 +66,10 @@ def get_or_create(
     input_bundle_hash: str,
     input_version_ids: list[str],
     retry_of: str | None = None,
+    retry_index: int | None = None,
 ) -> tuple[dict[str, Any], bool]:
     key = idempotency_key(stage["project_id"], stage["stage_key"], stage["outer_round"], inner_index,
-                          kind, input_bundle_hash, retry_of)
+                          kind, input_bundle_hash, retry_of, retry_index)
     existing = db.q1(conn, "SELECT * FROM attempt WHERE idempotency_key = %s", (key,))
     if existing is not None:
         return existing, False
@@ -78,12 +80,13 @@ def get_or_create(
         INSERT INTO attempt (id, stage_id, outer_round, inner_index, kind, tier, provider_id, model_id,
                              pinned_model_id, pinned_provider_id, pin_revision,
                              prompt_hash, input_bundle_hash, input_version_ids, idempotency_key,
-                             retry_of, status)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'parked')
+                             retry_of, retry_index, status)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'parked')
         """,
         (attempt_id, stage["id"], stage["outer_round"], inner_index, kind, pin["tier"],
          pin["provider_id"], pin["model_id"], pin["model_id"], pin["provider_id"],
-         pin_revision(pin), prompt_hash, input_bundle_hash, input_version_ids, key, retry_of),
+         pin_revision(pin), prompt_hash, input_bundle_hash, input_version_ids, key, retry_of,
+         retry_index),
     )
     row = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))
     assert row is not None

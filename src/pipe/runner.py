@@ -248,7 +248,7 @@ def _answer_effort(conn: psycopg.Connection, stage: dict[str, Any],
 
 
 def _recorded_correction(conn: psycopg.Connection, stage: dict[str, Any],
-                         wanted: int) -> tuple[int, str, str] | None:
+                         wanted: int) -> tuple[int, str, str, int] | None:
     """The corrected ask a cut completion earned for this stage: (headroom, basis, attempt id).
 
     Read from the latest attempt at the stage, and only while that attempt is the one that carries
@@ -256,17 +256,20 @@ def _recorded_correction(conn: psycopg.Connection, stage: dict[str, Any],
     """
     row = db.q1(
         conn,
-        "SELECT id, corrected_completion FROM attempt WHERE stage_id = %s "
+        "SELECT id, corrected_completion, retry_index FROM attempt WHERE stage_id = %s "
         "ORDER BY finished_at DESC NULLS LAST, started_at DESC LIMIT 1",
         (stage["id"],),
     )
     if row is None or row["corrected_completion"] is None:
         return None
     corrected = int(row["corrected_completion"])
+    # the index is read from the row the retry answers, never counted, so a re-run after a crash
+    # computes the same key and finds the retry it already made
+    index = int(row["retry_index"] or 1)
     return (max(corrected - int(wanted), 0),
             (f"the corrected ask recorded on the attempt that was cut at the budget: {corrected} "
              f"completion tokens for a {wanted}-token answer"),
-            str(row["id"]))
+            str(row["id"]), index)
 
 
 def _record_effort(conn: psycopg.Connection, attempt_id: str, *, declared: str | None,
@@ -396,8 +399,9 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
                                                    reasoning_effort=effort)
     correction = _recorded_correction(conn, stage, wanted)
     corrected_from: str | None = None
+    corrected_index: int | None = None
     if correction is not None:
-        headroom, headroom_basis, corrected_from = correction
+        headroom, headroom_basis, corrected_from, corrected_index = correction
     events.log_event(conn, "orchestrator", "budget.headroom",
                      {"tokens": headroom, "basis": headroom_basis, "stage": stage["stage_key"],
                       "model": model_id, "reasoning_effort": effort,
@@ -431,6 +435,7 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
         # a retry answers the attempt that was cut, and the key carries that, so the second attempt
         # is a new row by construction rather than by a later update on the row it replaces
         retry_of=corrected_from,
+        retry_index=corrected_index,
     )
     _record_effort(conn, attempt["id"], declared=declared_effort, applied=effort)
     # The routing decision is written by the execution path, against this exact attempt, whether

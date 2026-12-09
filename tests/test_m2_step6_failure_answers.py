@@ -741,9 +741,10 @@ def test_the_next_attempt_asks_for_the_recorded_correction(conn, project) -> Non
                    now=MOMENT)
     correction = runner._recorded_correction(conn, stage, 1024)
     assert correction is not None
-    headroom, basis, from_attempt = correction
+    headroom, basis, from_attempt, index = correction
     assert headroom == 500 + budget.TRUNCATION_MARGIN_TOKENS
     assert from_attempt == attempt["id"], "the retry can name the attempt it answers"
+    assert index == 1, "and which retry of it this is, read from the cut row rather than counted"
     assert "cut at the budget" in basis
 
 
@@ -970,3 +971,38 @@ def test_a_cut_call_is_a_floor_and_never_a_headroom_sample(conn, project) -> Non
                                                  model_id="openai/gpt-oss-120b", reasoning_effort=None)
     assert headroom == 500, "the completed call is the sample; the cut call is not"
     assert "1 call" in basis, f"the basis says how many samples it used: {basis}"
+
+
+def test_the_retry_key_is_read_from_the_cut_row_so_a_rerun_finds_the_same_row(conn, project) -> None:
+    """The crash window: a run stopped between scheduling the retry and making it.
+
+    The retry index is written on the cut attempt when the retry is scheduled, and the retry's key
+    is built from that stored number. Re-entering therefore computes the same key and finds the row
+    it already made: one retry, not two and not none.
+    """
+    from pipe import attempts
+
+    stage, attempt = _stage_and_attempt(conn, project)
+    db.x(conn, "UPDATE attempt SET retry_index = 1 WHERE id = %s", (attempt["id"],))
+    from pipe import registry
+
+    pin = registry.model_pin(conn, "requirements", "author")
+    assert pin is not None
+
+    def open_retry(index: int):
+        return attempts.get_or_create(
+            conn, stage=stage, kind="author", inner_index=0, pin=pin, prompt_hash="p",
+            input_bundle_hash="b", input_version_ids=[], retry_of=attempt["id"],
+            retry_index=index)
+
+    first, created_first = open_retry(1)
+    again, created_again = open_retry(1)
+    assert created_first is True and created_again is False, (
+        "the re-run finds the retry it already made instead of making a second")
+    assert again["id"] == first["id"]
+    second, created_second = open_retry(2)
+    assert created_second is True and second["id"] != first["id"], (
+        "a different retry index is a different row, so the index is what distinguishes them")
+    rows = db.q(conn, "SELECT id FROM attempt WHERE retry_of = %s AND retry_index = 1",
+                (attempt["id"],))
+    assert len(rows) == 1, "one retry for this index, however many times the run is re-entered"
