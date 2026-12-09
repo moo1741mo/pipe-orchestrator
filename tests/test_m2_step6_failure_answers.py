@@ -1,20 +1,47 @@
 """M2 step 6: the failure kinds, each with its own answer, each asserted on its own row.
 
-The plan's five rows, the capacity_unknown kind R6-1 added, and the client_error kind R9-1 added.
+The plan's five rows, the capacity_unknown kind R6-1 added, and the classes R9-3 named: a 413 that
+shrinks to the ceiling it measured, a 429 that honours Retry-After, a 401 and a 403 carrying
+Cloudflare 1010 as separate client-identity failures, and everything else failing loudly.
 """
 from __future__ import annotations
 
+import json
 from datetime import datetime, timedelta, timezone
 
 import psycopg
 import pytest
 from psycopg.rows import dict_row
 
-from pipe import db, failures, projects, state
-from pipe.adapters.base import MalformedResponse, TransportError
+from pipe import adapters, db, failures, projects, state
+from pipe.adapters.base import (
+    MalformedResponse,
+    Request,
+    TransportError,
+    WireAnswer,
+    http_error,
+    provider_error_code,
+    retry_after_seconds,
+)
+from pipe.adapters.transport import FixtureTransport
 from pipe.quota import QuotaExhausted
 
 MOMENT = datetime(2026, 12, 7, 12, 0, tzinfo=timezone.utc)
+
+# the body Cloudflare sends with a refused browser signature: HTTP 403, code 1010 inside it
+CLOUDFLARE_1010 = json.dumps({"error": [{
+    "code": 1010,
+    "message": "The owner of this website has banned your access based on your browser's "
+               "signature"}]})
+
+REQUEST = Request(
+    model_id="test-model-v1",
+    system_prompt="You are a stage author. Answer only in the given schema.",
+    context='{"prd": "a synthetic requirements document"}',
+    response_schema={"type": "object", "properties": {"summary": {"type": "string"}},
+                     "required": ["summary"], "additionalProperties": False},
+    max_output_tokens=256,
+)
 
 
 def _stage_and_attempt(conn, project) -> tuple[dict, dict]:
@@ -110,13 +137,19 @@ def test_every_kind_has_its_own_answer() -> None:
         failures.INVALID_OUTPUT: failures.classify(MalformedResponse("x")),
         failures.CONTEXT_OVERFLOW: failures.classify(failures.ContextOverflow("x")),
         failures.CLIENT_ERROR: failures.classify(TransportError("x", status=422)),
+        failures.REQUEST_TOO_LARGE: failures.classify(
+            http_error("groq", WireAnswer(413, json.dumps({"error": {"limit": 4096}})))),
+        failures.CLIENT_IDENTITY: failures.classify(
+            http_error("groq", WireAnswer(403, CLOUDFLARE_1010))),
     }
     assert set(answers) == set(failures.KINDS)
-    assert len(failures.KINDS) == 7, ("five plan rows, the capacity_unknown kind R6-1 added, and the "
-                                      "client_error kind R9-1 added")
+    assert len(failures.KINDS) == 9, ("five plan rows, the capacity_unknown kind R6-1 added, and the "
+                                      "three classes R9-3 named: a request too large, a client "
+                                      "identity failure, and a client error with no policy")
     pairs = {(a.stage_state, a.attempt_status, a.error_class) for a in answers.values()}
-    assert len(pairs) == 7, ("no two kinds share an answer, capacity is not capacity_unknown, and a "
-                             "refused request is not an ambiguous timeout")
+    assert len(pairs) == 9, ("no two kinds share an answer: capacity is not capacity_unknown, a "
+                             "refused request is not an ambiguous timeout, and a 413 that shrinks is "
+                             "not a 403 that never will")
 
 
 def test_a_capacity_refusal_with_no_reset_is_its_own_kind_and_is_never_ambiguous(conn, project) -> None:
@@ -133,9 +166,9 @@ def test_a_capacity_refusal_with_no_reset_is_its_own_kind_and_is_never_ambiguous
     assert "no automatic retry" in outcome["stage"]["waiting_reason"]
 
 
-@pytest.mark.parametrize("status", [400, 401, 403, 404, 418, 422])
+@pytest.mark.parametrize("status", [400, 404, 418, 422])
 def test_an_unrecognised_client_error_is_recorded_and_parked_not_fatal(conn, project, status) -> None:
-    """R9-1: a 4xx the taxonomy does not name parks the stage instead of taking the run down.
+    """R9-3: a 4xx the taxonomy has no policy for parks the stage instead of taking the run down.
 
     Before this, an unrecognised 4xx fell past every branch of classify() and raised
     FailureRefused, which is the one path that ends a run rather than recording a disposition.
@@ -156,7 +189,7 @@ def test_an_unrecognised_client_error_is_recorded_and_parked_not_fatal(conn, pro
 
 
 def test_the_client_error_kind_leaves_the_kinds_that_have_their_own_answer_alone() -> None:
-    """R9-1 must not swallow the answers that already existed for a status."""
+    """The catch-all must not swallow the answers that already existed for a status."""
     assert failures.classify(TransportError("x", status=429)).kind == failures.CAPACITY
     assert failures.classify(TransportError("x", status=503)).kind == failures.TRANSIENT
     assert failures.classify(TransportError("x")).kind == failures.AMBIGUOUS
@@ -199,7 +232,7 @@ def test_the_repair_budget_is_read_from_the_stage_row_not_from_the_caller(conn, 
 
 
 def test_an_error_outside_the_taxonomy_is_refused_rather_than_guessed(conn) -> None:
-    with pytest.raises(failures.FailureRefused, match="no place in the five answers"):
+    with pytest.raises(failures.FailureRefused, match="no place in the taxonomy"):
         failures.classify(ValueError("something else"))
 
 
@@ -321,3 +354,127 @@ def test_the_retry_count_is_persisted_and_cannot_go_negative(conn, project) -> N
                      (attempt["id"],))["retry_count"] == 2
         with pytest.raises(psycopg.errors.CheckViolation):
             db.x(fresh, "UPDATE attempt SET retry_count = -1 WHERE id = %s", (attempt["id"],))
+
+
+# --- R9-3: the 4xx classes the review named, each with the policy it requires -------------------
+#
+# The taxonomy this replaces mapped every 4xx to one parked disposition. That is wrong in the one
+# place this project has already been: Cloudflare 1010 arrives as a 403 whose body carries code
+# 1010, and calling that an auth failure sends the next engineer to the vault for a key that is
+# fine. A 413 is a size the provider measured, a 429 names when its window reopens, and a 401 is a
+# credential. Each gets its own class and its own answer.
+
+
+def test_a_413_is_shrunk_to_the_ceiling_it_names_and_retried_once(conn, project) -> None:
+    stage, attempt = _stage_and_attempt(conn, project)
+    error = http_error("groq", WireAnswer(413, json.dumps({"error": {"message": "too large",
+                                                                    "limit": 4096}})))
+    answer = failures.classify(error, now=MOMENT)
+    assert answer.kind == failures.REQUEST_TOO_LARGE
+    assert answer.shrink_to == 4096, "the ceiling is the number the provider measured"
+    assert answer.retry_at == MOMENT, "the retry is due now, not after a jittered wait"
+    assert answer.retry_counted is True
+    outcome = failures.apply(conn, stage=stage, attempt=attempt, answer=answer, now=MOMENT)
+    assert outcome["attempt"]["retry_count"] == 1
+    assert outcome["stage"]["next_attempt_at"] == MOMENT
+    assert "4096" in outcome["stage"]["waiting_reason"]
+
+
+def test_a_second_413_after_the_shrink_does_not_shrink_again() -> None:
+    error = http_error("groq", WireAnswer(413, json.dumps({"error": {"limit": 4096}})))
+    answer = failures.classify(error, now=MOMENT, retries_used=1)
+    assert answer.kind == failures.CLIENT_ERROR
+    assert answer.retry_at is None, "one shrink, one retry: not a loop that shrinks forever"
+    assert "not retried blind" in answer.reason
+
+
+def test_a_413_that_names_no_ceiling_is_not_shrunk_on_a_guess() -> None:
+    answer = failures.classify(TransportError("HTTP 413", status=413), now=MOMENT)
+    assert answer.kind == failures.CLIENT_ERROR
+    assert answer.shrink_to is None
+    assert answer.retry_at is None
+
+
+def test_a_401_is_a_client_identity_failure_that_names_the_credential() -> None:
+    answer = failures.classify(TransportError("HTTP 401", status=401), now=MOMENT)
+    assert answer.kind == failures.CLIENT_IDENTITY
+    assert answer.error_class == "client_identity_401"
+    assert answer.retry_at is None, "the same request will be refused the same way"
+    assert "Authorization" in answer.reason
+    assert "no fallback" in answer.reason
+
+
+def test_the_403_this_project_hit_is_its_own_class_and_is_not_a_credential_problem() -> None:
+    answer = failures.classify(http_error("groq", WireAnswer(403, CLOUDFLARE_1010)), now=MOMENT)
+    assert answer.kind == failures.CLIENT_IDENTITY
+    assert answer.error_class == "client_identity_cloudflare_1010"
+    assert "User-Agent" in answer.reason
+    assert "not a credential problem" in answer.reason
+    assert answer.retry_at is None
+
+
+def test_a_403_without_the_cloudflare_code_is_not_promoted_to_client_identity() -> None:
+    plain = failures.classify(http_error("groq", WireAnswer(403, '{"error": {"message": "no"}}')),
+                              now=MOMENT)
+    identity = failures.classify(http_error("groq", WireAnswer(403, CLOUDFLARE_1010)), now=MOMENT)
+    assert plain.kind == failures.CLIENT_ERROR
+    assert plain.kind != identity.kind, "the code in the body is the only thing separating them"
+
+
+def test_a_429_honours_retry_after_as_the_time_the_window_reopens() -> None:
+    answer = failures.classify(http_error("groq", WireAnswer(429, "{}", {"Retry-After": "30"})),
+                               now=MOMENT)
+    assert answer.kind == failures.CAPACITY
+    assert answer.retry_at == MOMENT + timedelta(seconds=30)
+    assert "Retry-After" in answer.reason
+
+
+def test_a_429_with_no_retry_after_does_not_invent_a_wait() -> None:
+    answer = failures.classify(http_error("groq", WireAnswer(429, "{}")), now=MOMENT)
+    assert answer.kind == failures.CAPACITY
+    assert answer.retry_at is None
+    assert "no automatic retry" in answer.reason
+
+
+def test_a_timeout_gets_a_retry_only_when_the_call_provably_never_left() -> None:
+    connect = failures.classify(TransportError("unreachable", phase="connect"), now=MOMENT,
+                                rng=lambda: 0.5)
+    read = failures.classify(TransportError("sent, no answer", phase="read"), now=MOMENT)
+    assert connect.kind == failures.TRANSIENT, "nothing was sent, so a retry cannot spend twice"
+    assert connect.retry_counted is True
+    assert connect.retry_at is not None
+    assert read.kind == failures.AMBIGUOUS, "the call may have run, so it is reconciled"
+    assert read.retry_at is None
+
+
+def test_the_provider_error_code_is_read_from_the_shapes_providers_send() -> None:
+    assert provider_error_code(CLOUDFLARE_1010) == 1010
+    assert provider_error_code('{"error": {"code": "invalid_request_error"}}') == "invalid_request_error"
+    assert provider_error_code('{"code": 429}') == 429
+    assert provider_error_code("<html>not json</html>") is None
+    assert provider_error_code("") is None
+
+
+def test_retry_after_is_read_as_seconds_or_as_an_http_date() -> None:
+    assert retry_after_seconds("30") == 30.0
+    assert retry_after_seconds("0") == 0.0
+    assert retry_after_seconds(None) is None
+    assert retry_after_seconds("soon") is None
+    when = datetime.now(timezone.utc) + timedelta(seconds=120)
+    parsed = retry_after_seconds(when.strftime("%a, %d %b %Y %H:%M:%S GMT"))
+    assert parsed is not None
+    assert 100 < parsed <= 121
+
+
+def test_the_cloudflare_403_reaches_the_taxonomy_through_the_real_adapter() -> None:
+    """The defect path end to end: the adapter keeps the code, the taxonomy sees the class."""
+    adapter = adapters.build("groq")
+    url = adapter.prepare(REQUEST).url
+    adapter.transport = FixtureTransport({url: (403, CLOUDFLARE_1010)})
+    with pytest.raises(TransportError) as raised:
+        adapter.call(REQUEST)
+    assert raised.value.status == 403
+    assert str(raised.value.provider_code) == "1010", "the code survives the adapter"
+    answer = failures.classify(raised.value, now=MOMENT)
+    assert answer.kind == failures.CLIENT_IDENTITY
+    assert answer.error_class == "client_identity_cloudflare_1010"

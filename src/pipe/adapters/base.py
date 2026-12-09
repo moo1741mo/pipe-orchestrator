@@ -13,7 +13,9 @@ from __future__ import annotations
 
 import hashlib
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, field
+from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from typing import Any
 
 # Every request this build sends names itself. Cloudflare, in front of api.groq.com among
@@ -44,15 +46,148 @@ class TransportError(AdapterError):
     ``status`` is the HTTP status when there was one. It is what separates a provider that is out
     (5xx) from a call that may have run (no status at all), so it is a field rather than a word in
     the message.
+
+    ``retry_after`` is what the provider asked us to wait, in seconds, when its answer carried
+    Retry-After. ``provider_code`` is the provider's own error code when the body names one:
+    Cloudflare reports a banned browser signature as HTTP 403 with code 1010 in the body, and
+    without the code that 403 is indistinguishable from a refused credential. ``ceiling`` is the
+    per-request token limit a 413 names. ``phase`` is "connect" when the call provably never left
+    the process and "read" when it was sent and the answer did not arrive.
     """
 
     def __init__(self, message: str, *, status: int | None = None,
-                 resets_at: Any = None) -> None:
+                 resets_at: Any = None, retry_after: float | None = None,
+                 provider_code: Any = None, ceiling: int | None = None,
+                 phase: str | None = None) -> None:
         super().__init__(message)
         self.status = status
         # a 429 may name when the window resets (Retry-After, or the provider's own header); with
         # none the refusal is a capacity_unknown hold rather than a park at a made-up time
         self.resets_at = resets_at
+        self.retry_after = retry_after
+        self.provider_code = provider_code
+        self.ceiling = ceiling
+        self.phase = phase
+
+
+@dataclass(frozen=True)
+class WireAnswer:
+    """What came back off the wire: the status, the body text, and the response headers.
+
+    The headers are here because two failure policies are decided by them rather than by the body:
+    Retry-After is when a 429's window reopens, and a Cloudflare 1010 is a 403 whose body names the
+    code. A transport that dropped them would leave both policies guessing.
+    """
+
+    status: int
+    raw: str
+    headers: dict[str, str] = field(default_factory=dict)
+
+    def header(self, name: str) -> str | None:
+        wanted = name.lower()
+        for key, value in self.headers.items():
+            if key.lower() == wanted:
+                return value
+        return None
+
+
+_CODE_KEYS = ("code", "error_code", "type")
+_CEILING_KEYS = ("limit", "max_tokens", "max_completion_tokens", "max_output_tokens", "ceiling")
+
+
+def _first_code(value: Any) -> Any:
+    """The first error code inside ``value``: a dict, a list of dicts, or nothing."""
+    if isinstance(value, dict):
+        for key in _CODE_KEYS:
+            if value.get(key) is not None:
+                return value[key]
+        return None
+    if isinstance(value, list):
+        for item in value:
+            code = _first_code(item)
+            if code is not None:
+                return code
+    return None
+
+
+def _parse_json_object(raw: str) -> Any:
+    try:
+        return json.loads(raw)
+    except (TypeError, ValueError):
+        return None
+
+
+def provider_error_code(raw: str) -> Any:
+    """The provider's own error code from its error body, or None.
+
+    Read from the shapes the providers actually send: ``{"error": {"code": ...}}``,
+    ``{"error": [{"code": 1010, ...}]}`` (Cloudflare) and a top-level ``code``. A code that is not
+    structured is not a code, so nothing here reads one out of a sentence.
+    """
+    data = _parse_json_object(raw)
+    if not isinstance(data, dict):
+        return None
+    code = _first_code(data.get("error"))
+    if code is None:
+        code = _first_code(data.get("errors"))
+    if code is None:
+        code = _first_code(data)
+    return code
+
+
+def request_ceiling(raw: str) -> int | None:
+    """The per-request token ceiling a 413's body names, when it names one as a number.
+
+    The tightest stated limit wins, because a request has to fit the smallest ceiling the provider
+    states. A 413 that names no number returns None, and nothing is shrunk on a guess.
+    """
+    found: list[int] = []
+
+    def walk(value: Any) -> None:
+        if isinstance(value, dict):
+            for key, item in value.items():
+                if key in _CEILING_KEYS and isinstance(item, int) and not isinstance(item, bool):
+                    found.append(item)
+                else:
+                    walk(item)
+        elif isinstance(value, list):
+            for item in value:
+                walk(item)
+
+    walk(_parse_json_object(raw))
+    return min(found) if found else None
+
+
+def retry_after_seconds(value: str | None) -> float | None:
+    """Retry-After as a number of seconds: delta-seconds, or an HTTP-date."""
+    if not value:
+        return None
+    text = value.strip()
+    try:
+        return max(float(text), 0.0)
+    except ValueError:
+        pass
+    try:
+        when = parsedate_to_datetime(text)
+    except (TypeError, ValueError):
+        return None
+    if when.tzinfo is None:
+        when = when.replace(tzinfo=timezone.utc)
+    return max((when - datetime.now(timezone.utc)).total_seconds(), 0.0)
+
+
+def http_error(provider: str, answer: WireAnswer) -> TransportError:
+    """Turn a provider's error response into the refusal the policies classify.
+
+    One function, so a 403 carrying Cloudflare's 1010 keeps the code whichever adapter read the
+    response, and a 429 carries Retry-After whichever provider sent it.
+    """
+    code = provider_error_code(answer.raw)
+    suffix = f" [provider code {code}]" if code is not None else ""
+    return TransportError(f"{provider}: HTTP {answer.status}{suffix}: {answer.raw[:400]}",
+                          status=answer.status, provider_code=code,
+                          ceiling=request_ceiling(answer.raw),
+                          retry_after=retry_after_seconds(answer.header("retry-after")))
 
 
 @dataclass(frozen=True)
@@ -175,7 +310,7 @@ class Adapter:
     def prepare(self, request: Request) -> PreparedRequest:  # pragma: no cover - overridden
         raise NotImplementedError
 
-    def parse(self, prepared: PreparedRequest, status: int, raw: str) -> Response:
+    def parse(self, prepared: PreparedRequest, answer: WireAnswer) -> Response:
         raise NotImplementedError
 
     def call(self, request: Request) -> Response:
@@ -190,8 +325,7 @@ class Adapter:
                 f"{self.provider_key or 'this adapter'} has no transport: it is not activated, "
                 "and an adapter that is not activated does not dial")
         prepared = self.prepare(request)
-        status, raw = transport.post(prepared)
-        return self.parse(prepared, status, raw)
+        return self.parse(prepared, transport.post(prepared))
 
 
 @dataclass(frozen=True)

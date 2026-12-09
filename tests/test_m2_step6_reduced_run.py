@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from pipe import db, hashing, projects, prompt, runner
+from pipe import budget, db, hashing, projects, prompt, runner
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -186,3 +186,33 @@ def test_the_repair_call_falls_back_to_the_default_budget_with_no_window(conn, s
     assert calls, "the repair call was made"
     assert all(call["max_output_tokens"] == DEFAULT_BUDGET for call in calls), (
         "a repair with no window carries the default, and the default is exactly 1024")
+
+
+# --- R9-2: the budget a reasoning model is asked for -------------------------------------------
+#
+# A gpt-oss model spends its thinking out of the completion budget, so a request for a 1024-token
+# answer comes back truncated. The caller's number is what it wants to read; the provider's number
+# is that plus the headroom the model needs to think, and the model choice is untouched.
+
+
+def test_a_reasoning_model_is_asked_for_the_callers_budget_plus_its_headroom() -> None:
+    # Literal numbers on purpose. Comparing against budget.REASONING_HEADROOM_TOKENS would move the
+    # expectation with the value and could never fail; a change to the headroom has to show up here
+    # as a failing test and be re-decided.
+    assert budget.REASONING_HEADROOM_TOKENS == 3000
+    assert budget.output_budget("openai/gpt-oss-120b", 1024) == 4024
+    assert budget.output_budget("gpt-oss-20b", 512) == 3512
+    assert budget.output_budget("stub-author-v1", 1024) == 1024, "a model that does not reason is untouched"
+    assert budget.output_budget("openai/gpt-oss-120b", 0) == 3001, (
+        "the caller's floor is one token before the headroom is added")
+
+
+def test_the_request_a_reasoning_model_receives_carries_the_headroom_and_the_same_model() -> None:
+    reasoning = prompt.author_request(prompt_text="p", model_id="openai/gpt-oss-120b",
+                                      stage_key="requirements", max_output_tokens=1024)
+    assert reasoning.max_output_tokens == 4024
+    assert reasoning.model_id == "openai/gpt-oss-120b", "the model choice is not changed by the budget"
+
+    plain = prompt.author_request(prompt_text="p", model_id="stub-author-v1",
+                                  stage_key="requirements", max_output_tokens=1024)
+    assert plain.max_output_tokens == 1024, "a model that does not reason is asked for what was wanted"

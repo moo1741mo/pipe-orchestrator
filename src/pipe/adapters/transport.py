@@ -23,7 +23,7 @@ from dataclasses import dataclass, field
 from typing import Any
 
 from .. import activation as activation_mod
-from .base import DormantAdapter, PreparedRequest, TransportError
+from .base import DormantAdapter, PreparedRequest, TransportError, WireAnswer
 
 
 @dataclass
@@ -31,20 +31,22 @@ class FixtureTransport:
     """Replay one recorded answer per URL prefix. No sockets, no keys, no network."""
 
     responses: dict[str, tuple[int, str]] = field(default_factory=dict)
+    headers: dict[str, dict[str, str]] = field(default_factory=dict)
     calls: list[PreparedRequest] = field(default_factory=list)
 
-    def post(self, prepared: PreparedRequest) -> tuple[int, str]:
+    def post(self, prepared: PreparedRequest) -> WireAnswer:
         self.calls.append(prepared)
         for prefix, answer in self.responses.items():
             if prepared.url.startswith(prefix):
-                return answer
+                status, raw = answer
+                return WireAnswer(status, raw, dict(self.headers.get(prefix, {})))
         raise TransportError(f"no recorded response for {prepared.url}")
 
     def close(self) -> None:
         """A fixture transport holds nothing, and closing it is a no-op."""
 
 
-def _send(prepared: PreparedRequest, timeout_seconds: float) -> tuple[int, str]:
+def _send(prepared: PreparedRequest, timeout_seconds: float) -> WireAnswer:
     """The one place in this build where bytes leave the process for a provider.
 
     It is a module function rather than a parameter so that no production signature carries a way
@@ -54,11 +56,20 @@ def _send(prepared: PreparedRequest, timeout_seconds: float) -> tuple[int, str]:
         prepared.url, data=prepared.body, headers=prepared.headers, method="POST")
     try:
         with urllib.request.urlopen(request, timeout=timeout_seconds) as answer:
-            return answer.status, answer.read().decode("utf-8")
+            return WireAnswer(answer.status, answer.read().decode("utf-8"),
+                              dict(answer.headers.items()))
     except urllib.error.HTTPError as error:
-        return error.code, error.read().decode("utf-8", "replace")
+        return WireAnswer(error.code, error.read().decode("utf-8", "replace"),
+                          dict(error.headers.items()) if error.headers else {})
+    except TimeoutError as error:
+        # the request was sent and the answer did not arrive in time, so the call may have run
+        raise TransportError(
+            f"the call to {prepared.url} timed out after it was sent: {error}",
+            phase="read") from error
     except urllib.error.URLError as error:
-        raise TransportError(f"the call did not reach {prepared.url}: {error.reason}") from error
+        # the connection was never made, so nothing was sent and a retry cannot spend a second time
+        raise TransportError(f"the call did not reach {prepared.url}: {error.reason}",
+                             phase="connect") from error
 
 
 @dataclass
@@ -92,7 +103,7 @@ class LiveTransport:
                 f"the reservation is for {reserved_for!r} and this transport dials "
                 f"{self.provider_key!r}; a reservation does not authorise another provider")
 
-    def post(self, prepared: PreparedRequest) -> tuple[int, str]:
+    def post(self, prepared: PreparedRequest) -> WireAnswer:
         if self._closed:
             raise DormantAdapter(
                 f"this {self.provider_key!r} transport was settled and closed; one reservation "

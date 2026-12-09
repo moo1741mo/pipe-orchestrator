@@ -13,7 +13,8 @@ from .base import (
     PreparedRequest,
     Request,
     Response,
-    TransportError,
+    WireAnswer,
+    http_error,
     require_object,
     usage_from,
 )
@@ -44,9 +45,10 @@ class GeminiAdapter(Adapter):
         return PreparedRequest(f"{BASE}/{request.model_id}:generateContent", headers,
                                json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8"))
 
-    def parse(self, prepared: PreparedRequest, status: int, raw: str) -> Response:
-        if status >= 400:
-            raise TransportError(f"gemini: HTTP {status}: {raw[:400]}", status=status)
+    def parse(self, prepared: PreparedRequest, answer: WireAnswer) -> Response:
+        if answer.status >= 400:
+            raise http_error("gemini", answer)
+        raw = answer.raw
         data = require_object(raw, what="gemini response")
         candidates = data.get("candidates")
         if not isinstance(candidates, list) or not candidates:

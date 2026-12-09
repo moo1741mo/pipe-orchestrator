@@ -25,7 +25,7 @@ import wire_harness
 
 from pipe import activation, adapters, db, execution, paths, projects, quota, runner
 from pipe.adapters import transport as transport_mod
-from pipe.adapters.base import Request, TransportError
+from pipe.adapters.base import Request, TransportError, WireAnswer
 from pipe.adapters.transport import DormantAdapter, LiveTransport, PreparedRequest
 from pipe.ids import stable_id
 
@@ -127,9 +127,9 @@ class _Sends:
         self.status = status
         self.body = body
 
-    def __call__(self, prepared: PreparedRequest, timeout_seconds: float) -> tuple[int, str]:
+    def __call__(self, prepared: PreparedRequest, timeout_seconds: float) -> WireAnswer:
         self.sent.append(prepared)
-        return self.status, self.body
+        return WireAnswer(self.status, self.body)
 
 
 # --- the transport refuses what it cannot prove ------------------------------
@@ -165,7 +165,7 @@ def test_a_transport_dials_with_its_reservation_and_not_again_after_close(conn, 
     sends = _Sends()
     monkeypatch.setattr(transport_mod, "_send", sends)
     live = LiveTransport(activation=held, reservation=reserved)
-    assert live.post(PREPARED) == (200, '{"ok": true}')
+    assert live.post(PREPARED) == WireAnswer(200, '{"ok": true}')
     assert len(sends.sent) == 1
     live.close()
     with pytest.raises(DormantAdapter, match="settled and closed"):
@@ -185,7 +185,7 @@ def test_a_withdrawn_activation_stops_a_transport_that_already_exists(conn, monk
     sends = _Sends()
     monkeypatch.setattr(transport_mod, "_send", sends)
     live = LiveTransport(activation=held, reservation=reserved)
-    assert live.post(PREPARED)[0] == 200
+    assert live.post(PREPARED).status == 200
 
     _deactivate(root)
 

@@ -12,7 +12,7 @@ from typing import Any
 
 import psycopg
 
-from . import artifacts, context, db, protected
+from . import artifacts, budget, context, db, protected
 from .adapters.base import Request
 from .hashing import sha256_text
 from .store import ArtifactStore
@@ -162,7 +162,9 @@ def author_request(*, prompt_text: str, model_id: str, stage_key: str,
         system_prompt=AUTHOR_SYSTEM,
         context=prompt_text,
         response_schema=REPAIR_OUTPUT_SCHEMA if repair else AUTHOR_OUTPUT_SCHEMA,
-        max_output_tokens=max(int(max_output_tokens), 1),
+        # R9-2: a reasoning model spends its thinking out of this same budget, so the caller's
+        # wanted answer size is not the number to ask the provider for.
+        max_output_tokens=budget.output_budget(model_id, max_output_tokens),
         schema_name=f"{stage_key}_{'repair' if repair else 'author'}",
     )
 

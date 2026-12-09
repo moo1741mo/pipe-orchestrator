@@ -1,7 +1,7 @@
-"""Five kinds of failure, five different answers.
+"""Nine kinds of failure, nine different answers.
 
-The seven chaos faults are not one thing wearing seven hats, so nothing here collapses them into
-a single "it failed". Each fault is classified into exactly one kind, and each kind has one answer:
+The chaos faults are not one thing wearing nine hats, so nothing here collapses them into a single
+"it failed". Each fault is classified into exactly one kind, and each kind has one answer:
 where the stage ends up, what the attempt becomes, and whether anything may be retried, repaired or
 reduced. The classification is a pure function of the error and what the provider told us; applying
 it is one place, so a caller cannot invent a sixth answer.
@@ -27,8 +27,14 @@ AMBIGUOUS = "ambiguous"
 INVALID_OUTPUT = "invalid_output"
 CONTEXT_OVERFLOW = "context_overflow"
 CLIENT_ERROR = "client_error"
+REQUEST_TOO_LARGE = "request_too_large"
+CLIENT_IDENTITY = "client_identity"
 KINDS = (CAPACITY, CAPACITY_UNKNOWN, TRANSIENT, AMBIGUOUS, INVALID_OUTPUT, CONTEXT_OVERFLOW,
-         CLIENT_ERROR)
+         CLIENT_ERROR, REQUEST_TOO_LARGE, CLIENT_IDENTITY)
+
+# Cloudflare's code for a refused browser signature. It arrives as a 403, which is why a taxonomy
+# that maps every 403 to "auth" sends the next engineer to the vault for a credential that is fine.
+CLOUDFLARE_BROWSER_SIGNATURE = 1010
 
 # three retries after the initial call, not three calls in total
 RETRY_BOUND = 3
@@ -123,6 +129,7 @@ class Answer:
     retry_number: int = 0
     repair: bool = False
     reduced: bool = False
+    shrink_to: int | None = None
     reason: str = ""
 
 
@@ -149,24 +156,29 @@ def classify(error: BaseException, *, resets_at: datetime | None = None,
     if isinstance(error, TransportError):
         status = getattr(error, "status", None)
         if status == 429:
+            wait = getattr(error, "retry_after", None)
+            until = resets_at or (moment + timedelta(seconds=wait) if wait is not None else None)
             return Answer(kind=CAPACITY, stage_state="waiting_capacity", attempt_status="parked",
-                          error_class="rate_limited", retry_at=resets_at,
-                          reason="the provider asked us to wait")
+                          error_class="rate_limited", retry_at=until,
+                          reason=(f"the provider asked us to wait {wait:g}s (Retry-After), and the "
+                                  "reservation stays held in both the minute and the day window"
+                                  if wait is not None else
+                                  "the provider asked us to wait and named no time; held with no "
+                                  "automatic retry"))
         if status is None:
+            if getattr(error, "phase", None) == "connect":
+                # the call provably never left the process, so a retry cannot spend a second time
+                return Answer(kind=TRANSIENT, stage_state="", attempt_status="provider_error",
+                              error_class="provider_unreachable",
+                              retry_at=moment + timedelta(seconds=backoff(retries_used + 1, rng)),
+                              retry_counted=True, retry_number=retries_used + 1,
+                              reason="the call never left the process; a bounded retry with jitter")
             return Answer(kind=AMBIGUOUS, stage_state="waiting_reconciliation",
                           attempt_status="ambiguous", error_class="ambiguous_timeout",
-                          reason="the call may have run, so it is reconciled, never retried blind")
+                          reason="the call was sent and the answer did not arrive, so it may have "
+                                 "run: reconciled, never retried blind")
         if 400 <= int(status) < 500:
-            # R9-1: a client error the taxonomy does not name is recorded and parked, not fatal.
-            # The request itself was refused, so the call certainly did not run: it is not
-            # ambiguous, and waiting will not fix a request the provider will not accept, so
-            # nothing is scheduled. The stage parks in waiting_provider with the status on the
-            # attempt, which is a disposition a person can read and act on.
-            return Answer(kind=CLIENT_ERROR, stage_state="waiting_provider",
-                          attempt_status="provider_error",
-                          error_class=f"client_error_{int(status)}", retry_at=None,
-                          reason=f"the provider refused the request with {int(status)}; recorded and "
-                                 "parked with no automatic retry")
+            return _client_refusal(error, int(status), moment=moment, retries_used=retries_used)
         if 500 <= int(status) < 600:
             # a retry is still available, so the stage is not sent to a waiting state yet
             return Answer(kind=TRANSIENT, stage_state="",
@@ -188,7 +200,55 @@ def classify(error: BaseException, *, resets_at: datetime | None = None,
         return Answer(kind=CONTEXT_OVERFLOW, stage_state="", attempt_status="context_overflow",
                       error_class="context_overflow", reduced=error.reduced,
                       reason=error.reason)
-    raise FailureRefused(f"{type(error).__name__} has no place in the five answers: {error}")
+    raise FailureRefused(f"{type(error).__name__} has no place in the taxonomy: {error}")
+
+
+def _client_refusal(error: TransportError, status: int, *, moment: datetime,
+                    retries_used: int) -> Answer:
+    """A 4xx: three different things, three different answers.
+
+    413 is a size the provider measured, so the request is shrunk to that number and retried once.
+    401, and the 403 Cloudflare reports with code 1010, are client-identity failures: the request
+    will be refused exactly as it stands, so nothing is retried and the reason names the header or
+    credential at fault. Everything else fails loudly with its status recorded, no retry, and no
+    fallback to another model, because the router never falls back.
+    """
+    code = getattr(error, "provider_code", None)
+    if status == 413:
+        ceiling = getattr(error, "ceiling", None)
+        if ceiling is not None and retries_used < 1:
+            return Answer(kind=REQUEST_TOO_LARGE, stage_state="waiting_provider",
+                          attempt_status="provider_error", error_class="request_too_large",
+                          retry_at=moment, retry_counted=True, retry_number=retries_used + 1,
+                          shrink_to=int(ceiling),
+                          reason=f"the provider measured the request over its ceiling of {ceiling} "
+                                 "tokens: shrunk to that ceiling and retried once, never blind")
+        return Answer(kind=CLIENT_ERROR, stage_state="waiting_provider",
+                      attempt_status="provider_error", error_class="request_too_large",
+                      retry_at=None,
+                      reason="the provider refused the request as too large and named no ceiling to "
+                             "shrink to, so it is not retried blind; no fallback to another model")
+    if status == 401:
+        return Answer(kind=CLIENT_IDENTITY, stage_state="waiting_provider",
+                      attempt_status="provider_error", error_class="client_identity_401",
+                      retry_at=None,
+                      reason="the provider refused the credential (401): the Authorization header "
+                             "carries a key it will not accept. No retry, and no fallback to "
+                             "another model")
+    if status == 403 and str(code) == str(CLOUDFLARE_BROWSER_SIGNATURE):
+        return Answer(kind=CLIENT_IDENTITY, stage_state="waiting_provider",
+                      attempt_status="provider_error",
+                      error_class="client_identity_cloudflare_1010", retry_at=None,
+                      reason="the provider refused the request's client identity (403 with "
+                             "Cloudflare code 1010): the browser signature, the User-Agent header, "
+                             "is banned. This is not a credential problem. No retry, and no "
+                             "fallback to another model")
+    return Answer(kind=CLIENT_ERROR, stage_state="waiting_provider",
+                  attempt_status="provider_error", error_class=f"client_error_{status}",
+                  retry_at=None,
+                  reason=f"the provider refused the request with {status} and the taxonomy has no "
+                         "policy for it: recorded loudly with its status, no retry, and no fallback "
+                         "to another model")
 
 
 class ContextOverflow(RuntimeError):
@@ -237,6 +297,10 @@ def apply(conn: psycopg.Connection, *, stage: dict[str, Any], attempt: dict[str,
                                  actor="orchestrator", reason=answer.reason)
         return {"answer": answer, "attempt": row, "stage": stage}
     retry_count = int(attempt.get("retry_count") or 0)
+    if answer.kind == REQUEST_TOO_LARGE and answer.retry_counted:
+        # the ceiling is a number the provider measured, so the retry is due now rather than after a
+        # jittered wait; the count is written so a second 413 cannot shrink a second time
+        retry_count += 1
     if answer.kind == TRANSIENT and answer.retry_counted:
         if retry_count + 1 > RETRY_BOUND:
             answer = Answer(kind=TRANSIENT, stage_state="waiting_provider",

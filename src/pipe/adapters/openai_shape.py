@@ -17,7 +17,8 @@ from .base import (
     PreparedRequest,
     Request,
     Response,
-    TransportError,
+    WireAnswer,
+    http_error,
     require_object,
     usage_from,
 )
@@ -58,9 +59,10 @@ class OpenAICompatible(Adapter):
         return PreparedRequest(self.endpoint, headers,
                                json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8"))
 
-    def parse(self, prepared: PreparedRequest, status: int, raw: str) -> Response:
-        if status >= 400:
-            raise TransportError(f"{self.provider_key}: HTTP {status}: {raw[:400]}", status=status)
+    def parse(self, prepared: PreparedRequest, answer: WireAnswer) -> Response:
+        if answer.status >= 400:
+            raise http_error(self.provider_key, answer)
+        raw = answer.raw
         data = require_object(raw, what=f"{self.provider_key} response")
         choices = data.get("choices")
         if not isinstance(choices, list) or not choices:

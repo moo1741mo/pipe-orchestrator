@@ -12,6 +12,8 @@ from __future__ import annotations
 import ast
 import inspect
 import json
+import urllib.error
+import urllib.request
 from datetime import datetime
 from pathlib import Path
 
@@ -19,7 +21,8 @@ import pytest
 import wire_harness
 
 from pipe import activation, adapters, db, execution, paths, projects, routed_call, runner
-from pipe.adapters.base import Request
+from pipe.adapters import transport as transport_mod
+from pipe.adapters.base import PreparedRequest, Request, TransportError
 from pipe.ids import stable_id
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -185,3 +188,27 @@ def test_one_function_in_the_production_tree_constructs_a_live_transport() -> No
                     sites.append(f"{path.relative_to(ROOT)}:{node.name}")
     assert {site.split(":")[0] for site in sites} == {"src/pipe/execution.py"}, sites
     assert "src/pipe/execution.py:_authorized_call" in sites, sites
+
+
+def test_the_phase_of_a_failed_call_is_set_where_the_call_is_made(monkeypatch) -> None:
+    """A retry may only happen when the call provably never left, so the phase is recorded by the
+    one function that dials rather than guessed later by the classifier."""
+    prepared = PreparedRequest("https://example.invalid/v1/chat", {}, b"{}")
+
+    def refused(*args, **kwargs):
+        raise urllib.error.URLError(ConnectionRefusedError(111, "Connection refused"))
+
+    monkeypatch.setattr(urllib.request, "urlopen", refused)
+    with pytest.raises(TransportError) as connect:
+        transport_mod._send(prepared, 5.0)
+    assert connect.value.status is None
+    assert connect.value.phase == "connect", "nothing was sent, so a retry cannot spend a second time"
+
+    def timed_out(*args, **kwargs):
+        raise TimeoutError("the read timed out")
+
+    monkeypatch.setattr(urllib.request, "urlopen", timed_out)
+    with pytest.raises(TransportError) as read:
+        transport_mod._send(prepared, 5.0)
+    assert read.value.status is None
+    assert read.value.phase == "read", "the request was sent, so the call may have run"
