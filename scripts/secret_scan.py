@@ -17,6 +17,15 @@ What it never scans: ``var/secrets/``, the gitignored directory that is *suppose
 credential, and ``var/pg``, the PostgreSQL data directory. Those are excluded by path because
 they are stores, not artifacts; every other file is scanned in full.
 
+The accounting is total, and that is the invariant: every file in a path this scanner walks ends
+in exactly one of three states, and the run reports all three. A file is scanned, or it is skipped
+with the reason it was not read, or a hit in it was allowed by an entry naming path, line and
+pattern. There is no fourth state and no silent exclusion, because an exclusion is invisible in
+the report while a skip is named in it, and a key sitting in a file nobody looked at is exactly
+what this gate exists to prevent. The one deliberate exception is written down rather than
+implied: files under the excluded store paths above are not walked at all, and those paths are
+listed here.
+
 A hit prints the path, the line, the pattern name and a fingerprint of the match, never the
 matched text, so running the scanner cannot leak what it found. A false positive may be allowed
 only by naming path, line and pattern together (``--allow path:line:pattern``). There is no
@@ -80,7 +89,12 @@ def tracked_files() -> list[Path]:
 
 
 def evidence_files() -> list[Path]:
-    """What gets handed to a reviewer: the bundles and the evidence JSON under var/."""
+    """Every file under var/ that is not in an excluded store path.
+
+    All of them are returned, not only the evidence suffixes: a file this scanner walks past
+    without naming is an exclusion, and an exclusion is invisible in the report. The caller parses
+    the suffixes it knows and names the rest as skipped with the reason.
+    """
     found: list[Path] = []
     var = ROOT / "var"
     if not var.is_dir():
@@ -91,8 +105,7 @@ def evidence_files() -> list[Path]:
         rel = _relative(path)
         if _skipped(rel):
             continue
-        if path.suffix in EVIDENCE_SUFFIXES:
-            found.append(path)
+        found.append(path)
     return found
 
 
@@ -153,7 +166,9 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     allowed = parse_allow(args.allow)
 
-    paths = tracked_files() + evidence_files()
+    tracked = tracked_files()
+    evidence = evidence_files()
+    paths = tracked + evidence
     seen: set[str] = set()
     hits: list[dict[str, object]] = []
     skips: list[dict[str, str]] = []
@@ -162,6 +177,12 @@ def main(argv: list[str] | None = None) -> int:
         if rel in seen or _skipped(rel):
             continue
         seen.add(rel)
+        # an evidence file the parser does not read is named, not passed over: the suffix list
+        # decides what is parsed for content, never what is invisible
+        if path in evidence and path.suffix not in EVIDENCE_SUFFIXES:
+            skips.append({"path": rel,
+                          "reason": f"not an evidence suffix ({path.suffix or 'no suffix'})"})
+            continue
         scanned = scan_file(path)
         if scanned.skipped:
             skips.append({"path": rel, "reason": scanned.skipped})

@@ -124,35 +124,38 @@ def test_the_secret_scan_bites_on_a_planted_key_and_does_not_print_it(tmp_path) 
         planted.unlink(missing_ok=True)
 
 
-def test_the_secret_scan_names_every_file_it_did_not_read(tmp_path) -> None:
-    """A file that was not read is the place a key would hide, so a skip is named, not counted.
+def test_the_secret_scan_accounts_for_every_file_it_walks(tmp_path) -> None:
+    """Every file ends in exactly one state: scanned, skipped with a reason, or allowed.
 
     The proof cannot be that some tree happens to contain a binary file: a tree with none would
-    pass silently and the reporting could disappear without a test going red.
+    pass silently and the reporting could disappear without a test going red. So three files are
+    planted, one per state that is not "scanned", and each has to be named.
     """
     binary = Path(paths.ROOT) / "var" / "secret-scan-skip-binary-selftest.md"
     large = Path(paths.ROOT) / "var" / "secret-scan-skip-large-selftest.txt"
+    excluded = Path(paths.ROOT) / "var" / "secret-scan-skip-suffix-selftest.bin"
     binary.parent.mkdir(parents=True, exist_ok=True)
     try:
         binary.write_bytes(b"\x00\x01not text\n")
         large.write_text("x" * 5_000_001, encoding="utf-8")
+        excluded.write_bytes(b"not an evidence suffix\n")
         result = subprocess.run([sys.executable, "scripts/secret_scan.py", "--json"],
                                 cwd=str(paths.ROOT), capture_output=True, text=True)
         payload = json.loads(result.stdout)
         skipped = {entry["path"]: entry["reason"] for entry in payload["skipped"]}
-        assert "var/secret-scan-skip-binary-selftest.md" in skipped, skipped
         assert skipped["var/secret-scan-skip-binary-selftest.md"] == "binary"
-        assert "var/secret-scan-skip-large-selftest.txt" in skipped, skipped
         assert "larger than" in skipped["var/secret-scan-skip-large-selftest.txt"]
+        assert "not an evidence suffix" in skipped["var/secret-scan-skip-suffix-selftest.bin"], (
+            "a file the suffix list excludes must be named, not walked past")
         assert payload["skipped_count"] == len(skipped)
 
         printed = subprocess.run([sys.executable, "scripts/secret_scan.py"],
                                  cwd=str(paths.ROOT), capture_output=True, text=True)
-        assert "skipped var/secret-scan-skip-binary-selftest.md: binary" in printed.stdout
-        assert "skipped var/secret-scan-skip-large-selftest.txt" in printed.stdout
+        for path, reason in skipped.items():
+            assert f"skipped {path}: {reason}" in printed.stdout, (path, printed.stdout[-2000:])
     finally:
-        binary.unlink(missing_ok=True)
-        large.unlink(missing_ok=True)
+        for planted in (binary, large, excluded):
+            planted.unlink(missing_ok=True)
 
 
 def test_the_secret_scan_allows_a_false_positive_only_by_path_line_and_pattern(tmp_path) -> None:
