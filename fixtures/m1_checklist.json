@@ -10,7 +10,7 @@
     "id": "M1-02",
     "text": "every gate run through the project's configured command",
     "status": "done",
-    "evidence": "712 tests ran, 0 failed, 0 errored, from the JUnit report of the battery run",
+    "evidence": "723 tests ran, 0 failed, 0 errored, from the JUnit report of the battery run",
     "reason": ""
   },
   {
