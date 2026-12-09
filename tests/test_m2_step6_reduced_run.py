@@ -136,6 +136,19 @@ def _to_repairing(conn, store, project, tmp_path):
     return projects.stage_row(conn, project["id"], "requirements")
 
 
+def test_the_reasoning_headroom_is_applied_once_in_the_request() -> None:
+    """R9-2 applies the headroom where the request is built. A caller that applies it as well asks
+    the provider for the answer twice over, which is the defect this pins."""
+    from pipe import prompt
+
+    request = prompt.author_request(prompt_text="x", model_id="openai/gpt-oss-120b",
+                                    stage_key="requirements", max_output_tokens=2048)
+    assert request.max_output_tokens == 2048 + 3000, "the answer plus the headroom, once"
+    plain = prompt.author_request(prompt_text="x", model_id="stub-author-v1",
+                                  stage_key="requirements", max_output_tokens=2048)
+    assert plain.max_output_tokens == 2048, "a model that does not reason is asked for the answer"
+
+
 def test_the_author_call_asks_for_the_declared_answer_and_not_the_window(conn, store, project,
                                                                         tmp_path, monkeypatch) -> None:
     """R9-9: a window is a cap, not a target. 6144 here is a prompt budget, and asking the provider

@@ -28,6 +28,34 @@ def is_reasoning_model(model_id: str) -> bool:
     return REASONING_FAMILY in (model_id or "").lower()
 
 
+# What a family accepts for reasoning_effort. A value outside it comes back from the provider as a
+# 400, which costs a call to learn, so it is refused here instead.
+SUPPORTED_EFFORTS: dict[str, tuple[str, ...]] = {REASONING_FAMILY: ("low", "medium", "high")}
+
+
+def supported_efforts(model_id: str) -> tuple[str, ...]:
+    """The effort values this model accepts, or none if it does not take one at all."""
+    for family, efforts in SUPPORTED_EFFORTS.items():
+        if family in (model_id or "").lower():
+            return efforts
+    return ()
+
+
+def validate_effort(model_id: str, effort: str | None) -> str | None:
+    """The effort to send, or a refusal naming what the family does accept."""
+    if not effort:
+        return None
+    allowed = supported_efforts(model_id)
+    if not allowed:
+        raise ValueError(
+            f"{model_id} does not take a reasoning effort, so {effort!r} cannot be sent to it")
+    if effort not in allowed:
+        raise ValueError(
+            f"{effort!r} is not a reasoning effort {model_id} accepts: it takes "
+            f"{', '.join(allowed)}")
+    return effort
+
+
 def output_budget(model_id: str, wanted: int) -> int:
     """The completion budget to ask the provider for, given the answer size the caller wants.
 

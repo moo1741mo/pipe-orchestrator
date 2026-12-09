@@ -11,7 +11,8 @@
       "title": "Intake, feasibility pass, scoped requirements",
       "max_inner_repairs": 3,
       "max_outer_rounds": 3,
-      "answer_tokens": 2048
+      "answer_tokens": 2048,
+      "reasoning_effort": "medium"
     },
     {
       "key": "design",
@@ -23,7 +24,8 @@
       "title": "Interactive HTML mockups from design system",
       "max_inner_repairs": 3,
       "max_outer_rounds": 3,
-      "answer_tokens": 2048
+      "answer_tokens": 2048,
+      "reasoning_effort": "medium"
     },
     {
       "key": "contract_schema",
@@ -35,7 +37,8 @@
       "title": "Architecture, OpenAPI, SQL schema, authz matrix, threat model",
       "max_inner_repairs": 3,
       "max_outer_rounds": 3,
-      "answer_tokens": 2048
+      "answer_tokens": 2048,
+      "reasoning_effort": "medium"
     },
     {
       "key": "backend",
@@ -47,7 +50,8 @@
       "title": "Backend build in the chosen pack",
       "max_inner_repairs": 3,
       "max_outer_rounds": 3,
-      "answer_tokens": 2048
+      "answer_tokens": 2048,
+      "reasoning_effort": "medium"
     },
     {
       "key": "frontend",
@@ -59,7 +63,8 @@
       "title": "Frontend build in the chosen pack",
       "max_inner_repairs": 3,
       "max_outer_rounds": 3,
-      "answer_tokens": 2048
+      "answer_tokens": 2048,
+      "reasoning_effort": "medium"
     },
     {
       "key": "integration",
@@ -71,7 +76,8 @@
       "title": "Both composed, e2e on acceptance criteria",
       "max_inner_repairs": 3,
       "max_outer_rounds": 3,
-      "answer_tokens": 1024
+      "answer_tokens": 1024,
+      "reasoning_effort": "low"
     },
     {
       "key": "qa_security",
@@ -83,7 +89,8 @@
       "title": "Full scans, ASVS evidence, traceability",
       "max_inner_repairs": 3,
       "max_outer_rounds": 3,
-      "answer_tokens": 1024
+      "answer_tokens": 1024,
+      "reasoning_effort": "low"
     },
     {
       "key": "staging_acceptance",
@@ -95,7 +102,8 @@
       "title": "Staging deploy, client acceptance",
       "max_inner_repairs": 3,
       "max_outer_rounds": 3,
-      "answer_tokens": 1024
+      "answer_tokens": 1024,
+      "reasoning_effort": "low"
     },
     {
       "key": "handoff",
@@ -107,7 +115,8 @@
       "title": "README, runbook, source transfer",
       "max_inner_repairs": 3,
       "max_outer_rounds": 3,
-      "answer_tokens": 1024
+      "answer_tokens": 1024,
+      "reasoning_effort": "low"
     }
   ],
   "gates": [

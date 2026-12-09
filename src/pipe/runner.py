@@ -317,8 +317,9 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
             served = execution.run(conn, attempt=attempt, stage_key=stage["stage_key"],
                                    role="author", project=project, stubs=stubs,
                                    prompt_text=prompt_text,
-                                   max_output_tokens=budget_mod.output_budget(
-                                       str(pin.get("model_id") or ""), wanted))
+                                   # the reasoning headroom is applied once, inside
+                                   # prompt.author_request, so this is the answer the stage wants
+                                   max_output_tokens=wanted)
         except routed_call.CallRefused as refused:
             # The call may not be made at all: no transport was constructed, and the stage stops
             # here with the reason the decision recorded.
@@ -412,8 +413,7 @@ def _repair(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
             served = execution.run(conn, attempt=attempt, stage_key=stage["stage_key"],
                                    role="author", project=project, stubs=stubs,
                                    prompt_text=prompt_text,
-                                   max_output_tokens=budget_mod.output_budget(
-                                       str(pin.get("model_id") or ""), _answer_budget(conn, stage)),
+                                   max_output_tokens=_answer_budget(conn, stage),
                                    defects=list(brief["defect_ids"]))
         except routed_call.CallRefused as refused:
             events.log_event(conn, "orchestrator", "attempt.refused",
