@@ -276,6 +276,12 @@ def run_mutant(package: Path, mutant: dict, env: dict[str, str], workdir: Path) 
         if code != 0 and status == "survived":
             # a non-zero exit with no failing test is a harness-level failure, not a kill
             status = "invalid"
+        if status == "killed":
+            # the same junit classify() just read, so the judge cannot drift from the verdict
+            record["killed_by"] = failing_test_ids(junit)
+            if not record["killed_by"]:
+                # a kill with no judge is not a result: it becomes invalid rather than an empty list
+                raise RuntimeError(f"{mutant['name']}: killed, but its junit named no failing test")
     except subprocess.TimeoutExpired:
         status = "timed_out"
     except Exception as error:
@@ -284,9 +290,6 @@ def run_mutant(package: Path, mutant: dict, env: dict[str, str], workdir: Path) 
     finally:
         target.write_text(original)
     record["status"] = status
-    if status == "killed":
-        # which test judged this mutant: the artifact should not need a re-run to say
-        record["killed_by"] = failing_test_ids(workdir / "mutant.xml")
     return record
 
 

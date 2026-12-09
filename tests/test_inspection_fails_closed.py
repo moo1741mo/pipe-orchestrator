@@ -14,6 +14,7 @@ A composite that cannot be made false by a violation is not a check.
 """
 from __future__ import annotations
 
+import ast
 import importlib.util
 import subprocess
 import sys
@@ -158,8 +159,16 @@ def test_a_second_construction_without_a_reservation_fails_the_authorization_cla
     assert made.returncode == 0, made.stderr
     planted = clone / "src" / "pipe" / "execution.py"
     original = planted.read_text(encoding="utf-8")
-    assert 'activation=authorization, reservation=held["reservation"]' in original, (
-        "the original construction no longer carries both the activation and the reservation")
+    # structural, not a match on formatted source: exactly one construction, and it carries both
+    # keywords. The composite's own claim is asserted further down and by the inspection's output.
+    constructions = [node for node in ast.walk(ast.parse(original))
+                     if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                     and node.func.id == "LiveTransport"]
+    assert len(constructions) == 1, (
+        f"the production file constructs LiveTransport {len(constructions)} times, not once")
+    keywords = {keyword.arg for keyword in constructions[0].keywords}
+    assert {"activation", "reservation"} <= keywords, (
+        f"the one production construction does not carry both keywords: {sorted(keywords)}")
     planted.write_text(original + '''
 
 def _second_construction(activation=None):
