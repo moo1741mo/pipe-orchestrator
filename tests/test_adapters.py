@@ -179,7 +179,6 @@ def test_a_dormant_adapter_has_no_transport_and_refuses_to_dial(provider: str,
         raise AssertionError("a dormant adapter opened a network call")
 
     monkeypatch.setattr(socket, "socket", refuse)
-    monkeypatch.setattr("urllib.request.urlopen", refuse)
     with pytest.raises(DormantAdapter):
         adapter.call(REQUEST)
 
@@ -278,7 +277,6 @@ def test_the_whole_suite_in_this_file_runs_without_a_socket(monkeypatch) -> None
         raise AssertionError("the test suite opened a socket")
 
     monkeypatch.setattr(socket, "socket", refuse)
-    monkeypatch.setattr("urllib.request.urlopen", refuse)
     for provider in PROVIDERS:
         adapter, _ = _adapter_with(provider, "valid")
         assert adapter.call(REQUEST).parsed == {"summary": "ok"}

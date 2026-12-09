@@ -319,9 +319,25 @@ def test_nothing_under_src_passes_a_resolver():
     assert offenders == [], (
         "the resolver exists for isolated test fixtures: no production call may pass one, because "
         "the committed allowlist and the owner's record are the only authority")
-    source = (ROOT / "src/pipe/eligibility.py").read_text(encoding="utf-8")
-    assert "resolver: Callable[[str], Any] | None = None" in source, \
-        "the default is no resolver at all, so a caller that says nothing gets the real check"
+    # structural, not a match on the annotation text: find the parameter and read its default, so a
+    # reformat or a typing change cannot make this assertion disappear or lie
+    tree = ast.parse((ROOT / "src/pipe/eligibility.py").read_text(encoding="utf-8"))
+    defaults = []
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        arguments = node.args
+        positional = list(zip(arguments.args[len(arguments.args) - len(arguments.defaults):],
+                              arguments.defaults))
+        # resolver is keyword-only in require_eligible, so both lists have to be walked
+        for argument, default in positional + list(zip(arguments.kwonlyargs,
+                                                       arguments.kw_defaults)):
+            if argument.arg == "resolver":
+                defaults.append(default)
+    assert defaults, "no function in eligibility.py takes a resolver parameter at all"
+    assert all(isinstance(default, ast.Constant) and default.value is None
+               for default in defaults), (
+        "the default must be no resolver at all, so a caller that says nothing gets the real check")
 
 
 def test_every_finish_call_that_completes_states_its_transport():
