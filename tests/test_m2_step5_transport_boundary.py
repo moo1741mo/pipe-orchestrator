@@ -21,7 +21,7 @@ from pathlib import Path
 import pytest
 import wire_harness
 
-from pipe import activation, adapters, db, execution, paths, projects, routed_call, runner
+from pipe import activation, adapters, db, execution, paths, projects, quota, routed_call, runner
 from pipe.adapters import transport as transport_mod
 from pipe.adapters.base import PreparedRequest, Request, TransportError
 from pipe.ids import stable_id
@@ -144,7 +144,12 @@ def test_the_authorized_path_dials_once_and_settles_its_reservation(conn, projec
     state = db.q(conn, "SELECT * FROM quota_state WHERE provider_id = 'gemini'")
     assert state, "the reservation was written"
     assert all(row["reserved"] == 0 for row in state), "and settled, not left holding capacity"
-    assert all(row["used"] == outcome["tokens_in"] + outcome["tokens_out"] for row in state)
+    tokens = [row for row in state if row["window_kind"] in quota.WINDOWS]
+    assert tokens, "the token windows were the ones reserved against"
+    assert all(row["used"] == outcome["tokens_in"] + outcome["tokens_out"] for row in tokens)
+    requests = [row for row in state if row["window_kind"] in quota.REQUEST_WINDOWS]
+    assert requests, "a request is counted in a window of its own (R9-6)"
+    assert all(row["used"] == 1 for row in requests), "one dial, one request"
     row = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt["id"],))
     assert row["tokens_estimated_in"] is not None, "the estimate was recorded before the call"
 
