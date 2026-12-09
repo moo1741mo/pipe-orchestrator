@@ -95,7 +95,8 @@ def test_no_window_means_no_budget_and_the_prompt_is_built_whole(conn, store, pr
 
 WINDOW = 8192
 PINNED_BUDGET = WINDOW - WINDOW // 4  # the window less the answer reserve, 6144
-DEFAULT_BUDGET = 1024  # what a pin without a window sends
+DEFAULT_BUDGET = 1024  # what a pin without a window used to send
+DECLARED_ANSWER = 4096  # what fixtures/catalog.json declares for the requirements stage
 
 
 def _watch_the_call(monkeypatch):
@@ -135,33 +136,35 @@ def _to_repairing(conn, store, project, tmp_path):
     return projects.stage_row(conn, project["id"], "requirements")
 
 
-def test_the_author_call_carries_the_pinned_window_budget(conn, store, project, tmp_path,
-                                                          monkeypatch) -> None:
+def test_the_author_call_asks_for_the_declared_answer_and_not_the_window(conn, store, project,
+                                                                        tmp_path, monkeypatch) -> None:
+    """R9-9: a window is a cap, not a target. 6144 here is a prompt budget, and asking the provider
+    for it as a completion is exactly the defect this replaced."""
     _set_window(conn, WINDOW)
     seen = _watch_the_call(monkeypatch)
     runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
 
     calls = _author_calls(seen)
     assert len(calls) == 1, "one author call, so the value asserted below is the one that ran"
-    assert calls[0]["max_output_tokens"] == PINNED_BUDGET
-    assert calls[0]["max_output_tokens"] != DEFAULT_BUDGET, (
-        "a pinned window sends its own budget, not the default")
+    assert calls[0]["max_output_tokens"] == DECLARED_ANSWER
+    assert calls[0]["max_output_tokens"] != PINNED_BUDGET, (
+        "the prompt budget is not the answer budget")
 
 
-def test_the_author_call_falls_back_to_the_default_budget_with_no_window(conn, store, project,
-                                                                        tmp_path, monkeypatch) -> None:
+def test_the_author_call_asks_for_the_declared_answer_with_no_window(conn, store, project,
+                                                                    tmp_path, monkeypatch) -> None:
     _set_window(conn, None)
     seen = _watch_the_call(monkeypatch)
     runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
 
     calls = _author_calls(seen)
     assert len(calls) == 1
-    assert calls[0]["max_output_tokens"] == DEFAULT_BUDGET, (
-        "with no window the call carries the default, and the default is exactly 1024")
+    assert calls[0]["max_output_tokens"] == DECLARED_ANSWER, (
+        "the answer the stage declares does not depend on whether the registry knows a window")
 
 
-def test_the_repair_call_carries_the_pinned_window_budget(conn, store, project, tmp_path,
-                                                          monkeypatch) -> None:
+def test_the_repair_call_asks_for_the_declared_answer_and_not_the_window(conn, store, project,
+                                                                        tmp_path, monkeypatch) -> None:
     _to_repairing(conn, store, project, tmp_path)
     _set_window(conn, WINDOW)
     seen = _watch_the_call(monkeypatch)
@@ -169,14 +172,14 @@ def test_the_repair_call_carries_the_pinned_window_budget(conn, store, project, 
 
     calls = _repair_calls(seen)
     assert calls, "the repair call was made"
-    assert all(call["max_output_tokens"] == PINNED_BUDGET for call in calls), (
-        "every repair call a pinned window sends carries its own budget")
-    assert all(call["max_output_tokens"] != DEFAULT_BUDGET for call in calls), (
-        "a pinned window sends its own budget on the repair call too")
+    assert all(call["max_output_tokens"] == DECLARED_ANSWER for call in calls), (
+        "a repair asks for the same declared answer the author stage does")
+    assert all(call["max_output_tokens"] != PINNED_BUDGET for call in calls), (
+        "and not for what the window could hold")
 
 
-def test_the_repair_call_falls_back_to_the_default_budget_with_no_window(conn, store, project,
-                                                                        tmp_path, monkeypatch) -> None:
+def test_the_repair_call_asks_for_the_declared_answer_with_no_window(conn, store, project,
+                                                                    tmp_path, monkeypatch) -> None:
     _to_repairing(conn, store, project, tmp_path)
     _set_window(conn, None)
     seen = _watch_the_call(monkeypatch)
@@ -184,8 +187,8 @@ def test_the_repair_call_falls_back_to_the_default_budget_with_no_window(conn, s
 
     calls = _repair_calls(seen)
     assert calls, "the repair call was made"
-    assert all(call["max_output_tokens"] == DEFAULT_BUDGET for call in calls), (
-        "a repair with no window carries the default, and the default is exactly 1024")
+    assert all(call["max_output_tokens"] == DECLARED_ANSWER for call in calls), (
+        "the declared answer does not depend on the registry knowing a window")
 
 
 # --- R9-2: the budget a reasoning model is asked for -------------------------------------------
