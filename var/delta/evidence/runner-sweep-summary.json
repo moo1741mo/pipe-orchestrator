@@ -4,7 +4,7 @@
   "shards": 8,
   "total": 61,
   "killed": 60,
-  "survived": 0,
+  "survivors": 0,
   "equivalent": 1,
   "live": 60,
   "score": "100.0% of 60 live mutants",
@@ -122,12 +122,12 @@
     "records_measured_on_tree": "22db8740a3f3928806097a31ce7094e95ec25c0aec7f3d1313968fb93dbf3f66",
     "records_measured_on_commit": "583e9a465071d1ecc50134c2a2cb7178b390236f",
     "runner_blob_at_that_commit": "1dfa920cdce58e39effc02631e2c7a3992b3dff3",
-    "summary_written_on_tree": "1d0d3cdee61ce87c724c4da6581053a309bfa92fe66a18a7887d3e801d7674ae",
-    "summary_written_at_commit": "6c14fb3ee32880e39e16c7677bf4d6c173c938e4",
+    "summary_written_on_tree": "537cbc676bba0a5ff56edd773f6621f59e3dc689ad69e7adef00018afb06b8fb",
+    "summary_written_at_commit": "684bfc11757dc55a6576086e3f78b5f9529435d5",
     "runner_blob_in_that_tree": "1dfa920cdce58e39effc02631e2c7a3992b3dff3",
     "blob_equal": true,
     "argument": "the sweep is bound to the bytes the mutations were performed on: the runner.py blob at the commit the records were measured on is compared with the blob in the tree this summary is written on, and the checklist writer matches on that blob because a mutation is a property of the file's content, not of the tree that happens to contain it"
   },
-  "tree_sha256": "1d0d3cdee61ce87c724c4da6581053a309bfa92fe66a18a7887d3e801d7674ae",
-  "commit": "6c14fb3ee32880e39e16c7677bf4d6c173c938e4"
+  "tree_sha256": "537cbc676bba0a5ff56edd773f6621f59e3dc689ad69e7adef00018afb06b8fb",
+  "commit": "684bfc11757dc55a6576086e3f78b5f9529435d5"
 }

@@ -125,7 +125,9 @@ def main(argv: list[str]) -> int:
         "shards": len(paths),
         "total": len(rows),
         "killed": killed,
-        "survived": survived,
+        # the writer quotes this count under the name it reads (sweep["survivors"]);
+        # one name for one number, so a producer and a consumer cannot drift apart
+        "survivors": survived,
         "equivalent": equivalent,
         "live": len(rows) - equivalent,
         "score": (f"{killed / (len(rows) - equivalent) * 100:.1f}% of "
