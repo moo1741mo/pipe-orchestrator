@@ -265,6 +265,17 @@
       "status": "active",
       "fixture": true,
       "fixture_note": "local author slot, not a provider API: no account, no key, no network call"
+    },
+    {
+      "id": "groq",
+      "name": "Groq free tier (inference-only ZDR, synthetic and public data only)",
+      "allowed_data_classes": [
+        "synthetic",
+        "public"
+      ],
+      "terms_url": "https://console.groq.com/docs/legal/services-agreement",
+      "terms_checked_on": "2026-12-09",
+      "status": "active"
     }
   ],
   "models": [
@@ -324,194 +335,281 @@
       "capabilities": [
         "json_schema"
       ]
+    },
+    {
+      "id": "groq-gpt-oss-120b",
+      "tier": "T1",
+      "provider_id": "groq",
+      "model_id": "openai/gpt-oss-120b",
+      "family": "gpt-oss",
+      "context_tokens": null,
+      "supports_json_schema": true,
+      "enabled": true,
+      "checked_on": "2026-12-09",
+      "terms_source": "https://console.groq.com/docs/legal/services-agreement, read from the live page on 2026-12-09 (page header \"Last Modified: June 22, 2026\"), quoted in docs/00-m0-decisions/11-owner-decisions-2026-12-09.md",
+      "terms_reference": "Groq Services Agreement section 4.2 \"Inputs and Outputs\", read from the live page on 2026-12-09: \"For clarity, Groq is not permitted to use Inputs or Outputs for training or fine-tuning any AI Model Services or other models, unless explicitly granted permission or instructed by Customer.\" Section 4.1 defers to per-model AI Model Terms; the Model Terms page read the same day lists only two Canopy Labs audio models, so this model is not gated.",
+      "terms_checked_on": "2026-12-09",
+      "capabilities": [
+        "json_schema"
+      ],
+      "fixture_note": "no context window recorded: none was read from a live page for this model id, so the prompt is built whole rather than budgeted against a guessed window; the free tier's 8,000 tokens per minute is the real per-request ceiling (record 11 section 5)"
+    },
+    {
+      "id": "groq-qwen3.8-27b",
+      "tier": "T1",
+      "provider_id": "groq",
+      "model_id": "qwen/qwen3.8-27b",
+      "family": "qwen",
+      "context_tokens": null,
+      "supports_json_schema": true,
+      "enabled": true,
+      "checked_on": "2026-12-09",
+      "terms_source": "https://console.groq.com/docs/legal/services-agreement, read from the live page on 2026-12-09 (page header \"Last Modified: June 22, 2026\"), quoted in docs/00-m0-decisions/11-owner-decisions-2026-12-09.md",
+      "terms_reference": "Groq Services Agreement section 4.2 \"Inputs and Outputs\", read from the live page on 2026-12-09: \"For clarity, Groq is not permitted to use Inputs or Outputs for training or fine-tuning any AI Model Services or other models, unless explicitly granted permission or instructed by Customer.\" Section 4.1 defers to per-model AI Model Terms; the Model Terms page read the same day lists only two Canopy Labs audio models, so this model is not gated.",
+      "terms_checked_on": "2026-12-09",
+      "capabilities": [
+        "json_schema"
+      ],
+      "fixture_note": "no context window recorded: none was read from a live page for this model id, so the prompt is built whole rather than budgeted against a guessed window; the free tier's 8,000 tokens per minute is the real per-request ceiling (record 11 section 5)"
     }
   ],
   "stage_pins": {
     "requirements": {
       "author": {
         "tier": "T1",
-        "model_id": "stub-author-v1",
-        "pinned_on": "2026-12-05",
-        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
-        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
+        "model_id": "groq-gpt-oss-120b",
+        "pinned_on": "2026-12-09",
+        "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 335ac2ea.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "groq-qwen3.8-27b"
         ]
       },
       "critic": {
         "tier": "T1",
-        "model_id": "stub-critic-v1",
-        "pinned_on": "2026-12-05",
-        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
-        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
+        "model_id": "groq-gpt-oss-120b",
+        "pinned_on": "2026-12-09",
+        "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 335ac2ea.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "groq-qwen3.8-27b"
         ]
       }
     },
     "design": {
       "author": {
         "tier": "T2",
-        "model_id": "stub-author-v1",
-        "pinned_on": "2026-12-05",
-        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
-        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
+        "model_id": "groq-gpt-oss-120b",
+        "pinned_on": "2026-12-09",
+        "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 335ac2ea.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "groq-qwen3.8-27b"
         ]
       },
       "critic": {
         "tier": "T2",
-        "model_id": "stub-critic-v1",
-        "pinned_on": "2026-12-05",
-        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
-        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
+        "model_id": "groq-gpt-oss-120b",
+        "pinned_on": "2026-12-09",
+        "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 335ac2ea.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "groq-qwen3.8-27b"
         ]
       }
     },
     "contract_schema": {
       "author": {
         "tier": "T1",
-        "model_id": "stub-author-v1",
-        "pinned_on": "2026-12-05",
-        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
-        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
+        "model_id": "groq-gpt-oss-120b",
+        "pinned_on": "2026-12-09",
+        "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 335ac2ea.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "groq-qwen3.8-27b"
         ]
       },
       "critic": {
         "tier": "T1",
-        "model_id": "stub-critic-v1",
-        "pinned_on": "2026-12-05",
-        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
-        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
+        "model_id": "groq-gpt-oss-120b",
+        "pinned_on": "2026-12-09",
+        "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 335ac2ea.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "groq-qwen3.8-27b"
         ]
       }
     },
     "backend": {
       "author": {
         "tier": "T2",
-        "model_id": "stub-author-v1",
-        "pinned_on": "2026-12-05",
-        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
-        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
+        "model_id": "groq-gpt-oss-120b",
+        "pinned_on": "2026-12-09",
+        "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 335ac2ea.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "groq-qwen3.8-27b"
         ]
       },
       "critic": {
         "tier": "T2",
-        "model_id": "stub-critic-v1",
-        "pinned_on": "2026-12-05",
-        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
-        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
+        "model_id": "groq-gpt-oss-120b",
+        "pinned_on": "2026-12-09",
+        "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 335ac2ea.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "groq-qwen3.8-27b"
         ]
       }
     },
     "frontend": {
       "author": {
         "tier": "T2",
-        "model_id": "stub-author-v1",
-        "pinned_on": "2026-12-05",
-        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
-        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
+        "model_id": "groq-gpt-oss-120b",
+        "pinned_on": "2026-12-09",
+        "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 335ac2ea.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "groq-qwen3.8-27b"
         ]
       },
       "critic": {
         "tier": "T2",
-        "model_id": "stub-critic-v1",
-        "pinned_on": "2026-12-05",
-        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
-        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
+        "model_id": "groq-gpt-oss-120b",
+        "pinned_on": "2026-12-09",
+        "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 335ac2ea.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "groq-qwen3.8-27b"
         ]
       }
     },
     "integration": {
       "author": {
         "tier": "T2",
-        "model_id": "stub-author-v1",
-        "pinned_on": "2026-12-05",
-        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
-        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
+        "model_id": "groq-gpt-oss-120b",
+        "pinned_on": "2026-12-09",
+        "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 335ac2ea.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "groq-qwen3.8-27b"
         ]
       },
       "critic": {
         "tier": "T2",
-        "model_id": "stub-critic-v1",
-        "pinned_on": "2026-12-05",
-        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
-        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
+        "model_id": "groq-gpt-oss-120b",
+        "pinned_on": "2026-12-09",
+        "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 335ac2ea.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "groq-qwen3.8-27b"
         ]
       }
     },
     "qa_security": {
       "author": {
         "tier": "T3",
-        "model_id": "stub-author-v1",
-        "pinned_on": "2026-12-05",
-        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
-        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
+        "model_id": "groq-gpt-oss-120b",
+        "pinned_on": "2026-12-09",
+        "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 335ac2ea.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "groq-qwen3.8-27b"
         ]
       },
       "critic": {
         "tier": "T1",
-        "model_id": "stub-critic-v1",
-        "pinned_on": "2026-12-05",
-        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
-        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
+        "model_id": "groq-gpt-oss-120b",
+        "pinned_on": "2026-12-09",
+        "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 335ac2ea.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "groq-qwen3.8-27b"
         ]
       }
     },
     "staging_acceptance": {
       "author": {
         "tier": "T3",
-        "model_id": "stub-author-v1",
-        "pinned_on": "2026-12-05",
-        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
-        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
+        "model_id": "groq-gpt-oss-120b",
+        "pinned_on": "2026-12-09",
+        "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 335ac2ea.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "groq-qwen3.8-27b"
         ]
       }
     },
     "handoff": {
       "author": {
         "tier": "T3",
-        "model_id": "stub-author-v1",
-        "pinned_on": "2026-12-05",
-        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
-        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
+        "model_id": "groq-gpt-oss-120b",
+        "pinned_on": "2026-12-09",
+        "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 335ac2ea.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "groq-qwen3.8-27b"
         ]
       },
       "critic": {
         "tier": "T2",
-        "model_id": "stub-critic-v1",
-        "pinned_on": "2026-12-05",
-        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
-        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
+        "model_id": "groq-gpt-oss-120b",
+        "pinned_on": "2026-12-09",
+        "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 335ac2ea.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "groq-qwen3.8-27b"
         ]
       }
     }

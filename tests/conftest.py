@@ -12,6 +12,11 @@ from psycopg.conninfo import make_conninfo
 from psycopg.rows import dict_row
 
 from pipe import db, migrate, projects, registry
+
+# Tests seed the local copy of the registry, whose stage pins are the local slots. The shipped
+# fixture pins every stage to the activated provider, and a test database must never be able to
+# build a live adapter; a test that is about a pin moves it on top of this baseline.
+registry.DEFAULT_REGISTRY_PATH = Path(__file__).parent / "fixtures" / "registry_local.json"
 from pipe.store import ArtifactStore
 
 

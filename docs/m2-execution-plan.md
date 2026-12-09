@@ -374,3 +374,24 @@ its own words that it is four invocations over one tree.
 So a report of a green names which run produced it. "Green on the touched files" is a statement
 about the change; only the full-suite record is a statement about the tree, and a batch is cut from
 a tip whose full-suite green names that tip's tree.
+
+## Incident: the suite reached a live provider, 9 December 2026
+
+During a battery run on a tree whose stage pins named the activated provider, a gate's test ran
+`runner.run_stage` and the router built a real Groq adapter. One request left the machine and Groq
+answered `HTTP 401 invalid_api_key`. No credential existed in that tree (`var/secrets` absent, no
+`GROQ_API_KEY` in the environment), so `openai_shape.prepare` sent no authorization header: no
+secret travelled and no tokens were spent. The rejection was at authentication, not at content.
+
+Two changes stop it recurring, and neither is a promise to be careful:
+
+1. Tests seed `tests/fixtures/registry_local.json`, a copy of the registry whose stage pins are the
+   local slots, through `registry.DEFAULT_REGISTRY_PATH` set in `tests/conftest.py`. The shipped
+   fixture keeps the Groq pins, so production seeding is unchanged and a test database can never
+   hold a live pin by inheritance. A test that is about a pin moves it on top of that baseline.
+2. `LiveTransport` refuses to exist unless the process set `PIPE_ALLOW_LIVE_PROVIDER=1`. A live
+   call is opt-in by construction rather than by configuration, so no code path reaches a provider
+   by accident, including one that never opens a socket.
+
+The pipeline reads its credential from the environment or `var/secrets/<name>.env`; the tree
+carries neither, and a live run supplies it at deploy time.

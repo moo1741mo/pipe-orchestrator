@@ -79,10 +79,17 @@ def load_json(path: str | Path) -> dict[str, Any]:
     return cast(dict[str, Any], json.loads(Path(path).read_text(encoding="utf-8")))
 
 
+# The fixture a seed reads when the caller names none. A test suite points it at a copy
+# whose stage pins are the local slots, because the shipped fixture pins every stage to
+# the activated provider and a test database must never be able to build a live adapter.
+DEFAULT_REGISTRY_PATH: Path | None = None
+
+
 def seed(conn: psycopg.Connection, catalog_path: str | Path | None = None,
          registry_path: str | Path | None = None) -> dict[str, int]:
     catalog = load_json(catalog_path or paths.fixtures_dir() / "catalog.json")
-    registry = load_json(registry_path or paths.fixtures_dir() / "registry.json")
+    registry = load_json(registry_path or DEFAULT_REGISTRY_PATH
+                         or paths.fixtures_dir() / "registry.json")
     counts = {"stage_def": 0, "gate_def": 0, "pack": 0, "pack_pair": 0,
               "provider": 0, "model_registry": 0, "stage_model_pin": 0}
 

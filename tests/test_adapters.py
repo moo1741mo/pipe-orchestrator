@@ -189,6 +189,25 @@ def test_a_live_transport_cannot_be_constructed_without_an_activation() -> None:
         LiveTransport(activation=None)
 
 
+def test_a_live_transport_refuses_to_exist_unless_the_process_opted_in(monkeypatch) -> None:
+    """Opt-in by construction: without the flag there is no object, so no call can be made.
+
+    A suite that runs a stage with a live pin reached a real provider once and was rejected at
+    authentication. The fix is not "do not do that", it is that the object cannot exist, because
+    an accidental live call spends the owner's quota and sends content to a provider.
+    """
+    monkeypatch.delenv("PIPE_ALLOW_LIVE_PROVIDER", raising=False)
+    with pytest.raises(DormantAdapter, match="PIPE_ALLOW_LIVE_PROVIDER"):
+        LiveTransport(activation=object(), reservation=object())
+
+
+def test_the_opt_in_alone_does_not_make_a_live_transport(monkeypatch) -> None:
+    """The opt-in permits construction; the activation and the reservation still have to hold."""
+    monkeypatch.setenv("PIPE_ALLOW_LIVE_PROVIDER", "1")
+    with pytest.raises(DormantAdapter, match="needs an activation"):
+        LiveTransport(activation=None, reservation=object())
+
+
 def test_an_activation_for_another_provider_does_not_authorise_this_adapter() -> None:
     with pytest.raises(AdapterError):
         adapters.build("groq", activation=FakeActivation(provider="gemini"))

@@ -16,6 +16,8 @@ closed transport does not dial again, so one reservation cannot fund a second ca
 """
 from __future__ import annotations
 
+import os
+
 import json
 import socket
 import urllib.error
@@ -103,7 +105,20 @@ class LiveTransport:
     timeout_seconds: float = 30.0
     _closed: bool = field(default=False, init=False, repr=False)
 
+    # A live call is opt-in by construction, not by configuration. A process that has not asked
+    # for one cannot build this object, so no code path reaches a provider by accident: not a
+    # test that runs a stage, not a retry, not a caller that hands over a ready transport. The
+    # refusal happens here, before a request is built, so an accidental call cannot spend quota
+    # or send content to a provider.
+    LIVE_OPT_IN_ENV = "PIPE_ALLOW_LIVE_PROVIDER"
+
     def __post_init__(self) -> None:
+        if os.environ.get(self.LIVE_OPT_IN_ENV) != "1":
+            raise DormantAdapter(
+                "a live transport is refused: this process did not set "
+                f"{self.LIVE_OPT_IN_ENV}=1. A provider call is opt-in by construction, because an "
+                "accidental live call would spend the owner's quota and send content to a "
+                "provider, and no test or default run may do either")
         if self.activation is None or not getattr(self.activation, "commit", None):
             raise DormantAdapter(
                 "a live transport needs an activation proved against the committed allowlist; "
