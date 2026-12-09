@@ -94,15 +94,16 @@ def test_the_text_plain_form_is_only_read_under_text_plain() -> None:
 # --- the 413: the ceiling is the number after Limit, not the number after Requested --------------
 
 
-def test_the_413_ceiling_is_the_number_after_limit_not_the_number_after_requested() -> None:
-    held = _capture("request_too_large")
-    assert "Requested 10888" in held.raw, "the capture's own requested number"
-    assert request_ceiling(held.raw) == 8000
-    assert request_ceiling(held.raw) != 10888, "the number after Requested is never the ceiling"
-    # the requested number grows between runs; the ceiling does not. A second real capture is
-    # requested rather than derived, because a derived body points its raw_file at the other number
-    # and carries a content-length that no longer describes it.
-    assert request_ceiling(held.raw.replace("Requested 10888", "Requested 12095")) == 8000
+def test_the_413_ceiling_is_the_number_after_limit_in_both_captured_sentences() -> None:
+    first = _capture("request_too_large")
+    second = _capture("request_too_large_second")
+    assert "Requested 10888" in first.raw, "each capture carries its own requested number"
+    assert "Requested 12103" in second.raw
+    assert request_ceiling(first.raw) == 8000
+    assert request_ceiling(second.raw) == 8000, (
+        "the requested number differs between requests and the ceiling does not")
+    assert request_ceiling(first.raw) != 10888, "the number after Requested is never the ceiling"
+    assert request_ceiling(second.raw) != 12103
 
 
 def test_the_real_413_shrinks_to_the_ceiling_and_waits_for_the_providers_own_retry_after() -> None:

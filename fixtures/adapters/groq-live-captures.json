@@ -1,5 +1,5 @@
 {
-  "source": "captured at the socket on 2026-12-09 at 10:34-10:35 UTC by the provider-activation work, triggered deliberately against the Groq route; these are the bytes that arrived, not a reconstruction. set-cookie is dropped; every other header, the status line and the body are kept as received. A second 413 capture has been requested; until it arrives only captured bodies are in this file, because a derived body would point its raw_file at the other number and carry a content-length that no longer describes it.",
+  "source": "captured at the socket on 2026-12-09 at 10:34-10:35 UTC by the provider-activation work, triggered deliberately against the Groq route; these are the bytes that arrived, not a reconstruction. set-cookie is dropped; every other header, the status line and the body are kept as received. Two 413 captures are here, from two different requests: 10888 and 12103 requested against the same ceiling. Each stands on its own.",
   "captures": {
     "banned_browser_signature": {
       "status": 403,
@@ -72,6 +72,34 @@
       },
       "body": "{\"error\":{\"message\":\"Rate limit reached for model `openai/gpt-oss-120b` in organization `org_01m98cfnt0eg684vf3383pj6r6` service tier `on_demand` on requests per minute (RPM): Limit 30, Used 30, Requested 1. Please try again in 2s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing\",\"type\":\"requests\",\"code\":\"rate_limit_exceeded\"}}\n",
       "raw_file": "groq-429.raw-2a7a9e23.bin"
+    },
+    "request_too_large_second": {
+      "status": 413,
+      "headers": {
+        "date": "Wed, 09 Dec 2026 10:40:25 GMT",
+        "content-type": "application/json",
+        "content-length": "386",
+        "connection": "close",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate",
+        "retry-after": "31",
+        "server": "cloudflare",
+        "vary": "Origin",
+        "x-groq-region": "dls",
+        "x-ratelimit-limit-requests": "1000",
+        "x-ratelimit-limit-tokens": "8000",
+        "x-ratelimit-remaining-requests": "973",
+        "x-ratelimit-remaining-tokens": "8000",
+        "x-ratelimit-reset-requests": "38m52.8s",
+        "x-ratelimit-reset-tokens": "1ms",
+        "x-request-id": "req_01m9d67s5je5kaembft1dzzjq1",
+        "via": "1.1 google",
+        "cf-cache-status": "DYNAMIC",
+        "strict-transport-security": "max-age=15552000",
+        "cf-ray": "a67364410ae53d49-PDX",
+        "alt-svc": "h3=\":443\"; ma=86400"
+      },
+      "body": "{\"error\":{\"message\":\"Request too large for model `openai/gpt-oss-120b` in organization `org_01m98cfnt0eg684vf3383pj6r6` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Requested 12103, please reduce your message size and try again. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing\",\"type\":\"tokens\",\"code\":\"rate_limit_exceeded\"}}\n",
+      "raw_file": "groq-413-second.raw-45ef765a.bin"
     }
   }
 }

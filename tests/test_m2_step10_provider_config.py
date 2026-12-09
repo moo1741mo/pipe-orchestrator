@@ -124,6 +124,37 @@ def test_the_secret_scan_bites_on_a_planted_key_and_does_not_print_it(tmp_path) 
         planted.unlink(missing_ok=True)
 
 
+def test_the_secret_scan_names_every_file_it_did_not_read(tmp_path) -> None:
+    """A file that was not read is the place a key would hide, so a skip is named, not counted.
+
+    The proof cannot be that some tree happens to contain a binary file: a tree with none would
+    pass silently and the reporting could disappear without a test going red.
+    """
+    binary = Path(paths.ROOT) / "var" / "secret-scan-skip-binary-selftest.md"
+    large = Path(paths.ROOT) / "var" / "secret-scan-skip-large-selftest.txt"
+    binary.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        binary.write_bytes(b"\x00\x01not text\n")
+        large.write_text("x" * 5_000_001, encoding="utf-8")
+        result = subprocess.run([sys.executable, "scripts/secret_scan.py", "--json"],
+                                cwd=str(paths.ROOT), capture_output=True, text=True)
+        payload = json.loads(result.stdout)
+        skipped = {entry["path"]: entry["reason"] for entry in payload["skipped"]}
+        assert "var/secret-scan-skip-binary-selftest.md" in skipped, skipped
+        assert skipped["var/secret-scan-skip-binary-selftest.md"] == "binary"
+        assert "var/secret-scan-skip-large-selftest.txt" in skipped, skipped
+        assert "larger than" in skipped["var/secret-scan-skip-large-selftest.txt"]
+        assert payload["skipped_count"] == len(skipped)
+
+        printed = subprocess.run([sys.executable, "scripts/secret_scan.py"],
+                                 cwd=str(paths.ROOT), capture_output=True, text=True)
+        assert "skipped var/secret-scan-skip-binary-selftest.md: binary" in printed.stdout
+        assert "skipped var/secret-scan-skip-large-selftest.txt" in printed.stdout
+    finally:
+        binary.unlink(missing_ok=True)
+        large.unlink(missing_ok=True)
+
+
 def test_the_secret_scan_allows_a_false_positive_only_by_path_line_and_pattern(tmp_path) -> None:
     planted = Path(paths.ROOT) / "var" / "secret-scan-allow-selftest.json"
     planted.parent.mkdir(parents=True, exist_ok=True)
