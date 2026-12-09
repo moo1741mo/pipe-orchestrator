@@ -80,6 +80,7 @@ TEST_FILES: frozenset[str] = frozenset({
     "tests/test_kill_matrix.py",
     "tests/test_m0_docs.py",
     "tests/test_m2_step10_execution_path.py",
+    "tests/test_m2_step10_provider_config.py",
     "tests/test_m2_step10_provider_rows.py",
     "tests/test_inspection_fails_closed.py",
     "tests/test_m2_step10_signature_contract.py",
@@ -173,6 +174,11 @@ TOOLING: dict[str, str] = {
         _AUTHORING),
     "scripts/schema_roundtrip.py": (
         _AUTHORING),
+    "scripts/secret_scan.py": (
+        "the secret-scan gate: it reads every tracked file and the evidence artifacts and "
+        "prints a fingerprint for any credential-shaped string, never the string; it reaches "
+        "no network, writes nothing outside its own report, and is on the evidence path only "
+        "as the gate whose verdict M1-SECRETS records"),
     "scripts/step1_activation_proof.py": (
         _AUTHORING),
     "scripts/update_catalog_m1.py": (

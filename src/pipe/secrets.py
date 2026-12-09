@@ -1,7 +1,7 @@
 """Where a provider credential comes from, in one place (M2 step 10).
 
 The environment is the authority. An operator, a scheduler or a container sets
-``GROQ_API_KEY`` and the adapter reads it with ``os.environ``. The vault is the record of which
+``<PROVIDER>_API_KEY`` and the adapter reads it with ``os.environ``. The vault is the record of which
 key exists and who holds it; it is not a runtime source, because nothing in this build can read
 a stored secret back out.
 

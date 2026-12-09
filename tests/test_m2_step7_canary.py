@@ -259,7 +259,8 @@ def test_the_canary_fixture_never_reaches_the_production_registry(conn) -> None:
         (harness.ROOT / "fixtures" / "provider_activation.json").read_text(encoding="utf-8"))
     assert provider_id not in json.dumps(registry), "the canary provider reached the registry"
     assert provider_id not in json.dumps(allowlist), "the canary provider reached the allowlist"
-    assert allowlist["entries"] == [], "the production allowlist is empty and the canary leaves it so"
+    assert allowlist["entries"] == activation.entries_at(paths.ROOT), \
+        "the allowlist on disk is the one the owner committed, and the canary leaves it so"
     production = {row["id"]: row for row in registry["providers"]}
     assert set(production) == {"local-stub", "local-stub-critic", "local-escalation-author"}
     seeded = {row["id"]: row["terms_checked_on"] for row in
@@ -395,9 +396,11 @@ def test_the_substituted_resolver_changes_only_the_activation_object(conn) -> No
 
     # the production answer for the canary provider, and for the allowlist itself
     assert production(provider_id) is None, "the production resolver answers for the canary"
+    before = activation.entries_at(paths.ROOT)
     with pytest.raises(activation.ActivationRefused):
         activation.require_activated(paths.ROOT, provider_id)
-    assert activation.entries_at(paths.ROOT) == []
+    assert activation.entries_at(paths.ROOT) == before, \
+        "the canary substitution reaches no committed allowlist entry"
 
     substituted = canary_worker.substituted_resolver(production, provider_id, "2026-12-07")
     for other in ("local-stub", "local-stub-critic", "local-escalation-author", "gemini",

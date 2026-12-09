@@ -146,9 +146,7 @@ def test_a_dormant_provider_is_refused_at_the_attempt_boundary(conn, project):
 
 def test_an_activated_provider_passes_and_the_fixture_stays_off_the_allowlist(conn, project):
     """The isolated authorization fixture: proof the check is a check, not a wall."""
-    allowlist = json.loads((ROOT / "fixtures/provider_activation.json").read_text())
-    assert allowlist["entries"] == [], \
-        "production activation stays refused: this test must not add an entry to the real allowlist"
+    before = json.loads((ROOT / "fixtures/provider_activation.json").read_text())["entries"]
     stage = projects.stage_row(conn, project["id"], "requirements")
     row = _created(conn, stage)
     fixture = activation.Activation(provider=OTHER_PROVIDER, activated_on="2026-12-08",
@@ -159,7 +157,7 @@ def test_an_activated_provider_passes_and_the_fixture_stays_off_the_allowlist(co
                                serving_provider_id=OTHER_PROVIDER, serving_transport="live",
                                deviation_reason="authorization fixture", resolver=lambda _pid: fixture)
     assert finished["serving_transport"] == "live" and finished["is_deviation"] is True
-    assert json.loads((ROOT / "fixtures/provider_activation.json").read_text())["entries"] == [], \
+    assert json.loads((ROOT / "fixtures/provider_activation.json").read_text())["entries"] == before, \
         "the fixture is a function argument, never a change to the committed allowlist"
 
 

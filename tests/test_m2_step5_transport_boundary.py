@@ -67,12 +67,13 @@ def _activation(provider: str = "gemini") -> activation.Activation:
                                  decision_quote="synthetic", commit="0" * 40)
 
 
-def test_a_stub_stage_executes_with_the_allowlist_empty(conn, store, project, tmp_path) -> None:
-    """The stage path is allowed to run without a live provider, and the allowlist stays empty."""
-    assert activation.entries_at(paths.ROOT) == [], "the real allowlist is empty in this tree"
+def test_a_stub_stage_executes_without_a_live_provider(conn, store, project, tmp_path) -> None:
+    """The stage path runs without a live provider. The allowlist is whatever the owner
+    committed, and the run neither adds an entry to it nor removes one."""
+    before = activation.entries_at(paths.ROOT)
     result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
     assert result["state"] == "in_review"
-    assert activation.entries_at(paths.ROOT) == []
+    assert activation.entries_at(paths.ROOT) == before, "the run touched the committed allowlist"
 
 
 def test_a_live_call_with_no_activation_refuses_before_construction(conn, project,
