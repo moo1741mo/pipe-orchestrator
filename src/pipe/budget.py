@@ -91,9 +91,12 @@ def validate_effort(model_id: str, effort: str | None) -> str | None:
 TRUNCATION_MARGIN_TOKENS = 128
 
 
-# The floor under what a reasoning model is asked for as a completion. Groq's own guidance for
-# gpt-oss puts the practical completion floor at about 1500 to 2000 tokens: below it the model
-# spends the budget thinking and the answer never arrives, whatever a headroom sample says. The
+# The floor under what a reasoning model is asked for as a completion. The provider's own guidance
+# for this family puts the practical completion floor at about 1500 to 2000 tokens: below it the
+# model spends the budget thinking and the answer never arrives, whatever a headroom sample says.
+# The guidance is recorded with its source in
+# docs/00-m0-decisions/provider-terms-recommendation-m2-step10-2026-12-09-e74da3a3.md; orchestration
+# knows the family and never the provider that serves it, which is why no provider is named here. The
 # bottom of that range is the number here, because the answer is what the caller wants on top of it
 # and a stage that wants a short answer should still be able to get one.
 #
