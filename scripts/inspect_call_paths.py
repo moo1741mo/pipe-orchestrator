@@ -249,6 +249,20 @@ class Site:
     keywords: tuple[str, ...] = ()
 
 
+def git_bytes(*args: str) -> bytes:
+    """A git command whose output is bytes, for content that is not text.
+
+    A tracked binary file (a coverage data file, an image) has no UTF-8 decoding, and decoding it
+    anyway crashed this inspection outright rather than failing a clause. The inventory hashes the
+    bytes, which is what it always meant to do.
+    """
+    result = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True)
+    if result.returncode != 0:
+        raise SystemExit(f"git {' '.join(args)} failed: "
+                         f"{result.stderr.decode('utf-8', 'replace').strip()}")
+    return result.stdout
+
+
 def git(*args: str) -> str:
     result = subprocess.run(["git", "-C", str(ROOT), *args], capture_output=True, text=True)
     if result.returncode != 0:
@@ -618,7 +632,7 @@ def main(argv: list[str]) -> int:
         kind, reason = classify(path)
         classified[path] = kind
         text = blob_text(rev, blob, path)
-        body = (text.encode("utf-8") if text is not None else git("cat-file", "blob", blob).encode())
+        body = (text.encode("utf-8") if text is not None else git_bytes("cat-file", "blob", blob))
         print(f"   {kind:<10} {hashlib.sha256(body).hexdigest()}  {path}")
         if kind == "tooling" and len(reason) < 40:
             fail(f"{path} is declared tooling without a reason")
