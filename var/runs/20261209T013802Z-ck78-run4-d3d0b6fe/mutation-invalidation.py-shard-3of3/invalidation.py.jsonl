@@ -1,0 +1,2 @@
+{"name": "invalidation.py:boolean:L65:C11", "file": "invalidation.py", "label": "boolean", "start": 2372, "end": 2419, "old": "version is None or version[\"status\"] == \"stale\"", "new": "version is None and version[\"status\"] == \"stale\"", "status": "killed"}
+{"name": "invalidation.py:comparison:L65:C11", "file": "invalidation.py", "label": "comparison", "start": 2372, "end": 2387, "old": "version is None", "new": "version is not None", "status": "killed"}

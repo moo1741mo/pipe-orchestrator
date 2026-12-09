@@ -1,0 +1,13 @@
+{"name": "state.py:negation:L92:C7", "file": "state.py", "label": "negation", "start": 4295, "end": 4317, "old": "not result.is_capacity", "new": "result.is_capacity", "status": "killed"}
+{"name": "state.py:negation:L132:C7", "file": "state.py", "label": "negation", "start": 5975, "end": 6002, "old": "not stage[\"needs_approval\"]", "new": "stage[\"needs_approval\"]", "status": "killed"}
+{"name": "state.py:comparison:L169:C7", "file": "state.py", "label": "comparison", "start": 7405, "end": 7453, "old": "stage[\"outer_round\"] > stage[\"max_outer_rounds\"]", "new": "stage[\"outer_round\"] <= stage[\"max_outer_rounds\"]", "status": "killed"}
+{"name": "state.py:boolean:L210:C7", "file": "state.py", "label": "boolean", "start": 9516, "end": 9580, "old": "not ctx.get(\"stale_versions\") and not ctx.get(\"upstream_change\")", "new": "not ctx.get(\"stale_versions\") or not ctx.get(\"upstream_change\")", "status": "killed"}
+{"name": "state.py:comparison:L305:C7", "file": "state.py", "label": "comparison", "start": 13731, "end": 13756, "old": "from_state != \"escalated\"", "new": "from_state == \"escalated\"", "status": "killed"}
+{"name": "state.py:comparison:L335:C7", "file": "state.py", "label": "comparison", "start": 15222, "end": 15233, "old": "row is None", "new": "row is not None", "status": "killed"}
+{"name": "state.py:negation:L371:C7", "file": "state.py", "label": "negation", "start": 16430, "end": 16470, "old": "not can_transition(from_state, to_state)", "new": "can_transition(from_state, to_state)", "status": "killed"}
+{"name": "state.py:boolean:L65:C11", "file": "state.py", "label": "boolean", "start": 2874, "end": 2934, "old": "other[\"ord\"] < stage[\"ord\"] and other[\"state\"] != \"approved\"", "new": "other[\"ord\"] < stage[\"ord\"] or other[\"state\"] != \"approved\"", "status": "killed"}
+{"name": "state.py:integer:L254:C44", "file": "state.py", "label": "integer", "start": 11505, "end": 11506, "old": "1", "new": "2", "status": "killed"}
+{"name": "state.py:negation:L312:C56", "file": "state.py", "label": "negation", "start": 14151, "end": 14165, "old": "not authorizes", "new": "authorizes", "status": "killed"}
+{"name": "state.py:boolean:L366:C15", "file": "state.py", "label": "boolean", "start": 16291, "end": 16300, "old": "ctx or {}", "new": "ctx and {}", "status": "killed"}
+{"name": "state.py:integer:L254:C26", "file": "state.py", "label": "integer", "start": 11487, "end": 11488, "old": "1", "new": "2", "status": "killed"}
+{"name": "state.py:integer:L163:C38", "file": "state.py", "label": "integer", "start": 7240, "end": 7242, "old": "12", "new": "13", "status": "killed"}
