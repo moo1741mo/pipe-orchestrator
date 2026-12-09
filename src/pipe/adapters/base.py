@@ -30,16 +30,7 @@ class AdapterError(RuntimeError):
 
 
 class DormantAdapter(AdapterError):
-    """The provider is not activated, so this adapter may not open a transport or dial.
-
-    ``phase`` is None unless the raising site knows the call's fate: a dormant provider was
-    never dialled, so the nine refusals that pass only a message keep carrying no phase,
-    which the classifier reads as "not provably unsent". The one site that does know sets it.
-    """
-
-    def __init__(self, message: str = "", *, phase: str | None = None) -> None:
-        self.phase = phase
-        super().__init__(message)
+    """The provider is not activated, so this adapter may not open a transport or dial."""
 
 
 class MalformedResponse(AdapterError):
@@ -120,6 +111,19 @@ class TransportError(AdapterError):
         self.window_kind = window_kind
         self.window_limit = window_limit
         self.window_requested = window_requested
+
+
+class RedirectRefused(TransportError):
+    """The provider answered with a redirect, and this transport is bound to one destination.
+
+    A redirect is a second destination nobody named, so the refusal is not followed. It is a
+    TransportError so the routing layer classifies it rather than letting it escape as a traceback,
+    and its phase is "read": a 302 is an answer, so the bytes left the process and the first host
+    may have read them. That is why the classifier holds it for reconciliation instead of retrying.
+    """
+
+    def __init__(self, message: str) -> None:
+        super().__init__(message, phase="read")
 
 
 @dataclass(frozen=True)

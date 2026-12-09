@@ -19,7 +19,8 @@ import psycopg
 
 from . import attempts, db, state
 from . import headroom as headroom_mod
-from .adapters.base import MalformedResponse, TransportError, TruncatedCompletion
+from .adapters.base import (MalformedResponse, RedirectRefused, TransportError,
+                           TruncatedCompletion)
 from .budget import COMPLETION_FLOOR_TOKENS, TRUNCATION_MARGIN_TOKENS, is_reasoning_model, output_budget
 from .quota import QuotaExhausted, record_usage
 
@@ -198,6 +199,15 @@ def classify(error: BaseException, *, resets_at: datetime | None = None,
                       error_class="capacity_unknown", retry_at=None,
                       retry_policy="held",
                       reason="capacity refused with no known reset: held with no automatic retry")
+    if isinstance(error, RedirectRefused):
+        # the provider answered with a redirect and the transport refused to follow it: the call
+        # reached the first host and may have been read, so it is held, never retried blind
+        return Answer(kind=AMBIGUOUS, stage_state="waiting_reconciliation",
+                      attempt_status="ambiguous", error_class="redirect_refused",
+                      retry_policy="held",
+                      reason="the provider answered with a redirect; this transport is bound to one "
+                             "destination, so the call was refused rather than followed, and the "
+                             "first host may have read it: held for reconciliation, never retried")
     if isinstance(error, TransportError):
         status = getattr(error, "status", None)
         if status == 429:

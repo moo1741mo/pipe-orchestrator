@@ -23,9 +23,11 @@ from pathlib import Path
 import pytest
 import wire_harness
 
-from pipe import activation, adapters, db, execution, paths, projects, quota, routed_call, runner
+from pipe import (activation, adapters, db, execution, failures, paths, projects, quota,
+                  routed_call, runner)
 from pipe.adapters import transport as transport_mod
-from pipe.adapters.base import DormantAdapter, PreparedRequest, Request, TransportError
+from pipe.adapters.base import (PreparedRequest, RedirectRefused, Request,
+                               TransportError)
 from pipe.ids import stable_id
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -283,7 +285,7 @@ def test_a_redirect_is_refused_and_its_target_is_never_requested() -> None:
     try:
         port = server.server_address[1]
         prepared = PreparedRequest(f"http://127.0.0.1:{port}/v1/chat", {}, b"{}")
-        with pytest.raises(DormantAdapter) as refused:
+        with pytest.raises(RedirectRefused) as refused:
             transport_mod._send(prepared, 5.0)
         assert refused.value.phase == "read", (
             "a 302 is an answer: the bytes left the process, so the refusal must not claim that "
@@ -291,6 +293,17 @@ def test_a_redirect_is_refused_and_its_target_is_never_requested() -> None:
         assert "redirect to" in str(refused.value), str(refused.value)
         assert "/elsewhere" in str(refused.value), str(refused.value)
         assert requested == ["/v1/chat"], f"the redirect target was requested: {requested}"
+        # the refusal must be survivable: classified, held, and never raised as an escape
+        # identity, not category: a generic ambiguous_timeout is also held, so asserting "held"
+        # would pass whether or not the redirect branch ran. The error_class and the reason are
+        # what only this branch can produce.
+        outcome = failures.classify(refused.value)
+        assert outcome.error_class == "redirect_refused", outcome
+        assert "redirect" in outcome.reason, outcome.reason
+        # the transition fields the state graph needs, which must match the generic branch
+        assert outcome.attempt_status == "ambiguous", outcome
+        assert outcome.retry_policy == "held", outcome
+        assert outcome.stage_state == "waiting_reconciliation", outcome
     finally:
         server.shutdown()
         server.server_close()

@@ -27,7 +27,8 @@ from urllib.parse import urlsplit
 
 from .. import activation as activation_mod
 from .. import secrets
-from .base import DormantAdapter, PreparedRequest, TransportError, WireAnswer
+from .base import (DormantAdapter, PreparedRequest, RedirectRefused, TransportError,
+                   WireAnswer)
 
 # Every provider key a live transport was constructed for, in this process. The suite asserts over
 # this at the end of the session, so a future test that dials a provider shows up as a construction
@@ -77,15 +78,15 @@ class _NoRedirects(urllib.request.HTTPRedirectHandler):
     the same bytes to a host nobody named, so the answer is to refuse the redirect rather than to
     follow it and check again.
 
-    The refusal carries phase "read", not "connect": a 302 is an answer, so the bytes left
-    the process and the provider may have read them. failures.py:219 retries only phase
-    "connect"; every other phase is held as ambiguous, which is what a redirect must be.
+    The refusal is a RedirectRefused, a TransportError carrying phase "read": a 302 is an answer,
+    so the bytes left the process and the first host may have read them. It is classified and held
+    for reconciliation, never retried and never followed.
     """
 
     def redirect_request(self, req, fp, code, msg, headers, newurl):
-        raise DormantAdapter(
+        raise RedirectRefused(
             f"the call to {req.full_url} was answered with a redirect to {newurl}; this transport "
-            "is bound to one destination and does not follow it", phase="read")
+            "is bound to one destination and does not follow it")
 
 
 def _send(prepared: PreparedRequest, timeout_seconds: float) -> WireAnswer:
