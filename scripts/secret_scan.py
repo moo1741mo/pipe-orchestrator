@@ -36,6 +36,7 @@ import json
 import re
 import subprocess
 import sys
+from dataclasses import dataclass, field
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -95,16 +96,30 @@ def evidence_files() -> list[Path]:
     return found
 
 
-def scan_file(path: Path) -> list[dict[str, object]]:
+@dataclass(frozen=True)
+class Scan:
+    """What scanning one file produced: its hits, and the reason if it was not read at all.
+
+    A file that was not read is a skip, and every skip is reported by name with its reason. A scan
+    that returned no hits for a 40 MB evidence dump or a binary blob would be the gate calling the
+    one place a key could sit clean.
+    """
+
+    hits: list[dict[str, object]] = field(default_factory=list)
+    skipped: str = ""
+
+
+def scan_file(path: Path) -> Scan:
     hits: list[dict[str, object]] = []
     try:
-        if path.stat().st_size > MAX_BYTES:
-            return hits
+        size = path.stat().st_size
+        if size > MAX_BYTES:
+            return Scan(hits, f"larger than {MAX_BYTES} bytes ({size})")
         raw = path.read_bytes()
-    except OSError:
-        return hits
+    except OSError as error:
+        return Scan(hits, f"unreadable: {error}")
     if b"\x00" in raw[:1024]:
-        return hits
+        return Scan(hits, "binary")
     text = raw.decode("utf-8", "replace")
     for number, line in enumerate(text.splitlines(), start=1):
         for name, pattern in PATTERNS:
@@ -116,7 +131,7 @@ def scan_file(path: Path) -> list[dict[str, object]]:
                     "pattern": name,
                     "fingerprint": hashlib.sha256(match.group(0).encode()).hexdigest()[:12],
                 })
-    return hits
+    return Scan(hits)
 
 
 def parse_allow(entries: list[str]) -> set[tuple[str, int, str]]:
@@ -141,25 +156,33 @@ def main(argv: list[str] | None = None) -> int:
     paths = tracked_files() + evidence_files()
     seen: set[str] = set()
     hits: list[dict[str, object]] = []
+    skips: list[dict[str, str]] = []
     for path in paths:
         rel = _relative(path)
         if rel in seen or _skipped(rel):
             continue
         seen.add(rel)
-        for hit in scan_file(path):
+        scanned = scan_file(path)
+        if scanned.skipped:
+            skips.append({"path": rel, "reason": scanned.skipped})
+        for hit in scanned.hits:
             key = (str(hit["path"]), int(hit["line"]), str(hit["pattern"]))  # type: ignore[arg-type]
             if key in allowed:
                 continue
             hits.append(hit)
 
     if args.json:
-        print(json.dumps({"clean": not hits, "scanned": len(seen), "hits": hits}, indent=2))
+        print(json.dumps({"clean": not hits, "scanned": len(seen), "hits": hits,
+                          "skipped_count": len(skips), "skipped": skips}, indent=2))
     else:
         for hit in hits:
             print(f"{hit['path']}:{hit['line']}: {hit['pattern']} "
                   f"fingerprint {hit['fingerprint']}")
         print(f"secret scan: {len(seen)} files, {len(hits)} hit(s), "
-              f"{len(allowed)} allowed by path+line+pattern")
+              f"{len(allowed)} allowed by path+line+pattern, {len(skips)} skipped")
+        # a skip is named, not counted: the files not read are where a key would hide
+        for skip in skips:
+            print(f"  skipped {skip['path']}: {skip['reason']}")
     return 0 if not hits else 1
 
 
