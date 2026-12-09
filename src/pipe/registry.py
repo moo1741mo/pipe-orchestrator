@@ -232,19 +232,31 @@ def seed(conn: psycopg.Connection, catalog_path: str | Path | None = None,
                     f"pipe policy set-provider-status {provider['id']} ...")
         counts["provider"] += 1
 
+    # A model's own terms arrived with migration 0026, and a seed run against an older schema
+    # cannot carry them: the columns are written when the schema has them and left out when it does
+    # not, the same way stage_def's later columns are handled. The pin-time check in src/pipe/pins.py
+    # is what refuses a model whose terms are missing, so an older schema fails there rather than
+    # passing quietly.
+    model_terms = _has_column(conn, "model_registry", "terms_reference")
     for model in registry["models"]:
+        columns = ["id", "tier", "provider_id", "model_id", "family", "context_tokens",
+                   "supports_json_schema", "enabled", "checked_on", "capabilities"]
+        values = [model["id"], model["tier"], model["provider_id"], model["model_id"],
+                             model["family"], model.get("context_tokens"),
+                             model.get("supports_json_schema", False), model.get("enabled", True),
+                             model.get("checked_on"), model.get("capabilities", ["json_schema"])]
+        if model_terms:
+            columns += ["terms_reference", "terms_source", "terms_checked_on"]
+            values += [model.get("terms_reference"), model.get("terms_source"),
+                       model.get("terms_checked_on")]
         db.x(
             conn,
-            """
-            INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens,
-                                        supports_json_schema, enabled, checked_on, capabilities)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            f"""
+            INSERT INTO model_registry ({", ".join(columns)})
+            VALUES ({", ".join(["%s"] * len(values))})
             ON CONFLICT (id) DO NOTHING
             """,
-            (model["id"], model["tier"], model["provider_id"], model["model_id"], model["family"],
-             model.get("context_tokens"), model.get("supports_json_schema", False),
-             model.get("enabled", True), model.get("checked_on"),
-             model.get("capabilities", ["json_schema"])),
+            tuple(values),
         )
         # D-40b: which provider a model belongs to, its family and tier, and whether it is
         # enabled are registry facts. The seed inserts the row once and checks it: a
@@ -261,29 +273,39 @@ def seed(conn: psycopg.Connection, catalog_path: str | Path | None = None,
                     "enabled flag are inserted once, never re-written by a seed)")
         counts["model_registry"] += 1
 
+    # a pin's provenance arrived with migration 0026, for the same reason as the model's terms
+    pin_provenance = _has_column(conn, "stage_model_pin", "record_path")
     for stage_key, pins in registry["stage_pins"].items():
         for role in ("author", "critic"):
             if role not in pins:
                 continue
+            columns = ["stage_key", "role", "tier", "primary_model_id", "fallback_model_ids",
+                       "pinned_on", "capabilities"]
+            values = [stage_key, role, pins[role]["tier"], pins[role]["model_id"],
+                                 pins[role].get("fallbacks", []), pins[role]["pinned_on"],
+                                 pins[role].get("capabilities", ["json_schema"])]
+            if pin_provenance:
+                columns += ["record_path", "basis"]
+                values += [pins[role]["record_path"], pins[role]["basis"]]
             db.x(
                 conn,
-                """
-                INSERT INTO stage_model_pin (stage_key, role, tier, primary_model_id,
-                                             fallback_model_ids, pinned_on, capabilities)
-                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                f"""
+                INSERT INTO stage_model_pin ({", ".join(columns)})
+                VALUES ({", ".join(["%s"] * len(values))})
                 ON CONFLICT (stage_key, role) DO NOTHING
                 """,
-                (stage_key, role, pins[role]["tier"], pins[role]["model_id"],
-                 pins[role].get("fallbacks", []), pins[role]["pinned_on"],
-                 pins[role].get("capabilities", ["json_schema"])),
+                tuple(values),
             )
             # D-40b: which model a stage's author runs on is a pin, not a fixture value to
-            # be re-applied on every seed.
+            # be re-applied on every seed. The provenance is part of the pin for the same reason:
+            # a seed that re-points a pin at another record would be making a decision.
             _verify_policy(
                 conn, table="stage_model_pin", key={"stage_key": stage_key, "role": role},
                 expected={"tier": pins[role]["tier"], "primary_model_id": pins[role]["model_id"],
                           "fallback_model_ids": pins[role].get("fallbacks", []),
-                          "pinned_on": _as_date(pins[role]["pinned_on"])},
+                          "pinned_on": _as_date(pins[role]["pinned_on"]),
+                          **({"record_path": pins[role]["record_path"],
+                              "basis": pins[role]["basis"]} if pin_provenance else {})},
                 command="a corrected fixtures/registry.json (a stage pin is inserted once)")
             counts["stage_model_pin"] += 1
 

@@ -48,8 +48,11 @@ def _install_canary_fixture(conn: psycopg.Connection) -> None:
     model = _fixture("model")["model"]
     db.x(conn, """
         INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens,
-                                    supports_json_schema, enabled, checked_on, capabilities)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                    supports_json_schema, enabled, checked_on, capabilities,
+                                    terms_reference, terms_source, terms_checked_on)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                'the clause as this test read it', 'https://example.invalid/model-terms',
+                CURRENT_DATE)
         """,
          (model["id"], model["tier"], model["provider_id"], model["model_id"], model["family"],
           model["context_tokens"], model["supports_json_schema"], model["enabled"],
@@ -58,11 +61,13 @@ def _install_canary_fixture(conn: psycopg.Connection) -> None:
         db.x(conn, """
             UPDATE stage_model_pin
                SET tier = %s, primary_model_id = %s, pinned_on = %s, pinned_by = %s,
-                   capabilities = %s
+                   capabilities = %s,
+                   record_path = 'docs/00-m0-decisions/02-provider-terms.md',
+                   basis = 'a canary run pins the stage to ' || %s
              WHERE stage_key = %s AND role = %s
             """,
              (pin["tier"], pin["primary_model_id"], pin["pinned_on"], pin["pinned_by"],
-              pin["capabilities"], pin["stage_key"], pin["role"]))
+              pin["capabilities"], pin["primary_model_id"], pin["stage_key"], pin["role"]))
 
 
 def _run_dial(conn: psycopg.Connection, run_dir: Path, *, label: str, project_kind: str,

@@ -278,6 +278,9 @@
       "supports_json_schema": true,
       "enabled": true,
       "checked_on": "2026-12-05",
+      "terms_source": "local://stub/no-terms",
+      "terms_reference": "no terms to read: the local stub slot opens no network connection and handles synthetic and public data only",
+      "terms_checked_on": "2026-12-05",
       "fixture": true,
       "fixture_note": "fixture row: recorded so the pipeline can be built and tested with no accounts; no certification run has happened (certification is M6 work)",
       "capabilities": [
@@ -294,6 +297,9 @@
       "supports_json_schema": true,
       "enabled": true,
       "checked_on": "2026-12-05",
+      "terms_source": "local://stub/no-terms",
+      "terms_reference": "no terms to read: the local stub slot opens no network connection and handles synthetic and public data only",
+      "terms_checked_on": "2026-12-05",
       "fixture": true,
       "fixture_note": "fixture row: recorded so the pipeline can be built and tested with no accounts; no certification run has happened (certification is M6 work)",
       "capabilities": [
@@ -310,6 +316,9 @@
       "supports_json_schema": true,
       "enabled": true,
       "checked_on": "2026-12-06",
+      "terms_source": "local://escalation-author/no-terms",
+      "terms_reference": "no terms to read: the local escalation slot opens no network connection and handles synthetic data only",
+      "terms_checked_on": "2026-12-06",
       "fixture": true,
       "fixture_note": "the round-4 author is the escalation agent, not the stub author that wrote rounds 1 to 3. The family id is a slot name, because plan 4.4 requires a different family, not a vendor name; no vendor id is claimed here.",
       "capabilities": [
@@ -323,6 +332,8 @@
         "tier": "T1",
         "model_id": "stub-author-v1",
         "pinned_on": "2026-12-05",
+        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
+        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
         "capabilities": [
           "json_schema"
         ]
@@ -331,6 +342,8 @@
         "tier": "T1",
         "model_id": "stub-critic-v1",
         "pinned_on": "2026-12-05",
+        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
+        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
         "capabilities": [
           "json_schema"
         ]
@@ -341,6 +354,8 @@
         "tier": "T2",
         "model_id": "stub-author-v1",
         "pinned_on": "2026-12-05",
+        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
+        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
         "capabilities": [
           "json_schema"
         ]
@@ -349,6 +364,8 @@
         "tier": "T2",
         "model_id": "stub-critic-v1",
         "pinned_on": "2026-12-05",
+        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
+        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
         "capabilities": [
           "json_schema"
         ]
@@ -359,6 +376,8 @@
         "tier": "T1",
         "model_id": "stub-author-v1",
         "pinned_on": "2026-12-05",
+        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
+        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
         "capabilities": [
           "json_schema"
         ]
@@ -367,6 +386,8 @@
         "tier": "T1",
         "model_id": "stub-critic-v1",
         "pinned_on": "2026-12-05",
+        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
+        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
         "capabilities": [
           "json_schema"
         ]
@@ -377,6 +398,8 @@
         "tier": "T2",
         "model_id": "stub-author-v1",
         "pinned_on": "2026-12-05",
+        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
+        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
         "capabilities": [
           "json_schema"
         ]
@@ -385,6 +408,8 @@
         "tier": "T2",
         "model_id": "stub-critic-v1",
         "pinned_on": "2026-12-05",
+        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
+        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
         "capabilities": [
           "json_schema"
         ]
@@ -395,6 +420,8 @@
         "tier": "T2",
         "model_id": "stub-author-v1",
         "pinned_on": "2026-12-05",
+        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
+        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
         "capabilities": [
           "json_schema"
         ]
@@ -403,6 +430,8 @@
         "tier": "T2",
         "model_id": "stub-critic-v1",
         "pinned_on": "2026-12-05",
+        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
+        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
         "capabilities": [
           "json_schema"
         ]
@@ -413,6 +442,8 @@
         "tier": "T2",
         "model_id": "stub-author-v1",
         "pinned_on": "2026-12-05",
+        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
+        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
         "capabilities": [
           "json_schema"
         ]
@@ -421,6 +452,8 @@
         "tier": "T2",
         "model_id": "stub-critic-v1",
         "pinned_on": "2026-12-05",
+        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
+        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
         "capabilities": [
           "json_schema"
         ]
@@ -431,6 +464,8 @@
         "tier": "T3",
         "model_id": "stub-author-v1",
         "pinned_on": "2026-12-05",
+        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
+        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
         "capabilities": [
           "json_schema"
         ]
@@ -439,6 +474,8 @@
         "tier": "T1",
         "model_id": "stub-critic-v1",
         "pinned_on": "2026-12-05",
+        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
+        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
         "capabilities": [
           "json_schema"
         ]
@@ -449,6 +486,8 @@
         "tier": "T3",
         "model_id": "stub-author-v1",
         "pinned_on": "2026-12-05",
+        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
+        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
         "capabilities": [
           "json_schema"
         ]
@@ -459,6 +498,8 @@
         "tier": "T3",
         "model_id": "stub-author-v1",
         "pinned_on": "2026-12-05",
+        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
+        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
         "capabilities": [
           "json_schema"
         ]
@@ -467,6 +508,8 @@
         "tier": "T2",
         "model_id": "stub-critic-v1",
         "pinned_on": "2026-12-05",
+        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
+        "basis": "local slot pinned while no provider is activated: no network connection, synthetic and public data only",
         "capabilities": [
           "json_schema"
         ]
@@ -528,6 +571,8 @@
         "primary_model_id": "escalation-author-r4",
         "fallback_model_ids": [],
         "pinned_on": "2026-12-06",
+        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
+        "basis": "the machine's own gate stage on the escalation slot, recorded against the round 4 verdict: no network connection, synthetic data only",
         "capabilities": [
           "json_schema"
         ]
@@ -538,6 +583,8 @@
         "primary_model_id": "stub-critic-v1",
         "fallback_model_ids": [],
         "pinned_on": "2026-12-06",
+        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
+        "basis": "the machine's own gate stage on the escalation slot, recorded against the round 4 verdict: no network connection, synthetic data only",
         "capabilities": [
           "json_schema"
         ]

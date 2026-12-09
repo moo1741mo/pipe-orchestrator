@@ -154,6 +154,7 @@ def build_parser() -> argparse.ArgumentParser:
         ("set-provider-status", "enable or disable a provider"),
         ("set-pack-certification", "record a pack's certification"),
         ("set-stage-limits", "change a stage's approval rule or loop budgets"),
+        ("set-model-terms", "record a fresh reading of a model's own terms"),
     ):
         sub_command = pol_sub.add_parser(name, help=help_text)
         if name == "set-provider-classes":
@@ -167,6 +168,13 @@ def build_parser() -> argparse.ArgumentParser:
             sub_command.add_argument("pack")
             sub_command.add_argument("status", choices=list(policy.PACK_STATUSES))
             sub_command.add_argument("--certified-at", default=None)
+        elif name == "set-model-terms":
+            sub_command.add_argument("model")
+            sub_command.add_argument("--reference", required=True,
+                                     help="the clause, as it was read")
+            sub_command.add_argument("--source", required=True,
+                                     help="the page it was read from")
+            sub_command.add_argument("--checked-on", required=True, help="YYYY-MM-DD")
         else:
             sub_command.add_argument("stage")
             sub_command.add_argument("--needs-approval", dest="needs_approval",
@@ -187,7 +195,7 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def _run_policy(args: argparse.Namespace, database: db.Database) -> int:
-    """The four owner commands, one entry point (D-40a).
+    """The five owner commands, one entry point (D-40a).
 
     Each one takes the owner and a written reason, writes the change and leaves an audit
     event. A refused change (no owner, no reason, an unknown value) exits non-zero with
@@ -206,6 +214,10 @@ def _run_policy(args: argparse.Namespace, database: db.Database) -> int:
                 result = policy.set_pack_certification(conn, args.pack, args.status,
                                                        certified_at=args.certified_at,
                                                        owner=args.owner, reason=args.reason)
+            elif args.policy_command == "set-model-terms":
+                result = policy.set_model_terms(conn, args.model, reference=args.reference,
+                                                source=args.source, checked_on=args.checked_on,
+                                                owner=args.owner, reason=args.reason)
             else:
                 current = registry.stage_def(conn, args.stage)
                 result = policy.set_stage_limits(

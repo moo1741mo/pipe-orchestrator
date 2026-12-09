@@ -2,12 +2,18 @@
 from __future__ import annotations
 
 import json
+import subprocess
+from datetime import date, timedelta
+from pathlib import Path
 
 import psycopg
 import pytest
 
-from pipe import db, pins, projects
+from pipe import db, failures, pins, policy, projects
 from pipe.ids import stable_id
+
+ROOT = Path(__file__).resolve().parents[1]
+RECORD = "docs/00-m0-decisions/02-provider-terms.md"
 
 
 def test_every_seeded_pin_records_its_date_its_model_and_its_capabilities(conn) -> None:
@@ -213,3 +219,225 @@ def _adapter_for_quota_test():
     case = json.loads((root / "fixtures" / "adapters" / "groq.json").read_text())["cases"]["http_error"]
     adapter.transport = FixtureTransport({prepared.url: (case["status"], json.dumps(case["body"]))})
     return adapter
+
+
+# --- the pin's provenance, its fallback and the model's own terms (R9-13) ---------------------
+
+
+def _set_pin(conn, *, model_row_id: str | None = None, fallbacks: list[str] | None = None,
+             basis: str = "a test moves this pin", record: str = RECORD) -> None:
+    """Move the requirements author pin, restating its provenance in the same statement.
+
+    One statement, because the trigger refuses a model change that arrives before the new basis
+    does: a two-step edit would be exactly the silent swap the trigger exists to stop.
+    """
+    sets = ["record_path = %s", "basis = %s"]
+    params: list[object] = [record, basis]
+    if model_row_id is not None:
+        sets.append("primary_model_id = %s")
+        params.append(model_row_id)
+    if fallbacks is not None:
+        sets.append("fallback_model_ids = %s")
+        params.append(fallbacks)
+    params += ["requirements", "author"]
+    db.x(conn, f"UPDATE stage_model_pin SET {', '.join(sets)} WHERE stage_key = %s AND role = %s",
+         tuple(params))
+
+
+def _model(conn, model_row_id: str, *, provider: str = "local-stub", enabled: bool = True,
+           terms_reference: str | None = "no terms to read: a local slot",
+           terms_source: str | None = "local://test/no-terms",
+           terms_checked_on: str | None = "2026-12-05") -> None:
+    db.x(conn, "INSERT INTO model_registry (id, tier, provider_id, model_id, family, capabilities, "
+               "enabled, terms_reference, terms_source, terms_checked_on) VALUES "
+               "(%s, 'T1', %s, %s, 'test-family', '{json_schema}', %s, %s, %s, %s) "
+               "ON CONFLICT (id) DO NOTHING",
+         (model_row_id, provider, model_row_id, enabled, terms_reference, terms_source,
+          terms_checked_on))
+
+
+def _real_provider(conn) -> None:
+    """A provider whose terms are a page, so the model's own terms are held to the age bound."""
+    db.x(conn, "INSERT INTO provider (id, name, allowed_data_classes, terms_url, status) VALUES "
+               "('prov-test', 'Test provider', '{synthetic,public}', "
+               "'https://console.example/provider-terms', 'active') ON CONFLICT (id) DO NOTHING")
+
+
+def test_every_seeded_pin_carries_provenance_and_its_model_carries_its_own_terms(conn) -> None:
+    rows = db.q(conn, """
+        SELECT p.*, m.terms_reference, m.terms_source, m.terms_checked_on
+          FROM stage_model_pin p JOIN model_registry m ON m.id = p.primary_model_id
+         ORDER BY p.stage_key, p.role
+    """)
+    assert rows
+    for row in rows:
+        assert row["record_path"], row
+        assert row["basis"], row
+        assert row["terms_reference"], row
+        assert row["terms_source"], row
+        assert row["terms_checked_on"], row
+
+
+def test_the_provenance_of_every_seeded_pin_names_a_tracked_record_that_names_its_provider(
+        conn) -> None:
+    """Provenance that points nowhere is a sentence, not a record."""
+    rows = db.q(conn, "SELECT * FROM stage_model_pin ORDER BY stage_key, role")
+    for row in rows:
+        tracked = subprocess.run(["git", "-C", str(ROOT), "ls-files", "--error-unmatch",
+                                  row["record_path"]], capture_output=True, text=True)
+        assert tracked.returncode == 0, f"{row['record_path']} is not tracked: {row}"
+        text = (ROOT / row["record_path"]).read_text(encoding="utf-8")
+        model = db.q1(conn, "SELECT provider_id FROM model_registry WHERE id = %s",
+                      (row["primary_model_id"],))
+        assert model["provider_id"] in text, (
+            f"the record {row['record_path']} does not name the provider "
+            f"{model['provider_id']!r} the pin runs on")
+
+
+def test_a_pin_without_provenance_cannot_be_inserted(conn) -> None:
+    db.x(conn, "DELETE FROM stage_model_pin WHERE stage_key = 'handoff' AND role = 'critic'")
+    with pytest.raises(psycopg.errors.CheckViolation, match="stage_model_pin_provenance"):
+        db.x(conn, "INSERT INTO stage_model_pin (stage_key, role, tier, primary_model_id, "
+                   "fallback_model_ids, pinned_on) VALUES ('handoff', 'critic', 'T2', "
+                   "'stub-critic-v1', '{}', '2026-12-05')")
+
+
+def test_a_pin_with_no_provenance_is_refused_at_run_time(conn, project) -> None:
+    db.x(conn, "ALTER TABLE stage_model_pin DROP CONSTRAINT stage_model_pin_provenance")
+    db.x(conn, "UPDATE stage_model_pin SET record_path = NULL WHERE stage_key = 'requirements' "
+               "AND role = 'author'")
+    with pytest.raises(pins.PinRefused, match="names no decision record"):
+        pins.assert_runnable(conn, stage_key="requirements", role="author",
+                             activation=_Activation("local-stub"), project=project)
+
+
+def test_a_pin_that_changes_its_model_must_restate_its_provenance(conn) -> None:
+    _model(conn, "stub-author-v2")
+    with pytest.raises(psycopg.errors.RaiseException, match="must restate its provenance"):
+        db.x(conn, "UPDATE stage_model_pin SET primary_model_id = 'stub-author-v2' "
+                   "WHERE stage_key = 'requirements' AND role = 'author'")
+    _set_pin(conn, model_row_id="stub-author-v2", basis="a test pins the second stub author")
+    row = db.q1(conn, "SELECT * FROM stage_model_pin WHERE stage_key = 'requirements' "
+                      "AND role = 'author'")
+    assert row["primary_model_id"] == "stub-author-v2"
+
+
+def test_a_fallback_on_another_provider_is_refused_and_the_refusal_says_what_would_fix_it(
+        conn, project) -> None:
+    _model(conn, "critic-slot-v1", provider="local-stub-critic")
+    _set_pin(conn, fallbacks=["critic-slot-v1"])
+    with pytest.raises(pins.PinRefused) as refused:
+        pins.assert_runnable(conn, stage_key="requirements", role="author",
+                             activation=_Activation("local-stub"), project=project)
+    message = str(refused.value)
+    assert "a fallback on another provider is a provider change" in message
+    assert "must name a model on 'local-stub'" in message
+
+
+def test_a_fallback_with_no_registry_row_is_refused(conn, project) -> None:
+    _set_pin(conn, fallbacks=["no-such-model"])
+    with pytest.raises(pins.PinRefused, match="which has no registry row"):
+        pins.assert_runnable(conn, stage_key="requirements", role="author",
+                             activation=_Activation("local-stub"), project=project)
+
+
+def test_a_disabled_fallback_is_refused(conn, project) -> None:
+    _model(conn, "stub-author-off", enabled=False)
+    _set_pin(conn, fallbacks=["stub-author-off"])
+    with pytest.raises(pins.PinRefused, match="which is disabled"):
+        pins.assert_runnable(conn, stage_key="requirements", role="author",
+                             activation=_Activation("local-stub"), project=project)
+
+
+def test_a_disabled_primary_names_the_fallback_and_why_it_is_not_used_automatically(
+        conn, project) -> None:
+    _model(conn, "stub-author-off", enabled=False)
+    _model(conn, "stub-author-spare")
+    _set_pin(conn, model_row_id="stub-author-off", fallbacks=["stub-author-spare"])
+    with pytest.raises(pins.PinRefused) as refused:
+        pins.assert_runnable(conn, stage_key="requirements", role="author",
+                             activation=_Activation("local-stub"), project=project)
+    assert "names stub-author-spare as fallback" in str(refused.value)
+    assert "does not switch to it on its own" in str(refused.value)
+
+
+def test_a_model_with_no_terms_of_its_own_cannot_be_pinned(conn, project) -> None:
+    _model(conn, "stub-author-noterms", terms_reference=None, terms_source=None,
+           terms_checked_on=None)
+    _set_pin(conn, model_row_id="stub-author-noterms")
+    with pytest.raises(pins.PinRefused) as refused:
+        pins.assert_runnable(conn, stage_key="requirements", role="author",
+                             activation=_Activation("local-stub"), project=project)
+    message = str(refused.value)
+    assert "records no terms of its own" in message
+    assert "pipe policy set-model-terms" in message, "a refusal names the command that fixes it"
+
+
+def test_terms_older_than_the_window_bound_are_unverified_rather_than_current(conn, project) -> None:
+    """One bound, not two: the terms reading ages out on the same number the minute window uses."""
+    assert failures.WINDOW_MEASURED_MAX_AGE_DAYS == 30, "a source literal with a test"
+    _real_provider(conn)
+    today = date.today()
+    _model(conn, "prov-test-v1", provider="prov-test",
+           terms_source="https://console.example/model-terms",
+           terms_checked_on=(today - timedelta(days=failures.WINDOW_MEASURED_MAX_AGE_DAYS)).isoformat())
+    _set_pin(conn, model_row_id="prov-test-v1")
+    row = pins.assert_runnable(conn, stage_key="requirements", role="author",
+                               activation=_Activation("prov-test"), project=project)
+    assert row["primary_model_id"] == "prov-test-v1", "the bound itself is still current"
+
+    db.x(conn, "UPDATE model_registry SET terms_checked_on = %s WHERE id = 'prov-test-v1'",
+         ((today - timedelta(days=failures.WINDOW_MEASURED_MAX_AGE_DAYS + 1)).isoformat(),))
+    with pytest.raises(pins.PinRefused) as refused:
+        pins.assert_runnable(conn, stage_key="requirements", role="author",
+                             activation=_Activation("prov-test"), project=project)
+    message = str(refused.value)
+    assert "unverified rather than current" in message
+    assert "past the 30-day bound" in message
+
+
+def test_a_model_on_a_real_provider_cannot_cite_a_local_terms_source(conn, project) -> None:
+    """The exemption follows the provider, so a model cannot dodge the age bound by writing one."""
+    _real_provider(conn)
+    _model(conn, "prov-test-v1", provider="prov-test", terms_source="local://test/no-terms")
+    _set_pin(conn, model_row_id="prov-test-v1")
+    with pytest.raises(pins.PinRefused, match="not a page that can be re-read"):
+        pins.assert_runnable(conn, stage_key="requirements", role="author",
+                             activation=_Activation("prov-test"), project=project)
+
+
+def test_the_terms_command_records_a_fresh_reading_and_makes_the_pin_serve_again(conn, project) -> None:
+    _real_provider(conn)
+    old = (date.today() - timedelta(days=failures.WINDOW_MEASURED_MAX_AGE_DAYS + 5)).isoformat()
+    _model(conn, "prov-test-v1", provider="prov-test",
+           terms_source="https://console.example/model-terms", terms_checked_on=old)
+    _set_pin(conn, model_row_id="prov-test-v1")
+    with pytest.raises(pins.PinRefused, match="unverified rather than current"):
+        pins.assert_runnable(conn, stage_key="requirements", role="author",
+                             activation=_Activation("prov-test"), project=project)
+    policy.set_model_terms(conn, "prov-test-v1",
+                           reference="We do not train on your Inputs or Outputs.",
+                           source="https://console.example/model-terms",
+                           checked_on=date.today().isoformat(),
+                           owner="owner", reason="the terms were re-read on the console")
+    row = pins.assert_runnable(conn, stage_key="requirements", role="author",
+                               activation=_Activation("prov-test"), project=project)
+    assert row["primary_model_id"] == "prov-test-v1"
+    assert "do not train" in row["terms_reference"]
+    event = db.q1(conn, "SELECT * FROM event_log WHERE type = 'model.terms_recorded' "
+                        "ORDER BY id DESC LIMIT 1")
+    assert event is not None, "a terms change is an audit event"
+
+
+def test_a_terms_refusal_is_written_on_the_decision_row(conn, project) -> None:
+    """One list of reasons, so a reason that refuses a stage also reaches the record of the refusal."""
+    _real_provider(conn)
+    stale = (date.today() - timedelta(days=failures.WINDOW_MEASURED_MAX_AGE_DAYS + 3)).isoformat()
+    _model(conn, "prov-test-v1", provider="prov-test",
+           terms_source="https://console.example/model-terms", terms_checked_on=stale)
+    _set_pin(conn, model_row_id="prov-test-v1")
+    decision = pins.record_decision(conn, attempt_id=None, stage_key="requirements", role="author",
+                                    activation=_Activation("prov-test"), project=project)
+    assert decision["decision"] == "refused"
+    assert "unverified rather than current" in decision["reason"]
+    assert "pipe policy set-model-terms" in decision["reason"]

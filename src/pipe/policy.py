@@ -99,6 +99,35 @@ def set_provider_status(conn: psycopg.Connection, provider_id: str, status: str,
     return {"provider": provider_id, "changed": True, "before": before, "after": status}
 
 
+def set_model_terms(conn: psycopg.Connection, model_row_id: str, *, reference: str, source: str,
+                    checked_on: str, owner: str, reason: str) -> dict[str, Any]:
+    """Record a fresh reading of a model's own terms.
+
+    A provider's services agreement is not the model's terms: an open-weight model can carry its own
+    licence, and the console lists terms per model id. A pin refuses a model whose terms are missing,
+    unreadable or older than the staleness bound in ``src/pipe/failures.py``, so this is the command
+    that makes a pin runnable again after a re-read. The clause is stored as it was read, with the
+    page and the date, so a later reader checks the sentence rather than a claim about it.
+    """
+    _require(owner, reason, "a model terms change")
+    if not reference.strip() or not source.strip():
+        raise PolicyError("a terms reading needs the clause and the page it was read from")
+    if not checked_on.strip():
+        raise PolicyError("a terms reading needs the date it was read")
+    row = db.q1(conn, "SELECT * FROM model_registry WHERE id = %s", (model_row_id,))
+    if row is None:
+        raise PolicyError(f"no model row {model_row_id!r}")
+    before = {"reference": row["terms_reference"], "source": row["terms_source"],
+              "checked_on": str(row["terms_checked_on"]) if row["terms_checked_on"] else None}
+    after = {"reference": reference, "source": source, "checked_on": checked_on}
+    db.x(conn, "UPDATE model_registry SET terms_reference = %s, terms_source = %s, "
+               "terms_checked_on = %s WHERE id = %s",
+         (reference, source, checked_on, model_row_id))
+    events.log_event(conn, owner, "model.terms_recorded",
+                     {"model": model_row_id, "before": before, "after": after, "reason": reason})
+    return {"model": model_row_id, "before": before, "after": after}
+
+
 def set_pack_certification(conn: psycopg.Connection, pack_id: str, status: str, *,
                            certified_at: str | None = None, owner: str, reason: str) -> dict[str, Any]:
     """Record a pack's certification, or retire it."""

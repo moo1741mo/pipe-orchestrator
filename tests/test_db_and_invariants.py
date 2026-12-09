@@ -107,8 +107,10 @@ def test_invariant_3_critic_family_must_differ_from_the_author(seeded, project):
     _insert_attempt(seeded, stage["id"], kind="author")
     seeded.execute(
         """
-        INSERT INTO model_registry (id, tier, provider_id, model_id, family, enabled)
-        VALUES ('stub-author-copy', 'T1', 'local-stub', 'stub-author-copy', 'stub-author', true)
+        INSERT INTO model_registry (id, tier, provider_id, model_id, family, enabled,
+                                    terms_reference, terms_source, terms_checked_on)
+        VALUES ('stub-author-copy', 'T1', 'local-stub', 'stub-author-copy', 'stub-author', true,
+                'no terms to read: this test row sits on a local slot', 'local://test/no-terms', '2026-12-05')
         """
     )
     with pytest.raises(psycopg.errors.RaiseException, match="critic family"):
@@ -267,11 +269,12 @@ def test_a_tampered_down_file_is_refused(conn, tmp_path):
     copy.mkdir()
     for path in source.glob("*.sql"):
         (copy / path.name).write_text(path.read_text())
-    assert migrate.down(conn, migrations_dir=copy, steps=1) == ["0025"]
+    latest = migrate.discover(copy)[-1].version
+    assert migrate.down(conn, migrations_dir=copy, steps=1) == [latest]
     (copy / "0001_init.down.sql").write_text(
         (copy / "0001_init.down.sql").read_text() + "\n-- edited after it was applied\n")
     with pytest.raises(RuntimeError, match="down file changed after it was applied"):
-        migrate.down(conn, migrations_dir=copy, steps=25)
+        migrate.down(conn, migrations_dir=copy, steps=len(migrate.discover(copy)))
 
 
 def test_the_schema_is_identical_after_down_and_up(dsn):

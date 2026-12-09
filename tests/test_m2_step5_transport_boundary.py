@@ -58,10 +58,15 @@ def _pin_to_gemini(conn) -> None:
                "VALUES ('gemini', 'Gemini', '{synthetic,public}', 'https://example.invalid', 'proposed') "
                "ON CONFLICT (id) DO NOTHING")
     db.x(conn, "INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens, "
-               "supports_json_schema, capabilities, enabled, checked_on) VALUES "
+               "supports_json_schema, capabilities, enabled, checked_on, terms_reference, "
+               "terms_source, terms_checked_on) VALUES "
                "('gemini-test-v1', 'T1', 'gemini', 'gemini-test-v1', 'gemini', 32000, true, "
-               "'{json_schema}', true, '2026-12-07') ON CONFLICT (id) DO NOTHING")
-    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = 'gemini-test-v1', pinned_on = '2026-12-07' "
+               "'{json_schema}', true, '2026-12-07', 'the clause as this test read it', "
+               " 'https://example.invalid/model-terms', CURRENT_DATE) "
+               "ON CONFLICT (id) DO NOTHING")
+    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = 'gemini-test-v1', "
+               "pinned_on = '2026-12-07', record_path = 'docs/00-m0-decisions/02-provider-terms.md', "
+               " basis = 'this test moves the pin to gemini-test-v1 on the same provider, as a model change' "
                "WHERE stage_key = 'requirements' AND role = 'author'")
 
 
@@ -120,7 +125,7 @@ def test_an_authorization_for_another_provider_refuses_before_construction(
     assert wire.calls == []
     decision = db.q1(conn, "SELECT * FROM routing_decision WHERE attempt_id = %s", (attempt["id"],))
     assert decision["decision"] == "refused"
-    assert "the pin names 'gemini'" in decision["reason"]
+    assert "names 'gemini', and the activated provider is 'openrouter'" in decision["reason"]
 
 
 def test_the_authorized_path_dials_once_and_settles_its_reservation(conn, project,

@@ -792,9 +792,12 @@ def test_a_413_measured_on_another_model_does_not_shrink_this_prompt(conn, proje
     second row is added here rather than the test being skipped."""
     db.x(conn, """
         INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens,
-                                    supports_json_schema, enabled, capabilities)
+                                    supports_json_schema, enabled, capabilities,
+                                    terms_reference, terms_source, terms_checked_on)
         VALUES ('stub-author-v1-alt', 'cheap', 'local-stub', 'stub-author-v1-alt', 'stub', 32000,
-                true, true, ARRAY['json_schema'])
+                true, true, ARRAY['json_schema'],
+                'no terms to read: this test row sits on a local slot',
+                'local://test/no-terms', '2026-12-05')
         ON CONFLICT (id) DO NOTHING
         """)
     stage, attempt = _stage_and_attempt(conn, project)
@@ -1096,11 +1099,16 @@ def _groq_rows(conn) -> None:
     # the registry id is the pin's handle; model_id is the name the family rules read, so it has to
     # be the real one or the pipeline cannot tell that this model reasons out of its own budget
     db.x(conn, "INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens, "
-               "supports_json_schema, capabilities, enabled, checked_on) VALUES "
+               "supports_json_schema, capabilities, enabled, checked_on, terms_reference, "
+               "terms_source, terms_checked_on) VALUES "
                "('openai/gpt-oss-120b', 'T1', 'groq', 'openai/gpt-oss-120b', 'openai-shape', 8000, "
-               "true, '{json_schema}', true, '2026-12-08') ON CONFLICT (id) DO NOTHING")
+               "true, '{json_schema}', true, '2026-12-08', 'the clause as this test read it', "
+               " 'https://example.invalid/model-terms', CURRENT_DATE) "
+               "ON CONFLICT (id) DO NOTHING")
     db.x(conn, "UPDATE stage_model_pin SET primary_model_id = 'openai/gpt-oss-120b', "
-               "pinned_on = '2026-12-08' WHERE stage_key = 'requirements' AND role = 'author'")
+               "pinned_on = '2026-12-08', record_path = 'docs/00-m0-decisions/02-provider-terms.md', "
+               " basis = 'this test moves the pin to openai/gpt-oss-120b on the same provider, as a model change' "
+               "WHERE stage_key = 'requirements' AND role = 'author'")
 
 
 def _answer(finish_reason: str, *, reasoning: int | None, text: str) -> str:

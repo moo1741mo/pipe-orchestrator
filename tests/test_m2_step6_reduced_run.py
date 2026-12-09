@@ -247,8 +247,10 @@ def _registered_model(conn, model_id: str) -> None:
                "VALUES ('groq', 'Groq', '{synthetic,public}', 'https://example.invalid', 'active') "
                "ON CONFLICT (id) DO NOTHING")
     db.x(conn, "INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens, "
-               "supports_json_schema, capabilities, enabled, checked_on) VALUES (%s, 'T1', 'groq', "
-               "%s, 'openai-shape', 32000, true, '{json_schema}', true, '2026-12-08') "
+               "supports_json_schema, capabilities, enabled, checked_on, terms_reference, "
+               "terms_source, terms_checked_on) VALUES (%s, 'T1', 'groq', "
+               "%s, 'openai-shape', 32000, true, '{json_schema}', true, '2026-12-08', "
+               "'the clause as this test read it', 'https://example.invalid/model-terms', CURRENT_DATE) "
                "ON CONFLICT (id) DO NOTHING", (f"groq-{model_id.replace('/', '-')}", model_id))
 
 

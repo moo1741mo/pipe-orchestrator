@@ -169,7 +169,9 @@ def test_the_pin_is_captured_at_call_time(conn, project):
     assert before["pinned_model_id"] == PINNED and before["pinned_provider_id"] == PINNED_PROVIDER
     assert before["pin_revision"], "the pin in force is recorded on the row, not only its model"
 
-    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = %s "
+    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = %s, "
+               "record_path = 'docs/00-m0-decisions/02-provider-terms.md', "
+               " basis = 'this test moves the pin to the other registry model on the same provider' "
                "WHERE stage_key = 'requirements' AND role = 'author'",
          (_registry_model_id(conn, OTHER),))
     after = _created(conn, stage, inner_index=1)

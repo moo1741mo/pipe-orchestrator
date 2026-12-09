@@ -87,10 +87,15 @@ def _pin_to_gemini(conn) -> None:
                "VALUES ('gemini', 'Gemini', '{synthetic,public}', 'https://example.invalid', 'active') "
                "ON CONFLICT (id) DO UPDATE SET status = 'active'")
     db.x(conn, "INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens, "
-               "supports_json_schema, capabilities, enabled, checked_on) VALUES "
+               "supports_json_schema, capabilities, enabled, checked_on, terms_reference, "
+               "terms_source, terms_checked_on) VALUES "
                "('gemini-test-v1', 'T1', 'gemini', 'gemini-test-v1', 'gemini', 32000, true, "
-               "'{json_schema}', true, '2026-12-07') ON CONFLICT (id) DO NOTHING")
-    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = 'gemini-test-v1', pinned_on = '2026-12-07' "
+               "'{json_schema}', true, '2026-12-07', 'the clause as this test read it', "
+               " 'https://example.invalid/model-terms', CURRENT_DATE) "
+               "ON CONFLICT (id) DO NOTHING")
+    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = 'gemini-test-v1', "
+               "pinned_on = '2026-12-07', record_path = 'docs/00-m0-decisions/02-provider-terms.md', "
+               " basis = 'this test moves the pin to gemini-test-v1 on the same provider, as a model change' "
                "WHERE stage_key = 'requirements' AND role = 'author'")
 
 
@@ -285,10 +290,15 @@ def test_a_provider_this_build_does_not_ship_can_be_driven_through_the_path_in_p
                "VALUES ('free-second', 'Second free provider', '{synthetic,public}', "
                "'https://example.invalid', 'active') ON CONFLICT (id) DO NOTHING")
     db.x(conn, "INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens, "
-               "supports_json_schema, capabilities, enabled, checked_on) VALUES "
+               "supports_json_schema, capabilities, enabled, checked_on, terms_reference, "
+               "terms_source, terms_checked_on) VALUES "
                "('free-second-v1', 'T1', 'free-second', 'free-second-v1', 'openai-shape', 32000, true, "
-               "'{json_schema}', true, '2026-12-08') ON CONFLICT (id) DO NOTHING")
-    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = 'free-second-v1', pinned_on = '2026-12-08' "
+               "'{json_schema}', true, '2026-12-08', 'the clause as this test read it', "
+               " 'https://example.invalid/model-terms', CURRENT_DATE) "
+               "ON CONFLICT (id) DO NOTHING")
+    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = 'free-second-v1', "
+               "pinned_on = '2026-12-08', record_path = 'docs/00-m0-decisions/02-provider-terms.md', "
+               " basis = 'this test moves the pin to free-second-v1 on the same provider, as a model change' "
                "WHERE stage_key = 'requirements' AND role = 'author'")
     monkeypatch.setattr(adapters, "IMPLEMENTED",
                         {**adapters.IMPLEMENTED, "free-second": adapters.GeminiAdapter})
@@ -323,10 +333,15 @@ def test_the_reasoning_a_call_reported_is_stored_beside_the_headroom_it_assumed(
                "VALUES ('groq', 'Groq', '{synthetic,public}', 'https://example.invalid', 'active') "
                "ON CONFLICT (id) DO NOTHING")
     db.x(conn, "INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens, "
-               "supports_json_schema, capabilities, enabled, checked_on) VALUES "
+               "supports_json_schema, capabilities, enabled, checked_on, terms_reference, "
+               "terms_source, terms_checked_on) VALUES "
                "('groq-oss-v1', 'T1', 'groq', 'openai/gpt-oss-120b', 'openai-shape', 32000, true, "
-               "'{json_schema}', true, '2026-12-08') ON CONFLICT (id) DO NOTHING")
-    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = 'groq-oss-v1', pinned_on = '2026-12-08' "
+               "'{json_schema}', true, '2026-12-08', 'the clause as this test read it', "
+               " 'https://example.invalid/model-terms', CURRENT_DATE) "
+               "ON CONFLICT (id) DO NOTHING")
+    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = 'groq-oss-v1', "
+               "pinned_on = '2026-12-08', record_path = 'docs/00-m0-decisions/02-provider-terms.md', "
+               " basis = 'this test moves the pin to groq-oss-v1 on the same provider, as a model change' "
                "WHERE stage_key = 'requirements' AND role = 'author'")
     attempt = _attempt(conn, project)
     answer = {"id": "chatcmpl-1",

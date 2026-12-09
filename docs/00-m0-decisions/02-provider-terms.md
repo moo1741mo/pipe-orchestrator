@@ -107,7 +107,9 @@ OpenRouter, fees and credits:
 ## The slots in use today
 
 The pipeline runs on the local fixture slots `local-stub` and `local-stub-critic`, which open no
-network connection at all: every M2 test and every stage run so far uses them. The three rows
+network connection at all: every M2 test and every stage run so far uses them. The machine's own M1
+gate stage runs on a third local slot, `local-escalation-author`, the escalation author recorded
+against the round 4 verdict; it opens no network connection either. The three rows
 above are the vendor providers implemented behind the adapter interface in M2. None of them is
 activated, and the stage pins point at the local slots until the activation decision is made.
 
