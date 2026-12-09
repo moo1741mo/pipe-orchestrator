@@ -307,6 +307,9 @@ class Usage:
     status: str
     input_tokens: int | None = None
     output_tokens: int | None = None
+    # how much of the completion the provider says went to thinking, when it says so at all: a
+    # detail of the output count, never a fourth budget, so it can never exceed it
+    reasoning_tokens: int | None = None
 
     VALID = "valid"
     MISSING = "missing"
@@ -319,6 +322,15 @@ class Usage:
             raise ValueError("valid usage needs both counts")
         if self.status != self.VALID and (self.input_tokens is not None or self.output_tokens is not None):
             raise ValueError("usage that is not valid cannot carry counts")
+        if self.reasoning_tokens is not None:
+            if self.status != self.VALID:
+                raise ValueError("usage that is not valid cannot carry a reasoning count")
+            if self.reasoning_tokens < 0:
+                raise ValueError("reasoning tokens cannot be negative")
+            if self.output_tokens is not None and self.reasoning_tokens > self.output_tokens:
+                raise ValueError(
+                    f"reasoning tokens ({self.reasoning_tokens}) cannot exceed the completion they "
+                    f"are part of ({self.output_tokens})")
 
 
 @dataclass(frozen=True)
@@ -380,6 +392,28 @@ def usage_from(
             raise ImpossibleUsage(
                 f"usage {total_key}={total} is less than its parts ({sum(values)})")
     return Usage(status=Usage.VALID, input_tokens=values[0], output_tokens=values[1])
+
+
+def reasoning_tokens_from(block: dict[str, Any] | None, *, details_key: str,
+                          reasoning_key: str) -> int | None:
+    """The reasoning tokens a provider reports, or None when it does not report any.
+
+    Absent is not zero: a provider that says nothing about thinking leaves the field unknown, and a
+    call that records a zero there would claim a measurement nobody made.
+    """
+    if not isinstance(block, dict):
+        return None
+    details = block.get(details_key)
+    if not isinstance(details, dict):
+        return None
+    value = details.get(reasoning_key)
+    if value is None:
+        return None
+    if not isinstance(value, int) or isinstance(value, bool):
+        raise ImpossibleUsage(f"usage {reasoning_key}={value!r} is not a whole number")
+    if value < 0:
+        raise ImpossibleUsage(f"usage {reasoning_key}={value} is negative")
+    return value
 
 
 @dataclass

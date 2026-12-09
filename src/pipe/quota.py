@@ -296,15 +296,33 @@ def record_estimate(conn: psycopg.Connection, attempt_id: str, *, tokens_in: int
 
 
 def record_usage(conn: psycopg.Connection, attempt_id: str, *, tokens_in: int, tokens_out: int,
-                 usage_available: bool = True) -> dict[str, Any]:
-    """Store what the provider reported. No usage means no numbers at all, not zeros that add up."""
+                 usage_available: bool = True, reasoning_tokens: int | None = None) -> dict[str, Any]:
+    """Store what the provider reported. No usage means no numbers at all, not zeros that add up.
+
+    ``reasoning_tokens`` is stored only when the provider reported it, and only on a schema that has
+    the column: a call that reported none leaves the field absent rather than writing a zero.
+    """
     if not usage_available and (tokens_in or tokens_out):
         raise QuotaRefused("an attempt with no usage cannot carry token counts")
     db.x(conn, "UPDATE attempt SET tokens_in = %s, tokens_out = %s, usage_available = %s WHERE id = %s",
          (tokens_in, tokens_out, usage_available, attempt_id))
+    if reasoning_tokens is not None and _has_column(conn, "attempt", "reasoning_tokens"):
+        db.x(conn, "UPDATE attempt SET reasoning_tokens = %s WHERE id = %s",
+             (int(reasoning_tokens), attempt_id))
     row = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))
     assert row is not None
     return row
+
+
+def _has_column(conn: psycopg.Connection, table: str, column: str) -> bool:
+    """Whether this schema carries the column. A pre-migration database answers no."""
+    row = db.q1(
+        conn,
+        "SELECT 1 AS present FROM information_schema.columns "
+        "WHERE table_name = %s AND column_name = %s",
+        (table, column),
+    )
+    return row is not None
 
 
 def reconcile(conn: psycopg.Connection, attempt: dict[str, Any]) -> dict[str, Any]:

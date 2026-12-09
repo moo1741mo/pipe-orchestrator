@@ -315,3 +315,36 @@ def test_an_effort_the_family_does_not_accept_is_refused_before_the_call() -> No
         "the refusal names what the family does accept")
     assert budget.validate_effort("stub-author-v1", "low") is None, (
         "a model that takes no effort has none to send")
+
+
+def _answer_with_usage(usage: dict | None) -> dict:
+    body: dict = {"id": "chatcmpl-1",
+                  "choices": [{"message": {"content": '{"summary": "ok"}'},
+                               "finish_reason": "stop"}]}
+    if usage is not None:
+        body["usage"] = usage
+    return body
+
+
+def test_the_reasoning_a_call_reported_is_read_from_the_usage_detail() -> None:
+    """R9-11: thinking is billed inside completion_tokens, so that detail is the only measurement."""
+    adapter = adapters.build("groq")
+    body = _answer_with_usage({"prompt_tokens": 11, "completion_tokens": 900, "total_tokens": 911,
+                               "completion_tokens_details": {"reasoning_tokens": 300}})
+    response = adapter.parse(adapter.prepare(REQUEST),
+                             WireAnswer(status=200, raw=json.dumps(body), headers={}))
+    assert response.usage.reasoning_tokens == 300
+
+
+def test_a_usage_block_without_the_detail_reports_no_reasoning() -> None:
+    """Absent is not zero: a provider that says nothing leaves the measurement unknown."""
+    adapter = adapters.build("groq")
+    body = _answer_with_usage({"prompt_tokens": 11, "completion_tokens": 12, "total_tokens": 23})
+    response = adapter.parse(adapter.prepare(REQUEST),
+                             WireAnswer(status=200, raw=json.dumps(body), headers={}))
+    assert response.usage.reasoning_tokens is None
+
+
+def test_a_reasoning_count_larger_than_the_completion_it_belongs_to_is_refused() -> None:
+    with pytest.raises(ValueError):
+        Usage(status=Usage.VALID, input_tokens=1, output_tokens=10, reasoning_tokens=11)

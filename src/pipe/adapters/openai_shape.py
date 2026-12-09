@@ -6,7 +6,7 @@ each provider module only supplies its URL, its headers and its credential varia
 from __future__ import annotations
 
 import json
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from typing import Any
 
 from .. import secrets
@@ -19,6 +19,7 @@ from .base import (
     Response,
     WireAnswer,
     http_error,
+    reasoning_tokens_from,
     require_complete,
     require_object,
     usage_from,
@@ -81,8 +82,15 @@ class OpenAICompatible(Adapter):
         text = message["content"]
         require_complete(first.get("finish_reason"), what=f"{self.provider_key} answer")
         parsed = require_object(text, what=f"{self.provider_key} answer") if text.strip() else None
-        usage = usage_from(data.get("usage"), input_key="prompt_tokens",
+        usage_block = data.get("usage")
+        usage = usage_from(usage_block, input_key="prompt_tokens",
                            output_key="completion_tokens", total_key="total_tokens")
+        # R9-11: a reasoning model bills its thinking inside completion_tokens, so the only way to
+        # learn what that thinking costs is to read the detail the provider puts beside the count.
+        thinking = reasoning_tokens_from(usage_block, details_key="completion_tokens_details",
+                                        reasoning_key="reasoning_tokens")
+        if thinking is not None and usage.status == usage.VALID:
+            usage = replace(usage, reasoning_tokens=thinking)
         return Response(text=text, parsed=parsed, usage=usage,
                         provider_request_id=data.get("id") if isinstance(data.get("id"), str) else None,
                         context_pack_hash=prepared.context_pack_hash, raw=raw,

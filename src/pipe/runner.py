@@ -243,9 +243,34 @@ def _answer_effort(conn: psycopg.Connection, stage: dict[str, Any], model_id: st
         raise RunRefused(str(refused)) from refused
 
 
+def _reasoning_headroom(conn: psycopg.Connection) -> tuple[int, str]:
+    """The tokens added for thinking, and where the number comes from.
+
+    A percentile of what calls actually reported, and the standing constant only while no call has
+    reported anything. The basis travels with the number so a reader can tell a measurement from an
+    assumption without reading the code: an unmeasured headroom says so in its own words.
+    """
+    present = db.q1(
+        conn,
+        "SELECT 1 AS present FROM information_schema.columns "
+        "WHERE table_name = 'attempt' AND column_name = 'reasoning_tokens'",
+    )
+    observed: list[int] = []
+    if present is not None:
+        observed = [int(row["reasoning_tokens"]) for row in
+                    db.q(conn, "SELECT reasoning_tokens FROM attempt "
+                               "WHERE reasoning_tokens IS NOT NULL")]
+    measured = budget_mod.observed_headroom(observed)
+    if measured is None:
+        return budget_mod.REASONING_HEADROOM_TOKENS, (
+            "unmeasured: no call has reported reasoning tokens, so the standing constant stands")
+    return measured, (f"p{budget_mod.HEADROOM_PERCENTILE} of {len(observed)} calls that reported "
+                      "reasoning tokens")
+
+
 def _shrink_to_the_ceiling(conn: psycopg.Connection, stage: dict[str, Any],
                            pin: dict[str, Any], budget: int | None,
-                           *, wanted: int) -> Shrink | None:
+                           *, wanted: int, headroom: int) -> Shrink | None:
     """Apply the ceiling the last 413 measured to this attempt's prompt budget.
 
     A 413 measured the whole request, so the prompt may only take what the ceiling leaves after the
@@ -275,7 +300,6 @@ def _shrink_to_the_ceiling(conn: psycopg.Connection, stage: dict[str, Any],
     if row is None or row["shrink_to"] is None:
         return None
     ceiling = int(row["shrink_to"])
-    headroom = budget_mod.output_budget(model_id, wanted) - int(wanted)
     allowance = budget_mod.prompt_allowance(ceiling, wanted, headroom)
     if allowance <= 0:
         raise RunRefused(
@@ -296,7 +320,12 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
     # the record of that pack is written on the attempt: a reduced prompt is a materially different
     # input, so it is never silent (R4-3).
     wanted = _answer_budget(conn, stage)
-    shrink = _shrink_to_the_ceiling(conn, stage, pin, _context_budget(pin), wanted=wanted)
+    headroom, headroom_basis = _reasoning_headroom(conn)
+    events.log_event(conn, "orchestrator", "budget.headroom",
+                     {"tokens": headroom, "basis": headroom_basis, "stage": stage["stage_key"]},
+                     project_id=project["id"], stage_id=stage["id"])
+    shrink = _shrink_to_the_ceiling(conn, stage, pin, _context_budget(pin), wanted=wanted,
+                                    headroom=headroom)
     budget = shrink.budget if shrink is not None else _context_budget(pin)
     packed = None
     if budget is None:
@@ -344,7 +373,8 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
                                    # prompt.author_request, so this is the answer the stage wants
                                    max_output_tokens=wanted,
                                    reasoning_effort=_answer_effort(
-                                       conn, stage, str(pin.get("model_id") or "")))
+                                       conn, stage, str(pin.get("model_id") or "")),
+                                   headroom=headroom)
         except routed_call.CallRefused as refused:
             # The call may not be made at all: no transport was constructed, and the stage stops
             # here with the reason the decision recorded.
@@ -441,6 +471,7 @@ def _repair(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
                                    max_output_tokens=_answer_budget(conn, stage),
                                    reasoning_effort=_answer_effort(
                                        conn, stage, str(pin.get("model_id") or "")),
+                                   headroom=_reasoning_headroom(conn)[0],
                                    defects=list(brief["defect_ids"]))
         except routed_call.CallRefused as refused:
             events.log_event(conn, "orchestrator", "attempt.refused",

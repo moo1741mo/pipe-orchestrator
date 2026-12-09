@@ -589,9 +589,9 @@ def test_a_413_ceiling_caps_the_next_prompt_and_leaves_room_for_the_completion(c
     stage, attempt = _stage_and_attempt(conn, project)
     _record_ceiling(conn, attempt, 8000, "stub-author-v1")
     pin = {"model_id": "stub-author-v1"}
-    assert runner._shrink_to_the_ceiling(conn, stage, pin, None, wanted=1024).budget == 6976, (
+    assert runner._shrink_to_the_ceiling(conn, stage, pin, None, wanted=1024, headroom=0).budget == 6976, (
         "8000 less the 1024-token answer; this model does not reason, so it needs no headroom")
-    assert runner._shrink_to_the_ceiling(conn, stage, pin, 2000, wanted=1024).budget == 2000, (
+    assert runner._shrink_to_the_ceiling(conn, stage, pin, 2000, wanted=1024, headroom=0).budget == 2000, (
         "a prompt budget already below the allowance is not raised by the ceiling")
 
 
@@ -604,7 +604,7 @@ def test_the_answer_budget_is_the_requests_ask_and_not_the_prompt_budget(conn, p
     pin = {"model_id": "stub-author-v1", "context_tokens": 32000}
     context_budget = 32000 - 32000 // 4
     assert context_budget == 24000, "the prompt budget for this pin"
-    assert runner._shrink_to_the_ceiling(conn, stage, pin, context_budget, wanted=1024).budget == 6976, (
+    assert runner._shrink_to_the_ceiling(conn, stage, pin, context_budget, wanted=1024, headroom=0).budget == 6976, (
         "the answer budget is the 1024 the request asks for, not the 24000 the prompt may use; "
         "reading the prompt budget as the answer gives zero here")
 
@@ -615,7 +615,7 @@ def test_a_ceiling_that_cannot_cover_the_completion_refuses_instead_of_packing_n
     _record_ceiling(conn, attempt, 8000, "stub-author-v1")
     pin = {"model_id": "stub-author-v1", "context_tokens": 32000}
     with pytest.raises(runner.RunRefused) as caught:
-        runner._shrink_to_the_ceiling(conn, stage, pin, 24000, wanted=24000)
+        runner._shrink_to_the_ceiling(conn, stage, pin, 24000, wanted=24000, headroom=0)
     assert "8000" in str(caught.value) and "24000" in str(caught.value), (
         "the refusal names the ceiling and the answer it cannot cover")
 
@@ -633,10 +633,10 @@ def test_a_413_measured_on_another_model_does_not_shrink_this_prompt(conn, proje
     stage, attempt = _stage_and_attempt(conn, project)
     _record_ceiling(conn, attempt, 8000, "stub-author-v1-alt")
     pin = {"model_id": "stub-author-v1", "context_tokens": 32000}
-    assert runner._shrink_to_the_ceiling(conn, stage, pin, 24000, wanted=1024) is None, (
+    assert runner._shrink_to_the_ceiling(conn, stage, pin, 24000, wanted=1024, headroom=0) is None, (
         "a ceiling measured on another model says nothing about this one")
     db.x(conn, "UPDATE attempt SET model_id = 'stub-author-v1' WHERE id = %s", (attempt["id"],))
-    assert runner._shrink_to_the_ceiling(conn, stage, pin, 24000, wanted=1024).budget == 6976, (
+    assert runner._shrink_to_the_ceiling(conn, stage, pin, 24000, wanted=1024, headroom=0).budget == 6976, (
         "the same ceiling does apply once it was measured on the model this stage pins")
 
 
@@ -645,5 +645,5 @@ def test_a_413_recorded_on_another_stage_kind_does_not_shrink_this_prompt(conn, 
     _record_ceiling(conn, attempt, 8000, "stub-author-v1")
     db.x(conn, "UPDATE attempt SET error_class = 'rate_limited' WHERE id = %s", (attempt["id"],))
     pin = {"model_id": "stub-author-v1", "context_tokens": 32000}
-    assert runner._shrink_to_the_ceiling(conn, stage, pin, 24000, wanted=1024) is None, (
+    assert runner._shrink_to_the_ceiling(conn, stage, pin, 24000, wanted=1024, headroom=0) is None, (
         "only a request-too-large answer carries a ceiling to shrink to")

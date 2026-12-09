@@ -34,6 +34,17 @@ from .adapters.transport import LiveTransport
 from .stubs import StubAgents
 
 
+def _record_headroom(conn: psycopg.Connection, attempt_id: str, applied: int) -> None:
+    """Store the headroom added to this call, on a schema that has the column."""
+    present = db.q1(
+        conn,
+        "SELECT 1 AS present FROM information_schema.columns "
+        "WHERE table_name = 'attempt' AND column_name = 'reasoning_headroom'",
+    )
+    if present is not None:
+        db.x(conn, "UPDATE attempt SET reasoning_headroom = %s WHERE id = %s", (applied, attempt_id))
+
+
 def _estimate(request: Any) -> tuple[int, int]:
     """What the call is expected to cost, before it is made. A reservation needs a number."""
     prompt_length = f"{request.system_prompt}\n{request.context}"
@@ -43,7 +54,7 @@ def _estimate(request: Any) -> tuple[int, int]:
 def run(conn: psycopg.Connection, *, attempt: dict[str, Any], stage_key: str, role: str,
         project: dict[str, Any], prompt_text: str | None = None, max_output_tokens: int = 1024,
         stubs: StubAgents | None = None, defects: list[str] | None = None,
-        reasoning_effort: str | None = None) -> dict[str, Any]:
+        reasoning_effort: str | None = None, headroom: int | None = None) -> dict[str, Any]:
     """Route, reserve and make one call for one attempt. Nothing here takes its own authority.
 
     A caller hands material, not a mechanism: the prompt this pipeline built, the answer budget,
@@ -80,7 +91,11 @@ def run(conn: psycopg.Connection, *, attempt: dict[str, Any], stage_key: str, ro
     request = prompt.author_request(prompt_text=prompt_text, model_id=str(pin_row["model_id"]),
                                     stage_key=stage_key, max_output_tokens=max_output_tokens,
                                     repair=defects is not None,
-                                    reasoning_effort=reasoning_effort)
+                                    reasoning_effort=reasoning_effort, headroom=headroom)
+    # R9-11: the headroom this call was actually asked for is written on the attempt, so the
+    # assumption and the reasoning the provider reports back sit on the same row and can be compared.
+    _record_headroom(conn, attempt["id"],
+                     int(request.max_output_tokens) - int(max_output_tokens))
     tokens_in, tokens_out = _estimate(request)
     quota.record_estimate(conn, attempt["id"], tokens_in=tokens_in, tokens_out=tokens_out)
     stage = routed_call.stage_row(conn, attempt)
@@ -112,6 +127,7 @@ def run(conn: psycopg.Connection, *, attempt: dict[str, Any], stage_key: str, ro
             "serving_transport": "live",
             "tokens_in": usage.input_tokens if usage.input_tokens is not None else 0,
             "tokens_out": usage.output_tokens if usage.output_tokens is not None else 0,
+            "reasoning_tokens": usage.reasoning_tokens,
             "serving_model_id": pin_row["primary_model_id"], "serving_provider_id": provider_id,
             "provider_id": provider_id, "adapter": held.get("adapter"), "transport": None,
             "reservation": held.get("reservation"), "called": True}
@@ -131,6 +147,7 @@ def _stub(conn: psycopg.Connection, *, attempt: dict[str, Any], stage_key: str,
                                          stage=routed_call.stage_row(conn, attempt), call=call)
     return {"decision": decision, "output": output, "response": None,
             "serving_transport": "stub", "tokens_in": None, "tokens_out": None,
+            "reasoning_tokens": None,
             "serving_model_id": None, "serving_provider_id": None,
             "provider_id": provider_id, "adapter": None, "transport": None,
             "reservation": None, "called": True}
@@ -159,7 +176,7 @@ def _settle(conn: psycopg.Connection, *, attempt: dict[str, Any], held: dict[str
     tokens_in = usage.input_tokens if usage.input_tokens is not None else 0
     tokens_out = usage.output_tokens if usage.output_tokens is not None else 0
     quota.record_usage(conn, attempt["id"], tokens_in=tokens_in, tokens_out=tokens_out,
-                       usage_available=valid)
+                       usage_available=valid, reasoning_tokens=usage.reasoning_tokens)
     quota.settle(conn, reservation, tokens_in=tokens_in, tokens_out=tokens_out,
                  usage_available=valid)
     events.log_event(conn, "orchestrator", "call.settled",

@@ -315,6 +315,42 @@ def test_a_provider_this_build_does_not_ship_can_be_driven_through_the_path_in_p
     assert "free-second" not in source, "the execution path knows no provider by name"
 
 
+def test_the_reasoning_a_call_reported_is_stored_beside_the_headroom_it_assumed(
+        conn, project, monkeypatch) -> None:
+    """R9-11 end to end: the detail is read, stored on the attempt, and the headroom the call was
+    asked for is on the same row, so the assumption can be checked against the observation."""
+    db.x(conn, "INSERT INTO provider (id, name, allowed_data_classes, terms_url, status) "
+               "VALUES ('groq', 'Groq', '{synthetic,public}', 'https://example.invalid', 'active') "
+               "ON CONFLICT (id) DO NOTHING")
+    db.x(conn, "INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens, "
+               "supports_json_schema, capabilities, enabled, checked_on) VALUES "
+               "('groq-oss-v1', 'T1', 'groq', 'openai/gpt-oss-120b', 'openai-shape', 32000, true, "
+               "'{json_schema}', true, '2026-12-08') ON CONFLICT (id) DO NOTHING")
+    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = 'groq-oss-v1', pinned_on = '2026-12-08' "
+               "WHERE stage_key = 'requirements' AND role = 'author'")
+    attempt = _attempt(conn, project)
+    answer = {"id": "chatcmpl-1",
+              "choices": [{"message": {"content": "{\"summary\": \"ok\"}"},
+                           "finish_reason": "stop"}],
+              "usage": {"prompt_tokens": 11, "completion_tokens": 900, "total_tokens": 911,
+                        "completion_tokens_details": {"reasoning_tokens": 300}}}
+    wire, _built = wire_harness.install(
+        monkeypatch,
+        answers={"https://api.groq.com/openai/v1/chat/completions": (200, json.dumps(answer))})
+    monkeypatch.setattr("pipe.routed_call.authorization_for", lambda provider_id: _activation("groq"))
+
+    outcome = execution.run(conn, attempt=attempt, stage_key="requirements", role="author",
+                            project=project, prompt_text=PROMPT, max_output_tokens=1024)
+    assert outcome["reasoning_tokens"] == 300
+    assert len(wire.calls) == 1
+    row = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt["id"],))
+    assert row["reasoning_tokens"] == 300, "what the provider reported is stored on the attempt"
+    assert row["reasoning_headroom"] == 3000, (
+        "and the headroom the call was asked for is on the same row as what it turned out to spend")
+    assert json.loads(wire.calls[0].body)["max_completion_tokens"] == 4024, (
+        "the request asked for the answer the stage wanted plus the headroom")
+
+
 def test_the_runner_holds_no_route_of_its_own() -> None:
     """Mechanically: the runner names no transport, no adapter builder and no quota call."""
     source = (ROOT / "src" / "pipe" / "runner.py").read_text(encoding="utf-8")

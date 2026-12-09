@@ -12,10 +12,19 @@ caller wanted.
 """
 from __future__ import annotations
 
-# An assumption, not a measurement: roughly what a gpt-oss model spends reasoning before it starts
-# answering. It stands until recorded usage sets it from completion_tokens_details.reasoning_tokens.
+import math
+from collections.abc import Iterable
+
+# The standing assumption, and only that: four times the one measurement that existed when it was
+# written, a single live call that reported 777 output tokens in total, thinking included. It is
+# what a call adds for thinking while no call has reported reasoning tokens; the moment attempts
+# record them, ``observed_headroom`` replaces it with a percentile of what was actually observed.
 # It is headroom added to the caller's budget, not a cap.
 REASONING_HEADROOM_TOKENS = 3000
+
+# Which percentile of observed reasoning the headroom has to cover. Most calls think less than the
+# worst one, and paying the maximum on every call buys prompt room nothing needs.
+HEADROOM_PERCENTILE = 95
 
 # Every model in this family reasons before it answers, whatever a provider prefixes its id with:
 # the same model is served as "openai/gpt-oss-120b", as "openai/gpt-oss-20b", and as a bare
@@ -56,15 +65,30 @@ def validate_effort(model_id: str, effort: str | None) -> str | None:
     return effort
 
 
-def output_budget(model_id: str, wanted: int) -> int:
+def observed_headroom(observed: Iterable[int]) -> int | None:
+    """The headroom a percentile of recorded reasoning spends supports, or None if nothing recorded.
+
+    None is the answer that matters: it says the pipeline has no measurement, and a caller that
+    turns None into zero would silently ask every reasoning model for exactly its answer and
+    truncate it. Nearest-rank, so the result is always a number some call actually spent.
+    """
+    values = sorted(int(v) for v in observed)
+    if not values:
+        return None
+    rank = max(math.ceil(HEADROOM_PERCENTILE / 100 * len(values)), 1)
+    return values[rank - 1]
+
+
+def output_budget(model_id: str, wanted: int, *, headroom: int | None = None) -> int:
     """The completion budget to ask the provider for, given the answer size the caller wants.
 
     A caller's 1024 stays 1024 for a model that does not reason, and becomes 4024 for one that
-    does, so the answer the caller asked for survives the thinking in front of it.
+    does, so the answer the caller asked for survives the thinking in front of it. ``headroom`` is
+    the observed percentile when one exists; the constant stands only while nothing is recorded.
     """
     asked = max(int(wanted), 1)
     if is_reasoning_model(model_id):
-        return asked + REASONING_HEADROOM_TOKENS
+        return asked + (REASONING_HEADROOM_TOKENS if headroom is None else max(int(headroom), 0))
     return asked
 
 

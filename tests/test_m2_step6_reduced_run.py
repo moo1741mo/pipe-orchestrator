@@ -4,7 +4,7 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-from pipe import budget, db, hashing, projects, prompt, runner
+from pipe import attempts, budget, db, hashing, projects, prompt, registry, runner
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -247,3 +247,27 @@ def test_a_stage_declares_how_hard_its_pinned_model_thinks(conn, project) -> Non
                                     stage_key="handoff", max_output_tokens=1024,
                                     reasoning_effort="low")
     assert request.reasoning_effort == "low"
+
+
+def test_the_headroom_is_a_percentile_of_what_calls_reported_or_the_constant(conn, project) -> None:
+    """R9-11: an unmeasured headroom names itself as one; a measured one stops being a constant."""
+    tokens, basis = runner._reasoning_headroom(conn)
+    assert tokens == budget.REASONING_HEADROOM_TOKENS
+    assert "unmeasured" in basis, "an assumption says so in its own words"
+
+    assert budget.observed_headroom([]) is None, "no measurement is not a zero"
+    assert budget.observed_headroom([120]) == 120
+    assert budget.observed_headroom(range(1, 101)) == 95, "nearest-rank p95 of 1..100"
+    assert budget.output_budget("openai/gpt-oss-120b", 1024, headroom=800) == 1824
+    assert budget.output_budget("stub-author-v1", 1024, headroom=800) == 1024, (
+        "a model that does not reason is asked for its answer and nothing more")
+
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    pin = registry.model_pin(conn, stage["stage_key"], "author")
+    attempt, _created = attempts.get_or_create(conn, stage=stage, kind="author", inner_index=0,
+                                               pin=pin, prompt_hash="p", input_bundle_hash="b",
+                                               input_version_ids=[])
+    db.x(conn, "UPDATE attempt SET reasoning_tokens = 800 WHERE id = %s", (attempt["id"],))
+    tokens, basis = runner._reasoning_headroom(conn)
+    assert tokens == 800, "the one call that reported sets the headroom"
+    assert "p95" in basis and "1 calls" in basis, f"and the basis says what it is: {basis}"
