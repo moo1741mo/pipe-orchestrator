@@ -305,8 +305,12 @@ def _reasoning_headroom(conn: psycopg.Connection, *, stage_id: str | None, model
             return []
         rows = db.q(
             conn,
+            # A cut call's count is censored at the ask it was given, so it is a floor and not a
+            # sample: letting one in would drag a stage's own headroom down to the budget it was
+            # cut at, which is the number that was already too small.
             "SELECT reasoning_tokens FROM attempt "
-            " WHERE reasoning_tokens IS NOT NULL AND model_id = %s "
+            " WHERE reasoning_tokens IS NOT NULL AND error_class IS DISTINCT FROM 'output_truncated' "
+            "   AND model_id = %s "
             "   AND reasoning_effort_applied IS NOT DISTINCT FROM %s "
             "   AND kind IN ('author', 'repair')"
             + (" AND stage_id = %s" if stage is not None else ""),

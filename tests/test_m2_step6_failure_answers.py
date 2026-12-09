@@ -832,17 +832,19 @@ def _groq_rows(conn) -> None:
     db.x(conn, "INSERT INTO provider (id, name, allowed_data_classes, terms_url, status) "
                "VALUES ('groq', 'groq', '{synthetic,public}', 'https://example.invalid', 'active') "
                "ON CONFLICT (id) DO UPDATE SET status = 'active'")
+    # the registry id is the pin's handle; model_id is the name the family rules read, so it has to
+    # be the real one or the pipeline cannot tell that this model reasons out of its own budget
     db.x(conn, "INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens, "
                "supports_json_schema, capabilities, enabled, checked_on) VALUES "
-               "('groq-free-v1', 'T1', 'groq', 'groq-free-v1', 'openai-shape', 8000, true, "
-               "'{json_schema}', true, '2026-12-08') ON CONFLICT (id) DO NOTHING")
-    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = 'groq-free-v1', "
+               "('openai/gpt-oss-120b', 'T1', 'groq', 'openai/gpt-oss-120b', 'openai-shape', 8000, "
+               "true, '{json_schema}', true, '2026-12-08') ON CONFLICT (id) DO NOTHING")
+    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = 'openai/gpt-oss-120b', "
                "pinned_on = '2026-12-08' WHERE stage_key = 'requirements' AND role = 'author'")
 
 
 def _answer(finish_reason: str, *, reasoning: int | None, text: str) -> str:
-    body = {"id": "chatcmpl-retry", "choices": [{"message": {"content": text},
-                                                 "finish_reason": finish_reason}],
+    body = {"id": "chatcmpl-retry", "model": "openai/gpt-oss-120b",
+            "choices": [{"message": {"content": text}, "finish_reason": finish_reason}],
             "usage": {"prompt_tokens": 900, "completion_tokens": 40, "total_tokens": 940}}
     if reasoning is not None:
         body["usage"]["completion_tokens_details"] = {"reasoning_tokens": reasoning}
@@ -882,7 +884,8 @@ def _cut_then_retry(conn, store, project, tmp_path, monkeypatch) -> dict:
     root = _activated_repo(tmp_path, "groq")
     _groq_rows(conn)
     stage = projects.stage_row(conn, project["id"], "requirements")
-    _measured_ceiling(conn, stage, ceiling=8000, model_id="groq-free-v1", provider_id="groq")
+    _measured_ceiling(conn, stage, ceiling=8000, model_id="openai/gpt-oss-120b",
+                      provider_id="groq")
     monkeypatch.setattr("pipe.routed_call.authorization_for", _resolver(root))
     wire, _built = wire_harness.install(monkeypatch)
 
@@ -930,15 +933,40 @@ def test_a_cut_completion_earns_a_second_attempt_row_that_names_the_first(
     assert authored[1]["status"] == "ok", "and the second call is the one that produced the answer"
 
 
-@pytest.mark.xfail(strict=True, reason=(
-    "the corrected budget is recorded on the cut attempt and the retry's identity is right, but the "
-    "second request is still built from the stage's own budget instead of the corrected one; this "
-    "assertion flips to a pass when that wiring lands, and a strict xfail then forces it to be "
-    "removed deliberately rather than forgotten"))
 def test_the_retry_request_carries_the_corrected_budget(
         conn, store, project, tmp_path, monkeypatch) -> None:
     run = _cut_then_retry(conn, store, project, tmp_path, monkeypatch)
     corrected = run["first"]["corrected_completion"]
-    sent = json.loads(run["wire"].calls[-1].body)
+    # call 0 is the cut author call; call 1 is the retry. The gate critic calls come after it, so
+    # the last call on the wire is not the one this is about.
+    sent = json.loads(run["wire"].calls[1].body)
+    second = run["authored"][1]
     assert sent["max_completion_tokens"] >= corrected, (
-        f"the retry asks for {sent['max_completion_tokens']}, the correction recorded {corrected}")
+        f"the retry asks for {sent['max_completion_tokens']}, the correction recorded {corrected}; "
+        f"first asked {run['first']['tokens_estimated_out']} headroom {run['first']['reasoning_headroom']} "
+        f"corrected {corrected}; second row headroom {second['reasoning_headroom']} "
+        f"asked {second['tokens_estimated_out']} retry_of {second['retry_of']}")
+
+
+def test_a_cut_call_is_a_floor_and_never_a_headroom_sample(conn, project) -> None:
+    """A censored count must not become the stage's own headroom: it is the number that was too small."""
+    _groq_rows(conn)
+    stage, attempt = _stage_and_attempt(conn, project)
+    whole_id = "00000000-0000-0000-0000-00000000a003"
+    db.x(conn, """
+        INSERT INTO attempt (id, stage_id, outer_round, inner_index, kind, tier, provider_id,
+                             model_id, prompt_hash, input_bundle_hash, idempotency_key, status,
+                             reasoning_tokens)
+        VALUES (%s, %s, 1, 1, 'author', 'T1', 'groq', 'openai/gpt-oss-120b', 'p', 'i3', %s, 'ok',
+                500)
+        """, (whole_id, stage["id"], whole_id))
+    # the cut call was stopped at a 900-token budget, so its count is a floor at 900 and would be
+    # the largest number in the sample if it were allowed in
+    db.x(conn, "UPDATE attempt SET reasoning_tokens = 900, error_class = 'output_truncated', "
+               "model_id = 'openai/gpt-oss-120b', provider_id = 'groq' WHERE id = %s",
+         (attempt["id"],))
+
+    headroom, basis = runner._reasoning_headroom(conn, stage_id=stage["id"],
+                                                 model_id="openai/gpt-oss-120b", reasoning_effort=None)
+    assert headroom == 500, "the completed call is the sample; the cut call is not"
+    assert "1 call" in basis, f"the basis says how many samples it used: {basis}"
