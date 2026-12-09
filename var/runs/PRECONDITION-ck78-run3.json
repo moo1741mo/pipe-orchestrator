@@ -1,0 +1,10 @@
+{
+  "at": "2026-12-09T01:19:30+00:00",
+  "tree": "d95db439bbf39f3711ed2e9594e8967e878fca72dde8dfe5857a899b1e7a7bec",
+  "canary_dirs": 311,
+  "processes": [
+    "  2663 /home/sandbox/.local/lib/python3.10/site-packages/pgserver/pginstall/bin/postgres -D /tmp/pipe-pg-97iy9v1x -h  -k /tmp/pipe-pg-97iy9v1x",
+    "  3053 /home/sandbox/.local/lib/python3.10/site-packages/pgserver/pginstall/bin/postgres -D /tmp/pipe-mutants-r5zbx5gp/pg -h  -k /tmp/pipe-mutants-r5zbx5gp/pg",
+    "  6309 /home/sandbox/.local/lib/python3.10/site-packages/pgserver/pginstall/bin/postgres -D /tmp/pipe-pg-kuw73oze -h  -k /tmp/pipe-pg-kuw73oze"
+  ]
+}
