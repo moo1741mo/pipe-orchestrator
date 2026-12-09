@@ -46,7 +46,11 @@ class OpenAICompatible(Adapter):
                                 "strict": True},
             },
         }
-        headers = {"content-type": "application/json", **(self.extra_headers or {})}
+        headers = {"content-type": "application/json",
+                   # Cloudflare in front of api.groq.com answers HTTP 403 "error code: 1010" to
+                   # any request carrying Python's default User-Agent, so the wire names itself.
+                   "user-agent": "pipe-orchestrator/0.1",
+                   **(self.extra_headers or {})}
         key = self.credential()
         if key:
             headers["authorization"] = f"Bearer {key}"
