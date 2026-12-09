@@ -274,6 +274,9 @@ def test_the_canary_fixture_never_reaches_the_production_registry(conn) -> None:
     assert row["terms_checked_on"] is None, "no terms review happened, so no date is recorded"
     assert not row["terms_url"].startswith(("http://", "https://")), row["terms_url"]
     assert row["status"] == "active"
+    assert json.loads((harness.ROOT / "fixtures" / "provider_activation.json")
+                      .read_text(encoding="utf-8"))["entries"] == activation.entries_at(paths.ROOT), \
+        "installing the canary fixture left the allowlist as the owner committed it"
 
 
 def test_the_canary_refuses_a_database_it_cannot_identify_as_a_test_database(conn, pg_uri) -> None:
@@ -448,4 +451,10 @@ def test_the_substituted_resolver_changes_only_the_activation_object(conn) -> No
     allowed = pins.record_decision(conn, attempt_id=open_attempt["id"], stage_key="requirements",
                                    role="author", activation=granted, project=open_project)
     assert allowed["decision"] == "allowed", allowed["reason"]
+
+    # nothing the substitution did reached the allowlist, in the working tree or in the commit
+    assert allowlist.read_text(encoding="utf-8") == before_text, \
+        "the substitution wrote to the allowlist in the working tree"
+    assert activation.entries_at(paths.ROOT) == before, \
+        "the substitution reached the committed allowlist"
 
