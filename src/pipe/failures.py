@@ -133,7 +133,6 @@ class Answer:
     repair: bool = False
     reduced: bool = False
     shrink_to: int | None = None
-    minute_limit: int | None = None
     # "scheduled" means a retry is due at retry_at; "held" means nothing retries this stage on its
     # own. It is a field rather than a phrase in the reason, because the gate that decides whether a
     # retry may run reads it, and that gate must not be reading English.
@@ -172,7 +171,7 @@ def classify(error: BaseException, *, resets_at: datetime | None = None,
             per_minute = (f" the provider's own per-minute ceiling is {minute}" if minute is not None
                           else "")
             return Answer(kind=CAPACITY, stage_state="waiting_capacity", attempt_status="parked",
-                          error_class="rate_limited", retry_at=until, minute_limit=minute,
+                          error_class="rate_limited", retry_at=until,
                           retry_policy="scheduled" if until is not None else "held",
                           reason=(f"the provider asked us to wait {wait:g}s (Retry-After), and the "
                                   "reservation stays held in both the minute and the day window."

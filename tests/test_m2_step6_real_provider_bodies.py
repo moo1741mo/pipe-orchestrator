@@ -149,6 +149,7 @@ def test_the_per_minute_ceiling_comes_from_the_body_not_from_the_daily_header() 
     assert held.header("x-ratelimit-limit-requests") == "1000", "the header is the per-day budget"
     assert minute_request_limit(held.raw) == 30, "the body names the per-minute ceiling"
     answer = failures.classify(http_error("groq", held), now=MOMENT)
-    assert answer.minute_limit == 30
-    assert answer.minute_limit != 1000, "a per-minute policy must not read the per-day header"
+    # the number's one consumer is the request window the refusal teaches (routed_call does that
+    # from the error, before classification); the answer records it in the reason it leaves behind
     assert "per-minute ceiling is 30" in answer.reason
+    assert "1000" not in answer.reason, "a per-minute policy must not read the per-day header"
