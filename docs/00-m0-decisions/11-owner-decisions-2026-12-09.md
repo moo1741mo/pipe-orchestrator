@@ -115,9 +115,19 @@ page at 14:40 EET listed only the owner's own key `GHJFJK`, which is untouched, 
 - It does not approve any paid tier, any credit purchase, or any card being added.
 - It does not permit real client data on this tier, whatever the limits turn out to be.
 
-## Where the evidence of the first call lives
+## What the first calls actually returned
 
-The first live call through the pipeline's own execution path is recorded, with the request that
-was sent, the provider's answer, its reported usage and the quota windows afterwards, in
-`var/m2step10/activation-evidence.json`. That file is evidence, not source, and stays untracked so
-that the measured tree and the commit that activates the provider are the same tree.
+The numbers below are the evidence of the first live calls through the pipeline's own execution
+path, read from the raw response bytes by the build agent at 15:20 on 2026-12-09. The raw bytes
+lived in the activation sandbox and were not carried into this tree, so what follows is what they
+showed rather than a file a reader can open here.
+
+- 2026-12-09T13:20:01Z, model `openai/gpt-oss-120b`, `max_completion_tokens` exactly 1500, a
+  stage-shaped prompt: `finish_reason` stop, 974 characters of content, `completion_tokens` 359 of
+  which 155 were reasoning.
+- 2026-12-09T13:31:22Z, model `qwen/qwen3.8-27b`, through the adapter's own `prepare` and `parse`:
+  200, valid schema JSON, `prompt_tokens` 97 and `completion_tokens` 153, no reasoning key in the
+  message object and no `completion_tokens_details` in usage.
+
+Raw provider captures are to be committed under `docs/evidence` in the next unit, so that a
+number like the ones above can be checked against bytes in the tree rather than against a report.

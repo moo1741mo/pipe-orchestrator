@@ -23,6 +23,12 @@ from pathlib import Path
 import pytest
 import wire_harness
 
+from pipe import activation, adapters, db, execution, paths, projects, quota, runner
+from pipe.adapters import transport as transport_mod
+from pipe.adapters.base import Request, TransportError, WireAnswer
+from pipe.adapters.transport import DormantAdapter, LiveTransport, PreparedRequest
+from pipe.ids import stable_id
+
 
 @pytest.fixture(autouse=True)
 def _live_path_opted_in(monkeypatch):
@@ -33,12 +39,6 @@ def _live_path_opted_in(monkeypatch):
     transport's own send is patched, so the flag permits the object and no request leaves.
     """
     monkeypatch.setenv("PIPE_ALLOW_LIVE_PROVIDER", "1")
-
-from pipe import activation, adapters, db, execution, paths, projects, quota, runner
-from pipe.adapters import transport as transport_mod
-from pipe.adapters.base import Request, TransportError, WireAnswer
-from pipe.adapters.transport import DormantAdapter, LiveTransport, PreparedRequest
-from pipe.ids import stable_id
 
 ROOT = Path(__file__).resolve().parents[1]
 REQUEST = Request(

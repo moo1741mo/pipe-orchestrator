@@ -380,7 +380,7 @@
         "model_id": "groq-gpt-oss-120b",
         "pinned_on": "2026-12-09",
         "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
-        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 69347713.",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 8ab1c1db.",
         "capabilities": [
           "json_schema"
         ],
@@ -393,7 +393,7 @@
         "model_id": "groq-gpt-oss-120b",
         "pinned_on": "2026-12-09",
         "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
-        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 69347713.",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 8ab1c1db.",
         "capabilities": [
           "json_schema"
         ],
@@ -408,7 +408,7 @@
         "model_id": "groq-gpt-oss-120b",
         "pinned_on": "2026-12-09",
         "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
-        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 69347713.",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 8ab1c1db.",
         "capabilities": [
           "json_schema"
         ],
@@ -421,7 +421,7 @@
         "model_id": "groq-gpt-oss-120b",
         "pinned_on": "2026-12-09",
         "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
-        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 69347713.",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 8ab1c1db.",
         "capabilities": [
           "json_schema"
         ],
@@ -436,7 +436,7 @@
         "model_id": "groq-gpt-oss-120b",
         "pinned_on": "2026-12-09",
         "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
-        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 69347713.",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 8ab1c1db.",
         "capabilities": [
           "json_schema"
         ],
@@ -449,7 +449,7 @@
         "model_id": "groq-gpt-oss-120b",
         "pinned_on": "2026-12-09",
         "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
-        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 69347713.",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 8ab1c1db.",
         "capabilities": [
           "json_schema"
         ],
@@ -464,7 +464,7 @@
         "model_id": "groq-gpt-oss-120b",
         "pinned_on": "2026-12-09",
         "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
-        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 69347713.",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 8ab1c1db.",
         "capabilities": [
           "json_schema"
         ],
@@ -477,7 +477,7 @@
         "model_id": "groq-gpt-oss-120b",
         "pinned_on": "2026-12-09",
         "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
-        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 69347713.",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 8ab1c1db.",
         "capabilities": [
           "json_schema"
         ],
@@ -492,7 +492,7 @@
         "model_id": "groq-gpt-oss-120b",
         "pinned_on": "2026-12-09",
         "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
-        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 69347713.",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 8ab1c1db.",
         "capabilities": [
           "json_schema"
         ],
@@ -505,7 +505,7 @@
         "model_id": "groq-gpt-oss-120b",
         "pinned_on": "2026-12-09",
         "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
-        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 69347713.",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 8ab1c1db.",
         "capabilities": [
           "json_schema"
         ],
@@ -520,7 +520,7 @@
         "model_id": "groq-gpt-oss-120b",
         "pinned_on": "2026-12-09",
         "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
-        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 69347713.",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 8ab1c1db.",
         "capabilities": [
           "json_schema"
         ],
@@ -533,7 +533,7 @@
         "model_id": "groq-gpt-oss-120b",
         "pinned_on": "2026-12-09",
         "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
-        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 69347713.",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 8ab1c1db.",
         "capabilities": [
           "json_schema"
         ],
@@ -548,7 +548,7 @@
         "model_id": "groq-gpt-oss-120b",
         "pinned_on": "2026-12-09",
         "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
-        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 69347713.",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 8ab1c1db.",
         "capabilities": [
           "json_schema"
         ],
@@ -561,7 +561,7 @@
         "model_id": "groq-gpt-oss-120b",
         "pinned_on": "2026-12-09",
         "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
-        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 69347713.",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 8ab1c1db.",
         "capabilities": [
           "json_schema"
         ],
@@ -576,7 +576,7 @@
         "model_id": "groq-gpt-oss-120b",
         "pinned_on": "2026-12-09",
         "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
-        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 69347713.",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 8ab1c1db.",
         "capabilities": [
           "json_schema"
         ],
@@ -591,7 +591,7 @@
         "model_id": "groq-gpt-oss-120b",
         "pinned_on": "2026-12-09",
         "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
-        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 69347713.",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 8ab1c1db.",
         "capabilities": [
           "json_schema"
         ],
@@ -604,7 +604,7 @@
         "model_id": "groq-gpt-oss-120b",
         "pinned_on": "2026-12-09",
         "record_path": "docs/00-m0-decisions/13-model-pin-2026-12-09.md",
-        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 69347713.",
+        "basis": "stage work pins to openai/gpt-oss-120b under decision record 13 (2026-12-09): it reasons, and its reasoning is measured per stage shape, so both the author and the critic of a stage run on it rather than on the cheap arm, which is a bake-off arm and is weaker in the review path. qwen/qwen3.8-27b is the named fallback: a pre-validated re-pin target, not an automatic substitution, and no call changes model on its own. A model change, not a provider change: it stays on the provider activated by record 12, whose entry is bound to record sha256 8ab1c1db.",
         "capabilities": [
           "json_schema"
         ],

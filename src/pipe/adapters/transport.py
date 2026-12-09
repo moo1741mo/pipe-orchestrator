@@ -16,9 +16,8 @@ closed transport does not dial again, so one reservation cannot fund a second ca
 """
 from __future__ import annotations
 
-import os
-
 import json
+import os
 import socket
 import urllib.error
 import urllib.request
