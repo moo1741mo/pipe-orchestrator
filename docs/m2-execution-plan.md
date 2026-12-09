@@ -379,9 +379,10 @@ a tip whose full-suite green names that tip's tree.
 
 During a battery run on a tree whose stage pins named the activated provider, a gate's test ran
 `runner.run_stage` and the router built a real Groq adapter. One request left the machine and Groq
-answered `HTTP 401 invalid_api_key`. No credential existed in that tree (`var/secrets` absent, no
-`GROQ_API_KEY` in the environment), so `openai_shape.prepare` sent no authorization header: no
-secret travelled and no tokens were spent. The rejection was at authentication, not at content.
+answered `HTTP 401 invalid_api_key`. It did not have a stale key; it had no credential at all.
+`var/secrets` was absent and no `GROQ_API_KEY` was set, and `openai_shape.prepare` sets the
+authorization header only when a credential exists, so the request went out unauthenticated and
+Groq rejected it as such. No secret travelled and no tokens were spent.
 
 Two changes stop it recurring, and neither is a promise to be careful:
 

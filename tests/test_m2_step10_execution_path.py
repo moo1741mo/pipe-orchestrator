@@ -23,6 +23,17 @@ from pathlib import Path
 import pytest
 import wire_harness
 
+
+@pytest.fixture(autouse=True)
+def _live_path_opted_in(monkeypatch):
+    """These tests are about the live path, so they are the ones that opt in.
+
+    ``LiveTransport`` refuses to exist unless the process set PIPE_ALLOW_LIVE_PROVIDER=1, which is
+    what makes an accidental live call impossible rather than unlikely. Nothing here dials: the
+    transport's own send is patched, so the flag permits the object and no request leaves.
+    """
+    monkeypatch.setenv("PIPE_ALLOW_LIVE_PROVIDER", "1")
+
 from pipe import activation, adapters, db, execution, paths, projects, quota, runner
 from pipe.adapters import transport as transport_mod
 from pipe.adapters.base import Request, TransportError, WireAnswer
@@ -335,7 +346,7 @@ def test_the_reasoning_a_call_reported_is_stored_beside_the_headroom_it_assumed(
     db.x(conn, "INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens, "
                "supports_json_schema, capabilities, enabled, checked_on, terms_reference, "
                "terms_source, terms_checked_on) VALUES "
-               "('groq-oss-v1', 'T1', 'groq', 'openai/gpt-oss-120b', 'openai-shape', 32000, true, "
+               "('groq-oss-v1', 'T1', 'groq', 'openai/gpt-oss-120b-headroom', 'openai-shape', 32000, true, "
                "'{json_schema}', true, '2026-12-08', 'the clause as this test read it', "
                " 'https://example.invalid/model-terms', CURRENT_DATE) "
                "ON CONFLICT (id) DO NOTHING")

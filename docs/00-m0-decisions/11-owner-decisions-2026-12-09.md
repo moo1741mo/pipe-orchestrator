@@ -97,10 +97,9 @@ listed, so no per-model acceptance gates this path.
 
 ## The live key, and the two that are dead
 
-The live key is `pipe-orchestrator-3`, ending `ESeu`, created 2026-12-09, in the organization
-"Personal" under "Default Project". Its value is in the owner's vault as the login
-`Groq API key (pipe-orchestrator)` and in the pipeline's own `var/secrets/groq_api_key.env`. It is
-not in this repository and not in this record.
+The live key is pipe-orchestrator-3, ending ESeu, created 2026-12-09, in the organization "Personal" under "Default Project". Its value lives in the owner's vault, as the login Groq API key (pipe-orchestrator). During activation a second copy existed in the build agent's own sandbox at var/secrets/groq_api_key.env, which src/pipe/secrets.py reads as a local fallback when GROQ_API_KEY is not set in the environment; that copy is throwaway and the tree itself carries no credential. The value is not in this repository and not in this record.
+
+Of the two places the value has existed, the vault is the durable one and the sandbox file is not. A sandbox's var/secrets dies with the sandbox, and the Groq console displays a key's value once, at creation, and never again, so the vault login is the only place the live value can be read from. Reading it back is a deliberate step rather than an automatic one: the vault never returns a stored secret to anyone, including the owner, so a fresh environment obtains the key with the vault's write-file action, which copies the value into a private file (mode 0600) inside that sandbox, where src/pipe/secrets.py picks it up or the caller exports it as GROQ_API_KEY. The owner approves sandbox use for that login the first time a real run needs it, and not before. After that approval, re-materialising the key in a new environment is a deploy step.
 
 Two earlier keys existed and are revoked, so a reader who meets them in an old transcript is
 looking at dead credentials: `pipe-orchestrator`, ending `ajbX`, created earlier the same day and
