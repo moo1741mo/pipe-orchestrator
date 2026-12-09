@@ -9,7 +9,7 @@ closed from evidence already in the repository, and where an earlier issue was w
 |---|---|
 | commit the gates ran on | `9d3d733caa775b77150633ab05310122c604ef3d`, the artifact's own `source_commit` |
 | commit the battery run started from | `26a11b42be163fd110bd1fe97be9562cda4df156`, from its own `run.json` |
-| commit that carries this document | `6b666a4`; the commits between it and `9d3d733` change only `var/` |
+| commit that carries this document | the last commit touching `var/runs/ck78-round23/`; every commit between it and `9d3d733` changes only `var/`, which the digest definition excludes |
 | tree, identical at every commit named here | `d3d0b6fefecc5e1d545f4f81d599183b452ccfccbbc4fa7ab4091f24d3751ccd` |
 | battery run | `var/runs/20261209T013802Z-ck78-run4-d3d0b6fe` |
 | gate artifact | `var/runs/ck78-run4/parts/gates-full.json` sha256 `c4b17455ad2291dc8481635d34ae217fab6000e80a95d50782ae4b75d03eef7c` |
