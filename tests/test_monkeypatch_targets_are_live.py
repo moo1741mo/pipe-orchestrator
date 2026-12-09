@@ -44,6 +44,17 @@ def _module_file(dotted: str) -> Path | None:
     return package if package.exists() else None
 
 
+def _path_pieces(node: ast.AST) -> list[str]:
+    """["tests", "mutation", "run_mutations.py"] from ROOT / "tests" / "mutation" / "run_mutations.py"."""
+    pieces: list[str] = []
+    while isinstance(node, ast.BinOp) and isinstance(node.op, ast.Div):
+        right = node.right
+        if isinstance(right, ast.Constant) and isinstance(right.value, str):
+            pieces.append(right.value)
+        node = node.left
+    return list(reversed(pieces))
+
+
 def _loaded_modules(text: str) -> dict[str, Path]:
     """Names bound by `x = _load("name", ROOT / "scripts" / "name.py")`, so their patches resolve."""
     loaded: dict[str, Path] = {}
@@ -56,10 +67,18 @@ def _loaded_modules(text: str) -> dict[str, Path]:
             continue
         if not isinstance(call.args[0].value, str):
             continue
-        for candidate in (ROOT / "scripts" / f"{call.args[0].value}.py",
-                          ROOT / "src" / "pipe" / f"{call.args[0].value}.py"):
+        candidates = [ROOT / "scripts" / f"{call.args[0].value}.py",
+                      ROOT / "src" / "pipe" / f"{call.args[0].value}.py"]
+        # the path argument may name a file whose module name differs from the load name, as
+        # _load("run_mutations_under_test", ROOT / "tests" / "mutation" / "run_mutations.py") does
+        for argument in call.args[1:]:
+            pieces = _path_pieces(argument)
+            if pieces and pieces[-1].endswith(".py"):
+                candidates.append(ROOT.joinpath(*pieces))
+        for candidate in candidates:
             if candidate.exists():
                 loaded[node.targets[0].id] = candidate
+                break
     return loaded
 
 

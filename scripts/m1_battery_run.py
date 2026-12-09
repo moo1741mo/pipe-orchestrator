@@ -264,10 +264,15 @@ def _baseline_checks(log_text: str) -> list[dict]:
     return _json_lines(log_text, "baseline")
 
 
-def _targets(log_text: str) -> list[str]:
-    """The named test files this module's mutants are judged by."""
+def _targets(log_text: str, module: str) -> list[str]:
+    """The named test files this module's mutants are judged by, matched on the module.
+
+    A shard log can carry more than one module's line, so the module is matched rather than the
+    first line taken: one module must never be recorded with another module's kill set.
+    """
     for entry in _json_lines(log_text, "targets"):
-        return list(entry.get("tests") or [])
+        if entry.get("module") == module:
+            return list(entry.get("tests") or [])
     return []
 
 
@@ -437,7 +442,7 @@ def run_mutations(run_dir: Path, modules: list[str], shards: int = 1, *,
                 "module": module,
                 # the kill set is a subset of the suite, so the record says which subset and what
                 # it scored unmutated; a reader should not have to infer either from silence
-                "targets": _targets(log_text),
+                "targets": _targets(log_text, module),
                 "baseline_ok": bool(baseline_checks) and all(
                     check.get("exit_code") == 0 and check.get("classify") == "survived"
                     for check in baseline_checks),

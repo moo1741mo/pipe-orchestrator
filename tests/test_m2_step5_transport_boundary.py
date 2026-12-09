@@ -257,7 +257,7 @@ def test_a_redirect_is_refused_and_its_target_is_never_requested() -> None:
     """A redirect is a second destination, and this transport is bound to one.
 
     A real loopback server answers 302 and would answer 200 at the target. The refusal must be the
-    typed DormantAdapter the guard raises, and the target must never be requested: the point of the
+    typed RedirectRefused the guard raises, and the target must never be requested: the point of the
     guard is that the bytes do not travel to a host nobody named.
     """
     requested: list[str] = []

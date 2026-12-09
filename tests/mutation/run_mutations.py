@@ -387,7 +387,13 @@ def baseline(package: Path, env: dict[str, str], workdir: Path) -> list[str]:
     for tests in sorted(set(TARGETS.values())):
         junit = workdir / "baseline.xml"
         code = run_tests(env, tests, junit)
-        if code != 0 or classify(junit) != "survived":
+        verdict = classify(junit)
+        # one line per check, printed inside the loop because baseline.xml is reused and
+        # overwritten: a reader of the shard record must see the baseline, not infer it from a
+        # refusal that did not appear
+        print(json.dumps({"baseline": {"tests": list(tests), "exit_code": code,
+                                       "classify": verdict}}), flush=True)
+        if code != 0 or verdict != "survived":
             broken.append(", ".join(tests))
     return broken
 

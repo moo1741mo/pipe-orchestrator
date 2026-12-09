@@ -278,12 +278,15 @@ def test_the_router_refuses_a_provider_that_is_not_the_activated_one() -> None:
 def test_the_whole_suite_in_this_file_runs_without_a_socket(monkeypatch) -> None:
     """Every provider, the valid case, with sockets forbidden: the fixtures are the network.
 
-    The refusal below is a tripwire, and it is kept knowing exactly what it is worth: with it
-    removed this test still passes here, because this machine has no network to dial and a fixture
-    transport never opens a socket. It fires only where a socket could actually be opened, which is
-    a networked machine, and that is the environment where a silent dial would otherwise go
-    unnoticed. It is environment-conditional, not load-bearing here, and the distinction is stated
-    rather than left to a reader to discover.
+    The refusal below is a tripwire on the path this test exercises, adapter.call(REQUEST), with
+    nothing refusing by type ahead of it: a change that made a fixture adapter dial would fire it.
+    That is what distinguishes it from the refusal removed from the dormancy test, which sat beside
+    pytest.raises(DormantAdapter) and restated a refusal that happens strictly before any dial, so
+    it could not fail. This one can fail here even though no dial can succeed here.
+
+    Scope limit, stated rather than implied: it guards socket.socket, which is the only dial path
+    this build has. A dial through os.open on a unix socket, or through a subprocess, would not
+    trip it.
     """
     def refuse(*args, **kwargs):
         raise AssertionError("the test suite opened a socket")
