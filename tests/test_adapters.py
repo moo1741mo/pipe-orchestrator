@@ -170,17 +170,21 @@ def test_usage_that_is_not_valid_cannot_carry_counts() -> None:
 # --- dormancy ----------------------------------------------------------------
 
 @pytest.mark.parametrize("provider", PROVIDERS)
-def test_a_dormant_adapter_has_no_transport_and_refuses_to_dial(provider: str,
-                                                                monkeypatch) -> None:
+def test_a_dormant_adapter_has_no_transport_and_refuses_with_its_own_type(provider: str) -> None:
+    """The claim, stated as what can be checked: no transport exists, and the call refuses typed.
+
+    This test used to block a socket and call itself a no-dial test. Removing the socket refusal
+    left it green, because a dormant adapter has nothing to dial with and refuses before any dial:
+    the patch could not fail, so it proved nothing. There is also no path in this design where a
+    transport exists while the adapter is dormant, because LiveTransport refuses to be constructed
+    without an activation, so the no-dial claim is dropped rather than decorated. What is asserted
+    is the state (no transport, before and after the refusal) and the type of the refusal.
+    """
     adapter = adapters.build(provider)
     assert adapter.transport is None
-
-    def refuse(*args, **kwargs):  # a dial would land here
-        raise AssertionError("a dormant adapter opened a network call")
-
-    monkeypatch.setattr(socket, "socket", refuse)
     with pytest.raises(DormantAdapter):
         adapter.call(REQUEST)
+    assert adapter.transport is None, "a refused call must not have built a transport"
 
 
 def test_a_live_transport_cannot_be_constructed_without_an_activation() -> None:
@@ -272,7 +276,15 @@ def test_the_router_refuses_a_provider_that_is_not_the_activated_one() -> None:
 
 
 def test_the_whole_suite_in_this_file_runs_without_a_socket(monkeypatch) -> None:
-    """Every provider, the valid case, with sockets forbidden: the fixtures are the network."""
+    """Every provider, the valid case, with sockets forbidden: the fixtures are the network.
+
+    The refusal below is a tripwire, and it is kept knowing exactly what it is worth: with it
+    removed this test still passes here, because this machine has no network to dial and a fixture
+    transport never opens a socket. It fires only where a socket could actually be opened, which is
+    a networked machine, and that is the environment where a silent dial would otherwise go
+    unnoticed. It is environment-conditional, not load-bearing here, and the distinction is stated
+    rather than left to a reader to discover.
+    """
     def refuse(*args, **kwargs):
         raise AssertionError("the test suite opened a socket")
 
