@@ -80,7 +80,20 @@ EQUIVALENT: dict[str, str] = {
     # D-33. The defect change log is inserted into a jsonb column, and jsonb does not keep
     # key order: it parses the document and stores it in its own normal form, so sorting the
     # keys before the insert changes no stored value and nothing a read can tell apart.
-    "runner.py:constant:L347:C99":
+    #
+    # Re-pointed, not re-measured. The mutant is the same one, it is still equivalent, and the
+    # verdict above is unchanged; only the line it sits on moved. It was at L347:C99 and is now at
+    # L379:C99 because commit 92fae9e inserted _shrink_to_the_ceiling above _author in runner.py.
+    # The source text at both locations is identical:
+    #     (json.dumps({key: value for key, value in entry.items() if key != "id"}, sort_keys=True),
+    # The sweep that recorded the original coordinate is var/delta/evidence/runner-sweep-summary.json,
+    # whose equivalent_names still carries L347:C99, so the old coordinate stays recoverable from
+    # history rather than being overwritten here. This entry is keyed by line and column and so is
+    # brittle by construction; the expiry test held at
+    # /downloads/round23/equivalent-mutant-expiry-test.patch is the structural fix for that, it is
+    # not part of this re-point, and it is reviewed on its own merits in the next cycle as a change
+    # to the test rather than as the thing that made a red go away.
+    "runner.py:constant:L379:C99":
         "the entry is inserted into a jsonb column, which normalises key order, "
         "so sort_keys=True and sort_keys=False store the same value",
 }
