@@ -137,6 +137,11 @@ def main(argv: list[str]) -> int:
         "mutant_names": sorted(names),
         "records": provenance,
         "composed_by": "scripts/m1_runner_sweep_summary.py from the shard records above",
+        # which version of the producer wrote these bytes: a reader recomputing a hash of this
+        # file must not be able to blame a different producer for the difference
+        "composed_by_blob": subprocess.run(
+            ["git", "hash-object", "scripts/m1_runner_sweep_summary.py"], cwd=ROOT,
+            capture_output=True, text=True, check=False).stdout.strip(),
         "binding": {
             "records_measured_on_tree": options.measured_tree,
             "records_measured_on_commit": options.measured_commit,
