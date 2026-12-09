@@ -77,27 +77,61 @@ TARGETS = {
 # tests/test_state_guards.py::test_the_approval_refusal_quotes_twelve_characters_of_the_bundle_hash
 # now pins it.
 EQUIVALENT: dict[str, str] = {
-    # D-33. The defect change log is inserted into a jsonb column, and jsonb does not keep
-    # key order: it parses the document and stores it in its own normal form, so sorting the
-    # keys before the insert changes no stored value and nothing a read can tell apart.
+    # D-33. The defect change log is inserted into a jsonb column, and jsonb does not keep key
+    # order: it parses the document and stores it in its own normal form, so sorting the keys
+    # before the insert changes no stored value and nothing a read can tell apart.
     #
-    # Re-pointed, not re-measured. The mutant is the same one, it is still equivalent, and the
-    # verdict above is unchanged; only the line it sits on moved. It was at L347:C99 and is now at
-    # L379:C99 because commit 92fae9e inserted _shrink_to_the_ceiling above _author in runner.py.
-    # The source text at both locations is identical:
-    #     (json.dumps({key: value for key, value in entry.items() if key != "id"}, sort_keys=True),
-    # The sweep that recorded the original coordinate is var/delta/evidence/runner-sweep-summary.json,
-    # whose equivalent_names still carries L347:C99, so the old coordinate stays recoverable from
-    # history rather than being overwritten here. This entry is keyed by line and column and so is
-    # brittle by construction; the expiry test held at
-    # /downloads/round23/equivalent-mutant-expiry-test.patch is the structural fix for that, it is
-    # not part of this re-point, and it is reviewed on its own merits in the next cycle as a change
-    # to the test rather than as the thing that made a red go away.
-    # Re-pointed at commit 58b825cf88b7794243c1553d766b45a80f824514.
+    # The key is where the sweep measured this mutant, re-pointed by hand once when a function was
+    # inserted above it. The claim itself is the context line in EQUIVALENT_CONTEXT, which is what
+    # resolves it now: the same mutant, the same verdict, and a line that moves keeps its claim
+    # instead of needing another hand re-point.
     "runner.py:constant:L379:C99":
         "the entry is inserted into a jsonb column, which normalises key order, "
         "so sort_keys=True and sort_keys=False store the same value",
 }
+
+
+# The source line each claim is about. A claim is keyed by line and column, and any insertion above
+# it moves the key, so the claim is resolved by this line instead: a line that moves keeps its
+# claim, and a line that changes or disappears expires loudly rather than quietly excusing whatever
+# now sits at that coordinate. The key is where the sweep measured it.
+EQUIVALENT_CONTEXT: dict[str, str] = {
+    "runner.py:constant:L379:C99": 'if key != "id"}, sort_keys=True',
+}
+
+
+def resolve_equivalents(module: str, source: str, mutants: list[dict]) -> dict[str, str]:
+    """The equivalence claim each mutant in this plan carries, keyed by the name it has now (D-33).
+
+    An entry whose recorded coordinate still names a mutant in the plan resolves to itself. One
+    whose coordinate has moved resolves by the source line it names, and only when exactly one
+    mutant in the plan sits on that line. One whose line is gone or ambiguous does not resolve at
+    all, and the sweep refuses to score rather than treating the mutant as a survivor or as
+    equivalent.
+    """
+    lines = source.splitlines()
+    names = {mutant["name"] for mutant in mutants}
+    resolved: dict[str, str] = {}
+    for name, reason in EQUIVALENT.items():
+        if not name.startswith(f"{module}:"):
+            continue
+        if name in names:
+            resolved[name] = reason
+            continue
+        context = EQUIVALENT_CONTEXT.get(name, "")
+        if not context:
+            continue
+        label = name.split(":")[1]
+        matches = []
+        for mutant in mutants:
+            line_no = source[:mutant["start"]].count("\n")
+            if (mutant["label"] == label and 0 <= line_no < len(lines)
+                    and context in lines[line_no]):
+                matches.append(mutant["name"])
+        if len(matches) == 1:
+            resolved[matches[0]] = reason
+    return resolved
+
 
 COMPARE_SWAPS = {
     ast.Gt: ast.LtE, ast.GtE: ast.Lt, ast.Lt: ast.GtE, ast.LtE: ast.Gt,
@@ -411,12 +445,14 @@ def main() -> int:
 
     records: list[dict] = []
     plan: list[dict] = []
+    sources: dict[str, str] = {}
     targets = [options.module] if options.module else list(TARGETS)
     if options.module and options.module not in TARGETS:
         print(f"unknown module {options.module!r}; choose from {sorted(TARGETS)}")
         return 2
     for file in targets:
         source = (package / "pipe" / file).read_text()
+        sources[file] = source
         plan.extend(mutants_for(file, source))
     print(f"mutants generated: {len(plan)} over {len(targets)} modules ({', '.join(targets)})")
     shard_label = "all"
@@ -434,8 +470,24 @@ def main() -> int:
         plan = [mutant for position, mutant in enumerate(plan) if position % total == index - 1]
         shard_label = f"{index}/{total}"
         print(f"shard {index}/{total}: {len(plan)} of {whole} mutants")
-    names = {mutant["name"] for mutant in plan}
-    problems = equivalent_problems(names, options.module, sharded=bool(options.shard))
+    # An equivalence claim is about code, not about a coordinate, so it is resolved by the line it
+    # names before anything is scored: a line that moved keeps its claim, and a line that changed or
+    # vanished refuses the sweep instead of quietly excusing a mutant.
+    claims: dict[str, str] = {}
+    for file in targets:
+        claims.update(resolve_equivalents(file, sources[file],
+                                          [m for m in plan if m["file"] == file]))
+    expired = [] if options.shard else sorted(
+        name for name in EQUIVALENT
+        if (options.module is None or name.startswith(f"{options.module}:"))
+        and name not in claims)
+    if expired:
+        print("EQUIVALENT is not justified: " + ", ".join(expired) +
+              " no longer resolve: the line they name has changed or gone")
+        return 2
+    names = set(claims)
+    problems = equivalent_problems(names, options.module, sharded=bool(options.shard),
+                                   equivalent=claims)
     if problems:
         print("EQUIVALENT is not justified: " + "; ".join(problems))
         return 2
@@ -446,9 +498,9 @@ def main() -> int:
         if options.max_seconds and time.monotonic() - started > options.max_seconds:
             print(f"stopping after {options.max_seconds}s; the run is incomplete")
             break
-        if mutant["name"] in EQUIVALENT:
+        if mutant["name"] in claims:
             record = {"name": mutant["name"], "status": "equivalent",
-                      "reason": EQUIVALENT[mutant["name"]], "duration_ms": 0,
+                      "reason": claims[mutant["name"]], "duration_ms": 0,
                       "label": mutant["label"], "file": mutant["file"],
                       "start": mutant["start"], "old": mutant["old"], "new": mutant["new"]}
             print(f"{record['status']:<9} {record['name']}", flush=True)

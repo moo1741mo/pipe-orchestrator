@@ -152,11 +152,38 @@ def test_a_survivor_is_not_a_pass():
     assert harness.report([_record("killed"), _record("killed")], generated=2) == 0
 
 
-def test_every_equivalent_entry_names_a_mutant_the_module_actually_generates():
-    """D-02/D-33: a stale EQUIVALENT key silently stops excusing anything and turns into a
-    survivor, because the mutant it named no longer exists under that name."""
+def test_an_equivalence_claim_survives_its_line_moving():
+    """The expiry rule, in the direction that must keep working: inserting lines above the mutant
+    moves its coordinate and must not cost it its claim."""
+    source = (ROOT / "src" / "pipe" / "runner.py").read_text()
+    moved = "# a comment\n# and another\n" + source
+    resolved = harness.resolve_equivalents("runner.py", moved,
+                                           harness.mutants_for("runner.py", moved))
+    assert len(resolved) == 1, resolved
+    name = next(iter(resolved))
+    assert name != next(iter(harness.EQUIVALENT)), "the coordinate really did move"
+    assert name.startswith("runner.py:constant:")
+
+
+def test_an_equivalence_claim_whose_line_changed_expires_instead_of_excusing_a_mutant():
+    """And in the direction that must stop: if the line is not the line the claim is about, the
+    claim resolves to nothing, so the sweep refuses rather than treating the mutant as equivalent."""
+    source = (ROOT / "src" / "pipe" / "runner.py").read_text()
+    assert "sort_keys=True" in source, "the line the claim names"
+    changed = source.replace("sort_keys=True", "sort_keys=False")
+    resolved = harness.resolve_equivalents("runner.py", changed,
+                                           harness.mutants_for("runner.py", changed))
+    assert resolved == {}, (
+        "a claim whose line changed must not resolve: that would be a quiet way to drop it")
+
+
+def test_every_equivalent_entry_resolves_to_a_mutant_the_module_actually_generates():
+    """D-02/D-33: an entry that resolves to nothing stops excusing anything and turns into a
+    survivor, so every entry must resolve, by its coordinate or by the line it names."""
     for name in harness.EQUIVALENT:
         module = name.split(":")[0]
-        plan = harness.mutants_for(module, (ROOT / "src" / "pipe" / module).read_text())
-        assert name in {mutant["name"] for mutant in plan}, (
-            f"EQUIVALENT names {name}, which {module} no longer generates; the file moved")
+        source = (ROOT / "src" / "pipe" / module).read_text()
+        resolved = harness.resolve_equivalents(module, source,
+                                               harness.mutants_for(module, source))
+        assert resolved, (f"EQUIVALENT names {name}, which {module} no longer generates and whose "
+                          f"line no longer resolves; the claim has expired")
