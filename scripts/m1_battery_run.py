@@ -355,6 +355,21 @@ def run_mutations(run_dir: Path, modules: list[str], shards: int = 1, *,
         canonical_digest = hashlib.sha256("\n".join(sorted(canonical)).encode("utf-8")).hexdigest()
         for index in range(1, shards + 1):
             shard_dir = run_dir / f"mutation-{module}-shard-{index}of{shards}"
+            # A shard is a unit like any other: one that finished is read back rather than run
+            # again, and one a killed call left half-written is cleared and redone. Without this a
+            # killed mutation window could never be resumed, because the directory it created
+            # would block the next attempt for the rest of the run's life.
+            if shard_dir.is_dir():
+                recorded = shard_dir / "shard.json"
+                if recorded.is_file():
+                    entry = json.loads(recorded.read_text(encoding="utf-8"))
+                    results = shard_dir / str(entry.get("results", ""))
+                    if (entry.get("exit_code") == 0 and results.is_file()
+                            and sha256_file(results) == entry.get("results_sha256")):
+                        records.extend(_read_jsonl(results))
+                        entries.append({**entry, "measured_in_this_run": False})
+                        continue
+                shutil.rmtree(shard_dir)
             shard_dir.mkdir(parents=True, exist_ok=False)
             results = shard_dir / f"{module}.jsonl"
             label = f"{index}/{shards}"
