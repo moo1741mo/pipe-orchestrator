@@ -19,6 +19,7 @@ from .base import (
     Response,
     WireAnswer,
     http_error,
+    require_complete,
     require_object,
     usage_from,
 )
@@ -74,6 +75,7 @@ class OpenAICompatible(Adapter):
         if not isinstance(message, dict) or not isinstance(message.get("content"), str):
             raise MalformedResponse(f"{self.provider_key}: the choice carries no message content")
         text = message["content"]
+        require_complete(first.get("finish_reason"), what=f"{self.provider_key} answer")
         parsed = require_object(text, what=f"{self.provider_key} answer") if text.strip() else None
         usage = usage_from(data.get("usage"), input_key="prompt_tokens",
                            output_key="completion_tokens", total_key="total_tokens")

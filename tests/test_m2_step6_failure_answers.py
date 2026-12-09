@@ -18,6 +18,7 @@ from pipe.adapters.base import (
     MalformedResponse,
     Request,
     TransportError,
+    TruncatedCompletion,
     WireAnswer,
     http_error,
     provider_error_code,
@@ -141,13 +142,15 @@ def test_every_kind_has_its_own_answer() -> None:
             http_error("groq", WireAnswer(413, json.dumps({"error": {"limit": 4096}})))),
         failures.CLIENT_IDENTITY: failures.classify(
             http_error("groq", WireAnswer(403, CLOUDFLARE_1010))),
+        failures.OUTPUT_TRUNCATED: failures.classify(TruncatedCompletion("length")),
     }
     assert set(answers) == set(failures.KINDS)
-    assert len(failures.KINDS) == 9, ("five plan rows, the capacity_unknown kind R6-1 added, and the "
-                                      "three classes R9-3 named: a request too large, a client "
-                                      "identity failure, and a client error with no policy")
+    assert len(failures.KINDS) == 10, ("five plan rows, the capacity_unknown kind R6-1 added, the "
+                                       "three classes R9-3 named: a request too large, a client "
+                                       "identity failure and a client error with no policy, and the "
+                                       "truncation R9-8 separated from a malformed answer")
     pairs = {(a.stage_state, a.attempt_status, a.error_class) for a in answers.values()}
-    assert len(pairs) == 9, ("no two kinds share an answer: capacity is not capacity_unknown, a "
+    assert len(pairs) == 10, ("no two kinds share an answer: capacity is not capacity_unknown, a "
                              "refused request is not an ambiguous timeout, and a 413 that shrinks is "
                              "not a 403 that never will")
 
@@ -481,6 +484,17 @@ def test_the_cloudflare_403_reaches_the_taxonomy_through_the_real_adapter() -> N
     assert answer.kind == failures.CLIENT_IDENTITY
     assert answer.error_class == "client_identity_cloudflare_1010"
 
+
+
+# --- R9-8: a completion cut at the budget is its own class and spends no repair ------------------
+
+
+def test_a_truncated_completion_is_not_a_format_failure_and_spends_no_repair() -> None:
+    answer = failures.classify(TruncatedCompletion("length"), repairs_used=0)
+    assert answer.kind == failures.OUTPUT_TRUNCATED
+    assert answer.repair is False, "a repair call would be cut at the same budget"
+    assert answer.retry_policy == "held"
+    assert "length" in answer.reason
 
 # --- R9-7: the retry policy is a recorded decision, and the ceiling has a consumer ---------------
 

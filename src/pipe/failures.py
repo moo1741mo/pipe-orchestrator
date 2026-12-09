@@ -17,7 +17,7 @@ from typing import Any
 import psycopg
 
 from . import attempts, db, state
-from .adapters.base import MalformedResponse, TransportError
+from .adapters.base import MalformedResponse, TransportError, TruncatedCompletion
 from .quota import QuotaExhausted
 
 CAPACITY = "capacity"
@@ -28,9 +28,10 @@ INVALID_OUTPUT = "invalid_output"
 CONTEXT_OVERFLOW = "context_overflow"
 CLIENT_ERROR = "client_error"
 REQUEST_TOO_LARGE = "request_too_large"
+OUTPUT_TRUNCATED = "output_truncated"
 CLIENT_IDENTITY = "client_identity"
 KINDS = (CAPACITY, CAPACITY_UNKNOWN, TRANSIENT, AMBIGUOUS, INVALID_OUTPUT, CONTEXT_OVERFLOW,
-         CLIENT_ERROR, REQUEST_TOO_LARGE, CLIENT_IDENTITY)
+         CLIENT_ERROR, REQUEST_TOO_LARGE, CLIENT_IDENTITY, OUTPUT_TRUNCATED)
 
 # Cloudflare's code for a refused browser signature. It arrives as a 403, which is why a taxonomy
 # that maps every 403 to "auth" sends the next engineer to the vault for a credential that is fine.
@@ -202,6 +203,16 @@ def classify(error: BaseException, *, resets_at: datetime | None = None,
                           retry_at=moment + timedelta(seconds=backoff(retries_used + 1, rng)),
                           retry_counted=True, retry_number=retries_used + 1,
                           reason=f"the provider answered {status}; a bounded retry, then waiting_provider")
+    if isinstance(error, TruncatedCompletion):
+        # A cut answer is not a format failure. The model was still writing when the budget ran out,
+        # so a repair call is cut at the same budget and proves nothing. It is its own class, held:
+        # the only thing that would help is a larger ask, and the headroom is still the 3000-token
+        # assumption R9-2 records, not a measured number to double blindly.
+        return Answer(kind=OUTPUT_TRUNCATED, stage_state="waiting_provider",
+                      attempt_status="provider_error", error_class="output_truncated",
+                      retry_policy="held", retry_at=None,
+                      reason=f"{error}; no repair and no retry blind, because a larger ask waits on "
+                             f"measured reasoning tokens (R9-2)")
     if isinstance(error, MalformedResponse):
         if repairs_used < REPAIRS_ALLOWED:
             return Answer(kind=INVALID_OUTPUT, stage_state="repairing", attempt_status="invalid_output",

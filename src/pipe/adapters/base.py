@@ -37,6 +37,31 @@ class MalformedResponse(AdapterError):
     """The provider answered with something that is not the response the contract expects."""
 
 
+# The words providers use for "the completion stopped at the budget". A cut answer is not evidence
+# about the model's output format: the model was still writing when the budget ran out, so the body
+# is a prefix of something that may well have parsed.
+TRUNCATION_REASONS = frozenset({"length", "max_tokens", "MAX_TOKENS"})
+
+
+class TruncatedCompletion(MalformedResponse):
+    """The completion was cut at the budget, so its body proves nothing about the format.
+
+    It is a MalformedResponse subclass so that every path already prepared to handle an unusable
+    answer still handles this one, and a class of its own so the taxonomy can tell them apart: a
+    truncated answer is not repaired, because a repair call would be cut at the same budget.
+    """
+
+    def __init__(self, finish_reason: str) -> None:
+        self.finish_reason = finish_reason
+        super().__init__(f"the completion stopped at the budget (finish_reason {finish_reason!r})")
+
+
+def require_complete(finish_reason: Any, *, what: str = "answer") -> None:
+    """Refuse an answer the provider itself says it stopped writing."""
+    if isinstance(finish_reason, str) and finish_reason in TRUNCATION_REASONS:
+        raise TruncatedCompletion(finish_reason)
+
+
 class ImpossibleUsage(AdapterError):
     """The provider reported usage that cannot be true; the answer is not trusted."""
 

@@ -21,6 +21,7 @@ from .base import (
     Request,
     Response,
     TransportError,
+    TruncatedCompletion,
     Usage,
 )
 from .gemini import GeminiAdapter
@@ -65,5 +66,6 @@ def build(provider_key: str, *, activation: Any = None) -> Adapter:
 __all__ = [
     "Adapter", "AdapterError", "DormantAdapter", "FixtureTransport", "ImpossibleUsage",
     "LiveTransport", "MalformedResponse", "PreparedRequest", "Request", "Response",
-    "TransportError", "Usage", "build", "fixture_answers", "implemented",
+    "TransportError", "TruncatedCompletion", "Usage", "build", "fixture_answers",
+    "implemented",
 ]

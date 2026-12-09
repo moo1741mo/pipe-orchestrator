@@ -27,8 +27,10 @@ from pipe.adapters import (
     MalformedResponse,
     Request,
     TransportError,
+    TruncatedCompletion,
     Usage,
 )
+from pipe.adapters.base import WireAnswer
 
 ROOT = Path(__file__).resolve().parents[1]
 PROVIDERS = ["gemini", "groq", "openrouter"]
@@ -261,3 +263,36 @@ def test_the_whole_suite_in_this_file_runs_without_a_socket(monkeypatch) -> None
     for provider in PROVIDERS:
         adapter, _ = _adapter_with(provider, "valid")
         assert adapter.call(REQUEST).parsed == {"summary": "ok"}
+
+
+CUT_ANSWER = '{"summary": "a summary that stops mid'
+
+
+def _cut_body(provider: str, finish_reason: str) -> dict:
+    """A completion the provider itself says it stopped writing, in that provider's shape."""
+    if provider == "gemini":
+        return {"candidates": [{"content": {"parts": [{"text": CUT_ANSWER}]},
+                                "finishReason": finish_reason}]}
+    return {"choices": [{"message": {"content": CUT_ANSWER}, "finish_reason": finish_reason}]}
+
+
+@pytest.mark.parametrize("provider,cut,whole", [
+    ("gemini", "MAX_TOKENS", "STOP"),
+    ("groq", "length", "stop"),
+    ("openrouter", "length", "stop"),
+])
+def test_a_completion_cut_at_the_budget_is_its_own_class(provider: str, cut: str,
+                                                         whole: str) -> None:
+    """The same cut body is a truncation or a malformed answer depending on what the provider said,
+    so the class comes from finish_reason and not from the text failing to parse."""
+    adapter = adapters.build(provider)
+    prepared = adapter.prepare(REQUEST)
+    wire = WireAnswer(status=200, raw=json.dumps(_cut_body(provider, cut)), headers={})
+    with pytest.raises(TruncatedCompletion):
+        adapter.parse(prepared, wire)
+
+    wire = WireAnswer(status=200, raw=json.dumps(_cut_body(provider, whole)), headers={})
+    with pytest.raises(MalformedResponse) as caught:
+        adapter.parse(prepared, wire)
+    assert not isinstance(caught.value, TruncatedCompletion), (
+        "an answer that claims to be finished is a format failure, not a truncation")
