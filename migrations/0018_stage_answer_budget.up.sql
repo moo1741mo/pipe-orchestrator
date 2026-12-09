@@ -1,0 +1,13 @@
+-- M2 step 6, R9-9: a context window is a cap, not a target.
+--
+-- The author stage used to ask the provider for the window-derived maximum as its completion
+-- budget, which on a 32000-token window is 24000 tokens of output. No stage wants that. It wants
+-- what its job needs, and the window only limits it. So the answer budget is a stage-level value
+-- the stage declares here, and the request asks for that plus the reasoning headroom.
+--
+-- Free-tier consequence, stated because the next reader needs it: a provider ceiling covers the
+-- prompt and the completion together, so on an 8000-token per-request ceiling a stage that declares
+-- a 4096-token answer leaves about 4000 tokens for the prompt on a reasoning model. Whatever a
+-- stage cannot produce inside one such request has to be produced across calls, or wait for a paid
+-- tier. That is an M2 design fact, not something this column solves.
+ALTER TABLE stage_def ADD COLUMN answer_tokens int;

@@ -81,12 +81,13 @@ def seed(conn: psycopg.Connection, catalog_path: str | Path | None = None,
             conn,
             """
             INSERT INTO stage_def (key, ord, tier, gate_set, needs_approval, approval_role,
-                                   max_inner_repairs, max_outer_rounds, title, version)
-            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 1)
+                                   max_inner_repairs, max_outer_rounds, title, answer_tokens, version)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 1)
             ON CONFLICT (key) DO NOTHING
             """,
             (stage["key"], stage["ord"], stage["tier"], stage["gate_set"], stage["needs_approval"],
-             stage["approval_role"], stage["max_inner_repairs"], stage["max_outer_rounds"], stage["title"]),
+             stage["approval_role"], stage["max_inner_repairs"], stage["max_outer_rounds"],
+             stage["title"], stage.get("answer_tokens")),
         )
         # D-29 and D-40b: the seed inserts a stage once. Its approval rule and round
         # limits are the owner's; its order, tier and gate set are what the pipeline

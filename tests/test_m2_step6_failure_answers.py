@@ -13,7 +13,7 @@ import psycopg
 import pytest
 from psycopg.rows import dict_row
 
-from pipe import adapters, budget, db, failures, projects, runner, state
+from pipe import adapters, budget, db, failures, paths, projects, runner, state
 from pipe.adapters.base import (
     MalformedResponse,
     Request,
@@ -495,6 +495,29 @@ def test_a_truncated_completion_is_not_a_format_failure_and_spends_no_repair() -
     assert answer.repair is False, "a repair call would be cut at the same budget"
     assert answer.retry_policy == "held"
     assert "length" in answer.reason
+
+
+# --- R9-9: the answer budget belongs to the stage, and the window only caps it -------------------
+
+
+def test_the_answer_budget_is_the_stages_declaration_and_never_the_window() -> None:
+    assert runner._answer_budget({"answer_tokens": 4096}) == 4096
+    assert runner._answer_budget({"answer_tokens": None}) == 1024, (
+        "a stage that declares nothing gets the smallest sensible answer, never the window")
+
+
+def test_every_catalog_stage_declares_an_answer_that_fits_the_free_tier_ceiling() -> None:
+    """The real constraint, made checkable: a provider ceiling covers the prompt and the completion
+    together, so a stage whose declared answer plus headroom leaves nothing for the prompt cannot
+    run on an 8000-token free-tier request at all."""
+    catalog = json.loads((paths.fixtures_dir() / "catalog.json").read_text())
+    for stage in catalog["stages"]:
+        answer = stage.get("answer_tokens")
+        assert answer, f"{stage['key']} declares no answer budget"
+        headroom = budget.output_budget("openai/gpt-oss-120b", answer) - answer
+        assert budget.prompt_allowance(8000, answer, headroom) > 0, (
+            f"{stage['key']} declares a {answer}-token answer, which cannot fit an 8000-token "
+            "request once the reasoning headroom is counted")
 
 # --- R9-7: the retry policy is a recorded decision, and the ceiling has a consumer ---------------
 

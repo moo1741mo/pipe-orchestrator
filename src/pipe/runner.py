@@ -165,6 +165,18 @@ def _context_budget(pin: dict[str, Any]) -> int | None:
     return max(int(window) - int(window) // 4, 1)
 
 
+def _answer_budget(stage: dict[str, Any]) -> int:
+    """How large an answer this stage asks the provider for.
+
+    A context window is a cap, not a target. The stage declares the answer its job needs in
+    ``stage_def.answer_tokens`` and the window only limits it; asking for the window-derived maximum
+    is what produced a 24000-token completion request for a stage that writes one document. A stage
+    that declares nothing gets the smallest sensible answer, never the window.
+    """
+    declared = stage.get("answer_tokens")
+    return int(declared) if declared else 1024
+
+
 def _shrink_to_the_ceiling(conn: psycopg.Connection, stage: dict[str, Any],
                            pin: dict[str, Any], budget: int | None,
                            *, wanted: int) -> int | None:
@@ -216,9 +228,8 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
     # The pack is built against the pinned model's context window when the registry knows it, and
     # the record of that pack is written on the attempt: a reduced prompt is a materially different
     # input, so it is never silent (R4-3).
-    context_budget = _context_budget(pin)
-    budget = _shrink_to_the_ceiling(conn, stage, pin, context_budget,
-                                    wanted=context_budget if context_budget is not None else 1024)
+    wanted = _answer_budget(stage)
+    budget = _shrink_to_the_ceiling(conn, stage, pin, _context_budget(pin), wanted=wanted)
     packed = None
     if budget is None:
         prompt_text = prompt.build_author_prompt(
@@ -258,7 +269,8 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
             served = execution.run(conn, attempt=attempt, stage_key=stage["stage_key"],
                                    role="author", project=project, stubs=stubs,
                                    prompt_text=prompt_text,
-                                   max_output_tokens=budget if budget is not None else 1024)
+                                   max_output_tokens=budget_mod.output_budget(
+                                       str(pin.get("model_id") or ""), wanted))
         except routed_call.CallRefused as refused:
             # The call may not be made at all: no transport was constructed, and the stage stops
             # here with the reason the decision recorded.
@@ -352,7 +364,8 @@ def _repair(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
             served = execution.run(conn, attempt=attempt, stage_key=stage["stage_key"],
                                    role="author", project=project, stubs=stubs,
                                    prompt_text=prompt_text,
-                                   max_output_tokens=_context_budget(pin) or 1024,
+                                   max_output_tokens=budget_mod.output_budget(
+                                       str(pin.get("model_id") or ""), _answer_budget(stage)),
                                    defects=list(brief["defect_ids"]))
         except routed_call.CallRefused as refused:
             events.log_event(conn, "orchestrator", "attempt.refused",
