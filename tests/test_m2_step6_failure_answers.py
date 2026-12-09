@@ -1,4 +1,7 @@
-"""M2 step 6: five kinds of failure, five different answers, each asserted on its own row."""
+"""M2 step 6: the failure kinds, each with its own answer, each asserted on its own row.
+
+The plan's five rows, the capacity_unknown kind R6-1 added, and the client_error kind R9-1 added.
+"""
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
@@ -106,11 +109,14 @@ def test_every_kind_has_its_own_answer() -> None:
         failures.AMBIGUOUS: failures.classify(TransportError("x")),
         failures.INVALID_OUTPUT: failures.classify(MalformedResponse("x")),
         failures.CONTEXT_OVERFLOW: failures.classify(failures.ContextOverflow("x")),
+        failures.CLIENT_ERROR: failures.classify(TransportError("x", status=422)),
     }
     assert set(answers) == set(failures.KINDS)
-    assert len(failures.KINDS) == 6, "five plan rows plus the capacity_unknown kind R6-1 added"
+    assert len(failures.KINDS) == 7, ("five plan rows, the capacity_unknown kind R6-1 added, and the "
+                                      "client_error kind R9-1 added")
     pairs = {(a.stage_state, a.attempt_status, a.error_class) for a in answers.values()}
-    assert len(pairs) == 6, "no two kinds share an answer, and capacity is not capacity_unknown"
+    assert len(pairs) == 7, ("no two kinds share an answer, capacity is not capacity_unknown, and a "
+                             "refused request is not an ambiguous timeout")
 
 
 def test_a_capacity_refusal_with_no_reset_is_its_own_kind_and_is_never_ambiguous(conn, project) -> None:
@@ -125,6 +131,35 @@ def test_a_capacity_refusal_with_no_reset_is_its_own_kind_and_is_never_ambiguous
     assert outcome["stage"]["next_attempt_at"] is None
     assert outcome["attempt"]["status"] == "parked"
     assert "no automatic retry" in outcome["stage"]["waiting_reason"]
+
+
+@pytest.mark.parametrize("status", [400, 401, 403, 404, 418, 422])
+def test_an_unrecognised_client_error_is_recorded_and_parked_not_fatal(conn, project, status) -> None:
+    """R9-1: a 4xx the taxonomy does not name parks the stage instead of taking the run down.
+
+    Before this, an unrecognised 4xx fell past every branch of classify() and raised
+    FailureRefused, which is the one path that ends a run rather than recording a disposition.
+    """
+    stage, attempt = _stage_and_attempt(conn, project)
+    answer = failures.classify(TransportError(f"HTTP {status}", status=status), now=MOMENT)
+    assert answer.kind == failures.CLIENT_ERROR, "a 4xx that is not 429 is a client error of its own"
+    assert answer.kind != failures.AMBIGUOUS, "the request was refused, so the call did not run"
+    assert answer.retry_at is None, "waiting will not make the provider accept the same request"
+    assert answer.error_class == f"client_error_{status}", "the status is recorded on the attempt"
+    outcome = failures.apply(conn, stage=stage, attempt=attempt, answer=answer, now=MOMENT)
+    assert outcome["stage"]["state"] == "waiting_provider"
+    assert outcome["stage"]["state"] != "failed", "an unrecognised 4xx does not take the run down"
+    assert outcome["stage"]["next_attempt_at"] is None
+    assert outcome["attempt"]["status"] == "provider_error"
+    assert outcome["attempt"]["error_class"] == f"client_error_{status}"
+    assert str(status) in outcome["stage"]["waiting_reason"]
+
+
+def test_the_client_error_kind_leaves_the_kinds_that_have_their_own_answer_alone() -> None:
+    """R9-1 must not swallow the answers that already existed for a status."""
+    assert failures.classify(TransportError("x", status=429)).kind == failures.CAPACITY
+    assert failures.classify(TransportError("x", status=503)).kind == failures.TRANSIENT
+    assert failures.classify(TransportError("x")).kind == failures.AMBIGUOUS
 
 
 def test_backoff_carries_bounded_jitter_from_an_injectable_source() -> None:

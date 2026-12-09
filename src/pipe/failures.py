@@ -26,7 +26,9 @@ TRANSIENT = "transient"
 AMBIGUOUS = "ambiguous"
 INVALID_OUTPUT = "invalid_output"
 CONTEXT_OVERFLOW = "context_overflow"
-KINDS = (CAPACITY, CAPACITY_UNKNOWN, TRANSIENT, AMBIGUOUS, INVALID_OUTPUT, CONTEXT_OVERFLOW)
+CLIENT_ERROR = "client_error"
+KINDS = (CAPACITY, CAPACITY_UNKNOWN, TRANSIENT, AMBIGUOUS, INVALID_OUTPUT, CONTEXT_OVERFLOW,
+         CLIENT_ERROR)
 
 # three retries after the initial call, not three calls in total
 RETRY_BOUND = 3
@@ -154,6 +156,17 @@ def classify(error: BaseException, *, resets_at: datetime | None = None,
             return Answer(kind=AMBIGUOUS, stage_state="waiting_reconciliation",
                           attempt_status="ambiguous", error_class="ambiguous_timeout",
                           reason="the call may have run, so it is reconciled, never retried blind")
+        if 400 <= int(status) < 500:
+            # R9-1: a client error the taxonomy does not name is recorded and parked, not fatal.
+            # The request itself was refused, so the call certainly did not run: it is not
+            # ambiguous, and waiting will not fix a request the provider will not accept, so
+            # nothing is scheduled. The stage parks in waiting_provider with the status on the
+            # attempt, which is a disposition a person can read and act on.
+            return Answer(kind=CLIENT_ERROR, stage_state="waiting_provider",
+                          attempt_status="provider_error",
+                          error_class=f"client_error_{int(status)}", retry_at=None,
+                          reason=f"the provider refused the request with {int(status)}; recorded and "
+                                 "parked with no automatic retry")
         if 500 <= int(status) < 600:
             # a retry is still available, so the stage is not sent to a waiting state yet
             return Answer(kind=TRANSIENT, stage_state="",
