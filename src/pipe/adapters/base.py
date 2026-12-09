@@ -51,8 +51,9 @@ class TransportError(AdapterError):
     Retry-After. ``provider_code`` is the provider's own error code when the body names one:
     Cloudflare reports a banned browser signature as HTTP 403 with code 1010 in the body, and
     without the code that 403 is indistinguishable from a refused credential. ``ceiling`` is the
-    per-request token limit a 413 names. ``phase`` is "connect" when the call provably never left
-    the process and "read" when it was sent and the answer did not arrive.
+    per-request token limit a 413 names. ``phase`` is "connect" only where the failure proves
+    nothing was sent (the connection was refused, the name did not resolve), "read" where no answer
+    arrived in time, and "unknown" for every other socket error, which stays ambiguous.
     """
 
     def __init__(self, message: str, *, status: int | None = None,

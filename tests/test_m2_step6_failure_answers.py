@@ -445,6 +445,8 @@ def test_a_timeout_gets_a_retry_only_when_the_call_provably_never_left() -> None
     assert connect.retry_at is not None
     assert read.kind == failures.AMBIGUOUS, "the call may have run, so it is reconciled"
     assert read.retry_at is None
+    unknown = failures.classify(TransportError("reset mid-send", phase="unknown"), now=MOMENT)
+    assert unknown.kind == failures.AMBIGUOUS, "what the code cannot prove stays ambiguous"
 
 
 def test_the_provider_error_code_is_read_from_the_shapes_providers_send() -> None:

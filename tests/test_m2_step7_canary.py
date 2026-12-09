@@ -206,22 +206,20 @@ def test_scenario2_an_external_attempt_is_recorded_and_fails_the_canary(conn) ->
     result = run["result"]
     assert result["prepared_url"] == _fixture("endpoints")["external"]["url"], result
     assert result["ok"] is False, result
-    # the refusal is a transport failure, not a capacity park. Since R9-4 the phase decides the
-    # class: a host that never answered a connection never received the request, so this is the
-    # bounded-retry class rather than an ambiguous timeout, and the canary still fails on the
-    # destination it observed.
-    assert result["error_class"] == "provider_unreachable", result
-    assert result["error_class"] != "ambiguous_timeout", "nothing was sent, so nothing may have run"
-    # no stage transition is made: the attempt keeps a bounded retry, so the stage stays where it was
-    assert result["stage_state"] == "", result
+    # the refusal is a transport failure, not a capacity park. TEST-NET-1 does not refuse a
+    # connection, it never answers one, so R9-4 marks the phase read: the call may have been read
+    # by something out there, it is reconciled rather than retried, and the canary still fails on
+    # the destination it observed.
+    assert result["error_class"] == "ambiguous_timeout", result
+    assert result["stage_state"] == "waiting_reconciliation", result
 
     decision = db.q1(conn, "SELECT decision, reason FROM routing_decision WHERE attempt_id = %s",
                      (run["attempt_id"],))
     assert decision["decision"] == "allowed", decision["reason"]
     assert db.scalar(conn, "SELECT count(*) FROM event_log WHERE type = 'stage.capacity_park'") == 0
-    # R9-4: an unreachable host is the bounded-retry class, so the attempt keeps a retry and the
-    # stage is not moved; a call that was sent and timed out still parks in waiting_reconciliation
-    assert projects.stage_row(conn, run["project"]["id"], "requirements")["state"] == "ready"
+    # R9-4: no answer came back in time, so the call may have been read out there: the stage parks
+    # in waiting_reconciliation and is never retried blind
+    assert projects.stage_row(conn, run["project"]["id"], "requirements")["state"] == "waiting_reconciliation"
     assert projects.availability(conn, run["project"]).outcome == projects.ProviderAvailability.ELIGIBLE
     harness.assert_dead(run["worker_pid"], "the dial worker")
 

@@ -12,6 +12,7 @@ from __future__ import annotations
 import ast
 import inspect
 import json
+import socket
 import urllib.error
 import urllib.request
 from datetime import datetime
@@ -204,11 +205,27 @@ def test_the_phase_of_a_failed_call_is_set_where_the_call_is_made(monkeypatch) -
     assert connect.value.status is None
     assert connect.value.phase == "connect", "nothing was sent, so a retry cannot spend a second time"
 
+    def unresolvable(*args, **kwargs):
+        raise urllib.error.URLError(socket.gaierror(-2, "Name or service not known"))
+
+    monkeypatch.setattr(urllib.request, "urlopen", unresolvable)
+    with pytest.raises(TransportError) as dns:
+        transport_mod._send(prepared, 5.0)
+    assert dns.value.phase == "connect", "a name that does not resolve sent nothing either"
+
     def timed_out(*args, **kwargs):
-        raise TimeoutError("the read timed out")
+        raise urllib.error.URLError(TimeoutError("the read timed out"))
 
     monkeypatch.setattr(urllib.request, "urlopen", timed_out)
     with pytest.raises(TransportError) as read:
         transport_mod._send(prepared, 5.0)
     assert read.value.status is None
-    assert read.value.phase == "read", "the request was sent, so the call may have run"
+    assert read.value.phase == "read", "no answer came back in time, so the provider may have read it"
+
+    def reset(*args, **kwargs):
+        raise urllib.error.URLError(ConnectionResetError(104, "Connection reset by peer"))
+
+    monkeypatch.setattr(urllib.request, "urlopen", reset)
+    with pytest.raises(TransportError) as unknown:
+        transport_mod._send(prepared, 5.0)
+    assert unknown.value.phase == "unknown", "a half-written body is not proof nothing was sent"

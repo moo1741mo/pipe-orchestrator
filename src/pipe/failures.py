@@ -167,7 +167,7 @@ def classify(error: BaseException, *, resets_at: datetime | None = None,
                                   "automatic retry"))
         if status is None:
             if getattr(error, "phase", None) == "connect":
-                # the call provably never left the process, so a retry cannot spend a second time
+                # nothing was sent: no connection existed to send it on, so a retry cannot spend twice
                 return Answer(kind=TRANSIENT, stage_state="", attempt_status="provider_error",
                               error_class="provider_unreachable",
                               retry_at=moment + timedelta(seconds=backoff(retries_used + 1, rng)),

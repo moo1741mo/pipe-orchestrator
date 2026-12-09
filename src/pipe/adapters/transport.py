@@ -17,6 +17,7 @@ closed transport does not dial again, so one reservation cannot fund a second ca
 from __future__ import annotations
 
 import json
+import socket
 import urllib.error
 import urllib.request
 from dataclasses import dataclass, field
@@ -46,6 +47,21 @@ class FixtureTransport:
         """A fixture transport holds nothing, and closing it is a no-op."""
 
 
+def phase_of(reason: object) -> str:
+    """What a connection failure actually proves, and no more.
+
+    A refused connection and a name that does not resolve prove nothing was sent: no connection
+    existed to send it on, so a retry cannot spend a second time. A timeout proves only that no
+    answer came back in time; the provider may have read the request, so it is not retried. Every
+    other socket error is unknown, and unknown stays ambiguous rather than being called safe.
+    """
+    if isinstance(reason, TimeoutError):
+        return "read"
+    if isinstance(reason, (ConnectionRefusedError, socket.gaierror)):
+        return "connect"
+    return "unknown"
+
+
 def _send(prepared: PreparedRequest, timeout_seconds: float) -> WireAnswer:
     """The one place in this build where bytes leave the process for a provider.
 
@@ -62,14 +78,14 @@ def _send(prepared: PreparedRequest, timeout_seconds: float) -> WireAnswer:
         return WireAnswer(error.code, error.read().decode("utf-8", "replace"),
                           dict(error.headers.items()) if error.headers else {})
     except TimeoutError as error:
-        # the request was sent and the answer did not arrive in time, so the call may have run
+        # no answer arrived in time; the provider may have read the request, so this is not a retry
         raise TransportError(
-            f"the call to {prepared.url} timed out after it was sent: {error}",
-            phase="read") from error
+            f"the call to {prepared.url} got no answer in time: {error}", phase="read") from error
     except urllib.error.URLError as error:
-        # the connection was never made, so nothing was sent and a retry cannot spend a second time
+        # urllib wraps every OSError raised while sending into URLError, so the reason is what says
+        # whether anything could have been sent; the label claims only what it proves
         raise TransportError(f"the call did not reach {prepared.url}: {error.reason}",
-                             phase="connect") from error
+                             phase=phase_of(error.reason)) from error
 
 
 @dataclass
