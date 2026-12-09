@@ -352,3 +352,22 @@ Step 4 does reach the outside world, but only to retrieve and read the providers
 it makes no provider API call, activates nothing and tests no adapter against a live provider.
 
 No implementation begins until this revision is available for review.
+
+## 9. How a green is claimed
+
+Two different runs produce two different kinds of answer, and the difference is not one of degree.
+
+A **touched-file run** executes the tests a change went near. It is a development aid: it says the
+change did what it was meant to do without breaking its neighbours, and it says nothing about the
+suite. Twice on round 25 a touched-file run passed while the suite failed on a contract the change
+had reached from a distance: a signature fixed by a ruling, and a checklist figure that follows the
+migration inventory.
+
+A **green** is the whole suite, and the whole suite is four contiguous chunks over one tree, because
+a single command is capped at 120 seconds and the suite needs more. The chunks are recorded with
+their counts, their wall times, their junit files and the tree they ran on, and the record says in
+its own words that it is four invocations over one tree.
+
+So a report of a green names which run produced it. "Green on the touched files" is a statement
+about the change; only the full-suite record is a statement about the tree, and a batch is cut from
+a tip whose full-suite green names that tip's tree.
