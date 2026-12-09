@@ -88,6 +88,14 @@ EXPECTED = {
         "max_output_tokens:KEYWORD_ONLY:1024",
         "stubs:KEYWORD_ONLY:None",
         "defects:KEYWORD_ONLY:None",
+        # round 25 added these two deliberately, and the contract records it rather than drifting:
+        # how hard the pinned model should think (R9-10) and the headroom the caller adds for that
+        # thinking (R9-11). Both are material the caller hands in, like the prompt and the answer
+        # budget; neither carries a wire, an adapter, a transport, a reservation or an
+        # authorization, which is the property this list exists to hold. A parameter that did
+        # would still fail here, and the name blacklist and the no-variadic rule still apply.
+        "reasoning_effort:KEYWORD_ONLY:None",
+        "headroom:KEYWORD_ONLY:None",
     ],
 }
 
