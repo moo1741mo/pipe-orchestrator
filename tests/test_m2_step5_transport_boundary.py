@@ -70,10 +70,14 @@ def _activation(provider: str = "gemini") -> activation.Activation:
 def test_a_stub_stage_executes_without_a_live_provider(conn, store, project, tmp_path) -> None:
     """The stage path runs without a live provider. The allowlist is whatever the owner
     committed, and the run neither adds an entry to it nor removes one."""
+    allowlist = paths.ROOT / activation.ALLOWLIST_PATH
     before = activation.entries_at(paths.ROOT)
+    before_text = allowlist.read_text(encoding="utf-8")
     result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
     assert result["state"] == "in_review"
     assert activation.entries_at(paths.ROOT) == before, "the run touched the committed allowlist"
+    assert allowlist.read_text(encoding="utf-8") == before_text, \
+        "the run wrote to the allowlist in the working tree"
 
 
 def test_a_live_call_with_no_activation_refuses_before_construction(conn, project,

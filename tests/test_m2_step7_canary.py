@@ -396,11 +396,15 @@ def test_the_substituted_resolver_changes_only_the_activation_object(conn) -> No
 
     # the production answer for the canary provider, and for the allowlist itself
     assert production(provider_id) is None, "the production resolver answers for the canary"
+    allowlist = paths.ROOT / activation.ALLOWLIST_PATH
     before = activation.entries_at(paths.ROOT)
+    before_text = allowlist.read_text(encoding="utf-8")
     with pytest.raises(activation.ActivationRefused):
         activation.require_activated(paths.ROOT, provider_id)
     assert activation.entries_at(paths.ROOT) == before, \
         "the canary substitution reaches no committed allowlist entry"
+    assert allowlist.read_text(encoding="utf-8") == before_text, \
+        "the canary substitution wrote to the allowlist in the working tree"
 
     substituted = canary_worker.substituted_resolver(production, provider_id, "2026-12-07")
     for other in ("local-stub", "local-stub-critic", "local-escalation-author", "gemini",
