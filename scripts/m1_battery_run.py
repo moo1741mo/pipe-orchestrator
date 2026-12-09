@@ -264,6 +264,16 @@ def _baseline_checks(log_text: str) -> list[dict]:
     return _json_lines(log_text, "baseline")
 
 
+def _baseline_ok(checks: list[dict]) -> bool:
+    """The one expression that decides whether a shard's baseline held.
+
+    Extracted so the shard record and the test that guards it read the same rule: a change here
+    changes both, and the test cannot keep asserting an older copy of it.
+    """
+    return bool(checks) and all(check.get("exit_code") == 0 and check.get("classify") == "survived"
+                                for check in checks)
+
+
 def _targets(log_text: str, module: str) -> list[str]:
     """The named test files this module's mutants are judged by, matched on the module.
 
@@ -443,9 +453,7 @@ def run_mutations(run_dir: Path, modules: list[str], shards: int = 1, *,
                 # the kill set is a subset of the suite, so the record says which subset and what
                 # it scored unmutated; a reader should not have to infer either from silence
                 "targets": _targets(log_text, module),
-                "baseline_ok": bool(baseline_checks) and all(
-                    check.get("exit_code") == 0 and check.get("classify") == "survived"
-                    for check in baseline_checks),
+                "baseline_ok": _baseline_ok(baseline_checks),
                 "baseline_checks": baseline_checks,
                 "shard": f"{index}/{shards}",
                 "run_dir": str(shard_dir.relative_to(ROOT)),

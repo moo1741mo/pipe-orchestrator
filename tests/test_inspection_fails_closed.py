@@ -192,3 +192,20 @@ def _second_construction(activation=None):
     assert clause_line.count(" in ") == 1, (
         f"the clause named more than one site: {clause_line}")
     assert "the transport is constructed on one production boundary only" in result.stdout
+
+
+# --- the enumeration itself: it has to equal the files on disk ---------------
+
+def test_the_enumeration_equals_the_test_files_on_disk() -> None:
+    """TEST_FILES is a gate, so it is only as strong as its completeness.
+
+    The inspection refuses a test file it meets that has no entry, and refuses an entry with no
+    file. That guard only fires for a file it scans, so the set is pinned here against the disk:
+    every .py under tests/ enumerated, every entry present, in both directions.
+    """
+    module = _module()
+    on_disk = {path.relative_to(ROOT).as_posix() for path in (ROOT / "tests").rglob("*.py")}
+    missing = sorted(on_disk - module.TEST_FILES)
+    stale = sorted(entry for entry in module.TEST_FILES if not (ROOT / entry).is_file())
+    assert not missing, f"test files on disk with no TEST_FILES entry: {missing}"
+    assert not stale, f"TEST_FILES entries that are not on disk: {stale}"
