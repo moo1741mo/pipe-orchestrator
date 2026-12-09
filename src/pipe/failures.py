@@ -19,7 +19,7 @@ import psycopg
 
 from . import attempts, db, state
 from .adapters.base import MalformedResponse, TransportError, TruncatedCompletion
-from .budget import TRUNCATION_MARGIN_TOKENS
+from .budget import COMPLETION_FLOOR_TOKENS, TRUNCATION_MARGIN_TOKENS, is_reasoning_model, output_budget
 from .quota import QuotaExhausted, record_usage
 
 CAPACITY = "capacity"
@@ -272,13 +272,25 @@ def _truncation_correction(conn: psycopg.Connection, stage: dict[str, Any],
     if fresh is not None:
         attempt = fresh
     usage = answer.usage
-    if usage is None or getattr(usage, "status", None) != "valid" or usage.reasoning_tokens is None:
+    model_id = str(attempt.get("model_id") or "")
+    usable = usage is not None and getattr(usage, "status", None) == "valid"
+    # Whether a missing count is a censored sample or simply not a thing this model does is decided
+    # by what the model is declared to be, never by the absence of the number. A model that reasons
+    # and reports no count has been cut at the budget with its thinking unmeasured, and there is no
+    # number to correct from; a model that does not reason spends nothing of the completion on
+    # thinking, so its cut is the answer itself and the count it never reports is not missing.
+    reasons = is_reasoning_model(model_id)
+    reported = usage.reasoning_tokens if usable else None
+    if reported is None and reasons:
         return Answer(**{**answer.__dict__,
-                         "reason": f"{answer.reason}; the provider reported no reasoning count, so "
-                                   "no corrected ask can be computed and the stage holds"})
-    record_usage(conn, attempt["id"], tokens_in=usage.input_tokens or 0,
-                 tokens_out=usage.output_tokens or 0, usage_available=True,
-                 reasoning_tokens=usage.reasoning_tokens)
+                         "reason": f"{answer.reason}; {model_id} is a model that reasons and the "
+                                   "provider reported no reasoning count, so the cut is a censored "
+                                   "sample with no number in it: the stage holds rather than "
+                                   "correcting from a measurement that is not there"})
+    if usable:
+        record_usage(conn, attempt["id"], tokens_in=usage.input_tokens or 0,
+                     tokens_out=usage.output_tokens or 0, usage_available=True,
+                     reasoning_tokens=reported or 0)
     asked = int(attempt.get("tokens_estimated_out") or 0)
     headroom = int(attempt.get("reasoning_headroom") or 0)
     wanted = max(asked - headroom, 1)
@@ -290,7 +302,12 @@ def _truncation_correction(conn: psycopg.Connection, stage: dict[str, Any],
     # replaces, whichever number caused the cut.
     retry_index = int(attempt.get("retry_index") or 0) + 1
     stage_headroom = int(attempt.get("reasoning_headroom") or 0)
-    corrected = wanted + max(stage_headroom, int(usage.reasoning_tokens)) + TRUNCATION_MARGIN_TOKENS
+    # The ask the retry makes is built the way every other ask is built, so the floor under a
+    # reasoning model's completion and the headroom sample both apply, and the margin goes on top of
+    # that. A model that does not reason is never floored and never given headroom.
+    room = max(stage_headroom, int(reported or 0))
+    ask = output_budget(model_id, wanted, headroom=room)
+    corrected = ask + TRUNCATION_MARGIN_TOKENS
     prompt = int(attempt.get("tokens_estimated_in") or 0)
     # The admission test is against the per-request ceiling a 413 measured, not the model's context
     # window: 131072 tokens of window does not stop a provider refusing a 20000-token completion, and
@@ -307,10 +324,17 @@ def _truncation_correction(conn: psycopg.Connection, stage: dict[str, Any],
         (stage["id"], attempt.get("model_id")),
     )
     ceiling = int(row["shrink_to"]) if row is not None and row["shrink_to"] is not None else None
-    arithmetic = (f"answer {wanted} + max(stage headroom {stage_headroom}, what the cut call spent "
-                  f"{usage.reasoning_tokens}, which is a lower bound and not what it needed) + margin "
-                  f"{TRUNCATION_MARGIN_TOKENS} = {corrected} completion tokens beside a {prompt}-token "
-                  f"prompt, and the call that was cut asked for {asked}")
+    if reasons:
+        basis = (f"answer {wanted} + max(stage headroom {stage_headroom}, what the cut call spent "
+                 f"{reported}, which is a lower bound and not what it needed) under the "
+                 f"{COMPLETION_FLOOR_TOKENS}-token floor for a model that reasons + margin "
+                 f"{TRUNCATION_MARGIN_TOKENS}")
+    else:
+        basis = (f"{model_id} does not reason, so nothing of the completion went to thinking and "
+                 f"this is not a sample of zero reasoning: answer {wanted} + margin "
+                 f"{TRUNCATION_MARGIN_TOKENS}")
+    arithmetic = (f"{basis} = {corrected} completion tokens beside a {prompt}-token prompt, and the "
+                  f"call that was cut asked for {asked}")
     if int(attempt.get("retry_count") or 0) >= 1:
         return Answer(**{**answer.__dict__,
                          "reason": f"{answer.reason}; the one truncation retry is already spent, and a "

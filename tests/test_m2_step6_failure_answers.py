@@ -544,8 +544,8 @@ def test_every_catalog_stage_declares_an_answer_that_fits_the_free_tier_ceiling(
     for stage in catalog["stages"]:
         answer = stage.get("answer_tokens")
         assert answer, f"{stage['key']} declares no answer budget"
-        headroom = budget.output_budget("openai/gpt-oss-120b", answer) - answer
-        assert budget.prompt_allowance(8000, answer, headroom) > 0, (
+        ask = budget.output_budget("openai/gpt-oss-120b", answer)
+        assert budget.prompt_allowance(8000, ask) > 0, (
             f"{stage['key']} declares a {answer}-token answer, which cannot fit an 8000-token "
             "request once the reasoning headroom is counted")
 
@@ -682,10 +682,14 @@ def _record_ceiling(conn, attempt, ceiling: int, model_id: str) -> None:
 
 def test_the_answer_budget_and_the_prompt_budget_are_two_numbers() -> None:
     """The numbers the mentor worked out: a ceiling of 8000 with a 1024-token answer."""
-    reasoning = budget.output_budget("openai/gpt-oss-120b", 1024) - 1024
-    plain = budget.output_budget("stub-author-v1", 1024) - 1024
-    assert budget.prompt_allowance(8000, 1024, reasoning) == 6643
-    assert budget.prompt_allowance(8000, 1024, plain) == 6976
+    reasoning = budget.output_budget("openai/gpt-oss-120b", 1024)
+    plain = budget.output_budget("stub-author-v1", 1024)
+    assert reasoning == 1500, (
+        "1024 plus the 333-token headroom is 1357, and the floor under a reasoning model's "
+        "completion is 1500, so the ask is the floor")
+    assert budget.prompt_allowance(8000, reasoning) == 6500
+    assert budget.prompt_allowance(8000, plain) == 6976, (
+        "a model that does not reason is asked for exactly the answer and is never floored")
 
 
 def test_a_413_ceiling_caps_the_next_prompt_and_leaves_room_for_the_completion(conn, project) -> None:
@@ -768,10 +772,16 @@ def _measured_ceiling(conn, stage: dict, *, ceiling: int, model_id: str = "stub-
 
 def _cut_attempt(conn, project, *, prompt_tokens: int, asked: int, headroom: int,
                  ceiling: int | None = 8000) -> tuple[dict, dict]:
-    """A stage and an attempt that was cut, with what the call estimated before it was made."""
-    stage, attempt = _stage_and_attempt(conn, project)
+    """A stage and an attempt that was cut, with what the call estimated before it was made.
+
+    The attempt is pinned to the model the captures came from, because whether a missing reasoning
+    count is a censored sample or simply not a thing this model does is decided by what the model is
+    declared to be, and a stub model would decide it the other way.
+    """
+    stage, attempt = _window_attempt(conn, project)
     if ceiling is not None:
-        _measured_ceiling(conn, stage, ceiling=ceiling)
+        _measured_ceiling(conn, stage, ceiling=ceiling, model_id="openai/gpt-oss-120b",
+                          provider_id="groq")
     db.x(conn, "UPDATE attempt SET tokens_estimated_in = %s, tokens_estimated_out = %s, "
                "reasoning_headroom = %s WHERE id = %s",
          (prompt_tokens, asked, headroom, attempt["id"]))
@@ -817,6 +827,72 @@ def test_a_corrected_ask_that_cannot_fit_the_ceiling_holds_with_the_arithmetic(c
     assert "does not fit the 8000-token ceiling" in outcome["stage"]["waiting_reason"], (
         "the admission test is the ceiling the provider measured, not the context window")
     assert "1652 completion tokens" in outcome["stage"]["waiting_reason"]
+
+
+def test_the_completion_floor_is_a_source_literal_and_a_model_that_reasons_is_never_under_it(
+        ) -> None:
+    """The floor is the provider's documented range, not a caller's dial.
+
+    1500 is the bottom of the practical completion floor Groq documents for gpt-oss. A caller that
+    asks for a short answer still gets a completion the model can think inside, and a model that does
+    not reason is asked for exactly what the caller wanted, because nothing of its budget is spent
+    thinking.
+    """
+    assert budget.COMPLETION_FLOOR_TOKENS == 1500, (
+        "the bottom of the documented 1500-2000 range, and a source literal a test holds")
+    for answer in (1, 512, 1024, 1167):
+        assert budget.output_budget("openai/gpt-oss-120b", answer) == 1500, (
+            f"a {answer}-token answer is asked for as the floor")
+    assert budget.output_budget("openai/gpt-oss-120b", 1357) == 1690, (
+        "above the floor the ask is the answer plus the headroom")
+    assert budget.output_budget("openai/gpt-oss-120b", 2048) == 2381, (
+        "above the floor the ask is the answer plus the headroom, not the floor")
+    assert budget.output_budget("stub-author-v1", 1) == 1, "a model that does not reason is never floored"
+
+
+def test_a_cut_on_a_model_that_does_not_reason_is_corrected_and_not_held(conn, project) -> None:
+    """The branch the floor needs: a cut with no reasoning count is only censored if the model thinks.
+
+    The decision is the model's declared capability, never the absence of the number. Here the model
+    is declared not to reason, so nothing of the completion went to thinking, the cut is the answer
+    itself, and the retry is the answer plus the margin. The basis says so in words that cannot be
+    read as a sample of zero reasoning.
+    """
+    from pipe.adapters.base import Usage
+
+    stage, attempt = _stage_and_attempt(conn, project)
+    _measured_ceiling(conn, stage, ceiling=8000)
+    db.x(conn, "UPDATE attempt SET tokens_estimated_in = 900, tokens_estimated_out = 300, "
+               "reasoning_headroom = 0 WHERE id = %s", (attempt["id"],))
+    attempt = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt["id"],))
+    usage = Usage(status=Usage.VALID, input_tokens=900, output_tokens=300, reasoning_tokens=None)
+    outcome = failures.apply(conn, stage=stage, attempt=attempt,
+                             answer=failures.classify(TruncatedCompletion("length", usage=usage),
+                                                      now=MOMENT), now=MOMENT)
+    assert outcome["attempt"]["retry_policy"] == "scheduled", (
+        "a model that does not reason is never held for a reasoning count it never reports")
+    assert outcome["attempt"]["corrected_completion"] == 300 + budget.TRUNCATION_MARGIN_TOKENS
+    reason = outcome["stage"]["waiting_reason"]
+    assert "does not reason" in reason
+    assert "not a sample of zero reasoning" in reason, (
+        "the basis cannot be confused with a model that reasoned nothing")
+
+
+def test_a_cut_on_a_model_that_reasons_with_no_count_still_holds(conn, project) -> None:
+    """The other side of the same branch: the number is missing, and the model does think."""
+    from pipe.adapters.base import Usage
+
+    stage, attempt = _window_attempt(conn, project)
+    db.x(conn, "UPDATE attempt SET tokens_estimated_in = 900, tokens_estimated_out = 1500, "
+               "reasoning_headroom = 333 WHERE id = %s", (attempt["id"],))
+    attempt = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt["id"],))
+    usage = Usage(status=Usage.VALID, input_tokens=900, output_tokens=1500, reasoning_tokens=None)
+    outcome = failures.apply(conn, stage=stage, attempt=attempt,
+                             answer=failures.classify(TruncatedCompletion("length", usage=usage),
+                                                      now=MOMENT), now=MOMENT)
+    assert outcome["attempt"]["retry_policy"] == "held"
+    assert "reasons" in outcome["stage"]["waiting_reason"]
+    assert "censored" in outcome["stage"]["waiting_reason"]
 
 
 def test_a_second_truncation_at_the_corrected_ask_is_held(conn, project) -> None:
@@ -868,7 +944,9 @@ def test_a_retry_always_asks_for_more_room_than_the_call_that_was_cut(conn, proj
                                                       now=MOMENT), now=MOMENT)
     corrected = outcome["attempt"]["corrected_completion"]
     assert corrected is not None, "this cut fits, so it earns its retry"
-    assert corrected == 1357 + budget.TRUNCATION_MARGIN_TOKENS
+    assert corrected == budget.COMPLETION_FLOOR_TOKENS + budget.TRUNCATION_MARGIN_TOKENS, (
+        "answer 1024 plus this stage's 333 of headroom is 1357, which is under the 1500 floor, so "
+        "the retry asks for the floor plus the margin")
     assert corrected > 1357, "the retry carries strictly more room than the call it replaces"
     assert "asked for 1357" in outcome["stage"]["waiting_reason"], (
         "the arithmetic names the ask that was already cut")

@@ -216,17 +216,19 @@ def test_a_reasoning_model_is_asked_for_the_callers_budget_plus_its_headroom() -
     # expectation with the value and could never fail; a change to the headroom has to show up here
     # as a failing test and be re-decided.
     assert budget.REASONING_HEADROOM_TOKENS == 333
-    assert budget.output_budget("openai/gpt-oss-120b", 1024) == 1357
-    assert budget.output_budget("gpt-oss-20b", 512) == 845
+    assert budget.output_budget("openai/gpt-oss-120b", 1024) == budget.COMPLETION_FLOOR_TOKENS, (
+        "1024 plus 333 is 1357, under the 1500 floor")
+    assert budget.output_budget("gpt-oss-20b", 512) == budget.COMPLETION_FLOOR_TOKENS
     assert budget.output_budget("stub-author-v1", 1024) == 1024, "a model that does not reason is untouched"
-    assert budget.output_budget("openai/gpt-oss-120b", 0) == 334, (
+    assert budget.output_budget("openai/gpt-oss-120b", 0) == budget.COMPLETION_FLOOR_TOKENS, (
         "the caller's floor is one token before the headroom is added")
 
 
 def test_the_request_a_reasoning_model_receives_carries_the_headroom_and_the_same_model() -> None:
     reasoning = prompt.author_request(prompt_text="p", model_id="openai/gpt-oss-120b",
                                       stage_key="requirements", max_output_tokens=1024)
-    assert reasoning.max_output_tokens == 1357
+    assert reasoning.max_output_tokens == budget.COMPLETION_FLOOR_TOKENS, (
+        "1024 plus the 333 headroom is under the 1500 floor, so the request carries the floor")
     assert reasoning.model_id == "openai/gpt-oss-120b", "the model choice is not changed by the budget"
 
     plain = prompt.author_request(prompt_text="p", model_id="stub-author-v1",

@@ -91,6 +91,20 @@ def validate_effort(model_id: str, effort: str | None) -> str | None:
 TRUNCATION_MARGIN_TOKENS = 128
 
 
+# The floor under what a reasoning model is asked for as a completion. Groq's own guidance for
+# gpt-oss puts the practical completion floor at about 1500 to 2000 tokens: below it the model
+# spends the budget thinking and the answer never arrives, whatever a headroom sample says. The
+# bottom of that range is the number here, because the answer is what the caller wants on top of it
+# and a stage that wants a short answer should still be able to get one.
+#
+# It is a source literal with a test that holds it, for the same reason the headroom has one, and it
+# is documentation rather than measurement: no call in the sample was completed below 1500. It
+# expires when completed calls at a lower ask exist, and the floor then becomes the lowest ask that
+# actually completed, measured rather than read. A model that does not reason is never floored:
+# nothing of its budget is spent thinking, so its ask is its answer.
+COMPLETION_FLOOR_TOKENS = 1500
+
+
 def observed_headroom(observed: Iterable[int]) -> int | None:
     """The headroom a percentile of recorded reasoning spends supports, or None if nothing recorded.
 
@@ -115,17 +129,19 @@ def output_budget(model_id: str, wanted: int, *, headroom: int | None = None) ->
     """
     asked = max(int(wanted), 1)
     if is_reasoning_model(model_id):
-        return asked + (REASONING_HEADROOM_TOKENS if headroom is None else max(int(headroom), 0))
+        room = REASONING_HEADROOM_TOKENS if headroom is None else max(int(headroom), 0)
+        return max(asked + room, COMPLETION_FLOOR_TOKENS)
     return asked
 
 
-def prompt_allowance(ceiling: int, answer_budget: int, headroom: int = 0) -> int:
+def prompt_allowance(ceiling: int, completion_ask: int) -> int:
     """What is left for the prompt when the whole request has to fit ``ceiling`` tokens.
 
-    The ceiling covers the prompt plus the completion, and the completion asked for is the answer
-    the caller wants plus the reasoning headroom. A 413 at a ceiling of 8000 with a 1024-token
-    answer therefore leaves 8000 - (1024 + 333) = 6643 tokens of prompt at the measured headroom.
-    Shrinking the prompt to
-    the ceiling itself re-sends a request that is still over it and earns a second 413.
+    The ceiling covers the prompt plus the completion, and ``completion_ask`` is the completion the
+    request will actually ask for, taken from ``output_budget`` so the floor and the headroom are
+    already inside it and cannot be left out by a caller. A window of 8000 with a 1024-token answer
+    on gpt-oss leaves 8000 - 1500 = 6500 tokens of prompt, because 1500 is the floor under what that
+    model is asked for; on a model that does not reason it leaves 8000 - 1024 = 6976. Shrinking the
+    prompt to the ceiling itself re-sends a request that is still over it and earns a second 413.
     """
-    return max(int(ceiling) - (int(answer_budget) + int(headroom)), 0)
+    return max(int(ceiling) - int(completion_ask), 0)

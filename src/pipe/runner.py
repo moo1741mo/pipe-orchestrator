@@ -197,6 +197,9 @@ class Shrink:
     ceiling: int
     answer: int
     headroom: int
+    # the completion the request will ask for, floor and headroom included, so the reason a shrunk
+    # prompt produces names the number that actually took the room
+    ask: int = 0
 
 
 def _overflow_caused_by_the_answer_budget(overflow: failures.ContextOverflow,
@@ -211,9 +214,10 @@ def _overflow_caused_by_the_answer_budget(overflow: failures.ContextOverflow,
         return overflow
     return failures.ContextOverflow(
         f"{overflow.reason}; the {shrink.budget}-token prompt budget is what the provider's "
-        f"{shrink.ceiling}-token request budget left after this stage's {shrink.answer}-token answer "
-        f"and {shrink.headroom} tokens of reasoning headroom, so the answer budget is the number to "
-        f"bring down, not the context ladder",
+        f"{shrink.ceiling}-token request budget left after this stage's {shrink.ask}-token "
+        f"completion ask ({shrink.answer}-token answer plus {shrink.headroom} tokens of reasoning "
+        f"headroom, floored at {budget_mod.COMPLETION_FLOOR_TOKENS} for a model that reasons), so "
+        f"the answer budget is the number to bring down, not the context ladder",
         reduced=True,
         protected_keys=overflow.protected_keys,
         protected_tokens=overflow.protected_tokens,
@@ -377,14 +381,16 @@ def _shrink_to_the_ceiling(conn: psycopg.Connection, stage: dict[str, Any],
     # not against a per-request ceiling, so the number is the same and its name is not.
     basis = ("the provider's per-minute window of" if row["error_class"] == "token_window_exhausted"
              else "the provider's ceiling of")
-    allowance = budget_mod.prompt_allowance(ceiling, wanted, headroom)
+    ask = budget_mod.output_budget(model_id, wanted, headroom=headroom)
+    allowance = budget_mod.prompt_allowance(ceiling, ask)
     if allowance <= 0:
         raise RunRefused(
             f"{basis} {ceiling} tokens leaves nothing for the prompt once the "
             f"{wanted}-token answer and {headroom} tokens of headroom are counted, so no retry is "
             f"built: the answer budget is the number to bring down")
     shrunk = allowance if budget is None else min(budget, allowance)
-    return Shrink(budget=shrunk, ceiling=ceiling, answer=int(wanted), headroom=headroom)
+    return Shrink(budget=shrunk, ceiling=ceiling, answer=int(wanted), headroom=headroom,
+                  ask=ask)
 
 
 def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, Any],

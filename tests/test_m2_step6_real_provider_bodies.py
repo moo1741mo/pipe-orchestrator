@@ -180,9 +180,11 @@ def test_a_window_refusal_that_names_no_wait_does_not_retry_on_a_guess() -> None
 
 def test_the_shrink_arithmetic_leaves_the_prompt_what_the_ceiling_does_not_give_the_answer() -> None:
     # the ceiling covers prompt plus completion, and the completion is the answer plus headroom
-    assert budget.prompt_allowance(8000, 1024, budget.REASONING_HEADROOM_TOKENS) == 6643
-    assert budget.prompt_allowance(8000, 1024, 0) == 6976
-    assert budget.prompt_allowance(8000, 9000, 0) == 0, "a request that cannot fit gets no prompt"
+    assert budget.prompt_allowance(
+        8000, budget.output_budget("openai/gpt-oss-120b", 1024)) == 6500, (
+        "the completion ask is floored at 1500 for a model that reasons")
+    assert budget.prompt_allowance(8000, budget.output_budget("stub-author-v1", 1024)) == 6976
+    assert budget.prompt_allowance(8000, 9000) == 0, "a request that cannot fit gets no prompt"
 
 
 # --- the 429: the wait is Retry-After, the per-minute ceiling is the body's ---------------------
