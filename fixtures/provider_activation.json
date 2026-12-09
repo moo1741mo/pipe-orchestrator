@@ -1,5 +1,13 @@
 {
   "schema_version": 1,
   "note": "The only way to activate a provider. Each entry is bound to the commit that contains it and to the owner decision record it quotes; src/pipe/activation.py validates both.",
-  "entries": []
+  "entries": [
+    {
+      "provider": "groq",
+      "activated_on": "2026-12-09",
+      "record_path": "docs/00-m0-decisions/11-owner-decisions-2026-12-09.md",
+      "record_sha256": "fcb8961bc3432b8db9fd57b6f9ee6c47ebb54cddcc9e3bfc9c66780343a9c446",
+      "decision_quote": "ايوه كمل بقا مع ChatGPT للاخر متفضلش مستني"
+    }
+  ]
 }

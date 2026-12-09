@@ -1,0 +1,6 @@
+Metadata-Version: 2.4
+Name: pipe-orchestrator
+Version: 0.1.0
+Summary: Release 1 orchestrator core for the staged agent pipeline (M1: stub agents)
+Requires-Python: >=3.10
+Requires-Dist: psycopg[binary]==3.3.9
