@@ -130,6 +130,7 @@ class Answer:
     repair: bool = False
     reduced: bool = False
     shrink_to: int | None = None
+    minute_limit: int | None = None
     reason: str = ""
 
 
@@ -157,14 +158,18 @@ def classify(error: BaseException, *, resets_at: datetime | None = None,
         status = getattr(error, "status", None)
         if status == 429:
             wait = getattr(error, "retry_after", None)
+            minute = getattr(error, "minute_limit", None)
             until = resets_at or (moment + timedelta(seconds=wait) if wait is not None else None)
+            per_minute = (f" the provider's own per-minute ceiling is {minute}" if minute is not None
+                          else "")
             return Answer(kind=CAPACITY, stage_state="waiting_capacity", attempt_status="parked",
-                          error_class="rate_limited", retry_at=until,
+                          error_class="rate_limited", retry_at=until, minute_limit=minute,
                           reason=(f"the provider asked us to wait {wait:g}s (Retry-After), and the "
-                                  "reservation stays held in both the minute and the day window"
+                                  "reservation stays held in both the minute and the day window."
+                                  f"{per_minute}"
                                   if wait is not None else
                                   "the provider asked us to wait and named no time; held with no "
-                                  "automatic retry"))
+                                  f"automatic retry.{per_minute}"))
         if status is None:
             if getattr(error, "phase", None) == "connect":
                 # nothing was sent: no connection existed to send it on, so a retry cannot spend twice

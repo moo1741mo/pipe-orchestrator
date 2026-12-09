@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from email.utils import parsedate_to_datetime
@@ -59,6 +60,7 @@ class TransportError(AdapterError):
     def __init__(self, message: str, *, status: int | None = None,
                  resets_at: Any = None, retry_after: float | None = None,
                  provider_code: Any = None, ceiling: int | None = None,
+                 minute_limit: int | None = None,
                  phase: str | None = None) -> None:
         super().__init__(message)
         self.status = status
@@ -68,6 +70,7 @@ class TransportError(AdapterError):
         self.retry_after = retry_after
         self.provider_code = provider_code
         self.ceiling = ceiling
+        self.minute_limit = minute_limit
         self.phase = phase
 
 
@@ -118,13 +121,31 @@ def _parse_json_object(raw: str) -> Any:
         return None
 
 
-def provider_error_code(raw: str) -> Any:
+# The one body shape that is a code and nothing else: Cloudflare answers a banned browser signature
+# on this route with 17 bytes of text/plain, "error code: 1010" and a newline. It is matched against
+# the whole body and only under text/plain, so it stays a body-shaped exception to the rule that
+# nothing reads a code out of a sentence. Every other body still has to be structured.
+_TEXT_PLAIN_CODE = re.compile(r"error code: (\d{3,4})\s*")
+
+# The per-minute ceilings live inside a sentence because the provider puts them there: a 413 says
+# "on tokens per minute (TPM): Limit 8000, Requested 10888", a 429 says "on requests per minute
+# (RPM): Limit 30, Used 30". The number after "Limit" is the ceiling; the number after "Requested"
+# is what grew and is never the ceiling.
+_PER_MINUTE_LIMIT = re.compile(r"per minute \([A-Z]+\): Limit (\d+)")
+
+
+def provider_error_code(raw: str, content_type: str | None = None) -> Any:
     """The provider's own error code from its error body, or None.
 
     Read from the shapes the providers actually send: ``{"error": {"code": ...}}``,
-    ``{"error": [{"code": 1010, ...}]}`` (Cloudflare) and a top-level ``code``. A code that is not
-    structured is not a code, so nothing here reads one out of a sentence.
+    ``{"error": [{"code": 1010, ...}]}`` and a top-level ``code``. The only non-JSON form is the
+    whole-body ``error code: <number>`` that arrives as text/plain, which is checked only when the
+    response says it is text/plain.
     """
+    if content_type and content_type.split(";")[0].strip().lower() == "text/plain":
+        match = _TEXT_PLAIN_CODE.fullmatch(raw.strip())
+        if match:
+            return int(match.group(1))
     data = _parse_json_object(raw)
     if not isinstance(data, dict):
         return None
@@ -136,13 +157,35 @@ def provider_error_code(raw: str) -> Any:
     return code
 
 
+def minute_request_limit(raw: str) -> int | None:
+    """The per-minute ceiling named in an error body, when the body names one.
+
+    This is the number the provider says it applies per minute, taken from the sentence that names
+    it. It is deliberately not read from ``x-ratelimit-limit-requests``, which on this route carries
+    the per-day budget of 1000 and is wrong for a per-minute policy by a factor of thirty.
+    """
+    data = _parse_json_object(raw)
+    message = ""
+    if isinstance(data, dict):
+        error = data.get("error")
+        if isinstance(error, dict) and isinstance(error.get("message"), str):
+            message = error["message"]
+    match = _PER_MINUTE_LIMIT.search(message)
+    return int(match.group(1)) if match else None
+
+
 def request_ceiling(raw: str) -> int | None:
     """The per-request token ceiling a 413's body names, when it names one as a number.
 
-    The tightest stated limit wins, because a request has to fit the smallest ceiling the provider
-    states. A 413 that names no number returns None, and nothing is shrunk on a guess.
+    Two forms, both observed: a JSON key such as ``limit``, and the number after ``Limit`` in the
+    provider's own sentence. The tightest stated limit wins, because a request has to fit the
+    smallest ceiling the provider states. A 413 that names no number returns None, and nothing is
+    shrunk on a guess.
     """
     found: list[int] = []
+    from_message = minute_request_limit(raw)
+    if from_message is not None:
+        found.append(from_message)
 
     def walk(value: Any) -> None:
         if isinstance(value, dict):
@@ -183,11 +226,13 @@ def http_error(provider: str, answer: WireAnswer) -> TransportError:
     One function, so a 403 carrying Cloudflare's 1010 keeps the code whichever adapter read the
     response, and a 429 carries Retry-After whichever provider sent it.
     """
-    code = provider_error_code(answer.raw)
+    content_type = answer.header("content-type")
+    code = provider_error_code(answer.raw, content_type)
     suffix = f" [provider code {code}]" if code is not None else ""
     return TransportError(f"{provider}: HTTP {answer.status}{suffix}: {answer.raw[:400]}",
                           status=answer.status, provider_code=code,
                           ceiling=request_ceiling(answer.raw),
+                          minute_limit=minute_request_limit(answer.raw),
                           retry_after=retry_after_seconds(answer.header("retry-after")))
 
 

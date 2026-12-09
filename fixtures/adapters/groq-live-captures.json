@@ -1,0 +1,106 @@
+{
+  "source": "captured at the socket on 2026-12-09 at 10:34-10:35 UTC by the provider-activation work, triggered deliberately against the Groq route; these are the bytes that arrived, not a reconstruction. set-cookie is dropped; every other header, the status line and the body are kept as received.",
+  "captures": {
+    "banned_browser_signature": {
+      "status": 403,
+      "headers": {
+        "date": "Wed, 09 Dec 2026 10:34:00 GMT",
+        "content-type": "text/plain; charset=UTF-8",
+        "content-length": "17",
+        "connection": "close",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate, post-check=0, pre-check=0",
+        "expires": "Thu, 01 Jan 1970 00:00:01 GMT",
+        "referrer-policy": "same-origin",
+        "x-frame-options": "SAMEORIGIN",
+        "strict-transport-security": "max-age=15552000",
+        "server": "cloudflare",
+        "cf-ray": "a6735ada8c4c8e12-PDX",
+        "alt-svc": "h3=\":443\"; ma=86400"
+      },
+      "body": "error code: 1010\n",
+      "raw_file": "groq-403-1010.raw-ee3a39ad.bin"
+    },
+    "request_too_large": {
+      "status": 413,
+      "headers": {
+        "date": "Wed, 09 Dec 2026 10:34:14 GMT",
+        "content-type": "application/json",
+        "content-length": "386",
+        "connection": "close",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate",
+        "retry-after": "22",
+        "server": "cloudflare",
+        "vary": "Origin",
+        "x-groq-region": "dls",
+        "x-ratelimit-limit-requests": "1000",
+        "x-ratelimit-limit-tokens": "8000",
+        "x-ratelimit-remaining-requests": "1000",
+        "x-ratelimit-remaining-tokens": "8000",
+        "x-ratelimit-reset-requests": "1ms",
+        "x-ratelimit-reset-tokens": "1ms",
+        "x-request-id": "req_01m9d5weqteskb4hzhe3dnn1gw",
+        "via": "1.1 google",
+        "cf-cache-status": "DYNAMIC",
+        "strict-transport-security": "max-age=15552000",
+        "cf-ray": "a6735b3178b72fbe-PDX",
+        "alt-svc": "h3=\":443\"; ma=86400"
+      },
+      "body": "{\"error\":{\"message\":\"Request too large for model `openai/gpt-oss-120b` in organization `org_01m98cfnt0eg684vf3383pj6r6` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Requested 10888, please reduce your message size and try again. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing\",\"type\":\"tokens\",\"code\":\"rate_limit_exceeded\"}}\n",
+      "raw_file": "groq-413.raw-3c1b9932.bin"
+    },
+    "rate_limited_per_minute": {
+      "status": 429,
+      "headers": {
+        "date": "Wed, 09 Dec 2026 10:35:00 GMT",
+        "content-type": "application/json",
+        "content-length": "371",
+        "connection": "close",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate",
+        "retry-after": "2",
+        "server": "cloudflare",
+        "vary": "Origin",
+        "x-groq-region": "dls",
+        "x-ratelimit-limit-requests": "1000",
+        "x-ratelimit-remaining-requests": "970",
+        "x-ratelimit-reset-requests": "43m12s",
+        "x-request-id": "req_01m9d5xv9ee0zbfv17zdn7pfed",
+        "via": "1.1 google",
+        "cf-cache-status": "DYNAMIC",
+        "strict-transport-security": "max-age=15552000",
+        "cf-ray": "a6735c4e9b005ec7-PDX",
+        "alt-svc": "h3=\":443\"; ma=86400"
+      },
+      "body": "{\"error\":{\"message\":\"Rate limit reached for model `openai/gpt-oss-120b` in organization `org_01m98cfnt0eg684vf3383pj6r6` service tier `on_demand` on requests per minute (RPM): Limit 30, Used 30, Requested 1. Please try again in 2s. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing\",\"type\":\"requests\",\"code\":\"rate_limit_exceeded\"}}\n",
+      "raw_file": "groq-429.raw-2a7a9e23.bin"
+    },
+    "request_too_large_first_seen": {
+      "status": 413,
+      "headers": {
+        "date": "Wed, 09 Dec 2026 10:34:14 GMT",
+        "content-type": "application/json",
+        "content-length": "386",
+        "connection": "close",
+        "cache-control": "private, max-age=0, no-store, no-cache, must-revalidate",
+        "retry-after": "22",
+        "server": "cloudflare",
+        "vary": "Origin",
+        "x-groq-region": "dls",
+        "x-ratelimit-limit-requests": "1000",
+        "x-ratelimit-limit-tokens": "8000",
+        "x-ratelimit-remaining-requests": "1000",
+        "x-ratelimit-remaining-tokens": "8000",
+        "x-ratelimit-reset-requests": "1ms",
+        "x-ratelimit-reset-tokens": "1ms",
+        "x-request-id": "req_01m9d5weqteskb4hzhe3dnn1gw",
+        "via": "1.1 google",
+        "cf-cache-status": "DYNAMIC",
+        "strict-transport-security": "max-age=15552000",
+        "cf-ray": "a6735b3178b72fbe-PDX",
+        "alt-svc": "h3=\":443\"; ma=86400"
+      },
+      "body": "{\"error\":{\"message\":\"Request too large for model `openai/gpt-oss-120b` in organization `org_01m98cfnt0eg684vf3383pj6r6` service tier `on_demand` on tokens per minute (TPM): Limit 8000, Requested 12095, please reduce your message size and try again. Need more tokens? Upgrade to Dev Tier today at https://console.groq.com/settings/billing\",\"type\":\"tokens\",\"code\":\"rate_limit_exceeded\"}}\n",
+      "raw_file": "groq-413.raw-3c1b9932.bin",
+      "derived_from": "request_too_large: the same captured body with only the requested number changed from 10888 to 12095, the first number the review reported. Derived, not captured, so the shape is tested and no byte is invented."
+    }
+  }
+}
