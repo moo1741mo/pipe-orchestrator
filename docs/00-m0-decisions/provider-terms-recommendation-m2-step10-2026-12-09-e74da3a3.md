@@ -80,7 +80,9 @@ All pages read 8 December 2026 unless marked.
 
 Printed free-tier caps, per model, at the organization level: 30 RPM, 1,000 RPD, 8,000 TPM, 200,000 TPD.
 
-The measured behaviour is that gpt-oss-120b spends whatever completion budget it is given on reasoning before it writes anything, so the real cost of a call is prompt tokens plus max_completion_tokens. A truncated call's reasoning is censored at the budget, so it is a floor and not a measure of need.
+The measured behaviour needs care, because a first reading of it was wrong. A truncated call's reasoning is censored at the budget, so it is a floor and not a measure of need. But the model does not spend every budget it is given: gpt-oss-120b at max_completion_tokens exactly 1500, on a stage-shaped prompt, returned finish_reason stop with 974 characters of content and 359 completion tokens of which 155 were reasoning, finishing with two thirds of the budget unspent (captured 2026-12-09T13:20:01Z). Reasoning fills the budget only when the budget is too small to finish thinking: at 200 and 240 it hit the wall, at 1500 it stopped on its own.
+
+So the cost rule is that a completed call costs prompt tokens plus its measured completion tokens, and max_completion_tokens is the worst case for a call that gets cut, not the cost of every call. The table below uses the worst case throughout, which makes it a floor on the number of calls a day rather than an estimate.
 
 | Prompt tokens | max_completion_tokens | Cost per call | Calls per day at 200,000 TPD |
 | --- | --- | --- | --- |
@@ -88,6 +90,8 @@ The measured behaviour is that gpt-oss-120b spends whatever completion budget it
 | 1,000 | 1,024 | ~2,024 | ~98 |
 | 4,000 (pipeline bundle) | 1,500 | ~5,500 | ~36 |
 | 1,000 | 300 answer, reasoning off (qwen) | ~1,300 | ~150 |
+
+Every row in this table is the worst case, so the calls-per-day column is a floor: the fewest calls the daily token quota allows, not the number to expect from a call that finishes on its own.
 
 Reading of the table: requests per day is never the binding limit, tokens per day is. 200,000 tokens is 25 minutes of saturated generation. A 30 to 40 case benchmark per model per day fits; a 100 case sweep does not fit in one day on gpt-oss-120b at a 4K budget.
 
