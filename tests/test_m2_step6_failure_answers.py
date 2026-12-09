@@ -888,6 +888,25 @@ def test_a_corrected_ask_that_cannot_fit_the_ceiling_holds_with_the_arithmetic(c
     assert "1652 completion tokens" in outcome["stage"]["waiting_reason"]
 
 
+def test_the_plans_worked_example_recomputes_from_the_constants() -> None:
+    """The plan states the formula and one example; the example is held to the code, not to prose.
+
+    The failure this prevents is the one this leg had twice: a number in the plan that the constants
+    stopped producing, with nothing to notice it.
+    """
+    plan = (paths.ROOT / "docs" / "m2-execution-plan.md").read_text()
+    window = 8000
+    reasoning_ask = budget.output_budget("openai/gpt-oss-120b", 1024)
+    plain_ask = budget.output_budget("stub-author-v1", 1024)
+    reasoning_room = budget.prompt_allowance(window, reasoning_ask)
+    plain_room = budget.prompt_allowance(window, plain_ask)
+    assert (reasoning_ask, reasoning_room) == (1500, 6500)
+    assert plain_room == 6976
+    assert "8000 - 1500 = 6500" in plan, "the example the plan carries is the one the code produces"
+    assert str(budget.COMPLETION_FLOOR_TOKENS) in plan
+    assert str(budget.TRUNCATION_MARGIN_TOKENS) in plan
+
+
 def test_the_completion_floor_is_a_source_literal_and_a_model_that_reasons_is_never_under_it(
         ) -> None:
     """The floor is the provider's documented range, not a caller's dial.

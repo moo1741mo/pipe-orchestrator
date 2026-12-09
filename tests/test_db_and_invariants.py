@@ -13,17 +13,19 @@ from pipe.ids import stable_id
 from pipe.store import ArtifactStore
 
 
+def _migration_versions() -> list[str]:
+    """Every migration in the directory, in the order the runner applies them."""
+    directory = migrate.DEFAULT_MIGRATIONS_DIR
+    return sorted(path.name.split("_")[0] for path in directory.glob("*.up.sql"))
+
+
 def test_migrations_apply_down_and_up_again(conn, dsn):
     assert migrate.status(conn)[0]["state"] == "applied"
-    assert migrate.down(conn, steps=25) == [
-        "0025", "0024", "0023", "0022", "0021", "0020", "0019", "0018", "0017", "0016", "0015", "0014",
-        "0013", "0012", "0011", "0010", "0009", "0008", "0007", "0006", "0005", "0004", "0003",
-        "0002", "0001"]
+    # The list is derived from the directory, not copied into the test: a hand-kept count is the
+    # same fact in two places, and every migration moves it.
+    assert migrate.down(conn, steps=len(_migration_versions())) == list(reversed(_migration_versions()))
     assert all(row["state"] == "pending" for row in migrate.status(conn))
-    assert migrate.up(conn) == [
-        "0001", "0002", "0003", "0004", "0005", "0006", "0007",
-        "0008", "0009", "0010", "0011", "0012", "0013", "0014", "0015", "0016", "0017",
-        "0018", "0019", "0020", "0021", "0022", "0023", "0024", "0025"]
+    assert migrate.up(conn) == _migration_versions()
     tables = {row["tablename"] for row in conn.execute(
         "SELECT tablename FROM pg_tables WHERE schemaname = 'public'").fetchall()}
     assert {"project", "stage", "attempt", "artifact_version", "bundle", "gate_result",
