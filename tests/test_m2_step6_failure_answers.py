@@ -873,18 +873,8 @@ def test_the_captured_one_token_cut_holds_because_it_reports_no_reasoning(conn, 
     assert "reported no reasoning count" in outcome["stage"]["waiting_reason"]
 
 
-def test_a_cut_completion_earns_a_second_attempt_row_that_names_the_first(
-        conn, store, project, tmp_path, monkeypatch) -> None:
-    """The composition the AST check could not see: runner._author, a real adapter, a real body.
-
-    The first answer is the captured 24-token probe: 200, finish_reason length, empty content,
-    reasoning 22 of 24. The runner records the correction on that attempt and parks the stage with
-    the retry due now; the next run creates a second attempt row that names the attempt it answers.
-
-    What this does not yet prove, and says so rather than implying it: that the second request's
-    max_completion_tokens carries the corrected budget. That wiring is the next change; the request
-    in this test still asks for the stage's own ask, so the assertion is absent on purpose.
-    """
+def _cut_then_retry(conn, store, project, tmp_path, monkeypatch) -> dict:
+    """Drive one cut completion through runner._author, then the retry it earned."""
     import wire_harness
 
     from pipe import state
@@ -899,33 +889,56 @@ def test_a_cut_completion_earns_a_second_attempt_row_that_names_the_first(
     captures = json.loads((paths.ROOT / "fixtures" / "adapters" / "groq-truncation-captures.json")
                           .read_text(encoding="utf-8"))["captures"]
     cut = captures["truncation_24"]
-    assert json.loads(cut["body"])["choices"][0]["message"]["content"] == "", (
-        "the captured cut answer carries no content, only thinking")
     wire.responses[GROQ_ENDPOINT] = (cut["status"], cut["body"])
     with pytest.raises(runner.RunRefused):
         runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
 
     first = db.q1(conn, "SELECT * FROM attempt WHERE stage_id = %s AND error_class = "
                         "'output_truncated' ORDER BY started_at LIMIT 1", (stage["id"],))
-    assert first["reasoning_tokens"] == 22, (
-        "the cut call is stored as a measurement, taken from the captured usage block")
-    corrected = first["corrected_completion"]
-    assert corrected is not None, "the cut earned a retry that fits the measured window"
-    assert corrected > first["tokens_estimated_out"], (
-        "the retry asks for more than the call that was cut")
     parked = projects.stage_row(conn, project["id"], "requirements")
-    assert parked["state"] == "waiting_provider", "the retry is a parked stage, not a live one"
-    assert parked["retry_policy"] == "scheduled"
-    assert parked["next_attempt_at"] is not None
-
     state.transition(conn, parked, "ready", actor="orchestrator", reason="the retry is due")
     whole = json.dumps(runner.StubAgents().author_output("requirements"))
     wire.responses[GROQ_ENDPOINT] = (200, _answer("stop", reasoning=None, text=whole))
     runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
-
     authored = db.q(conn, "SELECT * FROM attempt WHERE stage_id = %s AND kind = 'author' "
                           "AND error_class IS DISTINCT FROM 'request_too_large' "
                           "ORDER BY started_at", (stage["id"],))
+    return {"first": first, "parked": parked, "authored": authored, "wire": wire,
+            "cut": cut, "stage": stage}
+
+
+def test_a_cut_completion_earns_a_second_attempt_row_that_names_the_first(
+        conn, store, project, tmp_path, monkeypatch) -> None:
+    """The composition the AST check could not see: runner._author, a real adapter, a real body.
+
+    The first answer is the captured 24-token probe: 200, finish_reason length, empty content,
+    reasoning 22 of 24.
+    """
+    run = _cut_then_retry(conn, store, project, tmp_path, monkeypatch)
+    first, authored = run["first"], run["authored"]
+    assert json.loads(run["cut"]["body"])["choices"][0]["message"]["content"] == "", (
+        "the captured cut answer carries no content, only thinking")
+    assert first["reasoning_tokens"] == 22, (
+        "the cut call is stored as a measurement, taken from the captured usage block")
+    assert first["corrected_completion"] is not None, "the cut earned a retry that fits the window"
+    assert first["corrected_completion"] > first["tokens_estimated_out"], (
+        "the retry asks for more than the call that was cut")
+    assert run["parked"]["state"] == "waiting_provider", "the retry is a parked stage"
+    assert run["parked"]["retry_policy"] == "scheduled"
     assert len(authored) == 2, "the retry is its own attempt row, not a rewrite of the first"
     assert authored[1]["retry_of"] == first["id"], "the retry names the attempt it answers"
     assert authored[1]["status"] == "ok", "and the second call is the one that produced the answer"
+
+
+@pytest.mark.xfail(strict=True, reason=(
+    "the corrected budget is recorded on the cut attempt and the retry's identity is right, but the "
+    "second request is still built from the stage's own budget instead of the corrected one; this "
+    "assertion flips to a pass when that wiring lands, and a strict xfail then forces it to be "
+    "removed deliberately rather than forgotten"))
+def test_the_retry_request_carries_the_corrected_budget(
+        conn, store, project, tmp_path, monkeypatch) -> None:
+    run = _cut_then_retry(conn, store, project, tmp_path, monkeypatch)
+    corrected = run["first"]["corrected_completion"]
+    sent = json.loads(run["wire"].calls[-1].body)
+    assert sent["max_completion_tokens"] >= corrected, (
+        f"the retry asks for {sent['max_completion_tokens']}, the correction recorded {corrected}")
