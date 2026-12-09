@@ -80,6 +80,14 @@ def validate_effort(model_id: str, effort: str | None) -> str | None:
 # need is above that, so the retry asks for the observed count plus this margin. A source literal
 # with a test that holds it, for the same reason the headroom has one: a margin a caller could set
 # would be a way to buy prompt room by making the retry fail.
+#
+# Basis, and its expiry: 128 is unmeasured. It stands for the distance between what a cut call
+# reported and what it would have needed, which no call has yet measured, so it is a margin wide
+# enough to cover a short continuation rather than a computed figure. It expires when there are
+# samples of the same shape from the same stage: the margin then becomes the observed spread
+# between consecutive calls at that stage rather than a constant, and this literal goes away with a
+# record of what replaced it. Until then a reader should read 128 as "not yet measured", not as a
+# measurement.
 TRUNCATION_MARGIN_TOKENS = 128
 
 

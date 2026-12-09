@@ -649,10 +649,24 @@ def test_a_413_recorded_on_another_stage_kind_does_not_shrink_this_prompt(conn, 
         "only a request-too-large answer carries a ceiling to shrink to")
 
 
-def _cut_attempt(conn, project, *, prompt_tokens: int, asked: int, headroom: int) -> tuple[dict, dict]:
+def _measured_ceiling(conn, stage: dict, *, ceiling: int, model_id: str = "stub-author-v1") -> None:
+    """The 413 that taught this stage its provider's per-request ceiling, as the runner records it."""
+    attempt_id = "00000000-0000-0000-0000-00000000a0ff"
+    db.x(conn, """
+        INSERT INTO attempt (id, stage_id, outer_round, inner_index, kind, tier, provider_id,
+                             model_id, prompt_hash, input_bundle_hash, idempotency_key, status,
+                             error_class, shrink_to, finished_at)
+        VALUES (%s, %s, 1, 0, 'author', 'T1', 'local-stub', %s, 'p', 'i0', %s, 'provider_error',
+                'request_too_large', %s, now())
+        """, (attempt_id, stage["id"], model_id, attempt_id, ceiling))
+
+
+def _cut_attempt(conn, project, *, prompt_tokens: int, asked: int, headroom: int,
+                 ceiling: int | None = 8000) -> tuple[dict, dict]:
     """A stage and an attempt that was cut, with what the call estimated before it was made."""
     stage, attempt = _stage_and_attempt(conn, project)
-    db.x(conn, "UPDATE model_registry SET context_tokens = 32000 WHERE model_id = 'stub-author-v1'")
+    if ceiling is not None:
+        _measured_ceiling(conn, stage, ceiling=ceiling)
     db.x(conn, "UPDATE attempt SET tokens_estimated_in = %s, tokens_estimated_out = %s, "
                "reasoning_headroom = %s WHERE id = %s",
          (prompt_tokens, asked, headroom, attempt["id"]))
@@ -686,8 +700,8 @@ def test_a_cut_completion_is_a_measurement_and_earns_one_computed_retry(conn, pr
 def test_a_corrected_ask_that_cannot_fit_the_ceiling_holds_with_the_arithmetic(conn, project) -> None:
     from pipe.adapters.base import Usage
 
-    stage, attempt = _cut_attempt(conn, project, prompt_tokens=31900, asked=1357, headroom=333)
-    usage = Usage(status=Usage.VALID, input_tokens=31900, output_tokens=600, reasoning_tokens=500)
+    stage, attempt = _cut_attempt(conn, project, prompt_tokens=7000, asked=1357, headroom=333)
+    usage = Usage(status=Usage.VALID, input_tokens=7000, output_tokens=600, reasoning_tokens=500)
     outcome = failures.apply(conn, stage=stage,
                              attempt=attempt,
                              answer=failures.classify(TruncatedCompletion("length", usage=usage),
@@ -695,7 +709,8 @@ def test_a_corrected_ask_that_cannot_fit_the_ceiling_holds_with_the_arithmetic(c
     assert outcome["attempt"]["corrected_completion"] is None, "no correction is recorded for a hold"
     assert outcome["attempt"]["retry_policy"] == "held"
     assert outcome["attempt"]["reasoning_tokens"] == 500, "the measurement is kept even when held"
-    assert "does not fit the 32000-token ceiling" in outcome["stage"]["waiting_reason"]
+    assert "does not fit the 8000-token ceiling" in outcome["stage"]["waiting_reason"], (
+        "the admission test is the ceiling the provider measured, not the context window")
     assert "1652 completion tokens" in outcome["stage"]["waiting_reason"]
 
 
@@ -761,3 +776,42 @@ def test_the_author_path_records_the_retry_relationship() -> None:
     called = {node.func.id for node in ast.walk(author)
               if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)}
     assert "_record_retry_of" in called, "the retry relationship is written where the retry is made"
+
+
+def test_a_retry_always_asks_for_more_room_than_the_call_that_was_cut(conn, project) -> None:
+    """A call cut because the answer ran out, not the thinking, must still get more room.
+
+    asked 1357 = wanted 1024 + headroom 333, and this call reasoned only 100. Answer plus observed
+    reasoning is 1124, which is smaller than the ask that was already cut: a retry built from it
+    would be cut in the same place and spend the one retry.
+    """
+    from pipe.adapters.base import Usage
+
+    stage, attempt = _cut_attempt(conn, project, prompt_tokens=1000, asked=1357, headroom=333)
+    usage = Usage(status=Usage.VALID, input_tokens=1000, output_tokens=900, reasoning_tokens=100)
+    outcome = failures.apply(conn, stage=stage, attempt=attempt,
+                             answer=failures.classify(TruncatedCompletion("length", usage=usage),
+                                                      now=MOMENT), now=MOMENT)
+    corrected = outcome["attempt"]["corrected_completion"]
+    assert corrected is not None, "this cut fits, so it earns its retry"
+    assert corrected == 1357 + budget.TRUNCATION_MARGIN_TOKENS
+    assert corrected > 1357, "the retry carries strictly more room than the call it replaces"
+    assert "asked for 1357" in outcome["stage"]["waiting_reason"], (
+        "the arithmetic names the ask that was already cut")
+
+
+def test_no_measured_ceiling_holds_rather_than_trusting_the_context_window(conn, project) -> None:
+    """The model's context window is not the per-request ceiling, so it is not the admission test."""
+    from pipe.adapters.base import Usage
+
+    stage, attempt = _cut_attempt(conn, project, prompt_tokens=1000, asked=1357, headroom=333,
+                                  ceiling=None)
+    db.x(conn, "UPDATE model_registry SET context_tokens = 131072 WHERE model_id = 'stub-author-v1'")
+    usage = Usage(status=Usage.VALID, input_tokens=1000, output_tokens=900, reasoning_tokens=100)
+    outcome = failures.apply(conn, stage=stage, attempt=attempt,
+                             answer=failures.classify(TruncatedCompletion("length", usage=usage),
+                                                      now=MOMENT), now=MOMENT)
+    assert outcome["attempt"]["corrected_completion"] is None
+    assert outcome["attempt"]["retry_policy"] == "held"
+    assert "no per-request ceiling has been measured" in outcome["stage"]["waiting_reason"]
+    assert "context window is not that number" in outcome["stage"]["waiting_reason"]

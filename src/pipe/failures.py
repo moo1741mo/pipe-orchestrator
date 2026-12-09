@@ -258,23 +258,41 @@ def _truncation_correction(conn: psycopg.Connection, stage: dict[str, Any],
     asked = int(attempt.get("tokens_estimated_out") or 0)
     headroom = int(attempt.get("reasoning_headroom") or 0)
     wanted = max(asked - headroom, 1)
-    corrected = wanted + int(usage.reasoning_tokens) + TRUNCATION_MARGIN_TOKENS
+    # The retry must always carry strictly more room than the call it replaces, whichever number
+    # caused the cut: a call that ran out of answer with little thinking (asked 1357, reasoned 100)
+    # would otherwise be retried with 1252 and cut in the same place, spending the one retry.
+    base = max(asked, wanted + int(usage.reasoning_tokens))
+    corrected = base + TRUNCATION_MARGIN_TOKENS
     prompt = int(attempt.get("tokens_estimated_in") or 0)
-    row = db.q1(conn, "SELECT context_tokens FROM model_registry WHERE model_id = %s",
-                (attempt.get("model_id"),))
-    ceiling = int(row["context_tokens"]) if row is not None and row["context_tokens"] else None
-    arithmetic = (f"answer {wanted} + observed reasoning {usage.reasoning_tokens} + margin "
-                  f"{TRUNCATION_MARGIN_TOKENS} = {corrected} completion tokens beside a {prompt}-token "
-                  "prompt")
+    # The admission test is against the per-request ceiling a 413 measured, not the model's context
+    # window: 131072 tokens of window does not stop a provider refusing a 20000-token completion, and
+    # the 413 remedy shrinks the prompt, which is the wrong repair for a completion ask.
+    row = db.q1(
+        conn,
+        """
+        SELECT shrink_to FROM attempt
+         WHERE stage_id = %s AND error_class = 'request_too_large' AND model_id = %s
+           AND shrink_to IS NOT NULL
+         ORDER BY finished_at DESC NULLS LAST
+         LIMIT 1
+        """,
+        (stage["id"], attempt.get("model_id")),
+    )
+    ceiling = int(row["shrink_to"]) if row is not None and row["shrink_to"] is not None else None
+    arithmetic = (f"answer {wanted} + observed reasoning {usage.reasoning_tokens} = "
+                  f"{wanted + int(usage.reasoning_tokens)}, and the call that was cut asked for "
+                  f"{asked}, so the retry asks the larger of the two plus the {TRUNCATION_MARGIN_TOKENS}"
+                  f"-token margin = {corrected} completion tokens beside a {prompt}-token prompt")
     if int(attempt.get("retry_count") or 0) >= 1:
         return Answer(**{**answer.__dict__,
                          "reason": f"{answer.reason}; the one truncation retry is already spent: "
                                    f"{arithmetic}"})
     if ceiling is None:
         return Answer(**{**answer.__dict__,
-                         "reason": f"{answer.reason}; no ceiling is recorded for "
-                                   f"{attempt.get('model_id')!r}, so the corrected ask cannot be "
-                                   f"checked: {arithmetic}"})
+                         "reason": f"{answer.reason}; no per-request ceiling has been measured for "
+                                   f"this stage at {attempt.get('model_id')!r}, and the model's "
+                                   "context window is not that number, so the corrected ask cannot "
+                                   f"be checked: {arithmetic}"})
     if corrected + prompt > ceiling:
         return Answer(**{**answer.__dict__,
                          "reason": f"{answer.reason}; {arithmetic}, which does not fit the "
