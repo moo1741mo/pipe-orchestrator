@@ -144,6 +144,12 @@ def gates_for(workdir: Path) -> list[dict[str, Any]]:
         _gate("M1-GATE-SET", "rendered gates match the catalog and the previous bundle",
               [PYTHON, "scripts/gate_set_diff.py"], 1,
               "new in round 4: gate gap 'gate-set diff against the previous approved bundle'"),
+        _gate("M1-SECRETS", "no credential-shaped string in the tracked tree, the bundles or the "
+              "evidence",
+              [PYTHON, "scripts/secret_scan.py"], 1,
+              "new with the provider activation: a key was carried by hand while the credential "
+              "path was being set up, so the check that no artifact can carry one is a gate in "
+              "this battery rather than a promise in a document"),
         _gate("M1-SELFBUNDLE", "the self-bundle module that renders this bundle",
               [PYTHON, "-m", "pytest", "tests/test_selfbundle.py", "-v"], 1),
         _gate("M1-ROUNDS", "round, reviewer and verdict derived from review rows",

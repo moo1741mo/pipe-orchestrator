@@ -16,6 +16,11 @@ import json
 from dataclasses import dataclass
 from typing import Any
 
+# Every request this build sends names itself. Cloudflare, in front of api.groq.com among
+# others, answers HTTP 403 "error code: 1010" to a request that carries Python's default
+# User-Agent, so the wire carries this one instead. A per-adapter extra_headers value wins.
+USER_AGENT = "pipe-orchestrator/0.1"
+
 
 class AdapterError(RuntimeError):
     """Base class: every refusal an adapter makes is one of these."""

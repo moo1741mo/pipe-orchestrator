@@ -6,11 +6,12 @@ each provider module only supplies its URL, its headers and its credential varia
 from __future__ import annotations
 
 import json
-import os
 from dataclasses import dataclass
 from typing import Any
 
+from .. import secrets
 from .base import (
+    USER_AGENT,
     Adapter,
     MalformedResponse,
     PreparedRequest,
@@ -29,7 +30,7 @@ class OpenAICompatible(Adapter):
     extra_headers: dict[str, str] | None = None
 
     def credential(self) -> str | None:
-        return os.environ.get(self.credential_env) if self.credential_env else None
+        return secrets.credential(self.credential_env) if self.credential_env else None
 
     def prepare(self, request: Request) -> PreparedRequest:
         body: dict[str, Any] = {
@@ -49,7 +50,7 @@ class OpenAICompatible(Adapter):
         headers = {"content-type": "application/json",
                    # Cloudflare in front of api.groq.com answers HTTP 403 "error code: 1010" to
                    # any request carrying Python's default User-Agent, so the wire names itself.
-                   "user-agent": "pipe-orchestrator/0.1",
+                   "user-agent": USER_AGENT,
                    **(self.extra_headers or {})}
         key = self.credential()
         if key:

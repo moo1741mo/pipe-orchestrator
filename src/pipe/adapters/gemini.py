@@ -2,11 +2,12 @@
 from __future__ import annotations
 
 import json
-import os
 from dataclasses import dataclass
 from typing import Any
 
+from .. import secrets
 from .base import (
+    USER_AGENT,
     Adapter,
     MalformedResponse,
     PreparedRequest,
@@ -36,8 +37,8 @@ class GeminiAdapter(Adapter):
                 "temperature": request.temperature,
             },
         }
-        headers = {"content-type": "application/json"}
-        key = os.environ.get(self.credential_env)
+        headers = {"content-type": "application/json", "user-agent": USER_AGENT}
+        key = secrets.credential(self.credential_env)
         if key:
             headers["x-goog-api-key"] = key
         return PreparedRequest(f"{BASE}/{request.model_id}:generateContent", headers,
