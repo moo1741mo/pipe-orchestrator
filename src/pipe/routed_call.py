@@ -18,7 +18,7 @@ from typing import Any
 import psycopg
 
 from . import activation as activation_mod
-from . import db, failures, paths
+from . import db, failures, paths, quota
 from .adapters.base import MalformedResponse, TransportError
 from .quota import QuotaExhausted
 
@@ -58,6 +58,14 @@ def call_classified(conn: psycopg.Connection, *, attempt: dict[str, Any], stage:
     try:
         return call()
     except CLASSIFIABLE as error:
+        # a refusal that names the provider's own ceilings teaches the reservation, so the next
+        # attempt is refused locally instead of spending a call to be told the same thing
+        minute = getattr(error, "minute_limit", None)
+        day = getattr(error, "day_limit", None)
+        if minute is not None or day is not None:
+            quota.learn_request_limits(conn, provider_id=str(attempt["provider_id"]),
+                                       model_id=str(attempt["model_id"]),
+                                       per_minute=minute, per_day=day)
         answer = failures.classify(
             error,
             resets_at=getattr(error, "resets_at", None),

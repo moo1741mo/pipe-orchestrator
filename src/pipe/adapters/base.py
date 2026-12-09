@@ -60,7 +60,7 @@ class TransportError(AdapterError):
     def __init__(self, message: str, *, status: int | None = None,
                  resets_at: Any = None, retry_after: float | None = None,
                  provider_code: Any = None, ceiling: int | None = None,
-                 minute_limit: int | None = None,
+                 minute_limit: int | None = None, day_limit: int | None = None,
                  phase: str | None = None) -> None:
         super().__init__(message)
         self.status = status
@@ -71,6 +71,7 @@ class TransportError(AdapterError):
         self.provider_code = provider_code
         self.ceiling = ceiling
         self.minute_limit = minute_limit
+        self.day_limit = day_limit
         self.phase = phase
 
 
@@ -174,6 +175,21 @@ def minute_request_limit(raw: str) -> int | None:
     return int(match.group(1)) if match else None
 
 
+def day_request_limit(header: str | None) -> int | None:
+    """The per-day request budget from ``x-ratelimit-limit-requests``.
+
+    The header carries the day's budget, not the minute's: on this route it says 1000 while the
+    body says the per-minute ceiling is 30. They are two different windows and both are needed, so
+    they are read from where each one actually lives.
+    """
+    if not header:
+        return None
+    try:
+        return int(header.strip())
+    except ValueError:
+        return None
+
+
 def request_ceiling(raw: str) -> int | None:
     """The per-request token ceiling a 413's body names, when it names one as a number.
 
@@ -233,6 +249,7 @@ def http_error(provider: str, answer: WireAnswer) -> TransportError:
                           status=answer.status, provider_code=code,
                           ceiling=request_ceiling(answer.raw),
                           minute_limit=minute_request_limit(answer.raw),
+                          day_limit=day_request_limit(answer.header("x-ratelimit-limit-requests")),
                           retry_after=retry_after_seconds(answer.header("retry-after")))
 
 

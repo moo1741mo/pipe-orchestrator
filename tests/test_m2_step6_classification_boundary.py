@@ -144,3 +144,21 @@ def test_the_author_path_reaches_the_boundary_and_applies_once(conn, store, proj
     assert after["state"] == "authoring", "a retry is available"
     assert "provider" in (after["waiting_reason"] or "")
     assert db.scalar(conn, "SELECT count(*) FROM artifact_version") == 0
+
+
+def test_a_refusal_that_names_the_ceilings_teaches_the_reservation(conn, project) -> None:
+    """The wiring, not the arithmetic: a 429 through this boundary records the provider's own
+    ceilings, so the next attempt is refused locally instead of spending a call to be told again."""
+    stage, attempt = _stage_and_attempt(conn, project)
+
+    def call():
+        raise TransportError("rate limited", status=429, retry_after=2.0,
+                             minute_limit=30, day_limit=1000)
+
+    with pytest.raises(routed_call.CallFailed):
+        routed_call.call_classified(conn, attempt=attempt, stage=stage, call=call)
+    limits = {row["window_kind"]: row["limit"] for row in db.q(
+        conn, "SELECT * FROM quota_state WHERE provider_id = %s AND model_id = %s",
+        (attempt["provider_id"], attempt["model_id"]))}
+    assert limits.get("minute_requests") == 30, limits
+    assert limits.get("day_requests") == 1000, limits

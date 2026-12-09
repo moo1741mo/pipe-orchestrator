@@ -137,6 +137,13 @@ def test_the_429_wait_comes_from_retry_after_and_never_from_a_made_up_number() -
     assert answer.retry_at == MOMENT + timedelta(seconds=2)
 
 
+def test_the_429_names_both_ceilings_and_they_are_read_from_where_each_one_lives() -> None:
+    error = _through_the_adapter("rate_limited_per_minute")
+    assert error.minute_limit == 30, "the body's own sentence names the per-minute ceiling"
+    assert error.day_limit == 1000, "the header names the day's budget"
+    assert error.minute_limit != error.day_limit, "two windows, two numbers, neither standing in for the other"
+
+
 def test_the_per_minute_ceiling_comes_from_the_body_not_from_the_daily_header() -> None:
     held = _capture("rate_limited_per_minute")
     assert held.header("x-ratelimit-limit-requests") == "1000", "the header is the per-day budget"
