@@ -21,7 +21,7 @@
       "gate_set": "G2",
       "needs_approval": true,
       "approval_role": "client",
-      "title": "Interactive HTML mockups from design system",
+      "title": "Design a premium product interface, not a document about one. Deliver: (1) a design system - a type scale with named steps and line heights, a colour system with the actual contrast ratio recorded for every text/background pair, spacing, radius and elevation rules, and the token names the frontend will consume; (2) every component with its states - default, hover, focus visible, active, disabled, loading, error, empty, success - and what changes in each; (3) motion specified rather than implied: which transition, its duration in milliseconds, its easing curve and what triggers it, plus a reduced-motion alternative; (4) responsive behaviour at 390, 768 and 1440 CSS pixels, saying what reflows, what collapses and what is dropped; (5) a styled, interactive HTML mockup at docs/design/mockups/index.html with its own stylesheet and script, that looks like a product a person would want to use - real hierarchy, real spacing, a considered palette, no paragraphs of requirements text painted on the screen, no placeholder boxes where a real control belongs. Every element that carries the hidden attribute must actually be hidden: a class-level display rule must never beat it, and a modal backdrop must never paint over a screen that is not showing its modal. The requirements text belongs in the bundle and in the gates, not on the screen.",
       "max_inner_repairs": 3,
       "max_outer_rounds": 3,
       "answer_tokens": 14000,
