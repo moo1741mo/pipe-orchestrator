@@ -157,6 +157,11 @@ TOOLING: dict[str, str] = {
         _AUTHORING),
     "scripts/m1_checklist_evidence.py": (
         _AUTHORING),
+    "scripts/browser_worker.py": (
+        "the browser worker's development driver: it types one built prompt into a signed-in "
+        "chat session and reads the answer back, because no API key exists for this project and "
+        "the web UI is the only free route; it is not an adapter and not production, it reaches "
+        "no provider endpoint itself, and it is on no evidence path"),
     "scripts/m1_runner_sweep_summary.py": (
         "the runner-sweep summary producer: it reads the eight shard records the mutation harness "
         "wrote and composes the one summary the checklist writer quotes; it reads files and runs "
