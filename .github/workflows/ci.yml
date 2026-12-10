@@ -172,7 +172,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt -r requirements-dev.txt
           python -m pip install -e .
-      - name: 29-gate battery
+      - name: the gate battery
         id: gates
         run: python scripts/m1_gates.py --out var/m1ev/evidence.json
       - name: write the execution-status record
@@ -220,3 +220,38 @@ jobs:
           path: ${{ env.GATE_ARTIFACT_DIR }}
           if-no-files-found: error
           retention-days: 30
+
+  fast-gates:
+    name: fast gates (blocking)
+    # The battery in the gates job is 29 gates and took 48 minutes on a hosted runner, so it
+    # cannot run on every push. This job runs the gates the battery runs that no other CI job
+    # runs, and it runs them cheaply: the typecheck, the tree inventory, the committed
+    # checklist's pointer, and the change log's claims against a JUnit report from this run.
+    # The mutation, coverage, resume and roundtrip gates stay in the battery because they are
+    # the time: 37 runner mutants across shards, two whole-suite coverage runs, a kill matrix
+    # and two database roundtrips. A gate that is red while this board is green is a gate
+    # nobody is running, which is how the tree spent a day failing M1-TYPECHECK unseen.
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r requirements-dev.txt
+          python -m pip install -e .
+      - name: typecheck - M1-TYPECHECK
+        run: python -m mypy src
+      - name: inventory - M1-INVENTORY
+        run: python scripts/m1_checklist_evidence.py --check-inventory
+      - name: the whole suite, with the JUnit report the claims gate reads
+        run: |
+          mkdir -p ci-artifacts/fast-gates
+          python -m pytest --junitxml=ci-artifacts/fast-gates/junit.xml
+      - name: claims - M1-CLAIMS
+        run: python scripts/verify_claims.py --changelog fixtures/m1_changelog.json --junit ci-artifacts/fast-gates/junit.xml
+      - name: checklist - M1-CHECKLIST
+        run: python scripts/m1_checklist_evidence.py --check

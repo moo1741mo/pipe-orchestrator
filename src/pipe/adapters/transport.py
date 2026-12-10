@@ -82,7 +82,8 @@ class _NoRedirects(urllib.request.HTTPRedirectHandler):
     for reconciliation, never retried and never followed.
     """
 
-    def redirect_request(self, req, fp, code, msg, headers, newurl):
+    def redirect_request(self, req: urllib.request.Request, fp: Any, code: int, msg: str,
+                         headers: Any, newurl: str) -> Any:
         raise RedirectRefused(
             f"the call to {req.full_url} was answered with a redirect to {newurl}; this transport "
             "is bound to one destination and does not follow it")
