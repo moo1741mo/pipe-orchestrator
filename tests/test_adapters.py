@@ -2,7 +2,9 @@
 
 The recorded answers in fixtures/adapters/ are built to each provider's documented shape.
 They are not captured from a live call: step 10 is the only step that may call a provider,
-and nothing in this file opens a socket.
+and nothing in this file dials one. The one socket this file opens is a loopback server the
+redirect tests start themselves, which never leaves the machine and answers with a redirect
+so the transport's refusal can be observed rather than assumed.
 """
 from __future__ import annotations
 
@@ -30,7 +32,7 @@ from pipe.adapters import (
     TruncatedCompletion,
     Usage,
 )
-from pipe.adapters.base import WireAnswer
+from pipe.adapters.base import PreparedRequest, RedirectRefused, WireAnswer
 
 ROOT = Path(__file__).resolve().parents[1]
 PROVIDERS = ["gemini", "groq", "openrouter"]
@@ -465,3 +467,60 @@ def test_an_unbound_network_construction_is_refused(monkeypatch) -> None:
         reservation = SimpleNamespace(provider_id=provider)
         with pytest.raises(DormantAdapter, match="names no endpoint"):
             LiveTransport(activation=activation, reservation=reservation)
+
+
+# --- redirects over a real socket ------------------------------------------------
+# A redirect is a second destination and the transport is bound to one. Two claims are held
+# here and they are different: the redirect is refused rather than followed, and the refusal
+# is classified as ambiguous and held rather than retried. The second is the one that costs
+# the owner money if it is wrong, so the server counts the requests it receives.
+
+def _redirecting_server(location: str = "/elsewhere"):
+    """A loopback server that answers every POST with a redirect and records the path."""
+    import http.server
+    import threading
+
+    seen: list[str] = []
+
+    class Handler(http.server.BaseHTTPRequestHandler):
+        def do_POST(self) -> None:  # noqa: N802 - the name http.server calls
+            seen.append(self.path)
+            self.send_response(302)
+            self.send_header("Location", location)
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+
+        def log_message(self, *args: object) -> None:  # keep the test output quiet
+            return
+
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    thread = threading.Thread(target=server.serve_forever, daemon=True)
+    thread.start()
+    return server, seen, thread
+
+
+def test_a_redirect_is_refused_and_the_second_destination_is_never_dialled():
+    from pipe.adapters import transport as transport_module
+
+    server, seen, thread = _redirecting_server()
+    try:
+        port = server.server_address[1]
+        prepared = PreparedRequest(url=f"http://127.0.0.1:{port}/v1/answer",
+                                   headers={"content-type": "application/json"}, body=b"{}")
+        with pytest.raises(RedirectRefused, match="does not follow it"):
+            transport_module._send(prepared, 5.0)
+    finally:
+        server.shutdown()
+        server.server_close()
+        thread.join(timeout=5)
+    assert seen == ["/v1/answer"], f"the redirect was followed: the server saw {seen}"
+
+
+def test_a_refused_redirect_is_held_for_reconciliation_not_retried():
+    from pipe import failures
+
+    answer = failures.classify(RedirectRefused("a redirect was refused"))
+    assert answer.error_class == "redirect_refused"
+    assert answer.retry_policy == "held"
+    assert answer.attempt_status == "ambiguous"
+    assert answer.stage_state == "waiting_reconciliation"

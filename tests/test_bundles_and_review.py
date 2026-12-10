@@ -166,7 +166,10 @@ def _format_without_provenance(text: str) -> str:
     test_the_header_reads_the_tree_from_the_gate_rows and
     test_the_header_states_that_replay_evidence_is_not_a_validation, which read them from a
     live bundle and compare them to the measurement rather than to a fixture. Both sides of
-    the comparison drop the lines, so the golden files on disk stay as they were.
+    the comparison drop the lines, so the golden files on disk stay as they were; for that
+    reason tests/golden/bundles/README.md says the same thing where a reader of a golden file
+    will find it, and records that the files still carry a stale "source_tree: <none
+    recorded>" line until a legitimate regeneration.
     """
     return "".join(line for line in text.splitlines(keepends=True)
                    if not line.startswith(PROVENANCE_LINES))
