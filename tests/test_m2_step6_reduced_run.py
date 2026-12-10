@@ -533,6 +533,16 @@ def test_the_shrink_refuses_when_the_ceiling_leaves_nothing_for_the_prompt(conn,
                                       wanted=1024, headroom=0)
 
 
+def test_one_token_left_for_the_prompt_is_a_ceiling_and_not_a_refusal(conn, project) -> None:
+    """The refusal is for nothing left, not for very little left: one token is still a prompt."""
+    stage, attempt = _attempt_row(conn, project)
+    _record_ceiling(conn, attempt, 1025, "stub-author-v1")
+    shrink = runner._shrink_to_the_ceiling(conn, stage, {"model_id": "stub-author-v1"}, None,
+                                          wanted=1024, headroom=0)
+    assert shrink is not None
+    assert shrink.budget == 1
+
+
 def test_the_shrink_names_the_minute_window_when_that_is_what_refused(conn, project) -> None:
     stage, attempt = _attempt_row(conn, project)
     _record_ceiling(conn, attempt, 1024, "stub-author-v1", error_class="token_window_exhausted")
