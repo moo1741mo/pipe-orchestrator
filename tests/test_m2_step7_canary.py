@@ -286,9 +286,10 @@ def test_the_canary_fixture_never_reaches_the_production_registry(conn) -> None:
     production = {row["id"] for row in registry["providers"]}
     activated_providers = {entry["provider"] for entry in allowlist["entries"]}
     assert "groq" in production, "the production registry names the activated provider explicitly"
-    assert activated_providers & production == {"groq"}, (
-        "the activation table names exactly the registry's activated provider; if groq leaves "
-        "either list this goes red rather than passing on an empty intersection")
+    assert "groq" in activated_providers, (
+        "the activation table still names groq; if groq leaves either list this goes red rather "
+        "than passing on an empty intersection. The exact set is checked below against the "
+        "network providers, so a second activated provider is matched, not silently allowed.")
     assert provider_id not in production, "the canary provider reached the registry"
     assert provider_id not in activated_providers, "the canary provider reached the allowlist"
     network = {row["id"] for row in registry["providers"]

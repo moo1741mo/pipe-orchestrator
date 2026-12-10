@@ -278,6 +278,19 @@
       "status": "disabled",
       "fixture": false,
       "fixture_record": "docs/00-m0-decisions/12-provider-choice-2026-12-09.md"
+    },
+    {
+      "id": "openrouter",
+      "name": "OpenRouter free endpoints (synthetic and public data only)",
+      "allowed_data_classes": [
+        "synthetic",
+        "public"
+      ],
+      "terms_url": "https://openrouter.ai/terms",
+      "terms_checked_on": "2026-12-10",
+      "status": "disabled",
+      "fixture": false,
+      "fixture_record": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md"
     }
   ],
   "models": [
@@ -377,6 +390,54 @@
       "fixture_note": "no context window recorded: none was read from a live page for this model id, so the prompt is built whole rather than budgeted against a guessed window; the free tier's 8,000 tokens per minute is the real per-request ceiling (record 11 section 5)",
       "fixture": false,
       "fixture_record": "docs/00-m0-decisions/13-model-pin-2026-12-09.md"
+    },
+    {
+      "id": "openrouter-muse-ember-1-1-free",
+      "tier": "T1",
+      "provider_id": "openrouter",
+      "model_id": "meta/muse-ember-1.1:free",
+      "family": "muse-ember-1.1",
+      "context_tokens": 1048576,
+      "supports_json_schema": true,
+      "enabled": true,
+      "checked_on": "2026-12-10",
+      "terms_source": "https://openrouter.ai/terms, read from the live page on 2026-12-10; the free-model list and this model's context and zero price come from https://openrouter.ai/api/v1/models, read from the live page on 2026-12-10",
+      "terms_reference": "OpenRouter's terms plus the model list: this row is a :free endpoint whose prompt and completion price are both 0, and the free tier's 50-requests-a-day and 20-a-minute ceilings are the account's own limits",
+      "terms_checked_on": "2026-12-10",
+      "fixture": false,
+      "fixture_record": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md"
+    },
+    {
+      "id": "openrouter-nemotron-3-5-super-vl-free",
+      "tier": "T1",
+      "provider_id": "openrouter",
+      "model_id": "nvidia/nemotron-3.5-super-vl:free",
+      "family": "nemotron-3.5-super-vl",
+      "context_tokens": 1000000,
+      "supports_json_schema": true,
+      "enabled": true,
+      "checked_on": "2026-12-10",
+      "terms_source": "https://openrouter.ai/terms, read from the live page on 2026-12-10; the free-model list and this model's context and zero price come from https://openrouter.ai/api/v1/models, read from the live page on 2026-12-10",
+      "terms_reference": "OpenRouter's terms plus the model list: this row is a :free endpoint whose prompt and completion price are both 0, and the free tier's 50-requests-a-day and 20-a-minute ceilings are the account's own limits",
+      "terms_checked_on": "2026-12-10",
+      "fixture": false,
+      "fixture_record": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md"
+    },
+    {
+      "id": "openrouter-gemma-4-31b-free",
+      "tier": "T1",
+      "provider_id": "openrouter",
+      "model_id": "google/gemma-4-31b-it:free",
+      "family": "gemma-4-31b-it",
+      "context_tokens": 262144,
+      "supports_json_schema": true,
+      "enabled": true,
+      "checked_on": "2026-12-10",
+      "terms_source": "https://openrouter.ai/terms, read from the live page on 2026-12-10; the free-model list and this model's context and zero price come from https://openrouter.ai/api/v1/models, read from the live page on 2026-12-10",
+      "terms_reference": "OpenRouter's terms plus the model list: this row is a :free endpoint whose prompt and completion price are both 0, and the free tier's 50-requests-a-day and 20-a-minute ceilings are the account's own limits",
+      "terms_checked_on": "2026-12-10",
+      "fixture": false,
+      "fixture_record": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md"
     }
   ],
   "stage_pins": {

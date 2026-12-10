@@ -109,6 +109,7 @@ TEST_FILES: frozenset[str] = frozenset({
     "tests/test_migration_inventory.py",
     "tests/test_migrations_populated.py",
     "tests/test_mutation_harness.py",
+    "tests/test_openrouter_free_only.py",
     "tests/test_paper_run.py",
     "tests/test_pins.py",
     "tests/test_policy.py",
