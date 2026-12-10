@@ -50,6 +50,34 @@ jobs:
       # this project's checker, rather than be reported as a missing runner capability.
       - name: workflow-lint
         run: make workflow-lint
+      # Ubuntu 24.04 ships an AppArmor restriction that denies unprivileged user namespaces, so
+      # `unshare -rn true` is denied even when the binary is present. The hosted runner has
+      # passwordless sudo, so the restriction can be lifted for this job. It is lifted and then
+      # proved here, before the precheck: if the capability is not real after this, the step fails
+      # and the precheck below still refuses to run the canary. The check is not softened; it is
+      # told the truth about the runner.
+      - name: prove unprivileged user namespaces on this runner
+        run: |
+          {
+            echo "### unprivileged user namespace capability"
+            echo '```'
+            . /etc/os-release && echo "os: ${PRETTY_NAME}"
+            echo "kernel: $(uname -r)"
+            echo "uid: $(id -u)"
+            echo "apparmor_restrict_unprivileged_userns: $(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null || echo absent)"
+            for tool in unshare ip strace; do
+              printf '%s: %s\n' "$tool" "$(command -v "$tool" || echo missing)"
+            done
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || echo "no such sysctl on this kernel"
+          if unshare -rn true; then
+            echo "unshare -rn: ok" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::unshare -rn true is still denied after lifting the AppArmor restriction; this runner cannot host the canary"
+            echo "unshare -rn: still denied" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
       - name: canary capabilities present (fails, never skips)
         id: precheck
         run: |
