@@ -18,7 +18,7 @@ from typing import Any
 import psycopg
 
 from . import activation as activation_mod
-from . import db, failures, paths, quota
+from . import db, events, failures, paths, quota
 from .adapters.base import MalformedResponse, TransportError
 from .quota import QuotaExhausted
 
@@ -74,6 +74,13 @@ def call_classified(conn: psycopg.Connection, *, attempt: dict[str, Any], stage:
             rng=rng,
         )
         outcome = failures.apply(conn, stage=stage, attempt=attempt, answer=answer, rng=rng)
+        # The classified answer carries an error class, not what the provider actually said, and a
+        # class alone leaves the next reader with nothing to look at. The message travels with it:
+        # for a page that answered something other than the requested JSON, this is the only place
+        # the page text survives the classification.
+        events.log_event(conn, "orchestrator", "call.failed_detail",
+                         {"error_class": answer.error_class, "detail": str(error)[:4000]},
+                         project_id=stage.get("project_id"), stage_id=stage["id"])
         raise CallFailed(outcome) from error
 
 

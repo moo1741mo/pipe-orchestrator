@@ -8,7 +8,7 @@ outer_round: 1 of 3
 bundle_hash: 18bb712945030cfe0cbd0ea6a7a4f818d6d06beb8c551e7273adf3529f96be68
 hash_rule: bundle_hash = sha256 over the candidate's sorted artifact versions (logical_name, version_no, content_hash), per plan 2.6/2.7; render_hash = sha256 of this rendered text and is stored on the bundle row, so timing text never moves bundle_hash
 source_commit: <none recorded>
-source_tree: b7fa9e6cee01f86b4a2002c0e051b6419a543d3bb683b020857480ca0b9fe47e (from the gate rows the bundle carries)
+source_tree: 78e136d9f7f3817eaf615179129e5326d46f3b3e155e6268da7ca3c6cffffaa7 (from the gate rows the bundle carries)
 working_tree: <not recorded> (no source tree artifact on this bundle)
 live_validation: none (replay-only evidence: every one of the 11 gate rows is a stub replay, so no command ran; the tree hash above is the tree the replay was recorded for, not a validated run)
 pack_pair: frontend-react@1.0.0 + backend-node@1.0.0 (certified 2026-12-05T00:00:00Z; FIXTURE cert_run_id=cert-golden-react-node-1: no certification run has happened, certification is M6 work)
@@ -20,8 +20,8 @@ attempts:
 --- context reduction ---
 - attempt=3eb7e40c-b05d-51a3-bb0d-a6670edc7e51 pack=3e5d2d7d9ca9 reduced=no tokens=426 removed=- summarised=- kept_protected=p1-packs
 --- model deviations ---
-served calls in this round: 2 (live 0, stub 2)
-deviating served calls: 0 (live 0, stub 0)
+served calls in this round: 2 (live 0, stub 2, browser 0)
+deviating served calls: 0 (live 0, stub 0, browser 0)
 zero-deviation statement: no attempt in this round served a model other than the one it was pinned to, so there is no deviating served call to enumerate.
 - id=3eb7e40c-b05d-51a3-bb0d-a6670edc7e51 kind=author round=1 inner=0 tier=T1 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=3e5d2d7d9ca9 pinned=stub-author-v1@local-stub serving=stub-author-v1@local-stub transport=stub deviation=no prompt_hash=3e5d2d7d9ca9 input_bundle_hash=4f53cda18c2b
 - id=4e5c4b16-e2c6-50be-b5fc-28f06d47dabf kind=repair round=1 inner=1 tier=T1 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=- pinned=stub-author-v1@local-stub serving=stub-author-v1@local-stub transport=stub deviation=no prompt_hash=ec613db5303f input_bundle_hash=4f53cda18c2b

@@ -20,6 +20,11 @@ import psycopg
 from . import db, eligibility
 from .ids import stable_id
 
+# What a browser-served attempt names as what served it. It is not a provider row: there is no
+# allowlist entry, no activation and no reservation for it, which is the whole point of recording it
+# under its own transport value rather than borrowing 'live' or 'stub'.
+BROWSER_PROVIDER = "browser-chat"
+
 
 class AttemptInvalid(RuntimeError):
     """The attempt's provenance would be wrong, so the row is not written."""
@@ -133,9 +138,14 @@ def finish(
         derived = False
         serving_transport = None
     else:
-        if serving_transport not in ("live", "stub"):
+        if serving_transport not in ("live", "stub", "browser"):
             raise AttemptInvalid(
-                "a served attempt must say which transport served it: 'live' or 'stub'")
+                "a served attempt must say which transport served it: 'live', 'stub' or "
+                "'browser'")
+        if serving_transport == "browser" and serving_provider_id != BROWSER_PROVIDER:
+            raise AttemptInvalid(
+                f"a browser-served attempt must name {BROWSER_PROVIDER!r} as what served it, and "
+                f"this one names {serving_provider_id!r}")
         derived = serving_model_id != row["pinned_model_id"]
         if is_deviation is not None and bool(is_deviation) != derived:
             raise AttemptInvalid(
@@ -146,6 +156,8 @@ def finish(
                 f"attempt {attempt_id} deviated from {row['pinned_model_id']!r} to "
                 f"{serving_model_id!r} and must say why")
         if serving_transport == "live":
+            # a browser-served attempt is not eligible or ineligible: there is no provider to be
+            # eligible, and checking one would demand an allowlist entry for a page, not an API
             eligibility.require_eligible(conn, serving_provider_id, resolver=resolver)
     db.x(
         conn,

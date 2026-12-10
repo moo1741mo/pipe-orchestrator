@@ -472,11 +472,13 @@ def _deviation_section(stage: dict[str, Any], attempts: list[dict[str, Any]]) ->
     lines.append(
         f"served calls in this round: {len(served)} "
         f"(live {sum(1 for a in served if a.get('serving_transport') == 'live')}, "
-        f"stub {sum(1 for a in served if a.get('serving_transport') == 'stub')})")
+        f"stub {sum(1 for a in served if a.get('serving_transport') == 'stub')}, "
+        f"browser {sum(1 for a in served if a.get('serving_transport') == 'browser')})")
     lines.append(
         f"deviating served calls: {len(deviating)} "
         f"(live {sum(1 for a in deviating if a.get('serving_transport') == 'live')}, "
-        f"stub {sum(1 for a in deviating if a.get('serving_transport') == 'stub')})")
+        f"stub {sum(1 for a in deviating if a.get('serving_transport') == 'stub')}, "
+        f"browser {sum(1 for a in deviating if a.get('serving_transport') == 'browser')})")
     for attempt in deviating:
         lines.append(
             f"- attempt={attempt['id']} stage={stage['stage_key']} "

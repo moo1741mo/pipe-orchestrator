@@ -391,3 +391,84 @@ def test_the_runner_holds_no_route_of_its_own() -> None:
               if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)}
     assert "run" in called, "the runner calls the execution path"
     assert "call_classified" not in called, "and classifies nothing of its own"
+
+
+BROWSER_WORKER_SCRIPT = '''import json, sys
+from pathlib import Path
+
+args = sys.argv[1:]
+out = Path(args[args.index("--out") + 1])
+answer = Path(SIDECAR).read_text()
+if MODE == "good":
+    out.write_text(json.dumps({"text": answer, "complete": True,
+                               "page_text": "ChatGPT said: here is the stage answer"}))
+else:
+    out.write_text(json.dumps({"text": "Sure, here is a poem about the sea.", "complete": True,
+                               "page_text": "ChatGPT said: Sure, here is a poem about the sea."}))
+'''
+
+
+def _install_browser_worker(monkeypatch, tmp_path, *, mode: str = "good"):
+    """A fake worker that answers in the requirements stage's shape, or refuses to answer in it."""
+    from pipe.stubs import StubAgents
+
+    sidecar = tmp_path / "browser-answer.json"
+    sidecar.write_text(json.dumps(StubAgents().author_output("requirements")), encoding="utf-8")
+    script = tmp_path / "fake-browser-worker"
+    script.write_text(BROWSER_WORKER_SCRIPT.replace("SIDECAR", repr(str(sidecar)))
+                      .replace("MODE", repr(mode)))
+    monkeypatch.setenv("PIPE_BROWSER_WORKER", str(script))
+    return script
+
+
+def test_a_stage_can_be_served_by_the_browser_worker(conn, store, project, tmp_path,
+                                                     monkeypatch) -> None:
+    """The stage path reaches the worker, and what it records is neither live nor a stub."""
+    _install_browser_worker(monkeypatch, tmp_path)
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("the browser route constructed a live transport")
+
+    monkeypatch.setattr(execution, "LiveTransport", refuse)
+    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path),
+                              serve_with="browser")
+    assert result["state"] == "in_review", "the browser answer did not carry the stage forward"
+    assert db.q(conn, "SELECT * FROM quota_state") == [], (
+        "the browser route reserved provider capacity for a call that spends nothing")
+    row = db.q1(conn, "SELECT serving_transport, serving_model_id, serving_provider_id, status "
+                      "FROM attempt WHERE status = 'ok' ORDER BY started_at DESC LIMIT 1")
+    assert row["serving_transport"] == "browser", (
+        "a browser-served stage recorded as live would claim an activation and a reservation "
+        "that never existed, and as stub would claim the answer was a fixture")
+    assert row["serving_provider_id"] == "browser-chat"
+
+
+def test_the_browser_route_refuses_client_material(conn, store, project, tmp_path,
+                                                   monkeypatch) -> None:
+    """A confidential project never reaches the page, whatever the run asked for."""
+    _install_browser_worker(monkeypatch, tmp_path)
+    # project.data_class is immutable in the database, so the guard is exercised where it lives:
+    # the route refuses the class it is handed, and no run can hand it another one.
+    attempt = {"id": "attempt-not-written", "stage_id": "stage-not-written",
+               "provider_id": None, "model_id": None}
+    with pytest.raises(execution.routed_call.CallRefused, match="consumer chat page"):
+        execution.run_browser(conn, attempt=attempt, stage_key="requirements",
+                              project={**project, "data_class": "confidential"},
+                              prompt_text="ROLE: author", serve_with="browser")
+
+
+def test_a_page_that_does_not_answer_in_the_requested_shape_fails_the_stage(
+        conn, store, project, tmp_path, monkeypatch) -> None:
+    """Not the requested JSON is a failed stage, not a stub that passes and not a quiet retry."""
+    _install_browser_worker(monkeypatch, tmp_path, mode="not_json")
+    with pytest.raises(runner.RunRefused) as refused:
+        runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path),
+                         serve_with="browser")
+    logged = db.q(conn, "SELECT payload_json FROM event_log WHERE type = 'call.failed_detail' "
+                        "ORDER BY ts DESC LIMIT 3")
+    said = " ".join(json.dumps(row["payload_json"]) for row in logged)
+    assert "poem" in said or "not JSON" in said, (
+        "the failure has to carry what the page actually said, or there is nothing to read: "
+        f"{said[:400]}")
+    row = db.q1(conn, "SELECT status FROM attempt ORDER BY started_at DESC LIMIT 1")
+    assert row["status"] != "ok", "a page that did not answer the question completed the attempt"

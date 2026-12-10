@@ -8,7 +8,7 @@ outer_round: 2 of 3
 bundle_hash: 464d5ab9db8748c91e092b11d002c1a54ae3b09f37b556dc1c69361c9b798457
 hash_rule: bundle_hash = sha256 over the candidate's sorted artifact versions (logical_name, version_no, content_hash), per plan 2.6/2.7; render_hash = sha256 of this rendered text and is stored on the bundle row, so timing text never moves bundle_hash
 source_commit: <none recorded>
-source_tree: b7fa9e6cee01f86b4a2002c0e051b6419a543d3bb683b020857480ca0b9fe47e (from the gate rows the bundle carries)
+source_tree: 78e136d9f7f3817eaf615179129e5326d46f3b3e155e6268da7ca3c6cffffaa7 (from the gate rows the bundle carries)
 working_tree: <not recorded> (no source tree artifact on this bundle)
 live_validation: none (replay-only evidence: every one of the 13 gate rows is a stub replay, so no command ran; the tree hash above is the tree the replay was recorded for, not a validated run)
 pack_pair: frontend-react@1.0.0 + backend-node@1.0.0 (certified 2026-12-05T00:00:00Z; FIXTURE cert_run_id=cert-golden-react-node-1: no certification run has happened, certification is M6 work)
@@ -18,8 +18,8 @@ rounds_so_far: 2 of 3
 round_source: outer_round is derived from the review rows for this stage (one row per review, highest round + 1 for the next bundle), not from a counter
 attempts:
 --- model deviations ---
-served calls in this round: 1 (live 0, stub 1)
-deviating served calls: 0 (live 0, stub 0)
+served calls in this round: 1 (live 0, stub 1, browser 0)
+deviating served calls: 0 (live 0, stub 0, browser 0)
 zero-deviation statement: no attempt in this round served a model other than the one it was pinned to, so there is no deviating served call to enumerate.
 - id=8942783d-e417-50f6-8d11-14ecd78d513c kind=repair round=2 inner=0 tier=T3 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=- pinned=stub-author-v1@local-stub serving=stub-author-v1@local-stub transport=stub deviation=no prompt_hash=bdf0b5dfbd81 input_bundle_hash=fc7f9f6fd85c
 --- routing decision ---

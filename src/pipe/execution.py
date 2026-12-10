@@ -30,8 +30,15 @@ from typing import Any
 import psycopg
 
 from . import adapters, db, events, pins, prompt, quota, routed_call, router
+from .adapters.browser import BrowserAdapter
 from .adapters.transport import LiveTransport
 from .stubs import StubAgents
+
+# What the browser route may be handed. The worker types the prompt into a chat page on a free
+# account, so the material has to be material nobody owns: a synthetic request this project wrote,
+# or public text. This is a fixed set in the source, not a project setting and not a parameter,
+# because the one thing a data-class check must not be is something a caller can widen.
+BROWSER_DATA_CLASSES = frozenset({"synthetic", "public"})
 
 
 def _record_headroom(conn: psycopg.Connection, attempt_id: str, applied: int) -> None:
@@ -137,6 +144,62 @@ def run(conn: psycopg.Connection, *, attempt: dict[str, Any], stage_key: str, ro
             "serving_model_id": pin_row["model_id"], "serving_provider_id": provider_id,
             "provider_id": provider_id, "adapter": held.get("adapter"), "transport": None,
             "reservation": held.get("reservation"), "called": True}
+
+
+def run_browser(conn: psycopg.Connection, *, attempt: dict[str, Any], stage_key: str,
+                project: dict[str, Any], prompt_text: str | None, max_output_tokens: int = 1024,
+                serve_with: str | None = None) -> dict[str, Any]:
+    """Serve one stage from the browser worker. Not a provider call, and not shaped like one.
+
+    This is a separate entry point on purpose. The provider path above is gated by activation, an
+    allowlist entry and a quota reservation, and the browser worker has none of those because it is
+    not a provider: it is a local tool that types into a page. Putting it behind the pin mechanism
+    would have meant an allowlist entry for a thing that never dials a host, and that is the change
+    that must not be made quietly. So it is named here instead, and what it refuses is written down:
+
+    * ``serve_with`` must name the browser. Nothing selects this route implicitly, and there is no
+      fallback to it when a provider refuses.
+    * the project's data class must be synthetic or public. The page is a free consumer account, so
+      client material never goes through it, whatever anyone asks for later.
+    * there is no reservation and no transport. Nothing here can spend, so there is nothing to
+      reserve; the attempt still records what served it, and the record says ``browser`` rather
+      than ``live`` so no artifact can read this as a provider call.
+    * an answer that is not the requested JSON fails the stage. The failure is classified where
+      every other failure is classified, and the page text travels with it.
+
+    ``serve_with`` is not an authorization: it selects a route that cannot spend. The refusal that
+    matters is the data-class one, and it is not a parameter.
+    """
+    if serve_with != "browser":
+        raise routed_call.CallRefused(
+            "the browser route is only entered when it is named: serve_with must be 'browser', "
+            f"and it was {serve_with!r}")
+    if project["data_class"] not in BROWSER_DATA_CLASSES:
+        raise routed_call.CallRefused(
+            f"the browser worker may only be handed {sorted(BROWSER_DATA_CLASSES)} material; this "
+            f"project is {project['data_class']!r}, so it does not go through a consumer chat page")
+    if not prompt_text:
+        raise routed_call.CallRefused(
+            "the browser route needs the prompt this pipeline built, and this call carried none")
+    request = prompt.author_request(prompt_text=prompt_text, model_id="browser-chat",
+                                    stage_key=stage_key, max_output_tokens=max_output_tokens)
+    adapter = BrowserAdapter()
+    stage = routed_call.stage_row(conn, attempt)
+    response = routed_call.call_classified(conn, attempt=attempt, stage=stage,
+                                           call=lambda: adapter.call(request))
+    usage = response.usage
+    return {"decision": None, "output": response.parsed, "response": response,
+            "serving_transport": "browser",
+            "tokens_in": usage.input_tokens, "tokens_out": usage.output_tokens,
+            "reasoning_tokens": usage.reasoning_tokens,
+            "serving_model_id": "browser-chat", "serving_provider_id": "browser-chat",
+            "provider_id": "browser-chat", "adapter": adapter, "transport": None,
+            "reservation": None, "called": True,
+            # The pin names a model this build dials through a provider, and this call did not go
+            # there. That is a deviation from the pin, and the record says why rather than leaving
+            # the next reader to work it out from two ids that disagree.
+            "deviation_reason": "served by the browser worker: this run named the browser route, "
+                                "so the pinned model was not dialled"}
 
 
 def _stub(conn: psycopg.Connection, *, attempt: dict[str, Any], stage_key: str,

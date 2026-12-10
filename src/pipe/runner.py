@@ -366,8 +366,28 @@ def _shrink_to_the_ceiling(conn: psycopg.Connection, stage: dict[str, Any],
                   ask=ask)
 
 
+def _serve(conn: psycopg.Connection, *, attempt: dict[str, Any], stage: dict[str, Any],
+           project: dict[str, Any], prompt_text: str | None, max_output_tokens: int,
+           stubs: StubAgents, reasoning_effort: str | None = None, headroom: int | None = None,
+           defects: list[str] | None = None, serve_with: str | None = None) -> dict[str, Any]:
+    """One stage answer: from the browser worker when that route is named, otherwise the pin's.
+
+    The route is chosen here and only here, so the stage path has one place that decides what
+    serves a stage, and the browser route cannot be entered by a pin or by a provider refusing.
+    """
+    if serve_with == "browser":
+        return execution.run_browser(conn, attempt=attempt, stage_key=stage["stage_key"],
+                                     project=project, prompt_text=prompt_text,
+                                     max_output_tokens=max_output_tokens, serve_with=serve_with)
+    return execution.run(conn, attempt=attempt, stage_key=stage["stage_key"], role="author",
+                         project=project, stubs=stubs, prompt_text=prompt_text,
+                         max_output_tokens=max_output_tokens, reasoning_effort=reasoning_effort,
+                         headroom=headroom, defects=defects)
+
+
 def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, Any],
-            stage: dict[str, Any], stubs: StubAgents, catalog: dict[str, Any]) -> dict[str, Any]:
+            stage: dict[str, Any], stubs: StubAgents, catalog: dict[str, Any],
+            serve_with: str | None = None) -> dict[str, Any]:
     upstream = prompt.upstream_versions(conn, project, stage)
     pin = registry.model_pin(conn, stage["stage_key"], "author")
     if pin is None:
@@ -437,14 +457,12 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
         # applied exactly once. A caller that catches CallFailed reports it and does not apply it
         # again. This module constructs no transport and holds no route of its own.
         try:
-            served = execution.run(conn, attempt=attempt, stage_key=stage["stage_key"],
-                                   role="author", project=project, stubs=stubs,
-                                   prompt_text=prompt_text,
-                                   # the reasoning headroom is applied once, inside
-                                   # prompt.author_request, so this is the answer the stage wants
-                                   max_output_tokens=wanted,
-                                   reasoning_effort=effort,
-                                   headroom=headroom)
+            served = _serve(conn, attempt=attempt, stage=stage, project=project,
+                            prompt_text=prompt_text,
+                            # the reasoning headroom is applied once, inside
+                            # prompt.author_request, so this is the answer the stage wants
+                            max_output_tokens=wanted, stubs=stubs, reasoning_effort=effort,
+                            headroom=headroom, serve_with=serve_with)
         except routed_call.CallRefused as refused:
             # The call may not be made at all: no transport was constructed, and the stage stops
             # here with the reason the decision recorded.
@@ -490,7 +508,8 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
             tokens_out=served["tokens_out"] if served["tokens_out"] is not None else 400,
             serving_model_id=served["serving_model_id"],
             serving_provider_id=served["serving_provider_id"],
-            serving_transport=served["serving_transport"])
+            serving_transport=served["serving_transport"],
+            deviation_reason=served.get("deviation_reason"))
         events.log_event(conn, "author", "attempt.completed",
                          {"stage": stage["stage_key"], "kind": "author", "versions": len(version_ids),
                           "served_by": served["serving_transport"]},
@@ -514,7 +533,8 @@ def _change_log_entries(change_log: Any) -> list[dict[str, Any]]:
 
 
 def _repair(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, Any],
-            stage: dict[str, Any], stubs: StubAgents, catalog: dict[str, Any]) -> dict[str, Any]:
+            stage: dict[str, Any], stubs: StubAgents, catalog: dict[str, Any],
+            serve_with: str | None = None) -> dict[str, Any]:
     from . import repair as repair_mod
 
     upstream = prompt.upstream_versions(conn, project, stage)
@@ -541,13 +561,11 @@ def _repair(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
     _record_effort(conn, attempt["id"], declared=repair_declared, applied=repair_effort)
     if attempt["status"] != "ok":
         try:
-            served = execution.run(conn, attempt=attempt, stage_key=stage["stage_key"],
-                                   role="author", project=project, stubs=stubs,
-                                   prompt_text=prompt_text,
-                                   max_output_tokens=_answer_budget(conn, stage),
-                                   reasoning_effort=repair_effort,
-                                   headroom=repair_headroom,
-                                   defects=list(brief["defect_ids"]))
+            served = _serve(conn, attempt=attempt, stage=stage, project=project,
+                            prompt_text=prompt_text,
+                            max_output_tokens=_answer_budget(conn, stage), stubs=stubs,
+                            reasoning_effort=repair_effort, headroom=repair_headroom,
+                            defects=list(brief["defect_ids"]), serve_with=serve_with)
         except routed_call.CallRefused as refused:
             events.log_event(conn, "orchestrator", "attempt.refused",
                              {"stage": stage["stage_key"], "kind": "repair", "reason": str(refused)},
@@ -594,7 +612,8 @@ def _repair(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
             tokens_out=served["tokens_out"] if served["tokens_out"] is not None else 400,
             serving_model_id=served["serving_model_id"],
             serving_provider_id=served["serving_provider_id"],
-            serving_transport=served["serving_transport"])
+            serving_transport=served["serving_transport"],
+            deviation_reason=served.get("deviation_reason"))
         events.log_event(conn, "author", "attempt.completed",
                          {"stage": stage["stage_key"], "kind": "repair", "versions": len(version_ids),
                           "served_by": served["serving_transport"]},
@@ -628,17 +647,22 @@ def _capacity_park(conn: psycopg.Connection, project: dict[str, Any], stage: dic
 
 def run_stage(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
               stage_key: str, stubs: StubAgents | None = None,
-              outdir: str | None = None) -> dict[str, Any]:
-    """Run one stage. A refused transition is reported as a refused run."""
+              outdir: str | None = None, serve_with: str | None = None) -> dict[str, Any]:
+    """Run one stage. A refused transition is reported as a refused run.
+
+    ``serve_with="browser"`` serves the stage from the browser worker instead of the pinned
+    provider. It is opt-in by name and it is not a fallback: nothing selects it implicitly.
+    """
     try:
-        return _run_stage(conn, store, project_ref, stage_key, stubs=stubs, outdir=outdir)
+        return _run_stage(conn, store, project_ref, stage_key, stubs=stubs, outdir=outdir,
+                          serve_with=serve_with)
     except state.TransitionRefused as exc:
         raise RunRefused(str(exc)) from exc
 
 
 def _run_stage(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
                stage_key: str, stubs: StubAgents | None = None,
-               outdir: str | None = None) -> dict[str, Any]:
+               outdir: str | None = None, serve_with: str | None = None) -> dict[str, Any]:
     stubs = stubs or StubAgents()
     catalog = _catalog()
     project = projects.require_project(conn, project_ref)
@@ -669,10 +693,10 @@ def _run_stage(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
     if stage["state"] == "authoring":
         # Resumable: a killed run leaves the stage in authoring with its attempt row.
         # _author reuses that attempt and restores any artifact it had not stored.
-        _author(conn, store, project, stage, stubs, catalog)
+        _author(conn, store, project, stage, stubs, catalog, serve_with=serve_with)
         stage = state.transition(conn, stage, "gating", actor="orchestrator", reason="authoring finished")
     elif stage["state"] == "repairing":
-        _repair(conn, store, project, stage, stubs, catalog)
+        _repair(conn, store, project, stage, stubs, catalog, serve_with=serve_with)
         stage = state.transition(conn, stage, "gating", actor="orchestrator", reason="repair finished")
     elif stage["state"] != "gating":
         raise RunRefused(f"{stage_key} is {stage['state']} and cannot be run")
@@ -695,7 +719,7 @@ def _run_stage(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
             db.x(conn, "UPDATE stage SET inner_repairs_used = inner_repairs_used + 1 WHERE id = %s",
                  (stage["id"],))
             stage = projects.stage_row(conn, project["id"], stage_key)
-            _repair(conn, store, project, stage, stubs, catalog)
+            _repair(conn, store, project, stage, stubs, catalog, serve_with=serve_with)
             stage = state.transition(conn, stage, "gating", actor="orchestrator", reason="repair finished")
             continue
         # The stage moves to in_review only once its bundle exists on disk (D-31): a crash
