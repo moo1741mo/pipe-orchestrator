@@ -86,3 +86,26 @@ boundary: the transport is the thing that dials a host and therefore demands an 
 quota reservation, and a spawned worker is not. The browser worker does not spend money (no API
 key, no metered call), which is why this was acceptable here. If a future worker could spend, the
 gate would need the reservation to cover it, and this note is the pointer to that decision.
+
+## The browser route is not free, and the exemption says so
+
+`execution.run_browser` takes no quota reservation and builds no transport, and it used to say why
+in a way that was too narrow: "nothing here can spend, so there is nothing to reserve." That
+sentence is true of money and false about the cost. What the route spends is:
+
+- the owner's plan allowance on a consumer chat account with hard message caps. Nine stages is nine
+  messages, and a capped account is a route that stops working in the middle of a run;
+- the account's standing. Automating a web interface can get an account flagged, rate-limited or
+  closed, and that is a cost no reservation, counter or budget can hold, because nothing in this
+  codebase can see it coming.
+
+The reservation is absent because there is no metered API to reserve against, not because the call
+is free. A comment that licenses a bypass has to describe the whole cost, or the next person reads
+it as free and spends an allowance nobody counted. The data-class rule (synthetic or public only)
+stands for the same reason: the account is a consumer account, and client material never goes
+through it.
+
+When this route is exercised, the run stops at the first rate limit, challenge or CAPTCHA. Retrying
+through one, switching profiles, waiting it out and trying again, or treating it as a transient
+failure are all the same mistake: they spend the thing that is actually scarce. The route failing is
+the result to report.

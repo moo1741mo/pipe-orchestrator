@@ -36,7 +36,8 @@ from .stubs import StubAgents
 
 # What the browser route may be handed. The worker types the prompt into a chat page on a free
 # account, so the material has to be material nobody owns: a synthetic request this project wrote,
-# or public text. This is a fixed set in the source, not a project setting and not a parameter,
+# or public text. The route spends the owner's plan allowance and risks the account's standing on a
+# free tier with hard caps, which is why this is a fixed set in the source and not a setting. This is a fixed set in the source, not a project setting and not a parameter,
 # because the one thing a data-class check must not be is something a caller can widen.
 BROWSER_DATA_CLASSES = frozenset({"synthetic", "public"})
 
@@ -161,9 +162,13 @@ def run_browser(conn: psycopg.Connection, *, attempt: dict[str, Any], stage_key:
       fallback to it when a provider refuses.
     * the project's data class must be synthetic or public. The page is a free consumer account, so
       client material never goes through it, whatever anyone asks for later.
-    * there is no reservation and no transport. Nothing here can spend, so there is nothing to
-      reserve; the attempt still records what served it, and the record says ``browser`` rather
-      than ``live`` so no artifact can read this as a provider call.
+    * there is no reservation and no transport, and that does **not** mean the route is free. What
+      it spends is the owner's plan allowance on a consumer account with hard message caps, and the
+      account's standing: automating a web interface can get an account flagged or closed, and a
+      flagged account is a cost no reservation can hold. The reservation is absent because there is
+      no metered API to reserve against, not because the call costs nothing; the attempt still
+      records what served it, and the record says ``browser`` rather than ``live`` so no artifact
+      can read this as a provider call.
     * an answer that is not the requested JSON fails the stage. The failure is classified where
       every other failure is classified, and the page text travels with it.
 
