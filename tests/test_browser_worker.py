@@ -14,6 +14,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 WORKER = ROOT / "scripts" / "browser_worker.py"
 
@@ -147,3 +149,99 @@ def test_a_stall_stops_the_run_at_the_stage_it_happened_on(tmp_path) -> None:
         "the run stops at the stall and names it, rather than reporting a clean partial run")
     assert progress["stages"]["requirements"]["status"] == "stalled"
     assert not (run_dir / "architecture").exists()
+
+
+FAKE_WORKER = '''#!{python}
+"""A stand-in for the browser worker: writes the result file the adapter reads."""
+import json, os, sys
+from pathlib import Path
+
+args = sys.argv[1:]
+prompt = Path(args[args.index("--prompt-file") + 1]).read_text()
+out = Path(args[args.index("--out") + 1])
+mode = os.environ.get("FAKE_WORKER_MODE", "good")
+payload = {{"summary": "ok", "screens": 2}}
+if mode == "good":
+    out.write_text(json.dumps({{"text": json.dumps(payload), "complete": True,
+                               "page_text": "ChatGPT said: " + json.dumps(payload)}}))
+elif mode == "refusal":
+    out.write_text(json.dumps({{"text": "", "complete": False,
+                               "page_text": "ChatGPT said: You've reached the limit today."}}))
+elif mode == "not_json":
+    out.write_text(json.dumps({{"text": "I cannot help with that.", "complete": True,
+                               "page_text": "ChatGPT said: I cannot help with that."}}))
+Path(out.parent / "prompt-seen.txt").write_text(prompt)
+'''
+
+
+def _fake_worker(tmp_path: Path) -> Path:
+    path = tmp_path / "fake-worker"
+    path.write_text(FAKE_WORKER.format(python=sys.executable))
+    path.chmod(path.stat().st_mode | stat.S_IEXEC)
+    return path
+
+
+def _request():
+    from pipe.adapters.base import Request
+
+    return Request(model_id="browser-chat", system_prompt="ROLE: author", context='{"prd": "x"}',
+                   response_schema={"type": "object"}, max_output_tokens=256)
+
+
+def test_a_browser_answer_comes_back_as_a_response_with_no_usage(monkeypatch, tmp_path) -> None:
+    import hashlib
+
+    from pipe.adapters.browser import BrowserAdapter
+
+    monkeypatch.setenv("PIPE_BROWSER_WORKER", str(_fake_worker(tmp_path)))
+    response = BrowserAdapter().call(_request())
+    assert response.parsed == {"summary": "ok", "screens": 2}
+    assert response.usage.status == "missing", (
+        "the web UI reports no tokens, so usage is missing rather than a zero that reconciles")
+    assert response.usage.input_tokens is None and response.usage.output_tokens is None
+    assert response.provider_request_id is None
+    expected = hashlib.sha256(b'ROLE: author\n\n{"prd": "x"}').hexdigest()
+    assert response.context_pack_hash == expected
+
+
+def test_a_refusal_is_a_malformed_answer_carrying_the_page(monkeypatch, tmp_path) -> None:
+    from pipe.adapters.base import MalformedResponse
+    from pipe.adapters.browser import BrowserAdapter
+
+    monkeypatch.setenv("PIPE_BROWSER_WORKER", str(_fake_worker(tmp_path)))
+    monkeypatch.setenv("FAKE_WORKER_MODE", "refusal")
+    with pytest.raises(MalformedResponse) as refused:
+        BrowserAdapter().call(_request())
+    assert "reached the limit" in str(refused.value), (
+        "the page text is the evidence; a refusal that drops it leaves nothing to read")
+
+
+def test_an_answer_that_is_not_json_is_refused_rather_than_passed_through(
+        monkeypatch, tmp_path) -> None:
+    from pipe.adapters.base import MalformedResponse
+    from pipe.adapters.browser import BrowserAdapter
+
+    monkeypatch.setenv("PIPE_BROWSER_WORKER", str(_fake_worker(tmp_path)))
+    monkeypatch.setenv("FAKE_WORKER_MODE", "not_json")
+    with pytest.raises(MalformedResponse, match="not JSON"):
+        BrowserAdapter().call(_request())
+
+
+def test_an_unconfigured_worker_is_dormant_and_dials_nothing(monkeypatch) -> None:
+    from pipe.adapters.base import DormantAdapter
+    from pipe.adapters.browser import BrowserAdapter
+
+    monkeypatch.delenv("PIPE_BROWSER_WORKER", raising=False)
+    with pytest.raises(DormantAdapter, match="PIPE_BROWSER_WORKER"):
+        BrowserAdapter().call(_request())
+
+
+def test_the_browser_path_constructs_no_transport(monkeypatch, tmp_path) -> None:
+    from pipe.adapters import transport as transport_mod
+    from pipe.adapters.browser import BrowserAdapter
+
+    monkeypatch.setenv("PIPE_BROWSER_WORKER", str(_fake_worker(tmp_path)))
+    before = len(transport_mod.CONSTRUCTIONS)
+    BrowserAdapter().call(_request())
+    assert len(transport_mod.CONSTRUCTIONS) == before, (
+        "a stage served by the browser worker must not build an HTTP transport")
