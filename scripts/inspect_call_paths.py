@@ -241,6 +241,13 @@ ROUTER_CALLERS = {"src/pipe/execution.py", "src/pipe/router.py"}
 QUOTA_IMPORTERS = {"src/pipe/execution.py", "src/pipe/routed_call.py", "src/pipe/failures.py",
                    "src/pipe/quota.py"}
 GIT_CALLERS = {"src/pipe/activation.py", "src/pipe/selfbundle.py"}
+# The one non-git subprocess the pipeline reaches: the browser worker, which types a prompt into a
+# chat page because this project has no API key. It is allowed by name in one module, and its
+# shape is asserted below rather than trusted, because a subprocess that can be pointed anywhere
+# is exactly the hole the rest of this gate exists to find. Widening this set without the shape
+# clause would let the pipeline shell out to anything.
+BROWSER_WORKER_CALLERS = {"src/pipe/adapters/browser.py"}
+BROWSER_WORKER_ENV = "PIPE_BROWSER_WORKER"
 
 NETWORK_MODULES = {"socket", "ssl", "urllib", "urllib3", "http", "requests", "httpx", "aiohttp",
                    "ftplib", "telnetlib", "smtplib", "xmlrpc", "asyncio"}
@@ -518,6 +525,64 @@ def _settles_in_finally(text: str) -> bool:
     return False
 
 
+def browser_worker_shape(sources: dict[str, str]) -> tuple[bool, str]:
+    """The browser worker subprocess is one literal list argv, no shell, command from the env.
+
+    The point is not that spawning is fine; it is that this spawn cannot become a shell string, a
+    different program, or a second spawn site without this clause going false.
+    """
+    text = sources.get("src/pipe/adapters/browser.py", "")
+    if not text:
+        return True, "no browser adapter in the tree"
+    calls = [node for node in ast.walk(ast.parse(text))
+             if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+             and node.func.attr in SUBPROCESS_CALLS]
+    if len(calls) != 1:
+        return False, f"{len(calls)} subprocess call sites, expected exactly one"
+    call = calls[0]
+    for keyword in call.keywords:
+        if keyword.arg == "shell" and not (isinstance(keyword.value, ast.Constant)
+                                           and keyword.value.value is False):
+            return False, "shell= is set, so the argv could become a command string"
+    first = call.args[0] if call.args else None
+    if not isinstance(first, ast.List) or not first.elts:
+        return False, "argv is not a literal list"
+    head = first.elts[0]
+    if not (isinstance(head, ast.Attribute) and head.attr == "executable"):
+        return False, "argv[0] is not sys.executable, so the interpreter is not fixed"
+    tree = ast.parse(text)
+    constants = {node.targets[0].id: node.value.value
+                 for node in tree.body if isinstance(node, ast.Assign)
+                 and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)
+                 and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str)}
+
+    def resolve(node: ast.AST) -> str | None:
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            return node.value
+        if isinstance(node, ast.Name):
+            return constants.get(node.id)
+        return None
+
+    env_names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Attribute) \
+                and node.value.attr == "environ" and node.slice is not None:
+            name = resolve(node.slice)
+            if name:
+                env_names.add(name)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) \
+                and node.func.attr == "get" and isinstance(node.func.value, ast.Attribute) \
+                and node.func.value.attr == "environ" and node.args:
+            name = resolve(node.args[0])
+            if name:
+                env_names.add(name)
+    if BROWSER_WORKER_ENV not in env_names:
+        return False, f"the worker command is not read from {BROWSER_WORKER_ENV}"
+    if not any(isinstance(element, ast.Name) for element in first.elts):
+        return False, "argv carries no name, so the command is a fixed string in the source"
+    return True, f"one list argv, no shell, command from {BROWSER_WORKER_ENV}"
+
+
 def boundary_clauses(found: dict[str, list[Site]], inventory: dict[str, str],
                      sources: dict[str, str]) -> list[tuple[str, bool, str]]:
     """The composite invariant, computed from the findings rather than described.
@@ -593,8 +658,12 @@ def boundary_clauses(found: dict[str, list[Site]], inventory: dict[str, str],
            not imported_tooling, f"{imported_tooling or 'nothing'}")
     subprocesses = {site.path for site in found["network_subprocess"]
                     if site.path.startswith("src/")}
-    clause("the only subprocess in src/ is local git",
-           subprocesses <= GIT_CALLERS, f"{sorted(subprocesses) or 'nothing'}")
+    clause("the only subprocesses in src/ are local git and the browser worker",
+           subprocesses <= GIT_CALLERS | BROWSER_WORKER_CALLERS,
+           f"{sorted(subprocesses) or 'nothing'}")
+    shape_holds, shape_detail = browser_worker_shape(sources)
+    clause("the browser worker subprocess is one list argv, no shell, command from the env",
+           shape_holds, shape_detail)
     entries = [site for site in found["execution_entry"]
                if class_of(site.path, inventory) != "test-only"]
     clause("a production caller reaches the execution path",
@@ -806,9 +875,14 @@ def main(argv: list[str]) -> int:
             f"{[f'{site.path}:{site.line}' for site in fetched] or 'nothing'}")
     pipeline_subprocesses = {site.path for site in found["network_subprocess"]
                              if site.path.startswith("src/")}
-    require(pipeline_subprocesses <= GIT_CALLERS,
-            f"the only subprocess the pipeline itself reaches is git reading local history, in "
-            f"{sorted(GIT_CALLERS)} (found {sorted(pipeline_subprocesses) or 'nothing'})")
+    require(pipeline_subprocesses <= GIT_CALLERS | BROWSER_WORKER_CALLERS,
+            f"the only subprocesses the pipeline itself reaches are git reading local history in "
+            f"{sorted(GIT_CALLERS)} and the browser worker in "
+            f"{sorted(BROWSER_WORKER_CALLERS)} "
+            f"(found {sorted(pipeline_subprocesses) or 'nothing'})")
+    shape_holds, shape_detail = browser_worker_shape(sources)
+    require(shape_holds,
+            f"the browser worker subprocess keeps its shape: {shape_detail}")
     reached = [site for site in found["indirect_attribute"]
                if site.path.startswith("src/") and "no sensitive name" not in site.detail]
     require(not reached,

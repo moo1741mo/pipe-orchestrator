@@ -60,3 +60,29 @@ rather than as a parse error at the point of the mistake.
 balanced JSON object out of the block, counting braces and skipping braces inside strings, and
 validates that object before calling the stage answered. The page text is kept beside it either
 way, so what the UI actually said survives the fix.
+
+## The subprocess gate now names one non-git spawn, and asserts its shape
+
+**What changed.** `scripts/inspect_call_paths.py` used to hold the invariant "the only subprocess in
+`src/` is local git", with the allowed set `{activation.py, selfbundle.py}`. The browser adapter
+(`src/pipe/adapters/browser.py`) runs a worker, so the set now also holds that one module.
+
+**Why it is a loosening and why it is still narrow.** This is a widened invariant, not a bug fix,
+and widening a gate quietly is how gates stop meaning anything. So the widening carries a second
+clause that is computed from the syntax tree of that one file: exactly one subprocess call site, a
+literal list argv, no `shell=` (or `shell=False`), `argv[0]` is `sys.executable`, and the worker
+command is read from `PIPE_BROWSER_WORKER` through `os.environ` rather than written into the
+source. Three plants were watched failing against it: `shell=True`, a hardcoded interpreter, and a
+hardcoded command path.
+
+**What the shape clause cannot tell you.** It cannot tell you what the worker program does once it
+runs. The gate's job is that the pipeline has exactly one spawn site and cannot turn it into a
+shell string or point it at a fixed program it did not read from the environment; it is not a
+statement that the worker is safe. What the worker does is governed by its own declared identity
+(`var/followup/tooling_identity.py`) and by the fact that it drives a page rather than a host.
+
+**The remaining question, stated rather than hidden.** A subprocess is a way around the transport
+boundary: the transport is the thing that dials a host and therefore demands an activation and a
+quota reservation, and a spawned worker is not. The browser worker does not spend money (no API
+key, no metered call), which is why this was acceptable here. If a future worker could spend, the
+gate would need the reservation to cover it, and this note is the pointer to that decision.
