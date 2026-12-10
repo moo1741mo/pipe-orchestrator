@@ -6069,7 +6069,7 @@ index 0000000..55215c9
 +    stage = _escalated(conn, project)
 +    record = state.record_human_takeover(
 +        conn, stage,
-+        actor="owner:Muhammed Mustafa",
++        actor="owner:the owner",
 +        decision="fix_by_hand",
 +        authorizes=["close D-02", "close D-45", "one final battery", "independent closure review"],
 +        evidence_ref="telegram:70334134",
@@ -6086,7 +6086,7 @@ index 0000000..55215c9
 +    logged = db.q1(conn, "SELECT actor, type, payload_json FROM event_log WHERE id = %s",
 +                   (record["event_id"],))
 +    assert logged["type"] == "stage.human_takeover"
-+    assert logged["actor"] == "owner:Muhammed Mustafa"
++    assert logged["actor"] == "owner:the owner"
 +    payload = logged["payload_json"]
 +    assert payload["decision"] == "fix_by_hand"
 +    assert payload["evidence_ref"] == "telegram:70334134"
@@ -6972,7 +6972,7 @@ THE COMMAND THAT WROTE THE RECORD (the operator's own CLI path, not a script):
 
 PYTHONPATH=src python3 -m pipe.cli --dsn <the database var/pg/pipe_takeover> \
   stage takeover pipe-orchestrator-m1 m1_gate \
-  --by "Muhammed Mustafa" --decision fix_by_hand --evidence telegram:70334134 \
+  --by "the owner" --decision fix_by_hand --evidence telegram:70334134 \
   --authorizes "close D-02, D-22, D-32, D-36, D-37, D-38 and D-45" \
   --authorizes "close the minor items D-20, D-24 and D-26" \
   --authorizes "resolve the M0 items that need the owner signature" \
@@ -7019,7 +7019,7 @@ the reviews the stage stands on:
 
 the audit row the takeover wrote (event_log):
 {
-  "actor": "owner:Muhammed Mustafa",
+  "actor": "owner:the owner",
   "id": 21,
   "payload_json": {
     "authorizes": [
@@ -7141,7 +7141,7 @@ every transition this stage made, in order (event_log, type=stage.transition):
     "ts": "2026-12-06T23:48:56.003754+02:00"
   },
   {
-    "actor": "owner:Muhammed Mustafa",
+    "actor": "owner:the owner",
     "from": "escalated",
     "id": 20,
     "reason": "plan 4.4 level 2: fix it by hand (telegram:70334134)",

@@ -26,7 +26,7 @@ for that question, given without a condition attached to the provider.
 Groq, and only Groq, is activated as the provider for M2 step 10, on these terms:
 
 1. One dedicated API key for this project, named `pipe-orchestrator`, created in his own Groq
-   account (`moo1741mo@gmail.com`, organization "Personal", project "Default Project") on
+   account (organization "Personal", project "Default Project") on
    2026-12-09 at 12:11 EET, with no expiration. The account is on the Free plan, marked "Current
    Plan" at $0; there is no card on it, no paid plan and no credit purchase.
 2. The key's value lives in the owner's vault, as the login `Groq API key (pipe-orchestrator)`
