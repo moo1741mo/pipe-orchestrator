@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import hashlib
 import json
 import os
 import shutil
@@ -293,6 +294,22 @@ def run_mutant(package: Path, mutant: dict, env: dict[str, str], workdir: Path) 
     return record
 
 
+def tree_binding(root: Path) -> tuple[str, str]:
+    """The tree digest and commit this run is bound to, defined the way the battery defines them.
+
+    The digest is sha256 over ``git ls-tree -r --full-tree <commit>``, the same definition
+    ``scripts/inspect_call_paths.py`` and the battery records use, so a record line and the
+    battery it belongs to name the same tree by the same number. A file inside the tree never
+    carries a run id or a tree hash; this is the record beside the bytes, and the binding travels
+    with each line so a line copied out of the file still says which tree it came from.
+    """
+    commit = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"],
+                            capture_output=True, text=True, check=True).stdout.strip()
+    listing = subprocess.run(["git", "-C", str(root), "ls-tree", "-r", "--full-tree", commit],
+                             capture_output=True, text=True, check=True).stdout
+    return hashlib.sha256(listing.encode()).hexdigest(), commit
+
+
 def summary(records: list[dict]) -> tuple[int, dict[str, int]]:
     counts: dict[str, int] = {}
     for record in records:
@@ -526,6 +543,7 @@ def main() -> int:
         print("EQUIVALENT is not justified: " + "; ".join(problems))
         return 2
     started = time.monotonic()
+    tree_sha256, commit = tree_binding(ROOT)
     for mutant in plan:
         if options.limit and len(records) >= options.limit:
             break
@@ -550,6 +568,8 @@ def main() -> int:
             path.write_text("")
         with path.open("a", encoding="utf-8") as handle:
             for record in records:
+                record["tree_sha256"] = tree_sha256
+                record["commit"] = commit
                 handle.write(json.dumps(record) + "\n")
     print(f"elapsed {time.monotonic() - started:.0f}s")
     status = report(records, generated=len(plan), shard=shard_label)
