@@ -16,7 +16,7 @@ from typing import Any, cast
 
 import psycopg
 
-from . import artifacts, db, gates, paths
+from . import artifacts, db, gates, paths, projects
 from .hashing import canonical_hash, sha256_text
 from .ids import stable_id
 from .store import ArtifactStore
@@ -350,6 +350,35 @@ def _live_validation(conn: psycopg.Connection, bundle: dict[str, Any]) -> str:
     return f"live_validation: available ({len(rows)} gate rows, none of them a replay)"
 
 
+def _brief_lines(conn: psycopg.Connection, store: ArtifactStore, stage: dict[str, Any],
+                 project: dict[str, Any]) -> list[str]:
+    """The brief revision this stage's author actually ran on, as input and kept apart from output.
+
+    Only the revision the attempt recorded is printed, with the hash that names it. Other
+    registered versions are listed by number and hash and are not printed. If no registered
+    revision reproduces the attempt's input hash the section says so instead of showing a guess.
+    """
+    name = projects.BRIEF_FOR_STAGE.get(stage["stage_key"])
+    if name is None:
+        return ["input_brief: this stage takes none"]
+    versions = db.q(conn, "SELECT name, version_no, content_hash FROM project_brief "
+                          "WHERE project_id = %s AND name = %s ORDER BY version_no", (project["id"], name))
+    upstream = artifacts.latest_project_versions(conn, project["id"], stage_ord_max=stage["ord"])
+    used = projects.brief_used(conn, store, project, stage, upstream)
+    lines = [f"input_brief ({name}): registered versions "
+             + (", ".join(f"v{v['version_no']} sha256={v['content_hash']}" for v in versions) or "none")]
+    if used is None:
+        lines.append("input_brief_used: not recoverable from the author attempt's recorded input hash")
+        return lines
+    lines.append(f"input_brief_used: {name} v{used['version_no']} sha256={used['content_hash']} "
+                 "(everything between the markers is INPUT, the words the author was told; "
+                 "the generated output starts at the artifact sections)")
+    lines.append(f"--- input brief {name} v{used['version_no']} | sha256={used['content_hash']} ---")
+    lines.extend(used["text"].rstrip("\n").split("\n"))
+    lines.append("--- end input brief ---")
+    return lines
+
+
 def _header(conn: psycopg.Connection, store: ArtifactStore, bundle: dict[str, Any],
             stage: dict[str, Any], project: dict[str, Any]) -> list[str]:
     pack_pair = db.q1(
@@ -375,13 +404,7 @@ def _header(conn: psycopg.Connection, store: ArtifactStore, bundle: dict[str, An
         "(logical_name, version_no, content_hash), per plan 2.6/2.7; render_hash = sha256 of this "
         "rendered text and is stored on the bundle row, so timing text never moves bundle_hash",
     ]
-    briefs = db.q(conn, "SELECT name, version_no, content_hash FROM project_brief "
-                        "WHERE project_id = %s ORDER BY name, version_no", (project["id"],))
-    if briefs:
-        lines.append("input_briefs (every registered version; the stage was told the newest of its own):")
-        lines.extend(f"  brief {b['name']} v{b['version_no']} sha256={b['content_hash']}" for b in briefs)
-    else:
-        lines.append("input_briefs: none registered")
+    lines.extend(_brief_lines(conn, store, stage, project))
     source = _source_tree(conn, store, bundle, stage)
     gate_tree = _gate_tree(conn, bundle)
     if source is None:

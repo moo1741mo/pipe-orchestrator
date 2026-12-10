@@ -79,10 +79,7 @@ def _catalog() -> dict[str, Any]:
 
 
 def _input_bundle_hash(upstream: list[dict[str, Any]], brief: dict[str, Any] | None = None) -> str:
-    rows: list[list[Any]] = [[v["logical_name"], v["version_no"], v["content_hash"]] for v in upstream]
-    if brief is not None:
-        rows.append([f"brief/{brief['name']}", brief["version_no"], brief["content_hash"]])
-    return canonical_hash(rows)
+    return projects.input_hash(upstream, brief)
 
 
 def _pinned_brief(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, Any],
@@ -90,26 +87,17 @@ def _pinned_brief(conn: psycopg.Connection, store: ArtifactStore, project: dict[
     """The revision of the brief the stage's latest author attempt was made against.
 
     A repair must not read "the newest brief": a version registered after the author ran would
-    give the repair words the author never saw. The revision is recovered from the author
-    attempt's own input hash, which names the brief it was built from, so nothing is trusted that
-    the attempt did not record.
+    give the repair words the author never saw. The revision comes from the author attempt's own
+    input hash. If none reproduces it the repair refuses rather than guess.
     """
-    name = projects.BRIEF_FOR_STAGE.get(stage["stage_key"])
-    if name is None:
+    if projects.BRIEF_FOR_STAGE.get(stage["stage_key"]) is None:
         return None
-    author = db.q1(conn, """SELECT input_bundle_hash FROM attempt
-                             WHERE stage_id = %s AND kind = 'author'
-                             ORDER BY started_at DESC LIMIT 1""", (stage["id"],))
-    if author is None:
-        raise RunRefused(f"{stage['stage_key']} has no author attempt to take its brief from")
-    for row in db.q(conn, "SELECT version_no FROM project_brief WHERE project_id = %s AND name = %s "
-                          "ORDER BY version_no DESC", (project["id"], name)):
-        version = projects.brief_version(conn, store, project["id"], name, row["version_no"])
-        if _input_bundle_hash(upstream, version) == author["input_bundle_hash"]:
-            return version
-    raise RunRefused(
-        f"no registered {name} brief reproduces the author attempt's input hash; the repair "
-        "will not guess which words the author was given")
+    brief = projects.brief_used(conn, store, project, stage, upstream)
+    if brief is None:
+        raise RunRefused(
+            f"no registered {projects.BRIEF_FOR_STAGE[stage['stage_key']]} brief reproduces the "
+            "author attempt's input hash; the repair will not guess which words the author was given")
+    return brief
 
 
 def _store_output(conn: psycopg.Connection, store: ArtifactStore, *, project: dict[str, Any],

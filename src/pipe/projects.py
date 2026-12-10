@@ -109,6 +109,40 @@ def register_brief(conn: psycopg.Connection, store: Any, project_id: str, name: 
     return row
 
 
+def input_hash(upstream: list[dict[str, Any]], brief: dict[str, Any] | None = None) -> str:
+    """The hash an attempt records for everything it was built from: upstream versions and the brief."""
+    from .hashing import canonical_hash
+
+    rows: list[list[Any]] = [[v["logical_name"], v["version_no"], v["content_hash"]] for v in upstream]
+    if brief is not None:
+        rows.append([f"brief/{brief['name']}", brief["version_no"], brief["content_hash"]])
+    return canonical_hash(rows)
+
+
+def brief_used(conn: psycopg.Connection, store: Any, project: dict[str, Any], stage: dict[str, Any],
+               upstream: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The brief revision the stage's latest author attempt was made against.
+
+    Recovered from the attempt's own recorded input hash, so nothing is trusted that the attempt
+    did not record. None when the stage takes no brief or no registered revision reproduces the
+    hash, which a caller must treat as "unknown", never as "the newest".
+    """
+    name = BRIEF_FOR_STAGE.get(stage["stage_key"])
+    if name is None:
+        return None
+    author = db.q1(conn, """SELECT input_bundle_hash FROM attempt
+                             WHERE stage_id = %s AND kind = 'author'
+                             ORDER BY started_at DESC LIMIT 1""", (stage["id"],))
+    if author is None:
+        return None
+    for row in db.q(conn, "SELECT version_no FROM project_brief WHERE project_id = %s AND name = %s "
+                          "ORDER BY version_no DESC", (project["id"], name)):
+        version = brief_version(conn, store, project["id"], name, row["version_no"])
+        if input_hash(upstream, version) == author["input_bundle_hash"]:
+            return version
+    return None
+
+
 def brief_version(conn: psycopg.Connection, store: Any, project_id: str, name: str,
                   version_no: int) -> dict[str, Any]:
     row = db.q1(conn, "SELECT * FROM project_brief WHERE project_id = %s AND name = %s AND version_no = %s",
