@@ -544,6 +544,21 @@ def main() -> int:
         return 2
     started = time.monotonic()
     tree_sha256, commit = tree_binding(ROOT)
+    results_path = Path(options.results) if options.results else None
+    if results_path is not None:
+        results_path.parent.mkdir(parents=True, exist_ok=True)
+        if options.fresh or not results_path.exists():
+            results_path.write_text("")
+
+    def write(record: dict) -> None:
+        # written per mutant, not once at the end: a sweep that is cut short by a wall clock must
+        # still leave the mutants it finished, each line carrying the tree it came from
+        record["tree_sha256"] = tree_sha256
+        record["commit"] = commit
+        if results_path is not None:
+            with results_path.open("a", encoding="utf-8") as handle:
+                handle.write(json.dumps(record) + "\n")
+
     for mutant in plan:
         if options.limit and len(records) >= options.limit:
             break
@@ -557,20 +572,12 @@ def main() -> int:
                       "start": mutant["start"], "old": mutant["old"], "new": mutant["new"]}
             print(f"{record['status']:<9} {record['name']}", flush=True)
             records.append(record)
+            write(record)
             continue
         record = run_mutant(package, mutant, env, workdir)
         records.append(record)
+        write(record)
         print(f"{record['status']:<9} {record['name']}", flush=True)
-    if options.results:
-        path = Path(options.results)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        if options.fresh or not path.exists():
-            path.write_text("")
-        with path.open("a", encoding="utf-8") as handle:
-            for record in records:
-                record["tree_sha256"] = tree_sha256
-                record["commit"] = commit
-                handle.write(json.dumps(record) + "\n")
     print(f"elapsed {time.monotonic() - started:.0f}s")
     status = report(records, generated=len(plan), shard=shard_label)
     shutil.rmtree(workdir, ignore_errors=True)
