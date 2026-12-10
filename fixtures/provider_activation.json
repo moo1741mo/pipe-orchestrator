@@ -7,7 +7,7 @@
       "activated_on": "2026-12-09",
       "record_path": "docs/00-m0-decisions/11-owner-decisions-2026-12-09.md",
       "record_sha256": "8ab1c1db3ffeefa5503bec096752ae18575f0edbb04d424e8982036b64938c90",
-      "decision_quote": "ايوه كمل بقا مع ChatGPT للاخر متفضلش مستني",
+      "decision_quote": "\u0627\u064a\u0648\u0647 \u0643\u0645\u0644 \u0628\u0642\u0627 \u0645\u0639 ChatGPT \u0644\u0644\u0627\u062e\u0631 \u0645\u062a\u0641\u0636\u0644\u0634 \u0645\u0633\u062a\u0646\u064a",
       "models": [
         {
           "id": "groq-gpt-oss-120b",
@@ -24,6 +24,35 @@
         "id": "groq",
         "record_path": "docs/00-m0-decisions/12-provider-choice-2026-12-09.md",
         "record_sha256": "4e2e3be723e793696b4dd3bccf5cc342547ea3d46fe03866ae73dea9d0f0b6ed"
+      }
+    },
+    {
+      "provider": "openrouter",
+      "activated_on": "2026-12-10",
+      "record_path": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md",
+      "record_sha256": "fe1b5c3fc4ebdd85a16e0e2c31aa8dc5a7317a2cbf7297d6cdbe9093c18b72e1",
+      "decision_quote": "\u0633\u062c\u0644 \u0628 open router \u0648\u0634\u0648\u0641 \u0643\u0644 \u0627\u0644 ai \u0627\u0644\u0641\u0631\u064a \u0627\u0644\u0644\u064a \u0646\u0642\u062f\u0631 \u0646\u0634\u063a\u0644 \u0627\u0644\u0645\u0634\u0631\u0648\u0639",
+      "models": [
+        {
+          "id": "openrouter-muse-ember-1-1-free",
+          "record_path": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md",
+          "record_sha256": "fe1b5c3fc4ebdd85a16e0e2c31aa8dc5a7317a2cbf7297d6cdbe9093c18b72e1"
+        },
+        {
+          "id": "openrouter-nemotron-3-5-super-vl-free",
+          "record_path": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md",
+          "record_sha256": "fe1b5c3fc4ebdd85a16e0e2c31aa8dc5a7317a2cbf7297d6cdbe9093c18b72e1"
+        },
+        {
+          "id": "openrouter-gemma-4-31b-free",
+          "record_path": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md",
+          "record_sha256": "fe1b5c3fc4ebdd85a16e0e2c31aa8dc5a7317a2cbf7297d6cdbe9093c18b72e1"
+        }
+      ],
+      "provider_record": {
+        "id": "openrouter",
+        "record_path": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md",
+        "record_sha256": "fe1b5c3fc4ebdd85a16e0e2c31aa8dc5a7317a2cbf7297d6cdbe9093c18b72e1"
       }
     }
   ]
