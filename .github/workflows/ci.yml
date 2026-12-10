@@ -5,6 +5,15 @@ name: ci
 on:
   push:
   pull_request:
+  # The battery is 32 gates and took 48 minutes on a hosted runner, so it cannot run on every
+  # push without making every push wait most of an hour. Nightly is enough for the slow ones -
+  # mutation, coverage, the kill matrix and the two database roundtrips change when the code
+  # changes, not between two pushes - and it keeps all 32 gates observed instead of leaving 27
+  # of them inside a job that only runs when someone pushes a branch that needs the battery.
+  # Scheduled runs execute on the default branch only, which is the branch that matters here:
+  # a nightly battery on main is the standing check, and a branch's battery is on demand.
+  schedule:
+    - cron: "17 2 * * *"
 
 permissions:
   contents: read
@@ -153,6 +162,8 @@ jobs:
 
   gates:
     name: gates (blocking)
+    # Every push, and nightly through the schedule above: this is the only job that runs the 27
+    # gates the fast-gates job leaves out, so the schedule is what keeps them observed.
     needs: canary
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 60
