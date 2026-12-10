@@ -10,7 +10,7 @@ anything else.
 takeover and the remaining M1 work: closing D-02, D-22, D-32, D-36, D-37, D-38, D-45 and the
 minor D-20, D-24 and D-26, then one battery on one committed tree and an independent closure
 review. The record is in the state machine as `stage.human_takeover` (event log id 21), actor
-`owner:Muhammed Mustafa`, with the stage moving from escalated at level 1 to human_takeover at
+`owner:the owner`, with the stage moving from escalated at level 1 to human_takeover at
 level 2. It is an auditable attestation of the owner's decision. It is not proof of who typed
 the command: `--by` is a free string and release 1 has no operator permissions.
 
