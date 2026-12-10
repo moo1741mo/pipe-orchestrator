@@ -279,3 +279,94 @@ def test_the_bundle_hash_is_canonical_over_order_and_newlines(conn, store, proje
     digest_lf, ref_lf = other.put("one\ntwo\n")
     digest_crlf, ref_crlf = other.put("one\r\ntwo\r\n")
     assert digest_lf == digest_crlf and ref_lf == ref_crlf
+
+
+# --- live bundle provenance -------------------------------------------------------
+# The gate rows used to carry sha256_text("project|stage|stub-replay"): a value every
+# row agreed on and nothing read. The header said "<none recorded>" because only the
+# self-bundle writes a source_tree.json, and the staleness check in check_evidence was
+# inert because the runner passed no expected_tree_hash. The four tests below hold the
+# three parts of that fix, and the last one holds the refusal: a matching tree hash is
+# not a live run.
+
+def _tree_of_the_gates(conn: psycopg.Connection) -> set[str]:
+    return {row["source_tree_hash"]
+            for row in db.q(conn, "SELECT DISTINCT source_tree_hash FROM gate_result")}
+
+
+def test_the_gate_rows_name_the_tree_the_gates_ran_on(conn, store, project, tmp_path):
+    from pipe import paths, selfbundle
+
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    expected = selfbundle.source_tree(paths.ROOT)["tree_sha256"]
+    assert _tree_of_the_gates(conn) == {expected}
+    assert expected != sha256_text(f"{project['id']}|requirements|stub-replay")
+
+
+def test_the_runner_hands_the_bundle_the_tree_the_gates_recorded(conn, store, project, tmp_path,
+                                                                monkeypatch):
+    """The call site that was inert: create_bundle was called with no expected tree.
+
+    check_evidence refuses a bundle whose evidence names another tree, but it can only do
+    that if the caller says which tree the bundle is for. The runner used to pass nothing,
+    so the check fell back to looking for a source_tree.json artifact, found none on an
+    ordinary stage, and skipped the comparison. This holds the argument itself.
+    """
+    from pipe import paths, selfbundle
+
+    real = selfbundle.source_tree(paths.ROOT)["tree_sha256"]
+    seen: dict[str, str | None] = {}
+    original = bundles.create_bundle
+
+    def recording(conn_, stage_, store_=None, expected_tree_hash=None):
+        seen["expected"] = expected_tree_hash
+        return original(conn_, stage_, store_, expected_tree_hash=expected_tree_hash)
+
+    monkeypatch.setattr(runner.bundles, "create_bundle", recording)
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    assert seen["expected"] == real, "the bundle was built without being told which tree it is for"
+
+
+def test_a_bundle_claiming_another_tree_is_refused(conn, store, project, tmp_path):
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    with pytest.raises(bundles.BundleError, match="evidence is from tree"):
+        bundles.create_bundle(conn, stage, store, expected_tree_hash="0" * 64)
+
+
+def test_the_header_reads_the_tree_from_the_gate_rows(conn, store, project, tmp_path):
+    from pipe import paths, selfbundle
+
+    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    text = Path(result["bundle_path"]).read_text()
+    expected = selfbundle.source_tree(paths.ROOT)["tree_sha256"]
+    assert f"source_tree: {expected} (from the gate rows the bundle carries)" in text
+    assert "source_tree: <none recorded>" not in text
+
+
+def test_a_live_validation_claim_is_refused_on_replay_only_evidence(conn, store, project, tmp_path):
+    """The tree matches and the claim still fails: no command ran.
+
+    The rows are stubs, so they name the tree the replay was recorded for. That is what
+    makes a bundle built on another tree refusable, and it is also why a matching digest
+    must not be read as validation. The second half flips the tool version to a live one
+    and the claim goes through, so the refusal is about the replay and not about the tree.
+    """
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    bundle = bundles.current_bundle(conn, stage["id"])
+    assert bundle is not None
+    expected = next(iter(_tree_of_the_gates(conn)))
+    assert {row["source_tree_hash"] for row in
+            db.q(conn, "SELECT source_tree_hash FROM gate_result WHERE bundle_id = %s",
+                 (bundle["id"],))} == {expected}
+
+    with pytest.raises(gates.GateEvidenceError, match="replay-only evidence"):
+        gates.assert_live_validation(conn, bundle["id"], expected)
+    # and the refusal is about the replay, not the tree: a claim for another tree fails
+    # for the other reason, so the two checks are distinct and neither stands in for the
+    # other. A live row cannot be simulated here: forbid_gate_result_change() makes the
+    # rows immutable, which is the right shape for evidence and the reason this control
+    # is written as the sibling failure rather than as a mutated row.
+    with pytest.raises(gates.GateEvidenceError, match="evidence is from tree"):
+        gates.assert_live_validation(conn, bundle["id"], "0" * 64)

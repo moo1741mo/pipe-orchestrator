@@ -217,3 +217,51 @@ def stale_evidence(conn: psycopg.Connection, bundle_id: str, expected_tree_hash:
         "WHERE bundle_id = %s AND source_tree_hash <> %s ORDER BY gate_def_id",
         (bundle_id, expected_tree_hash),
     )
+
+
+REPLAY_TOOL_VERSION = "stub-gate-replay/1 (M1 stub agents: no command ran)"
+
+
+def replay_only(conn: psycopg.Connection, bundle_id: str) -> list[dict[str, Any]]:
+    """Gate results on this bundle whose evidence is a replay: no command ran.
+
+    A replay row carries the stub tool version, so the row itself says the gate was
+    simulated. It can be evidence that the pipeline reached the gate; it cannot be
+    evidence that a command passed on this tree.
+    """
+    return db.q(
+        conn,
+        "SELECT gate_def_id, tool_version, source_tree_hash FROM gate_result "
+        "WHERE bundle_id = %s AND tool_version = %s ORDER BY gate_def_id",
+        (bundle_id, REPLAY_TOOL_VERSION),
+    )
+
+
+def assert_live_validation(conn: psycopg.Connection, bundle_id: str,
+                           expected_tree_hash: str) -> str:
+    """Refuse a live-validation claim this bundle's evidence cannot support.
+
+    Two ways to fail, and the second is the one that matters: the evidence may name
+    another tree, or it may name this tree and still be a replay, because a stub gate
+    records the tree it was replayed for. A matching tree hash is not a live run, so a
+    tree match alone never licenses the claim.
+    """
+    rows = db.q(conn, "SELECT gate_def_id, tool_version, source_tree_hash FROM gate_result "
+                      "WHERE bundle_id = %s ORDER BY gate_def_id", (bundle_id,))
+    if not rows:
+        raise GateEvidenceError(f"bundle {bundle_id} carries no gate results; nothing to validate")
+    stale = stale_evidence(conn, bundle_id, expected_tree_hash)
+    if stale:
+        raise GateEvidenceError(
+            f"evidence is from tree {sorted({row['source_tree_hash'] for row in stale})} but the "
+            f"claim is for tree {expected_tree_hash} (stale gates: "
+            f"{', '.join(row['gate_def_id'] for row in stale)})")
+    replay = replay_only(conn, bundle_id)
+    if replay:
+        raise GateEvidenceError(
+            f"replay-only evidence: {len(replay)} of {len(rows)} gate results are stubs "
+            f"({REPLAY_TOOL_VERSION}), so no command ran; this bundle cannot claim live "
+            f"validation on tree {expected_tree_hash} even though its rows name that tree "
+            f"(replayed gates: {', '.join(row['gate_def_id'] for row in replay[:4])}"
+            f"{', ...' if len(replay) > 4 else ''})")
+    return expected_tree_hash

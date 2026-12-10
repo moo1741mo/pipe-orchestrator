@@ -31,6 +31,7 @@ from . import (
     protected,
     registry,
     routed_call,
+    selfbundle,
     state,
 )
 from . import (
@@ -40,7 +41,23 @@ from .hashing import canonical_hash, sha256_text
 from .store import ArtifactStore
 from .stubs import StubAgents
 
-STUB_TOOL_VERSION = "stub-gate-replay/1 (M1 stub agents: no command ran)"
+# The replay marker lives with the gate rows that carry it, so a reader of gate_result
+# does not have to import the runner to find out what a replay looks like.
+STUB_TOOL_VERSION = gates.REPLAY_TOOL_VERSION
+
+_RUN_TREE: dict[str, str] = {}
+
+
+def _run_tree() -> str:
+    """The tree the gates run on, measured once per process.
+
+    Measured, not remembered: selfbundle.source_tree reads the files and hashes them. Once
+    per process is once per run for the CLI, and it keeps a test that runs a dozen stages
+    from hashing the tree a dozen times.
+    """
+    if "tree_sha256" not in _RUN_TREE:
+        _RUN_TREE["tree_sha256"] = selfbundle.source_tree(paths.ROOT)["tree_sha256"]
+    return _RUN_TREE["tree_sha256"]
 
 
 class RunRefused(RuntimeError):
@@ -115,7 +132,8 @@ def _link_edges(conn: psycopg.Connection, upstream: list[dict[str, Any]], versio
 
 
 def _record_gates(conn: psycopg.Connection, store: ArtifactStore, stage: dict[str, Any],
-                  attempt: dict[str, Any], stubs: StubAgents, scenario_index: int) -> list[dict[str, Any]]:
+                  attempt: dict[str, Any], stubs: StubAgents, scenario_index: int,
+                  *, source_tree_hash: str) -> list[dict[str, Any]]:
     scenario = stubs.gate_scenario(stage["stage_key"], scenario_index)
     failures = scenario.get("failures", {})
     scores = scenario.get("scores", {})
@@ -142,11 +160,14 @@ def _record_gates(conn: psycopg.Connection, store: ArtifactStore, stage: dict[st
             score=scores.get(gate["id"]),
             duration_ms=duration,
             # M1 runs stub agents: no command ran, and the evidence says so instead of
-            # borrowing a real exit code. The tree hash is the one this replay is for.
+            # borrowing a real exit code. The tree hash is the tree this replay was
+            # recorded for: a real digest, which is what makes a bundle built on another
+            # tree refusable, and the stub tool version above is what stops that digest
+            # being read as a live run.
             exit_code=0 if status == "pass" else (2 if status == "error" else 1),
             started_at=datetime.now(timezone.utc),
             tool_version=STUB_TOOL_VERSION,
-            source_tree_hash=sha256_text(f"{stage['project_id']}|{stage['stage_key']}|stub-replay"),
+            source_tree_hash=source_tree_hash,
         )
         results.append(result)
         _fault_point("gates-between-results")
@@ -665,7 +686,8 @@ def _run_stage(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
         )
         if attempt is None:
             raise RunRefused(f"{stage_key}: no attempt to gate")
-        _record_gates(conn, store, stage, attempt, stubs, stage["inner_repairs_used"])
+        _record_gates(conn, store, stage, attempt, stubs, stage["inner_repairs_used"],
+                      source_tree_hash=_run_tree())
         failures = gates.blocking_failures(conn, attempt["id"])
         if failures and stage["inner_repairs_used"] < stage["max_inner_repairs"]:
             stage = state.transition(conn, stage, "repairing", actor="orchestrator",
@@ -680,7 +702,7 @@ def _run_stage(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
         # between creating the bundle row and writing the text would otherwise leave a
         # stage that is in review with nothing for the reviewer to read, and the resume
         # path refuses to run a stage that is in review.
-        bundle = bundles.create_bundle(conn, stage, store)
+        bundle = bundles.create_bundle(conn, stage, store, expected_tree_hash=_run_tree())
         _fault_point("bundle-created")
         written = bundles.write_bundle(conn, store, bundle["id"], outdir=outdir)
         stage = state.transition(conn, stage, "in_review", actor="orchestrator",

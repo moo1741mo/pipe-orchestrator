@@ -313,6 +313,43 @@ def _round_label(round_no: int, max_rounds: int) -> str:
     return f"{round_no} (escalation round beyond the {max_rounds}-round limit, plan 4.4 level 1)"
 
 
+def _gate_tree(conn: psycopg.Connection, bundle: dict[str, Any]) -> str:
+    """The tree the gate rows name, as the header line that says so.
+
+    Read from the gate rows, not from an artifact version: only the self-bundle writes a
+    source_tree.json, so the artifact-only reading printed "<none recorded>" for every
+    ordinary stage while its gate rows were naming a tree all along. The line says where
+    the value came from, because a digest without its source is a claim without evidence.
+    """
+    trees = sorted({row["source_tree_hash"] for row in gates.results_for_bundle(conn, bundle["id"])})
+    if not trees:
+        return "source_tree: <none recorded> (this bundle carries no gate rows)"
+    if len(trees) > 1:
+        return f"source_tree: <conflicting> ({', '.join(trees)} across the gate rows)"
+    return f"source_tree: {trees[0]} (from the gate rows the bundle carries)"
+
+
+def _live_validation(conn: psycopg.Connection, bundle: dict[str, Any]) -> str:
+    """What this bundle's evidence can and cannot be claimed for.
+
+    A tree hash that matches proves the rows were written for this tree. It does not prove
+    a command ran, so the line separates the two instead of letting a matching digest read
+    as a validation.
+    """
+    rows = gates.results_for_bundle(conn, bundle["id"])
+    replay = gates.replay_only(conn, bundle["id"])
+    if not rows:
+        return "live_validation: none (this bundle carries no gate rows)"
+    if len(replay) == len(rows):
+        return ("live_validation: none (replay-only evidence: every one of the "
+                f"{len(rows)} gate rows is a stub replay, so no command ran; the tree hash "
+                "above is the tree the replay was recorded for, not a validated run)")
+    if replay:
+        return (f"live_validation: partial ({len(replay)} of {len(rows)} gate rows are stub "
+                "replays and cannot be counted as validated)")
+    return f"live_validation: available ({len(rows)} gate rows, none of them a replay)"
+
+
 def _header(conn: psycopg.Connection, store: ArtifactStore, bundle: dict[str, Any],
             stage: dict[str, Any], project: dict[str, Any]) -> list[str]:
     pack_pair = db.q1(
@@ -339,18 +376,22 @@ def _header(conn: psycopg.Connection, store: ArtifactStore, bundle: dict[str, An
         "rendered text and is stored on the bundle row, so timing text never moves bundle_hash",
     ]
     source = _source_tree(conn, store, bundle, stage)
+    gate_tree = _gate_tree(conn, bundle)
     if source is None:
         lines.append("source_commit: <none recorded>")
-        lines.append("source_tree: <none recorded>")
+        lines.append(gate_tree)
         lines.append("working_tree: <not recorded> (no source tree artifact on this bundle)")
     else:
         lines.append(f"source_commit: {source['commit']}")
         lines.append(f"source_tree: {source['tree_sha256']} files={len(source['files'])}")
+        if gate_tree.split(": ", 1)[1] != f"{source['tree_sha256']} (from the gate rows the bundle carries)":
+            lines.append(gate_tree)
         # D-26: the header says whether the tree the gates ran on was clean, so a bundle
         # built on top of uncommitted edits cannot pass for a bundle of the commit.
         clean = source.get("working_tree_clean")
         state_text = "clean" if clean is True else "dirty" if clean is False else "<not recorded>"
         lines.append(f"working_tree: {state_text} ({source.get('commit_kind', 'git')})")
+    lines.append(_live_validation(conn, bundle))
     if pack_pair:
         lines.append(
             f"pack_pair: {project['frontend_pack_id']}@{pack_pair['frontend_version']} + "
