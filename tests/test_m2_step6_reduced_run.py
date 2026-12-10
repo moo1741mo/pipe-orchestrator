@@ -465,6 +465,18 @@ def _record_ceiling(conn, attempt, ceiling: int, model_id: str,
          (ceiling, error_class, model_id, attempt["id"]))
 
 
+def test_a_pin_with_no_model_id_reads_as_the_empty_string_and_not_as_none() -> None:
+    """The three call paths share one reader, so the sweep has one line to judge.
+
+    A pin that names no model is a real state. Read as the string "None" it becomes a model id that
+    is not empty, so the effort and headroom lookups answer for a model nobody pinned instead of
+    answering for none.
+    """
+    assert runner._pin_model({"model_id": "stub-author-v1"}) == "stub-author-v1"
+    assert runner._pin_model({}) == ""
+    assert runner._pin_model({"model_id": None}) == ""
+
+
 def test_the_answer_budget_falls_back_to_1024_without_the_column(monkeypatch) -> None:
     """A database built before 0018 has no answer_tokens column, and that is 1024, not a guess."""
     monkeypatch.setattr(runner.db, "q1", lambda conn, sql, params=(): None)

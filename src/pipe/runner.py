@@ -318,6 +318,17 @@ def _reasoning_headroom(conn: psycopg.Connection, *, stage_id: str | None, model
                               reasoning_effort=reasoning_effort)
 
 
+def _pin_model(pin: dict[str, Any]) -> str:
+    """The model a pin names, or the empty string when it names none.
+
+    Three places ask this question - the ceiling reader, the serve path and the repair path - and
+    they must answer it the same way: a pin without a model id reaches the effort and headroom
+    lookups as the empty string, which is a state the lookups answer for, rather than as the string
+    "None", which is a model nobody pinned.
+    """
+    return str(pin.get("model_id") or "")
+
+
 def _shrink_to_the_ceiling(conn: psycopg.Connection, stage: dict[str, Any],
                            pin: dict[str, Any], budget: int | None,
                            *, wanted: int, headroom: int) -> Shrink | None:
@@ -335,7 +346,7 @@ def _shrink_to_the_ceiling(conn: psycopg.Connection, stage: dict[str, Any],
     zero for the prompt and would build an empty pack. When the ceiling cannot cover the completion
     the stage asks for at all, this refuses and names both numbers rather than packing nothing.
     """
-    model_id = str(pin.get("model_id") or "")
+    model_id = _pin_model(pin)
     row = db.q1(
         conn,
         """
@@ -401,7 +412,7 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
     # the record of that pack is written on the attempt: a reduced prompt is a materially different
     # input, so it is never silent (R4-3).
     wanted = _answer_budget(conn, stage)
-    model_id = str(pin.get("model_id") or "")
+    model_id = _pin_model(pin)
     declared_effort, effort = _answer_effort(conn, stage, model_id)
     headroom, headroom_basis = _reasoning_headroom(conn, stage_id=stage["id"], model_id=model_id,
                                                    reasoning_effort=effort)
@@ -558,7 +569,7 @@ def _repair(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
         input_bundle_hash=_input_bundle_hash(upstream),
         input_version_ids=[v["id"] for v in upstream],
     )
-    repair_model = str(pin.get("model_id") or "")
+    repair_model = _pin_model(pin)
     repair_declared, repair_effort = _answer_effort(conn, stage, repair_model)
     repair_headroom, _repair_basis = _reasoning_headroom(conn, stage_id=stage["id"],
                                                          model_id=repair_model,
