@@ -1,10 +1,13 @@
 """M2 step 6, R4-3: a reduced run carries its record and cannot be mistaken for a full one."""
 from __future__ import annotations
 
+import dataclasses
 import json
 from pathlib import Path
 
-from pipe import attempts, budget, db, hashing, policy, projects, prompt, registry, runner
+import pytest
+
+from pipe import attempts, budget, db, failures, hashing, policy, projects, prompt, registry, runner
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -202,6 +205,30 @@ def test_the_repair_call_asks_for_the_declared_answer_with_no_window(conn, store
     assert calls, "the repair call was made"
     assert all(call["max_output_tokens"] == DECLARED_ANSWER for call in calls), (
         "the declared answer does not depend on the registry knowing a window")
+
+
+def test_both_call_paths_ask_for_effort_with_the_pinned_model(conn, store, project, tmp_path,
+                                                             monkeypatch) -> None:
+    """The serve path and the repair path both name the pinned model, never an empty string.
+
+    An empty model id still reaches the effort lookup, which then answers for no model at all: the
+    call goes out without the effort its pin declares and nothing notices. The spy is the judge.
+    """
+    _to_repairing(conn, store, project, tmp_path)
+    _set_window(conn, WINDOW)
+    seen: list[str] = []
+    real = runner._answer_effort
+
+    def spy(conn, stage, model_id):
+        seen.append(model_id)
+        return real(conn, stage, model_id)
+
+    monkeypatch.setattr(runner, "_answer_effort", spy)
+    _watch_the_call(monkeypatch)
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+
+    assert seen, "both the author and the repair call ask for effort"
+    assert seen == ["stub-author-v1"] * len(seen), seen
 
 
 # --- R9-2: the budget a reasoning model is asked for -------------------------------------------
@@ -410,3 +437,124 @@ def test_a_stages_own_calls_win_over_the_model_figure_and_the_model_is_the_fallb
                                                  reasoning_effort="medium")
     assert borrowed == 900, "a stage with no calls of its own borrows the model's figure"
     assert "this model at this effort" in basis, basis
+
+# The judge for runner.py's budget, shrink and correction lines. Each of these was a surviving
+# mutant in the mutation sweep: the code ran, the suite passed, and nothing distinguished the two
+# behaviours. They live here because this file is in the sweep's kill suite and the failure-answers
+# suite is not - it needs a git repository at the package root, which the sweep's copy does not have.
+
+
+def _attempt_row(conn, project) -> tuple[dict, dict]:
+    """A stage in authoring and one attempt row, the shape the ceiling reader looks for."""
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    db.x(conn, "UPDATE stage SET state = 'authoring' WHERE id = %s", (stage["id"],))
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    attempt_id = "00000000-0000-0000-0000-00000000b001"
+    db.x(conn, """
+        INSERT INTO attempt (id, stage_id, outer_round, inner_index, kind, tier, provider_id,
+                             model_id, prompt_hash, input_bundle_hash, idempotency_key, status)
+        VALUES (%s, %s, 1, 0, 'author', 'T1', 'local-stub', 'stub-author-v1', 'p', 'i', %s, 'parked')
+        """, (attempt_id, stage["id"], attempt_id))
+    return stage, db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))
+
+
+def _record_ceiling(conn, attempt, ceiling: int, model_id: str,
+                    error_class: str = "request_too_large") -> None:
+    db.x(conn, "UPDATE attempt SET shrink_to = %s, error_class = %s, model_id = %s, "
+               "status = 'provider_error', finished_at = now() WHERE id = %s",
+         (ceiling, error_class, model_id, attempt["id"]))
+
+
+def test_the_answer_budget_falls_back_to_1024_without_the_column(monkeypatch) -> None:
+    """A database built before 0018 has no answer_tokens column, and that is 1024, not a guess."""
+    monkeypatch.setattr(runner.db, "q1", lambda conn, sql, params=(): None)
+    assert runner._answer_budget(None, {"stage_key": "requirements"}) == 1024
+
+
+def test_the_answer_budget_falls_back_to_1024_when_the_column_holds_nothing(monkeypatch) -> None:
+    """A stage that declares nothing gets the smallest sensible answer, and it is 1024."""
+    rows = [{"present": 1}, {"answer_tokens": None}]
+    monkeypatch.setattr(runner.db, "q1", lambda conn, sql, params=(): rows.pop(0))
+    assert runner._answer_budget(None, {"stage_key": "requirements"}) == 1024
+
+
+def test_the_shrink_record_is_frozen_and_defaults_to_no_ask() -> None:
+    """ask defaults to 0 and the record cannot be edited after it is built."""
+    record = runner.Shrink(budget=10, ceiling=20, answer=30, headroom=40)
+    assert record.ask == 0
+    with pytest.raises(dataclasses.FrozenInstanceError):
+        record.ask = 1  # type: ignore[misc]
+
+
+def test_an_overflow_with_no_ceiling_keeps_the_ladders_own_refusal() -> None:
+    overflow = failures.ContextOverflow("the pack is over the window")
+    assert runner._overflow_caused_by_the_answer_budget(overflow, None) is overflow, (
+        "without a ceiling the ladder's refusal stands exactly as it is")
+
+
+def test_an_overflow_from_a_shrunk_prompt_names_the_budget_terms() -> None:
+    overflow = failures.ContextOverflow("the pack is over the window")
+    shrink = runner.Shrink(budget=6500, ceiling=8000, answer=1024, headroom=333, ask=1500)
+    enriched = runner._overflow_caused_by_the_answer_budget(overflow, shrink)
+    assert enriched is not overflow
+    assert enriched.reduced is True, "a shrunk prompt is a reduced pack and says so"
+    for term in ("6500", "8000", "1500", "1024", "333"):
+        assert term in enriched.reason, enriched.reason
+
+
+def test_the_shrink_keeps_a_prompt_budget_below_the_allowance(conn, project) -> None:
+    """Two numbers, two branches: no prompt budget takes the allowance, a smaller one wins."""
+    stage, attempt = _attempt_row(conn, project)
+    _record_ceiling(conn, attempt, 8000, "stub-author-v1")
+    pin = {"model_id": "stub-author-v1"}
+    assert runner._shrink_to_the_ceiling(conn, stage, pin, None, wanted=1024,
+                                         headroom=0).budget == 6976
+    assert runner._shrink_to_the_ceiling(conn, stage, pin, 2000, wanted=1024,
+                                         headroom=0).budget == 2000
+
+
+def test_the_shrink_refuses_when_the_ceiling_leaves_nothing_for_the_prompt(conn, project) -> None:
+    stage, attempt = _attempt_row(conn, project)
+    _record_ceiling(conn, attempt, 1024, "stub-author-v1")
+    with pytest.raises(runner.RunRefused):
+        runner._shrink_to_the_ceiling(conn, stage, {"model_id": "stub-author-v1"}, 2000,
+                                      wanted=1024, headroom=0)
+
+
+def test_the_shrink_names_the_minute_window_when_that_is_what_refused(conn, project) -> None:
+    stage, attempt = _attempt_row(conn, project)
+    _record_ceiling(conn, attempt, 1024, "stub-author-v1", error_class="token_window_exhausted")
+    with pytest.raises(runner.RunRefused) as caught:
+        runner._shrink_to_the_ceiling(conn, stage, {"model_id": "stub-author-v1"}, 2000,
+                                      wanted=1024, headroom=0)
+    assert "per-minute window" in str(caught.value), str(caught.value)
+
+
+def test_the_shrink_is_none_when_no_ceiling_was_measured_for_this_model(conn, project) -> None:
+    """No row is not a ceiling of zero: the prompt is packed whole and the ladder decides."""
+    stage, _attempt = _attempt_row(conn, project)
+    assert runner._shrink_to_the_ceiling(conn, stage, {"model_id": "stub-never-served-v1"}, None,
+                                         wanted=1024, headroom=0) is None
+
+
+def test_the_recorded_correction_index_is_one_when_the_row_records_none(conn, project) -> None:
+    stage, attempt = _attempt_row(conn, project)
+    db.x(conn, "UPDATE attempt SET corrected_completion = 2000, retry_index = NULL, "
+               "status = 'provider_error', finished_at = now() WHERE id = %s", (attempt["id"],))
+    correction = runner._recorded_correction(conn, stage, 1024)
+    assert correction is not None
+    headroom, basis, attempt_id, index = correction
+    assert headroom == 976
+    assert attempt_id == attempt["id"]
+    assert index == 1, "an unrecorded index is the first retry, not a guess at a later one"
+    assert "2000" in basis and "1024" in basis
+
+
+def test_the_recorded_correction_never_goes_negative(conn, project) -> None:
+    stage, attempt = _attempt_row(conn, project)
+    db.x(conn, "UPDATE attempt SET corrected_completion = 500, retry_index = 2, "
+               "status = 'provider_error', finished_at = now() WHERE id = %s", (attempt["id"],))
+    correction = runner._recorded_correction(conn, stage, 1024)
+    assert correction is not None
+    assert correction[0] == 0, "a correction below the answer leaves no headroom, never a negative"
+    assert correction[3] == 2
