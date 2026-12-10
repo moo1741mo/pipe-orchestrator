@@ -25,7 +25,7 @@ def test_the_takeover_is_a_transition_and_leaves_one_record(conn, project):
     stage = _escalated(conn, project)
     record = state.record_human_takeover(
         conn, stage,
-        actor="owner:Muhammed Mustafa",
+        actor="owner:the owner",
         decision="fix_by_hand",
         authorizes=["close D-02", "close D-45", "one final battery", "independent closure review"],
         evidence_ref="telegram:70334134",
@@ -42,7 +42,7 @@ def test_the_takeover_is_a_transition_and_leaves_one_record(conn, project):
     logged = db.q1(conn, "SELECT actor, type, payload_json FROM event_log WHERE id = %s",
                    (record["event_id"],))
     assert logged["type"] == "stage.human_takeover"
-    assert logged["actor"] == "owner:Muhammed Mustafa"
+    assert logged["actor"] == "owner:the owner"
     payload = logged["payload_json"]
     assert payload["decision"] == "fix_by_hand"
     assert payload["evidence_ref"] == "telegram:70334134"
