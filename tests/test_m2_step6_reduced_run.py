@@ -7,7 +7,7 @@ from pathlib import Path
 
 import pytest
 
-from pipe import attempts, budget, db, failures, hashing, policy, projects, prompt, registry, runner
+from pipe import attempts, budget, db, failures, hashing, paths, policy, projects, prompt, registry, runner
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -101,7 +101,10 @@ def test_no_window_means_no_budget_and_the_prompt_is_built_whole(conn, store, pr
 WINDOW = 8192
 PINNED_BUDGET = WINDOW - WINDOW // 4  # the window less the answer reserve, 6144
 DEFAULT_BUDGET = 1024  # what a pin without a window used to send
-DECLARED_ANSWER = 2048  # what fixtures/catalog.json declares for the requirements stage
+# What fixtures/catalog.json declares for the requirements stage, read from it rather than copied, so
+# the test asserts "the call asks for the declared answer" and not a number that goes stale.
+DECLARED_ANSWER = next(stage["answer_tokens"] for stage in json.loads(
+    (paths.fixtures_dir() / "catalog.json").read_text())["stages"] if stage["key"] == "requirements")
 
 
 def _watch_the_call(monkeypatch):

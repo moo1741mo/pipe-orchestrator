@@ -88,6 +88,10 @@ def test_cli_covers_the_operator_flow(seeded, dsn, tmp_path, monkeypatch):
 
     assert cli.main(["--dsn", dsn, "project", "create", "--name", "golden-synthetic",
                      "--class", "synthetic", "--fe", "frontend-react", "--be", "backend-node"]) == 0
+    intake = tmp_path / "intake.md"
+    intake.write_text("SYNTHETIC TEST BRIEF: a members-and-records sample app for tests only.")
+    assert cli.main(["--dsn", dsn, "project", "brief", "golden-synthetic", "--name", "intake",
+                     "--file", str(intake)]) == 0
     assert cli.main(["--dsn", dsn, "run", "golden-synthetic", "requirements"]) == 0
     assert cli.main(["--dsn", dsn, "status", "golden-synthetic"]) == 0
     assert cli.main(["--dsn", dsn, "bundle", "golden-synthetic", "requirements"]) == 0

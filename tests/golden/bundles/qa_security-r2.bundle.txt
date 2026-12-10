@@ -11,7 +11,7 @@ input_briefs (every registered version; the stage was told the newest of its own
   brief design v1 sha256=327f5594666c9a76b92553df2eac1d297cf65648a6466cb7c61a5ceea3e3309f
   brief intake v1 sha256=2a1817b2768289ff3c78a89adbd9639f787197c88fdf17d54a210ee7d8f39b9e
 source_commit: <none recorded>
-source_tree: 0c060d1683c0520fe36cba74c0edd14f98d9d6de3b7359ee4059236c64a050a7 (from the gate rows the bundle carries)
+source_tree: c1484cb489a6213b45f33274738e809235b62060b9cbdee581036046419179c3 (from the gate rows the bundle carries)
 working_tree: <not recorded> (no source tree artifact on this bundle)
 live_validation: none (replay-only evidence: every one of the 13 gate rows is a stub replay, so no command ran; the tree hash above is the tree the replay was recorded for, not a validated run)
 pack_pair: frontend-react@1.0.0 + backend-node@1.0.0 (certified 2026-12-05T00:00:00Z; FIXTURE cert_run_id=cert-golden-react-node-1: no certification run has happened, certification is M6 work)

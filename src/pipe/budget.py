@@ -47,8 +47,8 @@ REASONING_FAMILY = "gpt-oss"
 # which is how a 2048-token ask came back with no content at all.
 REASONING_FAMILIES: tuple[str, ...] = (REASONING_FAMILY, "muse-ember")
 
-# What each family's request is capped at, in completion tokens. gpt-oss is Groq's free tier
-# (8,000 tokens a minute, prompt and completion together). muse-ember's number is the
+# What each family's request is capped at, in completion tokens. gpt-oss is the free tier of the
+# hosted route it was first run on (8,000 tokens a minute, prompt and completion together). muse-ember's number is the
 # ``max_completion_tokens`` the live model list publishes for its top provider: 524,288.
 REQUEST_CEILINGS: dict[str, int] = {REASONING_FAMILY: 8000, "muse-ember": 524288}
 

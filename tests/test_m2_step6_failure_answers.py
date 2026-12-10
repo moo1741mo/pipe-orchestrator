@@ -546,7 +546,10 @@ def test_every_catalog_stage_declares_an_answer_that_fits_the_free_tier_ceiling(
     # The ceiling belongs to the provider the stages are pinned to, not to a number chosen here:
     # Groq's free tier caps a request at 8,000 tokens, the free endpoint this tree runs on now
     # publishes 524,288 completion tokens, and the check is the same either way.
-    pinned = {pin["model_id"] for pins in registry["stage_pins"].values() for pin in pins.values()}
+    # The catalog's answer budget is what an author call asks for, so it is the author pin that is
+    # held to the ceiling. The critic is pinned to a different family on purpose (a trigger enforces
+    # it) and is not asked for a stage-sized answer.
+    pinned = {pins["author"]["model_id"] for pins in registry["stage_pins"].values()}
     assert len(pinned) == 1, sorted(pinned)
     pinned_id = sorted(pinned)[0]
     model = next(row for row in registry["models"] if row["id"] == pinned_id)

@@ -394,7 +394,7 @@ def test_the_author_attempt_counts_its_prompt_in_quarter_tokens(conn, store, pro
     upstream = prompt_mod.upstream_versions(conn, project, stage)
     text = prompt_mod.build_author_prompt(
         conn, store, project=project, stage=stage, catalog=runner._catalog(),
-        upstream_versions=upstream,
+        upstream_versions=upstream, brief=projects.latest_brief(conn, store, project["id"], "intake"),
     )
     assert sha256_text(text) == row["prompt_hash"], "the rebuilt prompt is not the one the attempt ran"
     assert row["tokens_in"] == len(text) // 4, (

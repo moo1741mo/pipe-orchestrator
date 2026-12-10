@@ -20,8 +20,10 @@ import pytest
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def _load_gates():
-    spec = importlib.util.spec_from_file_location("m1_gates_under_test", ROOT / "scripts" / "m1_gates.py")
+def _load_gates(name: str = "m1_gates"):
+    """The script named ``name`` under scripts/. The name is spelled at each call so the check that
+    every patch still reaches its target can resolve the module the patch is on."""
+    spec = importlib.util.spec_from_file_location(f"{name}_under_test", ROOT / "scripts" / f"{name}.py")
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
     return module
@@ -49,7 +51,7 @@ def _fake_pgserver(monkeypatch, uri_for_path) -> list[str]:
 
 
 def test_a_dead_cluster_directory_is_kept_aside_and_replaced(tmp_path, monkeypatch):
-    gates = _load_gates()
+    gates = _load_gates("m1_gates")
     dead = tmp_path / "pg"
     dead.mkdir()
     (dead / "PG_VERSION").write_text("15\n")
@@ -69,7 +71,7 @@ def test_a_dead_cluster_directory_is_kept_aside_and_replaced(tmp_path, monkeypat
 
 
 def test_a_live_cluster_is_reused_and_nothing_is_moved(tmp_path, monkeypatch):
-    gates = _load_gates()
+    gates = _load_gates("m1_gates")
     live = tmp_path / "pg"
     live.mkdir()
 
@@ -83,7 +85,7 @@ def test_a_live_cluster_is_reused_and_nothing_is_moved(tmp_path, monkeypatch):
 
 
 def test_a_replacement_that_does_not_answer_stops_the_run(tmp_path, monkeypatch):
-    gates = _load_gates()
+    gates = _load_gates("m1_gates")
     (tmp_path / "pg").mkdir()
     _fake_pgserver(monkeypatch, lambda path: "postgresql:///postgres?host=" + path)
     monkeypatch.setattr(gates, "_cluster_answers", lambda uri: False)

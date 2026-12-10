@@ -109,6 +109,15 @@ def register_brief(conn: psycopg.Connection, store: Any, project_id: str, name: 
     return row
 
 
+def brief_version(conn: psycopg.Connection, store: Any, project_id: str, name: str,
+                  version_no: int) -> dict[str, Any]:
+    row = db.q1(conn, "SELECT * FROM project_brief WHERE project_id = %s AND name = %s AND version_no = %s",
+                (project_id, name, version_no))
+    if row is None:
+        raise ProjectError(f"no {name} brief v{version_no}")
+    return dict(row, text=store.get(row["storage_ref"]))
+
+
 def latest_brief(conn: psycopg.Connection, store: Any, project_id: str, name: str) -> dict[str, Any] | None:
     row = db.q1(conn, """SELECT * FROM project_brief WHERE project_id = %s AND name = %s
                           ORDER BY version_no DESC LIMIT 1""", (project_id, name))

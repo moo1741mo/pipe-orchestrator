@@ -85,6 +85,33 @@ def _input_bundle_hash(upstream: list[dict[str, Any]], brief: dict[str, Any] | N
     return canonical_hash(rows)
 
 
+def _pinned_brief(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, Any],
+                  stage: dict[str, Any], upstream: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The revision of the brief the stage's latest author attempt was made against.
+
+    A repair must not read "the newest brief": a version registered after the author ran would
+    give the repair words the author never saw. The revision is recovered from the author
+    attempt's own input hash, which names the brief it was built from, so nothing is trusted that
+    the attempt did not record.
+    """
+    name = projects.BRIEF_FOR_STAGE.get(stage["stage_key"])
+    if name is None:
+        return None
+    author = db.q1(conn, """SELECT input_bundle_hash FROM attempt
+                             WHERE stage_id = %s AND kind = 'author'
+                             ORDER BY started_at DESC LIMIT 1""", (stage["id"],))
+    if author is None:
+        raise RunRefused(f"{stage['stage_key']} has no author attempt to take its brief from")
+    for row in db.q(conn, "SELECT version_no FROM project_brief WHERE project_id = %s AND name = %s "
+                          "ORDER BY version_no DESC", (project["id"], name)):
+        version = projects.brief_version(conn, store, project["id"], name, row["version_no"])
+        if _input_bundle_hash(upstream, version) == author["input_bundle_hash"]:
+            return version
+    raise RunRefused(
+        f"no registered {name} brief reproduces the author attempt's input hash; the repair "
+        "will not guess which words the author was given")
+
+
 def _store_output(conn: psycopg.Connection, store: ArtifactStore, *, project: dict[str, Any],
                   stage: dict[str, Any], attempt: dict[str, Any], output: dict[str, Any]) -> list[str]:
     """Write the agent's files and its structured output as immutable versions."""
@@ -571,7 +598,8 @@ def _repair(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
     if pin is None:
         raise RunRefused(f"no author model pinned for {stage['stage_key']}")
     brief = repair_mod.build_repair_brief(conn, store, stage)
-    prompt_text = prompt.build_repair_prompt(brief=brief["text"])
+    pinned = _pinned_brief(conn, store, project, stage, upstream)
+    prompt_text = prompt.build_repair_prompt(brief=brief["text"], input_brief=pinned)
     attempt, _created = attempts.get_or_create(
         conn,
         stage=stage,
@@ -579,7 +607,7 @@ def _repair(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
         inner_index=stage["inner_repairs_used"],
         pin=pin,
         prompt_hash=sha256_text(prompt_text),
-        input_bundle_hash=_input_bundle_hash(upstream),
+        input_bundle_hash=_input_bundle_hash(upstream, pinned),
         input_version_ids=[v["id"] for v in upstream],
     )
     repair_model = _pin_model(pin)

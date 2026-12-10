@@ -285,8 +285,16 @@ def build_critic_prompt(
     )
 
 
-def build_repair_prompt(*, brief: str) -> str:
-    return REPAIR_ROLE.format(brief=brief.rstrip("\n"))
+def build_repair_prompt(*, brief: str, input_brief: dict[str, Any] | None = None) -> str:
+    """The repair prompt. A stage that was authored against an input brief is repaired against the
+    same revision of it, so the repair cannot drift to words the author never saw."""
+    text = REPAIR_ROLE.format(brief=brief.rstrip("\n"))
+    if input_brief is None:
+        return text
+    return text.replace("\nOUTPUT (JSON only)", (
+        f"\nINPUT BRIEF the submission was authored against ({input_brief['name']} "
+        f"v{input_brief['version_no']}, sha256 {input_brief['content_hash']}):\n"
+        f"{input_brief['text'].rstrip()}\n\nOUTPUT (JSON only)"), 1)
 
 
 def upstream_versions(conn: psycopg.Connection, project: dict[str, Any],
