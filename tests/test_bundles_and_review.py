@@ -409,3 +409,48 @@ def test_a_live_validation_claim_is_refused_on_replay_only_evidence(conn, store,
     # is written as the sibling failure rather than as a mutated row.
     with pytest.raises(gates.GateEvidenceError, match="evidence is from tree"):
         gates.assert_live_validation(conn, bundle["id"], "0" * 64)
+
+
+# --- the goldens regenerate on the dormant adapter ---------------------------------
+# scripts/update_goldens.py used to seed the shipped registry, whose pins name the activated
+# provider, so the paper run took the live path and stopped at DormantAdapter: the fixture
+# script could only regenerate with the live-provider opt-in set. It now seeds the local
+# slots the test suite uses, and refuses if a pin names an implemented provider.
+
+def _load_update_goldens():
+    import importlib.util
+
+    path = Path(__file__).resolve().parents[1] / "scripts" / "update_goldens.py"
+    spec = importlib.util.spec_from_file_location("update_goldens_under_test", path)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+def test_the_goldens_regenerate_on_the_local_slots(tmp_path, monkeypatch):
+    """No live-provider flag, and the files the script produces are the files on disk."""
+    from pipe import registry
+
+    from pipe.adapters.transport import LiveTransport
+
+    # The variable is named through the class that reads it, not spelled here: the canary in
+    # tests/test_m2_step7_canary.py fails any test module that spells it, and it should.
+    monkeypatch.delenv(LiveTransport.LIVE_OPT_IN_ENV, raising=False)
+    # The script runs outside pytest, where nothing has pointed the registry at the local copy
+    # the way conftest does for the suite. Setting that back to the shipped default is what
+    # makes this test exercise the script's own choice rather than the suite's.
+    monkeypatch.setattr(registry, "DEFAULT_REGISTRY_PATH", None)
+    written = _load_update_goldens().regenerate(tmp_path)
+    assert written, "the regeneration produced no bundle"
+    on_disk = sorted(GOLDEN.glob("*.txt"))
+    assert sorted(path.name for path in written) == sorted(path.name for path in on_disk)
+    for path in written:
+        golden = GOLDEN / path.name
+        assert (_format_without_provenance(path.read_text())
+                == _format_without_provenance(golden.read_text())), \
+            f"{path.name} differs from the file on disk"
+        text = path.read_text()
+        assert "source_tree: <none recorded>" not in text
+        assert "source_tree: " in text and "(from the gate rows the bundle carries)" in text
+        assert "live_validation: none (replay-only evidence" in text

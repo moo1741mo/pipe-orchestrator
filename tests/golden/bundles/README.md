@@ -10,7 +10,12 @@ properties of the tree and of the evidence rather than of the format: `source_tr
 `test_the_header_states_that_replay_evidence_is_not_a_validation`, which read a live bundle
 and compare the lines to a measurement taken at test time.
 
-Because of that masking, the files below still carry a `source_tree: <none recorded>` line
-that the code no longer produces. It is stale, it is recorded as stale in the branch notes,
-and it closes by itself the first time a legitimate regeneration runs. Do not hand-edit
-these files and do not regenerate them by setting PIPE_ALLOW_LIVE_PROVIDER=1.
+The files were regenerated on the local pin slots, with no live-provider flag, by
+`scripts/update_goldens.py`. `test_the_goldens_regenerate_on_the_local_slots` re-runs that
+regeneration into a temporary directory and compares the result to these files, so a
+regeneration that stops reproducing them fails a test rather than a reviewer's reading.
+
+The `source_tree:` digest in each file is the tree as it stood when the regeneration ran,
+which is not the commit that lands the file. That is one reason the line is masked: it is a
+true record of the run, not a value a golden file can be pinned to. Do not hand-edit these
+files.
