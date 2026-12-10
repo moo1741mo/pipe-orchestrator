@@ -40,7 +40,7 @@ def test_a_stage_mid_run_is_invalidated_when_its_input_changes(conn, store, proj
     stage = projects.stage_row(conn, project["id"], "requirements")
     review.record_review(conn, store, stage, verdict="pass", defects=[])
     stage = projects.stage_row(conn, project["id"], "requirements")
-    review.record_approval(conn, stage, approver="client", role="client", evidence_ref="paper:1")
+    review.record_approval(conn, stage, store, approver="client", role="client", evidence_ref="paper:1")
     runner.run_stage(conn, store, project["name"], "design", outdir=str(tmp_path))
     design = _set_stage(conn, projects.stage_row(conn, project["id"], "design"), state="authoring")
     assert design["state"] == "authoring"

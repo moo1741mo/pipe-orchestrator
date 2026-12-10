@@ -115,7 +115,8 @@ def build_parser() -> argparse.ArgumentParser:
     approve.add_argument("project")
     approve.add_argument("stage")
     approve.add_argument("--by", required=True)
-    approve.add_argument("--role", required=True, choices=["client", "owner", "human_reviewer"])
+    approve.add_argument("--role", required=True,
+                         choices=["client", "owner", "human_reviewer", "automated_reviewer"])
     approve.add_argument("--evidence", required=True)
     approve.add_argument("--comment", default="")
     approve.add_argument("--bundle", default=None, help="bundle hash the approval is for")
@@ -126,6 +127,14 @@ def build_parser() -> argparse.ArgumentParser:
     edit.add_argument("project")
     edit.add_argument("--name", required=True, help="logical artifact name")
     edit.add_argument("--file", required=True, help="path to the new content")
+
+    verdict = rv_sub.add_parser("verdict", help="record a reviewer's verdict artifact")
+    verdict.add_argument("project")
+    verdict.add_argument("stage")
+    verdict.add_argument("--reviewer", required=True)
+    verdict.add_argument("--verdict", required=True, choices=["pass", "fail", "escalate"])
+    verdict.add_argument("--file", required=True)
+    verdict.add_argument("--note", default="")
 
     brief = sub.add_parser("repair-brief", help="write the repair brief for the last failing review")
     brief.add_argument("project")
@@ -193,7 +202,8 @@ def build_parser() -> argparse.ArgumentParser:
             sub_command.add_argument("--no-needs-approval", dest="needs_approval",
                                      action="store_false", default=None)
             sub_command.add_argument("--approval-role", default=None,
-                                     choices=["client", "owner", "human_reviewer"])
+                                     choices=["client", "owner", "human_reviewer",
+                                              "automated_reviewer"])
             sub_command.add_argument("--max-inner-repairs", type=int, default=None)
             sub_command.add_argument("--max-outer-rounds", type=int, default=None)
         sub_command.add_argument("--owner", required=True, help="who made this decision")
@@ -343,8 +353,20 @@ def main(argv: list[str] | None = None) -> int:
             project = projects.require_project(conn, args.project)
             stage = projects.stage_row(conn, project["id"], args.stage)
             outcome = review.record_approval(
-                conn, stage, approver=args.by, role=args.role, evidence_ref=args.evidence,
+                conn, stage, store, approver=args.by, role=args.role, evidence_ref=args.evidence,
                 comment=args.comment, bundle_hash=args.bundle,
+            )
+        print(json.dumps(outcome, indent=2, sort_keys=True))
+        return 0
+
+    if args.command == "review" and args.review_command == "verdict":
+        content = Path(args.file).read_text(encoding="utf-8")
+        with database.autocommit() as conn:
+            project = projects.require_project(conn, args.project)
+            stage = projects.stage_row(conn, project["id"], args.stage)
+            outcome = review.record_verdict(
+                conn, store, stage, reviewer=args.reviewer, verdict=args.verdict,
+                content=content, note=args.note,
             )
         print(json.dumps(outcome, indent=2, sort_keys=True))
         return 0

@@ -13,12 +13,19 @@ claim about work the orchestrator did not do.
 """
 from __future__ import annotations
 
-from typing import Any
+import json
+from typing import Any, cast
 
 import psycopg
 
-from . import bundles
+from . import bundles, paths
 from .store import ArtifactStore
+
+
+def catalog() -> dict[str, Any]:
+    """The catalog this tree ships, read the same way the runner reads it."""
+    return cast(dict[str, Any],
+                json.loads((paths.fixtures_dir() / "catalog.json").read_text(encoding="utf-8")))
 
 
 def expected(catalog: dict[str, Any], stage_key: str) -> list[dict[str, Any]]:
@@ -26,15 +33,18 @@ def expected(catalog: dict[str, Any], stage_key: str) -> list[dict[str, Any]]:
 
 
 def gaps(conn: psycopg.Connection, store: ArtifactStore, stage: dict[str, Any],
-         catalog: dict[str, Any]) -> list[str]:
+         catalog: dict[str, Any], bundle: dict[str, Any] | None = None) -> list[str]:
     """The required items this submission left out, or answered with no evidence.
 
     Empty when the stage has no checklist or every required item is answered with something cited.
+    With a bundle, the submission read is the one that bundle carries, because that is the document
+    an approval would be recorded against.
     """
     items = expected(catalog, stage["stage_key"])
     if not items:
         return []
-    output = bundles._agent_output(conn, store, stage)
+    output = bundles._bundle_agent_output(conn, store, stage, bundle) if bundle is not None \
+        else bundles._agent_output(conn, store, stage)
     filled = {str(entry.get("id")): entry for entry in output.get("checklist", [])
               if isinstance(entry, dict)}
     found: list[str] = []

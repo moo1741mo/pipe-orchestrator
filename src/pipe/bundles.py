@@ -285,6 +285,22 @@ def _agent_output(conn: psycopg.Connection, store: ArtifactStore, stage: dict[st
     return {}
 
 
+def _bundle_agent_output(conn: psycopg.Connection, store: ArtifactStore, stage: dict[str, Any],
+                         bundle: dict[str, Any]) -> dict[str, Any]:
+    """The submission's agent_output as the given bundle carries it."""
+    rows = db.q(
+        conn,
+        """
+        SELECT v.storage_ref FROM artifact_version v JOIN artifact a ON a.id = v.artifact_id
+         WHERE v.id = ANY(%s) AND a.logical_name = %s
+        """,
+        (list(bundle["version_ids"]), f"{stage['stage_key']}/agent_output.json"),
+    )
+    if not rows:
+        return {}
+    return cast(dict[str, Any], json.loads(store.get(rows[0]["storage_ref"])))
+
+
 def _source_tree(conn: psycopg.Connection, store: ArtifactStore, bundle: dict[str, Any],
                  stage: dict[str, Any]) -> dict[str, Any] | None:
     """The source-tree artifact, when the bundle carries one.

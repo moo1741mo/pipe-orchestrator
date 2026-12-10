@@ -59,7 +59,7 @@ def run_paper(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
                 continue
             if stage["state"] == "awaiting_approval":
                 outcome = review.record_approval(
-                    conn, stage,
+                    conn, stage, store,
                     approver=f"paper-run-{stage['approval_role']}",
                     role=stage["approval_role"],
                     evidence_ref=f"paper-run:synthetic-{key}-approval",

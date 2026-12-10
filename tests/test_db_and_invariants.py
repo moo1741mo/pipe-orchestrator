@@ -98,7 +98,7 @@ def test_invariant_2_approval_must_reference_the_current_bundle(conn, store, pro
     current = bundles.current_bundle(conn, stage["id"])
     assert current is not None
     with pytest.raises(review.ApprovalRefused, match="not the current bundle"):
-        review.record_approval(conn, stage, approver="client", role="client",
+        review.record_approval(conn, stage, store, approver="client", role="client",
                                evidence_ref="paper", bundle_hash="0" * 64)
 
 

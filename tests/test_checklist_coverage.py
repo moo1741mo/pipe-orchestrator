@@ -10,8 +10,9 @@ from __future__ import annotations
 from pathlib import Path
 
 import psycopg
+import pytest
 
-from pipe import runner
+from pipe import db, runner
 from pipe.stubs import StubAgents
 
 
@@ -75,3 +76,41 @@ def test_a_spent_budget_reaches_review_with_the_gaps_named_not_hidden(
     assert len(result["checklist_gaps"]) == 14, "every unanswered item is named in the result"
     text = Path(result["bundle_path"]).read_text()
     assert "C1-01 | MISSING" in text, "and the bundle still prints it honestly"
+
+
+def _to_awaiting_approval(conn, store, project):
+    from pipe import projects, review
+
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    review.record_review(conn, store, stage, verdict="pass", defects=[])
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    assert stage["state"] == "awaiting_approval"
+    return stage
+
+
+def test_an_incomplete_bundle_cannot_be_approved(conn: psycopg.Connection, store, project,
+                                                 tmp_path: Path) -> None:
+    """Proved on the approval path, not in the renderer: the row is never written."""
+    from pipe import projects, review
+
+    runner.run_stage(conn, store, project["name"], "requirements",
+                     stubs=_NeverFillsChecklist(), outdir=str(tmp_path))
+    stage = _to_awaiting_approval(conn, store, project)
+    with pytest.raises(review.ApprovalRefused) as refused:
+        review.record_approval(conn, stage, store, approver="Muhammed Mustafa", role="client",
+                               evidence_ref="general instruction", bundle_hash=None)
+    assert "checklist items are unanswered" in str(refused.value)
+    assert projects.stage_row(conn, project["id"], "requirements")["state"] == "awaiting_approval"
+    assert db.q(conn, "SELECT id FROM approval WHERE stage_id = %s", (stage["id"],)) == []
+
+
+def test_a_complete_bundle_can_still_be_approved(conn: psycopg.Connection, store, project,
+                                                 tmp_path: Path) -> None:
+    from pipe import projects, review
+
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    stage = _to_awaiting_approval(conn, store, project)
+    outcome = review.record_approval(conn, stage, store, approver="Muhammed Mustafa", role="client",
+                                     evidence_ref="review of the bundle", bundle_hash=None)
+    assert outcome["state"] == "approved"
+    assert projects.stage_row(conn, project["id"], "requirements")["state"] == "approved"
