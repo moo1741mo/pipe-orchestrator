@@ -66,6 +66,7 @@ TEST_FILES: frozenset[str] = frozenset({
     "tests/test_battery_split_suite.py",
     "tests/test_bundles_and_review.py",
     "tests/test_catalog_extraction.py",
+    "tests/test_automated_reviewer.py",
     "tests/test_checklist_coverage.py",
     "tests/test_checklist_evidence.py",
     "tests/test_claims_gate.py",
