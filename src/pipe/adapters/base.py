@@ -39,7 +39,7 @@ class MalformedResponse(AdapterError):
     It carries the usage the response reported, because an unusable body is still a billed call.
     """
 
-    def __init__(self, message: str, usage: "Usage | None" = None) -> None:
+    def __init__(self, message: str, usage: Usage | None = None) -> None:
         self.usage = usage
         super().__init__(message)
 
@@ -58,7 +58,7 @@ class TruncatedCompletion(MalformedResponse):
     truncated answer is not repaired, because a repair call would be cut at the same budget.
     """
 
-    def __init__(self, finish_reason: str, usage: "Usage | None" = None) -> None:
+    def __init__(self, finish_reason: str, usage: Usage | None = None) -> None:
         self.finish_reason = finish_reason
         # R9-12: the usage on a cut call is the best measurement of what the stage needed, so the
         # adapters parse it before they raise and the exception carries it rather than dropping it.

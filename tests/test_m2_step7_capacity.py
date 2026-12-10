@@ -11,7 +11,7 @@ import json
 
 import pytest
 
-from pipe import activation, db, paths, projects, runner, state, paperrun
+from pipe import activation, db, paperrun, paths, projects, runner, state
 from pipe.ids import stable_id
 
 CONFIDENTIAL = "confidential"

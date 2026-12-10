@@ -530,7 +530,8 @@ def test_an_overflow_from_a_shrunk_prompt_names_the_answer_budget_as_its_cause()
 def test_the_answer_budget_is_the_stages_declaration_and_never_the_window(conn, project) -> None:
     stage = projects.stage_row(conn, project["id"], "requirements")
     assert runner._answer_budget(conn, stage) == 14000, (
-        "the catalog declares 14000 for this stage: the free route reasons inside the same completion budget, so a 2048-token ask came back with an empty answer (record 15)")
+        "the catalog declares 14000 for this stage: the free route reasons inside the same "
+        "completion budget, so a 2048-token ask came back with an empty answer (record 15)")
     db.x(conn, "UPDATE stage_def SET answer_tokens = NULL WHERE key = 'requirements'")
     assert runner._answer_budget(conn, stage) == 1024, (
         "a stage that declares nothing gets the smallest sensible answer, never the window")

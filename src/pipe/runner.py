@@ -38,7 +38,7 @@ from . import (
 from . import (
     budget as budget_mod,
 )
-from .hashing import canonical_hash, sha256_text
+from .hashing import sha256_text
 from .store import ArtifactStore
 from .stubs import StubAgents
 

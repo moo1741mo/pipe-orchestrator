@@ -268,8 +268,8 @@ def main() -> int:
     if dsn:
         if not _cluster_answers(dsn):
             raise SystemExit(
-                f"pg: PIPE_DSN is set and does not answer; refusing to run the gates against "
-                f"a dead DSN")
+                "pg: PIPE_DSN is set and does not answer; refusing to run the gates against "
+                "a dead DSN")
     else:
         dsn = provision_cluster(workdir)
     extra_env = {"PIPE_DSN": dsn, "PIPE_TEST_DSN": dsn,

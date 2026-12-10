@@ -13,7 +13,7 @@ from pathlib import Path
 import psycopg
 import pytest
 
-from pipe import policy, projects, review, runner
+from pipe import db, policy, projects, review, runner
 
 
 def _awaiting_automated(conn, store, project, tmp_path: Path):
@@ -75,3 +75,21 @@ def test_a_verdict_for_another_reviewer_or_another_bundle_does_not_carry(
         review.record_approval(conn, stage, store, approver="critic",
                                role=review.AUTOMATED_REVIEWER,
                                evidence_ref="0" * 64)
+
+
+def test_a_recorded_verdict_cannot_be_edited_or_deleted(
+        conn: psycopg.Connection, store, project, tmp_path: Path) -> None:
+    """The table is append-only by trigger, not by the down file's refusal.
+
+    A down migration that refuses to run says nothing about an UPDATE or a DELETE against the table
+    itself, so this checks the table: a verdict an approval cited must not change under it.
+    """
+    stage = _awaiting_automated(conn, store, project, tmp_path)
+    verdict = review.record_verdict(conn, store, stage, reviewer="critic", verdict="fail",
+                                    content="VERDICT fail\n")
+    with pytest.raises(psycopg.errors.RaiseException):
+        db.x(conn, "UPDATE reviewer_verdict SET verdict = 'pass' WHERE id = %s", (verdict["verdict_id"],))
+    with pytest.raises(psycopg.errors.RaiseException):
+        db.x(conn, "DELETE FROM reviewer_verdict WHERE id = %s", (verdict["verdict_id"],))
+    row = db.q1(conn, "SELECT verdict FROM reviewer_verdict WHERE id = %s", (verdict["verdict_id"],))
+    assert row["verdict"] == "fail"

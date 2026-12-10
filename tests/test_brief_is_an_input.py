@@ -12,7 +12,6 @@ import hashlib
 import pytest
 
 from pipe import execution, projects, runner
-from pipe.store import ArtifactStore
 
 
 def _watch(monkeypatch):

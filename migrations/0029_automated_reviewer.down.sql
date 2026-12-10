@@ -12,6 +12,8 @@ BEGIN
 END
 $$;
 
+DROP TRIGGER IF EXISTS reviewer_verdict_no_update_delete ON reviewer_verdict;
+DROP FUNCTION IF EXISTS reviewer_verdict_is_append_only();
 DROP TABLE IF EXISTS reviewer_verdict;
 
 ALTER TYPE approval_role RENAME TO approval_role_without_automated;

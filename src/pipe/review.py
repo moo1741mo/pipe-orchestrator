@@ -16,7 +16,6 @@ from .hashing import canonical_hash, sha256_text
 from .ids import stable_id
 from .store import ArtifactStore
 
-
 AUTOMATED_REVIEWER = "automated_reviewer"
 _VERDICT_HASH = re.compile(r"^[0-9a-f]{64}$")
 

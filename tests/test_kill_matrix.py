@@ -17,8 +17,7 @@ from pathlib import Path
 
 import pytest
 
-from pipe import db, projects, runner
-from pipe import paperrun
+from pipe import db, paperrun, projects, runner
 from pipe.store import ArtifactStore
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -125,7 +124,9 @@ def test_a_signal_at_a_random_point_and_moment_never_duplicates_work(conn, dsn, 
     """
     order = random.sample(["attempt", "artifacts", "gates"], 3)
     for index, point in enumerate(order):
-        project = make_project(conn, f"kill-random-{index}", ArtifactStore(tmp_path / "store"), ArtifactStore(tmp_path / f"run{index}" / "store"))
+        project = make_project(conn, f"kill-random-{index}",
+                               ArtifactStore(tmp_path / "store"),
+                               ArtifactStore(tmp_path / f"run{index}" / "store"))
         child = spawn(dsn, project["name"], tmp_path / f"run{index}", point=point)
         marker = tmp_path / f"run{index}" / f"marker-{point}"
         deadline = time.time() + 120
