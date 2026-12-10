@@ -1,0 +1,252 @@
+{
+  "module": "state.py",
+  "tree_sha256": "68ffa6139c635b3bbf4284f6753107b3617b2e39c62becabae16fc25e01a5d8f",
+  "tree_definition": "the v2-workflows digest over 323 files, recomputed at the start of every chain step and compared to the chain's opening value (var/followup/chain.py tree_now/require_tree); a step refuses a different tree instead of adopting its numbers",
+  "commit": "657881a0632ebf660e688499d493832b0807fc93",
+  "commit_tree_object": "93f86296feefcec2960c7f623954881b73c95baf",
+  "commit_kind": "head",
+  "working_tree_clean": true,
+  "run_id": "20261210T063911Z-followup-chain-68ffa613",
+  "module_results": "var/runs/20261210T063911Z-followup-chain-68ffa613/state.py.jsonl",
+  "results_sha256": "34679f09a909e6123259e30245242aeb36ab9088924d46d43e3b1f754dc7bc40",
+  "records": 39,
+  "known": 39,
+  "covered": 39,
+  "complete": true,
+  "status_counts": {
+    "killed": 39
+  },
+  "shards": [
+    "state.py:1of8",
+    "state.py:2of8",
+    "state.py:3of8",
+    "state.py:4of8",
+    "state.py:5of8",
+    "state.py:6of8",
+    "state.py:7of8",
+    "state.py:8of8"
+  ],
+  "shard_commands": [
+    {
+      "step": "mut:state.py:1/8",
+      "argv": [
+        "/usr/bin/python3",
+        "tests/mutation/run_mutations.py",
+        "--fresh",
+        "--module",
+        "state.py",
+        "--shard",
+        "1/8",
+        "--results",
+        "/tmp/work/round24/var/runs/20261210T063911Z-followup-chain-68ffa613/state.py-1of8.jsonl"
+      ],
+      "exit_code": 0,
+      "duration_s": 50.1,
+      "started_at": "2026-12-10T06:39:11+00:00",
+      "tree_sha256": "68ffa6139c635b3bbf4284f6753107b3617b2e39c62becabae16fc25e01a5d8f",
+      "outputs": {
+        "var/runs/20261210T063911Z-followup-chain-68ffa613/state.py-1of8.jsonl": "905b472b255f9c610774498055dd82b24fc452cbd164c9810104e35cd3501847"
+      },
+      "stdout_tail": "  killed    state.py:boolean:L366:C15                  offset  16291 'ctx or {}' -> 'ctx and {}'\n  killed    state.py:comparison:L169:C7                offset   7405 'stage[\"outer_round\"] > stage[\"max_ou' -> 'stage[\"outer_round\"] <= stage[\"max_o'\n  killed    state.py:comparison:L74:C11                offset   3337 'project is not None' -> 'project is None'\n  killed    state.py:negation:L210:C7                  offset   9516 'not ctx.get(\"stale_versions\")' -> 'ctx.get(\"stale_versions\")'"
+    },
+    {
+      "step": "mut:state.py:2/8",
+      "argv": [
+        "/usr/bin/python3",
+        "tests/mutation/run_mutations.py",
+        "--fresh",
+        "--module",
+        "state.py",
+        "--shard",
+        "2/8",
+        "--results",
+        "/tmp/work/round24/var/runs/20261210T063911Z-followup-chain-68ffa613/state.py-2of8.jsonl"
+      ],
+      "exit_code": 0,
+      "duration_s": 51.3,
+      "started_at": "2026-12-10T06:40:04+00:00",
+      "tree_sha256": "68ffa6139c635b3bbf4284f6753107b3617b2e39c62becabae16fc25e01a5d8f",
+      "outputs": {
+        "var/runs/20261210T063911Z-followup-chain-68ffa613/state.py-2of8.jsonl": "bbc1035071b8a6991573a255000928261894ec44f6ae3985bea8a4124419714f"
+      },
+      "stdout_tail": "  killed    state.py:comparison:L335:C7                offset  15222 'row is None' -> 'row is not None'\n  killed    state.py:comparison:L65:C11                offset   2874 'other[\"ord\"] < stage[\"ord\"]' -> 'other[\"ord\"] >= stage[\"ord\"]'\n  killed    state.py:comparison:L90:C11                offset   4218 'project is not None' -> 'project is None'\n  killed    state.py:negation:L210:C41                 offset   9550 'not ctx.get(\"upstream_change\")' -> 'ctx.get(\"upstream_change\")'"
+    },
+    {
+      "step": "mut:state.py:3/8",
+      "argv": [
+        "/usr/bin/python3",
+        "tests/mutation/run_mutations.py",
+        "--fresh",
+        "--module",
+        "state.py",
+        "--shard",
+        "3/8",
+        "--results",
+        "/tmp/work/round24/var/runs/20261210T063911Z-followup-chain-68ffa613/state.py-3of8.jsonl"
+      ],
+      "exit_code": 0,
+      "duration_s": 48.2,
+      "started_at": "2026-12-10T06:40:55+00:00",
+      "tree_sha256": "68ffa6139c635b3bbf4284f6753107b3617b2e39c62becabae16fc25e01a5d8f",
+      "outputs": {
+        "var/runs/20261210T063911Z-followup-chain-68ffa613/state.py-3of8.jsonl": "d73721530254fa50f2786726db640c36e06a2f2336ae45e478712a36e8ab434c"
+      },
+      "stdout_tail": "  killed    state.py:comparison:L65:C43                offset   2906 'other[\"state\"] != \"approved\"' -> 'other[\"state\"] == \"approved\"'\n  killed    state.py:integer:L254:C44                  offset  11505 '1' -> '2'\n  killed    state.py:negation:L188:C7                  offset   8321 'not reason' -> 'reason'\n  killed    state.py:negation:L92:C7                   offset   4295 'not result.is_capacity' -> 'result.is_capacity'"
+    },
+    {
+      "step": "mut:state.py:4/8",
+      "argv": [
+        "/usr/bin/python3",
+        "tests/mutation/run_mutations.py",
+        "--fresh",
+        "--module",
+        "state.py",
+        "--shard",
+        "4/8",
+        "--results",
+        "/tmp/work/round24/var/runs/20261210T063911Z-followup-chain-68ffa613/state.py-4of8.jsonl"
+      ],
+      "exit_code": 0,
+      "duration_s": 54.9,
+      "started_at": "2026-12-10T06:41:44+00:00",
+      "tree_sha256": "68ffa6139c635b3bbf4284f6753107b3617b2e39c62becabae16fc25e01a5d8f",
+      "outputs": {
+        "var/runs/20261210T063911Z-followup-chain-68ffa613/state.py-4of8.jsonl": "dec041698b2c2ac8c634b1996414aebd0bed76fdc402f66fe926f5cd4247bae7"
+      },
+      "stdout_tail": "  killed    state.py:comparison:L100:C7                offset   4628 'stage[\"inner_repairs_used\"] >= stage' -> 'stage[\"inner_repairs_used\"] < stage['\n  killed    state.py:comparison:L369:C7                offset  16378 'from_state == to_state' -> 'from_state != to_state'\n  killed    state.py:integer:L254:C26                  offset  11487 '1' -> '2'\n  killed    state.py:negation:L312:C7                  offset  14102 'not actor.strip()' -> 'actor.strip()'"
+    },
+    {
+      "step": "mut:state.py:5/8",
+      "argv": [
+        "/usr/bin/python3",
+        "tests/mutation/run_mutations.py",
+        "--fresh",
+        "--module",
+        "state.py",
+        "--shard",
+        "5/8",
+        "--results",
+        "/tmp/work/round24/var/runs/20261210T063911Z-followup-chain-68ffa613/state.py-5of8.jsonl"
+      ],
+      "exit_code": 0,
+      "duration_s": 60.4,
+      "started_at": "2026-12-10T06:42:39+00:00",
+      "tree_sha256": "68ffa6139c635b3bbf4284f6753107b3617b2e39c62becabae16fc25e01a5d8f",
+      "outputs": {
+        "var/runs/20261210T063911Z-followup-chain-68ffa613/state.py-5of8.jsonl": "a2ab308fc3b6f6491de217e835dd2df87c8bb928593eff3eb7d7cc5cd96591ca"
+      },
+      "stdout_tail": "  killed    state.py:comparison:L252:C7                offset  11407 'current_round in rounds' -> 'current_round not in rounds'\n  killed    state.py:integer:L266:C29                  offset  12054 '1' -> '2'\n  killed    state.py:negation:L312:C28                 offset  14123 'not evidence_ref.strip()' -> 'evidence_ref.strip()'\n  killed    state.py:negation:L371:C7                  offset  16430 'not can_transition(from_state, to_st' -> 'can_transition(from_state, to_state)'"
+    },
+    {
+      "step": "mut:state.py:6/8",
+      "argv": [
+        "/usr/bin/python3",
+        "tests/mutation/run_mutations.py",
+        "--fresh",
+        "--module",
+        "state.py",
+        "--shard",
+        "6/8",
+        "--results",
+        "/tmp/work/round24/var/runs/20261210T063911Z-followup-chain-68ffa613/state.py-6of8.jsonl"
+      ],
+      "exit_code": 0,
+      "duration_s": 56.9,
+      "started_at": "2026-12-10T06:43:41+00:00",
+      "tree_sha256": "68ffa6139c635b3bbf4284f6753107b3617b2e39c62becabae16fc25e01a5d8f",
+      "outputs": {
+        "var/runs/20261210T063911Z-followup-chain-68ffa613/state.py-6of8.jsonl": "0156332deaaf95c62c256f91492189e3f9750bc0f2a6f95dbaaba2bbebd3b797"
+      },
+      "stdout_tail": "  killed    state.py:comparison:L267:C7                offset  12104 'derived <= stage[\"outer_round\"]' -> 'derived > stage[\"outer_round\"]'\n  killed    state.py:integer:L266:C70                  offset  12095 '1' -> '2'\n  killed    state.py:negation:L132:C7                  offset   5975 'not stage[\"needs_approval\"]' -> 'stage[\"needs_approval\"]'\n  killed    state.py:negation:L312:C56                 offset  14151 'not authorizes' -> 'authorizes'"
+    },
+    {
+      "step": "mut:state.py:7/8",
+      "argv": [
+        "/usr/bin/python3",
+        "tests/mutation/run_mutations.py",
+        "--fresh",
+        "--module",
+        "state.py",
+        "--shard",
+        "7/8",
+        "--results",
+        "/tmp/work/round24/var/runs/20261210T063911Z-followup-chain-68ffa613/state.py-7of8.jsonl"
+      ],
+      "exit_code": 0,
+      "duration_s": 53.2,
+      "started_at": "2026-12-10T06:44:38+00:00",
+      "tree_sha256": "68ffa6139c635b3bbf4284f6753107b3617b2e39c62becabae16fc25e01a5d8f",
+      "outputs": {
+        "var/runs/20261210T063911Z-followup-chain-68ffa613/state.py-7of8.jsonl": "839a62f643420e2ecf0b92abaa44c3cbf6cb7f8ab3f8a36e40426a360de61b0b"
+      },
+      "stdout_tail": "  killed    state.py:comparison:L305:C7                offset  13731 'from_state != \"escalated\"' -> 'from_state == \"escalated\"'\n  killed    state.py:comparison:L353:C11               offset  15902 'to_state in WILDCARD_TARGETS' -> 'to_state not in WILDCARD_TARGETS'\n  killed    state.py:comparison:L374:C7                offset  16668 'guard is not None' -> 'guard is None'\n  killed    state.py:integer:L163:C38                  offset   7240 '12' -> '13'"
+    },
+    {
+      "step": "mut:state.py:8/8",
+      "argv": [
+        "/usr/bin/python3",
+        "tests/mutation/run_mutations.py",
+        "--fresh",
+        "--module",
+        "state.py",
+        "--shard",
+        "8/8",
+        "--results",
+        "/tmp/work/round24/var/runs/20261210T063911Z-followup-chain-68ffa613/state.py-8of8.jsonl"
+      ],
+      "exit_code": 0,
+      "duration_s": 49.4,
+      "started_at": "2026-12-10T06:45:33+00:00",
+      "tree_sha256": "68ffa6139c635b3bbf4284f6753107b3617b2e39c62becabae16fc25e01a5d8f",
+      "outputs": {
+        "var/runs/20261210T063911Z-followup-chain-68ffa613/state.py-8of8.jsonl": "e26733b7ba313ef38e2cab3d9dada1ee670f1255a6d08cb336885f12c429661b"
+      },
+      "stdout_tail": "  killed    state.py:boolean:L65:C11                   offset   2874 'other[\"ord\"] < stage[\"ord\"] and othe' -> 'other[\"ord\"] < stage[\"ord\"] or other'\n  killed    state.py:comparison:L160:C7                offset   7040 'approval is None' -> 'approval is not None'\n  killed    state.py:comparison:L309:C7                offset  13929 'decision not in TAKEOVER_DECISIONS' -> 'decision in TAKEOVER_DECISIONS'\n  killed    state.py:comparison:L353:C43               offset  15934 'to_state in ALLOWED.get(from_state, ' -> 'to_state not in ALLOWED.get(from_sta'"
+    }
+  ],
+  "mutant_ids": [
+    "state.py:comparison:L74:C11",
+    "state.py:comparison:L169:C7",
+    "state.py:boolean:L312:C7",
+    "state.py:negation:L210:C7",
+    "state.py:boolean:L366:C15",
+    "state.py:comparison:L90:C11",
+    "state.py:comparison:L185:C7",
+    "state.py:comparison:L335:C7",
+    "state.py:negation:L210:C41",
+    "state.py:comparison:L65:C11",
+    "state.py:negation:L92:C7",
+    "state.py:negation:L188:C7",
+    "state.py:boolean:L353:C11",
+    "state.py:integer:L254:C44",
+    "state.py:comparison:L65:C43",
+    "state.py:comparison:L100:C7",
+    "state.py:boolean:L210:C7",
+    "state.py:comparison:L369:C7",
+    "state.py:negation:L312:C7",
+    "state.py:integer:L254:C26",
+    "state.py:comparison:L113:C7",
+    "state.py:comparison:L252:C7",
+    "state.py:negation:L371:C7",
+    "state.py:negation:L312:C28",
+    "state.py:integer:L266:C29",
+    "state.py:negation:L132:C7",
+    "state.py:comparison:L267:C7",
+    "state.py:boolean:L373:C12",
+    "state.py:negation:L312:C56",
+    "state.py:integer:L266:C70",
+    "state.py:comparison:L149:C7",
+    "state.py:comparison:L305:C7",
+    "state.py:comparison:L374:C7",
+    "state.py:comparison:L353:C11",
+    "state.py:integer:L163:C38",
+    "state.py:comparison:L160:C7",
+    "state.py:comparison:L309:C7",
+    "state.py:boolean:L65:C11",
+    "state.py:comparison:L353:C43"
+  ],
+  "notes": "8 shards, each one measured command on this tree; the shards are a fixed partition of the module's 39 mutants and together are the whole set. Mutant names and statuses identical to the earlier b1bb016 sweep; one killer differs (state.py:negation:L188:C7) and both are killed.",
+  "concatenation_check": "the combined state.py.jsonl was split back at record boundaries and each of the 8 slices hashes to the sha256 the shard's own measured command recorded for it (905b472b, bbc10350, d7372153, dec04169, a2ab308f, 0156332d, 839a62f6, e26733b7); no bytes are left over, so the module file is exactly the concatenation of the 8 shard files and nothing was added or dropped",
+  "raw_output": "D-33-raw-failing-passing-68ffa613.txt: two mutants, each run failing with the mutation applied and passing on the restored bytes, full pytest output",
+  "survivors": 0
+}

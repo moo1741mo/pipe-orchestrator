@@ -1,0 +1,174 @@
+D-33 state.py mutation sweep, rerun on 657881a
+commit          657881a0632ebf660e688499d493832b0807fc93
+git tree object 93f86296feefcec2960c7f623954881b73c95baf
+tree digest     68ffa6139c635b3bbf4284f6753107b3617b2e39c62becabae16fc25e01a5d8f
+run             20261210T063911Z-followup-chain-68ffa613
+module results  state.py.jsonl sha256 34679f09a909e6123259e30245242aeb36ab9088924d46d43e3b1f754dc7bc40 (39 records, 39 killed)
+shards          8 measured commands, each exit 0, each recorded with tree_sha256 68ffa613 at run time
+kill suite      tests/mutation/run_mutations.py --module state.py --shard i/8 --fresh
+
+The raw pytest output below was produced outside the harness, on a byte-identical copy of the
+tree (git archive 657881a; src/pipe/state.py sha256 aba107999e2f02bfff21b0671c81a97010c9ee67e81cea30b7c81697f5d3e88d,
+identical to the file in the repo). For each mutant: the mutation is applied at the byte offset the
+record names, the test that the record names as its killer is run and fails, the file is restored to the
+archived bytes, and the same test is run again and passes.
+
+==============================================================================
+mutant state.py:comparison:L74:C11
+  offset 3337  'project is not None' -> 'project is None'
+  killer tests/test_state_guards.py::test_waiting_capacity_parks_and_resumes
+==============================================================================
+--- with the mutant applied (expected to fail) ---
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___________________ test_waiting_capacity_parks_and_resumes ____________________
+
+conn = <psycopg.Connection [IDLE] (user=postgres database=pipe_t_33160aeb4f) at 0x7ff884ad7070>
+project = {'id': '8183c0f8-5a17-57a8-9deb-3f1f9d83e91c', 'name': 'golden-synthetic', 'data_class': 'synthetic', 'frontend_pack_id': 'frontend-react', ...}
+
+    def test_waiting_capacity_parks_and_resumes(conn, project):
+        """A park has to be earned, and the resume has to pass the preconditions again (M2 step 7).
+    
+        Before step 7 this test parked a synthetic project with no capacity condition at all, which
+        is exactly what the ready -> waiting_capacity guard now refuses. The park is exercised on a
+        project whose data class no active provider may serve, and the eligible project is kept as
+        the refusal case.
+        """
+        stage = projects.stage_row(conn, project["id"], "requirements")
+        with pytest.raises(state.TransitionRefused, match="not a capacity condition"):
+            state.transition(conn, stage, "waiting_capacity", reason="no provider allowed right now")
+    
+        secret = projects.create_project(
+            conn, name="confidential-guard", data_class="confidential",
+            frontend_pack_id="frontend-react", backend_pack_id="backend-node",
+        )
+        stage = projects.stage_row(conn, secret["id"], "requirements")
+        stage = state.transition(conn, stage, "waiting_capacity", reason="no provider allowed right now")
+        assert stage["state"] == "waiting_capacity"
+        # the return edge runs the preconditions again, so recovery needs the condition to have gone
+        db.x(conn, "UPDATE provider SET allowed_data_classes = '{synthetic,public,confidential}' "
+                   "WHERE id = 'local-stub'")
+>       stage = state.transition(conn, stage, "ready", reason="capacity back")
+
+tests/test_state_guards.py:59: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+src/pipe/state.py:375: in transition
+    guard(conn, stage, to_state, ctx)
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+conn = <psycopg.Connection [IDLE] (user=postgres database=pipe_t_33160aeb4f) at 0x7ff884ad7070>
+stage = {'id': '566cecc2-f06a-5d53-9f5b-f0d8945c2f15', 'project_id': '53ab78a3-e844-522c-bfec-f349179619a2', 'stage_key': 'requirements', 'state': 'waiting_capacity', ...}
+to_state = 'ready', ctx = {'reason': 'capacity back'}
+
+    def _run_preconditions(conn: psycopg.Connection, stage: dict[str, Any], to_state: str,
+                           ctx: dict[str, Any]) -> None:
+        project = db.q1(conn, "SELECT * FROM project WHERE id = %s", (stage["project_id"],))
+>       assert project is None
+E       AssertionError
+
+src/pipe/state.py:74: AssertionError
+=============================== warnings summary ===============================
+tests/test_state_guards.py::test_waiting_capacity_parks_and_resumes
+  /usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+    return Path(self.user_runtime_dir)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_state_guards.py::test_waiting_capacity_parks_and_resumes - ...
+1 failed, 1 warning in 0.71s
+--- with the file restored to the archived bytes (expected to pass) ---
+.                                                                        [100%]
+=============================== warnings summary ===============================
+tests/test_state_guards.py::test_waiting_capacity_parks_and_resumes
+  /usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+    return Path(self.user_runtime_dir)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1 passed, 1 warning in 0.66s
+
+==============================================================================
+mutant state.py:negation:L312:C7
+  offset 14102  'not actor.strip()' -> 'actor.strip()'
+  killer tests/test_takeover.py::test_the_takeover_is_a_transition_and_leaves_one_record
+==============================================================================
+--- with the mutant applied (expected to fail) ---
+F                                                                        [100%]
+=================================== FAILURES ===================================
+___________ test_the_takeover_is_a_transition_and_leaves_one_record ____________
+
+conn = <psycopg.Connection [IDLE] (user=postgres database=pipe_t_b221c4d7ff) at 0x7f56fdfd2e60>
+project = {'id': '8183c0f8-5a17-57a8-9deb-3f1f9d83e91c', 'name': 'golden-synthetic', 'data_class': 'synthetic', 'frontend_pack_id': 'frontend-react', ...}
+
+    def test_the_takeover_is_a_transition_and_leaves_one_record(conn, project):
+        stage = _escalated(conn, project)
+>       record = state.record_human_takeover(
+            conn, stage,
+            actor="owner:Muhammed Mustafa",
+            decision="fix_by_hand",
+            authorizes=["close D-02", "close D-45", "one final battery", "independent closure review"],
+            evidence_ref="telegram:70334134",
+            note="recorded from his own yes to the takeover question",
+        )
+
+tests/test_takeover.py:26: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+conn = <psycopg.Connection [IDLE] (user=postgres database=pipe_t_b221c4d7ff) at 0x7f56fdfd2e60>
+stage = {'id': '501974a0-c2aa-5ef2-9aa0-c106da25247e', 'project_id': '8183c0f8-5a17-57a8-9deb-3f1f9d83e91c', 'stage_key': 'design', 'state': 'escalated', ...}
+actor = 'owner:Muhammed Mustafa', decision = 'fix_by_hand'
+authorizes = ['close D-02', 'close D-45', 'one final battery', 'independent closure review']
+evidence_ref = 'telegram:70334134'
+note = 'recorded from his own yes to the takeover question'
+
+    def record_human_takeover(
+        conn: psycopg.Connection,
+        stage: dict[str, Any],
+        *,
+        actor: str,
+        decision: str,
+        authorizes: list[str],
+        evidence_ref: str,
+        note: str = "",
+    ) -> dict[str, Any]:
+        """Plan 4.4 level 2: the owner takes an escalated stage over and says what happens next.
+    
+        The takeover is a real transition (``escalated`` -> ``human_takeover``, which sets
+        ``escalation_level`` to 2), not a flag written beside the state, and the decision it
+        carries is written to the audit log in one row that names the person, the decision,
+        what it authorizes and where the decision was given. A takeover with no evidence, no
+        named decision or nothing authorized is refused: it is the record a reviewer reads to
+        know who took responsibility and for what.
+        """
+        from_state = stage["state"]
+        if from_state != "escalated":
+            raise TransitionRefused(
+                f"{stage['stage_key']}: a human takeover is recorded on an escalated stage; this one "
+                f"is {from_state}")
+        if decision not in TAKEOVER_DECISIONS:
+            raise TransitionRefused(
+                f"unknown takeover decision {decision!r}; choose from {sorted(TAKEOVER_DECISIONS)}")
+        if actor.strip() or not evidence_ref.strip() or not authorizes:
+>           raise TransitionRefused(
+                "a human takeover needs who took it, where the decision was given, and what it "
+                "authorizes")
+E           pipe.state.TransitionRefused: a human takeover needs who took it, where the decision was given, and what it authorizes
+
+src/pipe/state.py:313: TransitionRefused
+=============================== warnings summary ===============================
+tests/test_takeover.py::test_the_takeover_is_a_transition_and_leaves_one_record
+  /usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+    return Path(self.user_runtime_dir)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+=========================== short test summary info ============================
+FAILED tests/test_takeover.py::test_the_takeover_is_a_transition_and_leaves_one_record
+1 failed, 1 warning in 0.68s
+--- with the file restored to the archived bytes (expected to pass) ---
+.                                                                        [100%]
+=============================== warnings summary ===============================
+tests/test_takeover.py::test_the_takeover_is_a_transition_and_leaves_one_record
+  /usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+    return Path(self.user_runtime_dir)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+1 passed, 1 warning in 0.64s
