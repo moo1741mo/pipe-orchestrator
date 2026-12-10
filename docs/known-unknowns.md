@@ -109,3 +109,25 @@ When this route is exercised, the run stops at the first rate limit, challenge o
 through one, switching profiles, waiting it out and trying again, or treating it as a transient
 failure are all the same mistake: they spend the thing that is actually scarce. The route failing is
 the result to report.
+
+## The browser route cannot be the pipeline's live transport, and that is structural
+
+The pipeline and the browser live in two execution contexts that cannot see each other. The
+pipeline needs Postgres, psycopg and the artifact store; the browser answers only to the tools CLI,
+which refuses every call from the pipeline's side, including `tools --help`. There is no exec
+bridge: a process the pipeline spawns gets the same refusal, which is what happened when a real
+stage was served through `execution.run_browser` and the worker came back with "tools: not available
+in the workspace box".
+
+This is not a task someone can pick up later and not a deployment setting. Moving the pipeline to
+where the browser CLI lives would need Postgres and psycopg there, which that side does not have and
+is not meant to have; moving the browser to the pipeline's side is not possible at all, because the
+browser is a leased server-side session reachable only through that CLI. The adapter, its tests and
+the `browser` transport value are still correct for a deployment where both exist in one process
+space; in this environment they prove the record shape and nothing else.
+
+So the route's proof stops at: the page answers the pipeline's own prompt with a complete, balanced
+JSON object that parses and matches the stage schema (39,734 characters for the requirements stage,
+one message, about 100 seconds), while the pipeline's record of it cannot be produced here. Anything
+that claims a browser-served stage in a review bundle from this environment would be claiming a call
+the pipeline did not make.
