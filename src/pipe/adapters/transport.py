@@ -27,8 +27,7 @@ from urllib.parse import urlsplit
 
 from .. import activation as activation_mod
 from .. import secrets
-from .base import (DormantAdapter, PreparedRequest, RedirectRefused, TransportError,
-                   WireAnswer)
+from .base import DormantAdapter, PreparedRequest, RedirectRefused, TransportError, WireAnswer
 
 # Every provider key a live transport was constructed for, in this process. The suite asserts over
 # this at the end of the session, so a future test that dials a provider shows up as a construction

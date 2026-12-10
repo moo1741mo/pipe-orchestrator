@@ -431,7 +431,6 @@ def _load_update_goldens():
 def test_the_goldens_regenerate_on_the_local_slots(tmp_path, monkeypatch):
     """No live-provider flag, and the files the script produces are the files on disk."""
     from pipe import registry
-
     from pipe.adapters.transport import LiveTransport
 
     # The variable is named through the class that reads it, not spelled here: the canary in

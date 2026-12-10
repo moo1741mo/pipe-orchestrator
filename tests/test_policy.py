@@ -181,7 +181,6 @@ def test_set_stage_limits_changes_the_budgets_and_refuses_a_bad_role(conn):
 def test_a_seed_after_a_policy_change_is_refused_and_the_fixture_is_the_fix(conn, tmp_path):
     """D-40c: the procedure after an owner change, tested rather than assumed."""
     import json
-    from pathlib import Path
 
     provider = _provider_id(conn)
     from pipe import policy
@@ -202,7 +201,6 @@ def test_a_seed_after_a_policy_change_is_refused_and_the_fixture_is_the_fix(conn
 def test_a_fixture_that_reparents_a_model_is_refused(conn, tmp_path):
     """D-40b: provider, family, tier and enabled are inserted once, never re-applied."""
     import json
-    from pathlib import Path
 
     registry_data = json.loads(registry.DEFAULT_REGISTRY_PATH.read_text())
     other = next(entry["id"] for entry in registry_data["providers"]

@@ -484,7 +484,7 @@ def _redirecting_server(location: str = "/elsewhere"):
     seen: list[str] = []
 
     class Handler(http.server.BaseHTTPRequestHandler):
-        def do_POST(self) -> None:  # noqa: N802 - the name http.server calls
+        def do_POST(self) -> None:
             seen.append(self.path)
             self.send_response(302)
             self.send_header("Location", location)

@@ -83,9 +83,10 @@ statement that the worker is safe. What the worker does is governed by its own d
 
 **The remaining question, stated rather than hidden.** A subprocess is a way around the transport
 boundary: the transport is the thing that dials a host and therefore demands an activation and a
-quota reservation, and a spawned worker is not. The browser worker does not spend money (no API
-key, no metered call), which is why this was acceptable here. If a future worker could spend, the
-gate would need the reservation to cover it, and this note is the pointer to that decision.
+quota reservation, and a spawned worker is not. The browser worker cannot spend money, because
+there is no API key and no metered call; that is not the same as free, and "The browser route is not
+free" below says what it does spend. If a future worker could spend money, the gate would need the
+reservation to cover it, and this note is the pointer to that decision.
 
 ## The browser route is not free, and the exemption says so
 
@@ -94,10 +95,15 @@ in a way that was too narrow: "nothing here can spend, so there is nothing to re
 sentence is true of money and false about the cost. What the route spends is:
 
 - the owner's plan allowance on a consumer chat account with hard message caps. Nine stages is nine
-  messages, and a capped account is a route that stops working in the middle of a run;
+  messages, and a capped account is a route that stops working in the middle of a run. That count is
+  a hand-run dev driver's, not a pipeline run's: with the reachability limit described in the next
+  section, the pipeline cannot reach the browser at all, so no pipeline run spends a message today;
 - the account's standing. Automating a web interface can get an account flagged, rate-limited or
   closed, and that is a cost no reservation, counter or budget can hold, because nothing in this
-  codebase can see it coming.
+  codebase can see it coming;
+- the channel. This is the same account the live review thread lives on, so a run's messages, a rate
+  limit or a flag all land on the channel the review depends on. That is why the route waits for
+  D-33 and D-27 to close before anyone spends a message on it.
 
 The reservation is absent because there is no metered API to reserve against, not because the call
 is free. A comment that licenses a bypass has to describe the whole cost, or the next person reads
@@ -105,10 +111,13 @@ it as free and spends an allowance nobody counted. The data-class rule (syntheti
 stands for the same reason: the account is a consumer account, and client material never goes
 through it.
 
-When this route is exercised, the run stops at the first rate limit, challenge or CAPTCHA. Retrying
-through one, switching profiles, waiting it out and trying again, or treating it as a transient
-failure are all the same mistake: they spend the thing that is actually scarce. The route failing is
-the result to report.
+What the worker actually does when a rate limit or a challenge appears: there is no detector and no
+retry path. It looks for the UI's own label, the `ChatGPT said:` marker in front of an answer, and
+when that marker never appears it returns `complete: false` with the page text it could read. The stage then fails loudly with that
+text attached, and the run stops there. So the outcome is the one that is wanted, and the mechanism
+is not a guard that recognises a challenge: it is the absence of any way to retry through one.
+Retrying by hand, switching profiles, waiting a limit out and trying again, or treating it as a
+transient failure are the same mistake: they spend the thing that is actually scarce.
 
 ## The browser route cannot be the pipeline's live transport, and that is structural
 

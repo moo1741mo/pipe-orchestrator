@@ -37,8 +37,9 @@ from .stubs import StubAgents
 # What the browser route may be handed. The worker types the prompt into a chat page on a free
 # account, so the material has to be material nobody owns: a synthetic request this project wrote,
 # or public text. The route spends the owner's plan allowance and risks the account's standing on a
-# free tier with hard caps, which is why this is a fixed set in the source and not a setting. This is a fixed set in the source, not a project setting and not a parameter,
-# because the one thing a data-class check must not be is something a caller can widen.
+# free tier with hard caps, which is why this is a fixed set in the source and not a setting: the
+# one thing a data-class check must not be is something a caller can widen. See
+# docs/known-unknowns.md, "The browser route is not free".
 BROWSER_DATA_CLASSES = frozenset({"synthetic", "public"})
 
 

@@ -27,8 +27,7 @@ import inspect
 from pathlib import Path
 
 from pipe import adapters, execution, routed_call, router
-from pipe.adapters import (base, browser, gemini, groq, openai_shape, openrouter,
-                           transport)
+from pipe.adapters import base, browser, gemini, groq, openai_shape, openrouter, transport
 
 ROOT = Path(__file__).resolve().parents[1]
 

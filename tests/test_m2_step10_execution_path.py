@@ -461,7 +461,7 @@ def test_a_page_that_does_not_answer_in_the_requested_shape_fails_the_stage(
         conn, store, project, tmp_path, monkeypatch) -> None:
     """Not the requested JSON is a failed stage, not a stub that passes and not a quiet retry."""
     _install_browser_worker(monkeypatch, tmp_path, mode="not_json")
-    with pytest.raises(runner.RunRefused) as refused:
+    with pytest.raises(runner.RunRefused):
         runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path),
                          serve_with="browser")
     logged = db.q(conn, "SELECT payload_json FROM event_log WHERE type = 'call.failed_detail' "

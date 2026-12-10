@@ -40,6 +40,11 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt -r requirements-dev.txt
           python -m pip install -e .
+      # The tree has a lint target, and a build that never runs it can be green while `make lint`
+      # fails. It runs here, before anything that needs the canary's capabilities, so a lint
+      # failure is reported as a lint failure rather than as a missing runner capability.
+      - name: lint
+        run: make lint
       # The project's own workflow check runs here, before the capability precheck and before the
       # canary. A workflow file that would not validate has to fail as a workflow problem, named by
       # this project's checker, rather than be reported as a missing runner capability.

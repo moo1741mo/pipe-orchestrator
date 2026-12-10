@@ -379,10 +379,10 @@ def _serve(conn: psycopg.Connection, *, attempt: dict[str, Any], stage: dict[str
         return execution.run_browser(conn, attempt=attempt, stage_key=stage["stage_key"],
                                      project=project, prompt_text=prompt_text,
                                      max_output_tokens=max_output_tokens, serve_with=serve_with)
-    call_kwargs: dict[str, Any] = dict(
-        attempt=attempt, stage_key=stage["stage_key"], role="author", project=project,
-        stubs=stubs, prompt_text=prompt_text, max_output_tokens=max_output_tokens,
-        reasoning_effort=reasoning_effort, headroom=headroom)
+    call_kwargs: dict[str, Any] = {
+        "attempt": attempt, "stage_key": stage["stage_key"], "role": "author", "project": project,
+        "stubs": stubs, "prompt_text": prompt_text, "max_output_tokens": max_output_tokens,
+        "reasoning_effort": reasoning_effort, "headroom": headroom}
     if defects is not None:
         # only a repair carries defects: passing the key with None would make every author call
         # look like a repair to anything that reads the call by its arguments
