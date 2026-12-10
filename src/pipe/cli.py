@@ -72,6 +72,9 @@ def build_parser() -> argparse.ArgumentParser:
     run.add_argument("project")
     run.add_argument("stage")
     run.add_argument("--out", default=None)
+    run.add_argument("--serve-with", dest="serve_with", default=None, choices=["browser"],
+                     help="serve this stage from the browser worker instead of the pinned provider; "
+                          "named, never inferred, and it is not a fallback")
 
     status = sub.add_parser("status", help="project status")
     status.add_argument("project")
@@ -273,7 +276,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "run":
         with database.autocommit() as conn:
-            result = runner.run_stage(conn, store, args.project, args.stage, outdir=args.out)
+            result = runner.run_stage(conn, store, args.project, args.stage, outdir=args.out,
+                                      serve_with=args.serve_with)
         print(json.dumps(result, indent=2, sort_keys=True))
         return 0
 
