@@ -1279,3 +1279,27 @@ def test_the_retry_key_is_read_from_the_cut_row_so_a_rerun_finds_the_same_row(co
     rows = db.q(conn, "SELECT id FROM attempt WHERE retry_of = %s AND retry_index = 1",
                 (attempt["id"],))
     assert len(rows) == 1, "one retry for this index, however many times the run is re-entered"
+
+
+def test_the_correction_index_reads_the_row_it_answers_and_defaults_to_one(conn, project) -> None:
+    """The retry key comes from the attempt that was cut, never from a counter.
+
+    Two cases: no retry recorded yet, where the index is 1 and the row's NULL must not leak into
+    the key, and a second retry, where the index is the row's own 2 rather than a constant. The
+    survivor this covers is runner.py L273, ``row["retry_index"] or 1``, which survives a suite
+    that only ever exercises the first retry, where 1 and 1 are the same answer.
+    """
+    from pipe import runner
+
+    stage, attempt = _stage_and_attempt(conn, project)
+    db.x(conn,
+         "UPDATE attempt SET corrected_completion = 900, retry_index = NULL, finished_at = now() "
+         "WHERE id = %s", (attempt["id"],))
+    headroom, basis, attempt_id, index = runner._recorded_correction(conn, stage, 600)
+    assert (headroom, index, attempt_id) == (300, 1, attempt["id"])
+    assert "900 completion tokens" in basis
+
+    db.x(conn, "UPDATE attempt SET retry_index = 2 WHERE id = %s", (attempt["id"],))
+    headroom, basis, attempt_id, index = runner._recorded_correction(conn, stage, 600)
+    assert index == 2, (
+        "the index is the row's own, so a second retry cannot reuse the first retry's key")
