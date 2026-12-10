@@ -197,8 +197,11 @@ BOUNDARY_CONSTRUCTORS: dict[str, tuple[list[str], str]] = {
     "adapters.gemini.GeminiAdapter": (
         ["self:POSITIONAL_OR_KEYWORD:required", "provider_key:POSITIONAL_OR_KEYWORD:'gemini'",
          "transport:POSITIONAL_OR_KEYWORD:None",
+         "endpoint:POSITIONAL_OR_KEYWORD:'https://generativelanguage.googleapis.com/v1beta/models'",
          "credential_env:POSITIONAL_OR_KEYWORD:'GEMINI_API_KEY'"],
-        "inherits the transport field from Adapter; nothing here dials",
+        "inherits the transport field from Adapter; nothing here dials. endpoint is declared "
+        "because execution binds the transport from this attribute: without it a gemini "
+        "transport is refused as unbound, so the adapter could never dial at all",
     ),
     "adapters.groq.GroqAdapter": (
         ["self:POSITIONAL_OR_KEYWORD:required", "provider_key:POSITIONAL_OR_KEYWORD:'groq'",

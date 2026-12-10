@@ -16,6 +16,7 @@ import sys
 from dataclasses import dataclass, replace
 from pathlib import Path
 from types import ModuleType
+from urllib.parse import urlsplit
 
 import pytest
 
@@ -524,3 +525,49 @@ def test_a_refused_redirect_is_held_for_reconciliation_not_retried():
     assert answer.retry_policy == "held"
     assert answer.attempt_status == "ambiguous"
     assert answer.stage_state == "waiting_reconciliation"
+
+
+# Every shipped adapter is bound to one host and authenticates from one named variable. Both are
+# read from the adapter by ``execution`` to build the transport, so an adapter that declares
+# neither is a provider whose transport is refused as unbound, and one that declares the wrong
+# host is a provider that sends its key to somebody else's machine.
+DECLARED = {
+    "groq": ("https://api.groq.com/openai/v1/chat/completions", "GROQ_API_KEY"),
+    "openrouter": ("https://openrouter.ai/api/v1/chat/completions", "OPENROUTER_API_KEY"),
+    "gemini": ("https://generativelanguage.googleapis.com/v1beta/models", "GEMINI_API_KEY"),
+}
+
+
+def test_each_shipped_adapter_declares_its_own_host_and_its_own_credential() -> None:
+    """The endpoint and the credential variable an adapter declares are the ones execution binds.
+
+    The comparison is against the literal this test carries, not against the adapter's own
+    constant, so pointing an adapter at another provider's host fails here rather than passing
+    because both sides moved together.
+    """
+    for provider, (endpoint, credential_env) in DECLARED.items():
+        adapter = adapters.build(provider)
+        assert getattr(adapter, "endpoint", None) == endpoint, (
+            f"{provider} declares no endpoint or the wrong one; execution would bind its "
+            "transport to nothing or to another host")
+        assert getattr(adapter, "credential_env", None) == credential_env, (
+            f"{provider} does not name the variable it authenticates from")
+        assert urlsplit(adapter.endpoint).scheme == "https"
+
+
+def test_a_declared_endpoint_is_what_binds_the_transport(monkeypatch) -> None:
+    """A shipped adapter's declared endpoint produces a bound transport, not an unbound refusal.
+
+    This is the half that would have caught an adapter with no endpoint attribute at all: the
+    transport is built the way execution builds it, from the adapter's own attributes.
+    """
+    from types import SimpleNamespace
+
+    monkeypatch.setenv("PIPE_ALLOW_LIVE_PROVIDER", "1")
+    monkeypatch.setenv("GEMINI_API_KEY", "test-only-value")
+    adapter = adapters.build("gemini")
+    transport = LiveTransport(activation=SimpleNamespace(provider="gemini", commit="0" * 40),
+                              reservation=SimpleNamespace(provider_id="gemini"),
+                              endpoint=adapter.endpoint, credential_env=adapter.credential_env)
+    assert transport.endpoint == DECLARED["gemini"][0]
+    assert transport.provider_key == "gemini"

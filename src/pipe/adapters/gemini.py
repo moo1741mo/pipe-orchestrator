@@ -26,6 +26,11 @@ BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 @dataclass
 class GeminiAdapter(Adapter):
     provider_key: str = "gemini"
+    # The destination this adapter is bound to, declared here rather than left to the request it
+    # builds: execution reads this attribute to bind the transport, so an adapter without it is a
+    # provider that can never dial. The per-request URL carries the model, and the transport
+    # compares origins, so BASE is the binding and prepare() is free to append the model.
+    endpoint: str = BASE
     credential_env: str = "GEMINI_API_KEY"
 
     def prepare(self, request: Request) -> PreparedRequest:
