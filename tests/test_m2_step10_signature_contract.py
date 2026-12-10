@@ -27,7 +27,8 @@ import inspect
 from pathlib import Path
 
 from pipe import adapters, execution, routed_call, router
-from pipe.adapters import base, gemini, groq, openai_shape, openrouter, transport
+from pipe.adapters import (base, browser, gemini, groq, openai_shape, openrouter,
+                           transport)
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -37,6 +38,7 @@ ROOT = Path(__file__).resolve().parents[1]
 COVERED = {
     "adapters": adapters,
     "adapters.base": base,
+    "adapters.browser": browser,
     "adapters.gemini": gemini,
     "adapters.groq": groq,
     "adapters.openai_shape": openai_shape,
@@ -50,6 +52,7 @@ COVERED = {
 ADAPTER_FILES = {
     "adapters/__init__.py": "adapters",
     "adapters/base.py": "adapters.base",
+    "adapters/browser.py": "adapters.browser",
     "adapters/gemini.py": "adapters.gemini",
     "adapters/groq.py": "adapters.groq",
     "adapters/openai_shape.py": "adapters.openai_shape",
@@ -193,6 +196,16 @@ BOUNDARY_CONSTRUCTORS: dict[str, tuple[list[str], str]] = {
          "transport:POSITIONAL_OR_KEYWORD:None", "endpoint:POSITIONAL_OR_KEYWORD:''",
          "credential_env:POSITIONAL_OR_KEYWORD:''", "extra_headers:POSITIONAL_OR_KEYWORD:None"],
         "the same field as Adapter: a dataclass field, not an argument the execution path takes",
+    ),
+    "adapters.browser.BrowserAdapter": (
+        ["self:POSITIONAL_OR_KEYWORD:required", "provider_key:POSITIONAL_OR_KEYWORD:'browser-chat'",
+         "transport:POSITIONAL_OR_KEYWORD:None", "endpoint:POSITIONAL_OR_KEYWORD:None",
+         "credential_env:POSITIONAL_OR_KEYWORD:None"],
+        "inherits the transport field from Adapter and leaves it None. There is no wire to bind: "
+        "endpoint and credential_env are None by declaration, and what this adapter reaches is a "
+        "process it spawns, not a host. The names are inherited from the base class rather than "
+        "being a way past a check, which is why this one is declared and the API adapters' names "
+        "carry a value",
     ),
     "adapters.gemini.GeminiAdapter": (
         ["self:POSITIONAL_OR_KEYWORD:required", "provider_key:POSITIONAL_OR_KEYWORD:'gemini'",

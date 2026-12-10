@@ -224,7 +224,7 @@ def test_the_bundle_states_zero_deviation_when_there_is_none(conn, store, projec
     _stage, text = _render(conn, store, project)
     section = _section(text)
     assert "zero-deviation statement: no attempt in this round served a model other than" in section
-    assert "deviating served calls: 0 (live 0, stub 0)" in section
+    assert "deviating served calls: 0 (live 0, stub 0, browser 0)" in section
     assert "transport=stub" in section.split("--- model deviations ---")[0], \
         "the attempt lines above carry the transport, so a stub is never read as a live call"
 
@@ -248,7 +248,7 @@ def test_the_bundle_enumerates_every_deviating_served_call(conn, store, project,
     assert any(deviating in line for line in enumerated)
     assert not any(plain in line for line in enumerated), \
         "a served attempt that did not deviate is not enumerated as one"
-    assert "deviating served calls: 1 (live 0, stub 1)" in section, \
+    assert "deviating served calls: 1 (live 0, stub 1, browser 0)" in section, \
         "a stub deviation is counted as a stub, never as a live served deviation"
 
 
@@ -274,7 +274,7 @@ def test_deviation_and_reduced_context_are_independent(conn, store, project, tmp
     reduction_block = text.split("--- context reduction ---", 1)[1].split("--- model deviations ---", 1)[0]
 
     enumerated = [line for line in section.splitlines() if line.startswith("- attempt=")]
-    assert "deviating served calls: 2 (live 0, stub 2)" in section
+    assert "deviating served calls: 2 (live 0, stub 2, browser 0)" in section
     assert any(dev_reduced in line for line in enumerated), "a deviation with reduced context"
     assert any(dev_plain in line for line in enumerated), "a deviation without reduced context"
     assert not any(plain_reduced in line for line in enumerated), \
