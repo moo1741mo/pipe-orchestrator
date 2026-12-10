@@ -529,7 +529,8 @@ def test_an_overflow_from_a_shrunk_prompt_names_the_answer_budget_as_its_cause()
 
 def test_the_answer_budget_is_the_stages_declaration_and_never_the_window(conn, project) -> None:
     stage = projects.stage_row(conn, project["id"], "requirements")
-    assert runner._answer_budget(conn, stage) == 2048, "the catalog declares 2048 for this stage"
+    assert runner._answer_budget(conn, stage) == 14000, (
+        "the catalog declares 14000 for this stage: the free route reasons inside the same completion budget, so a 2048-token ask came back with an empty answer (record 15)")
     db.x(conn, "UPDATE stage_def SET answer_tokens = NULL WHERE key = 'requirements'")
     assert runner._answer_budget(conn, stage) == 1024, (
         "a stage that declares nothing gets the smallest sensible answer, never the window")
@@ -541,13 +542,23 @@ def test_every_catalog_stage_declares_an_answer_that_fits_the_free_tier_ceiling(
     together, so a stage whose declared answer plus headroom leaves nothing for the prompt cannot
     run on an 8000-token free-tier request at all."""
     catalog = json.loads((paths.fixtures_dir() / "catalog.json").read_text())
+    registry = json.loads((paths.fixtures_dir() / "registry.json").read_text())
+    # The ceiling belongs to the provider the stages are pinned to, not to a number chosen here:
+    # Groq's free tier caps a request at 8,000 tokens, the free endpoint this tree runs on now
+    # publishes 524,288 completion tokens, and the check is the same either way.
+    pinned = {pin["model_id"] for pins in registry["stage_pins"].values() for pin in pins.values()}
+    assert len(pinned) == 1, sorted(pinned)
+    pinned_id = sorted(pinned)[0]
+    model = next(row for row in registry["models"] if row["id"] == pinned_id)
+    ceiling = budget.request_ceiling(model["model_id"])
+    assert ceiling, f"no published request ceiling for {model['model_id']}"
     for stage in catalog["stages"]:
         answer = stage.get("answer_tokens")
         assert answer, f"{stage['key']} declares no answer budget"
-        ask = budget.output_budget("openai/gpt-oss-120b", answer)
-        assert budget.prompt_allowance(8000, ask) > 0, (
-            f"{stage['key']} declares a {answer}-token answer, which cannot fit an 8000-token "
-            "request once the reasoning headroom is counted")
+        ask = budget.output_budget(model["model_id"], answer)
+        assert budget.prompt_allowance(ceiling, ask) > 0, (
+            f"{stage['key']} declares a {answer}-token answer, which cannot fit a "
+            f"{ceiling}-token request once the reasoning headroom is counted")
 
 # --- R9-7: the retry policy is a recorded decision, and the ceiling has a consumer ---------------
 
@@ -1157,6 +1168,10 @@ def _cut_then_retry(conn, store, project, tmp_path, monkeypatch) -> dict:
 
     root = _activated_repo(tmp_path, "groq")
     _groq_rows(conn)
+    # This test is about the retry mechanics on Groq's 8,000-token ceiling, so the stage declares an
+    # answer that fits that ceiling. The shipped catalog declares 14,000 for the free endpoint the
+    # tree runs on now, which would not fit here and would change what the retry can ask for.
+    db.x(conn, "UPDATE stage_def SET answer_tokens = 1024 WHERE key = 'requirements'")
     stage = projects.stage_row(conn, project["id"], "requirements")
     _measured_ceiling(conn, stage, ceiling=8000, model_id="openai/gpt-oss-120b",
                       provider_id="groq")

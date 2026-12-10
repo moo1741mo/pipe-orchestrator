@@ -70,16 +70,9 @@ class OpenAICompatible(Adapter):
             raise http_error(self.provider_key, answer)
         raw = answer.raw
         data = require_object(raw, what=f"{self.provider_key} response")
-        choices = data.get("choices")
-        if not isinstance(choices, list) or not choices:
-            raise MalformedResponse(f"{self.provider_key}: no choices in the response")
-        first = choices[0]
-        if not isinstance(first, dict):
-            raise MalformedResponse(f"{self.provider_key}: the choice is not an object")
-        message = first.get("message")
-        if not isinstance(message, dict) or not isinstance(message.get("content"), str):
-            raise MalformedResponse(f"{self.provider_key}: the choice carries no message content")
-        text = message["content"]
+        # The usage is parsed before anything can refuse the body. A call whose content is empty
+        # still spent tokens, and a stage that fails to parse must record what it spent: on a
+        # 50-a-day free budget, attempts that report zero usage spend the day blind.
         usage_block = data.get("usage")
         usage = usage_from(usage_block, input_key="prompt_tokens",
                            output_key="completion_tokens", total_key="total_tokens")
@@ -89,6 +82,17 @@ class OpenAICompatible(Adapter):
                                         reasoning_key="reasoning_tokens")
         if thinking is not None and usage.status == usage.VALID:
             usage = replace(usage, reasoning_tokens=thinking)
+        choices = data.get("choices")
+        if not isinstance(choices, list) or not choices:
+            raise MalformedResponse(f"{self.provider_key}: no choices in the response", usage=usage)
+        first = choices[0]
+        if not isinstance(first, dict):
+            raise MalformedResponse(f"{self.provider_key}: the choice is not an object", usage=usage)
+        message = first.get("message")
+        if not isinstance(message, dict) or not isinstance(message.get("content"), str):
+            raise MalformedResponse(f"{self.provider_key}: the choice carries no message content",
+                                    usage=usage)
+        text = message["content"]
         # parsed before the truncation check on purpose: a cut call still reports what it spent
         require_complete(first.get("finish_reason"), what=f"{self.provider_key} answer",
                          usage=usage)

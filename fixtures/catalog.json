@@ -11,7 +11,7 @@
       "title": "Intake, feasibility pass, scoped requirements",
       "max_inner_repairs": 3,
       "max_outer_rounds": 3,
-      "answer_tokens": 2048,
+      "answer_tokens": 14000,
       "reasoning_effort": "medium"
     },
     {
@@ -24,7 +24,7 @@
       "title": "Interactive HTML mockups from design system",
       "max_inner_repairs": 3,
       "max_outer_rounds": 3,
-      "answer_tokens": 2048,
+      "answer_tokens": 14000,
       "reasoning_effort": "medium"
     },
     {
@@ -37,7 +37,7 @@
       "title": "Architecture, OpenAPI, SQL schema, authz matrix, threat model",
       "max_inner_repairs": 3,
       "max_outer_rounds": 3,
-      "answer_tokens": 2048,
+      "answer_tokens": 14000,
       "reasoning_effort": "medium"
     },
     {
@@ -50,7 +50,7 @@
       "title": "Backend build in the chosen pack",
       "max_inner_repairs": 3,
       "max_outer_rounds": 3,
-      "answer_tokens": 2048,
+      "answer_tokens": 14000,
       "reasoning_effort": "medium"
     },
     {
@@ -63,7 +63,7 @@
       "title": "Frontend build in the chosen pack",
       "max_inner_repairs": 3,
       "max_outer_rounds": 3,
-      "answer_tokens": 2048,
+      "answer_tokens": 14000,
       "reasoning_effort": "medium"
     },
     {
@@ -76,7 +76,7 @@
       "title": "Both composed, e2e on acceptance criteria",
       "max_inner_repairs": 3,
       "max_outer_rounds": 3,
-      "answer_tokens": 1024,
+      "answer_tokens": 14000,
       "reasoning_effort": "low"
     },
     {
@@ -89,7 +89,7 @@
       "title": "Full scans, ASVS evidence, traceability",
       "max_inner_repairs": 3,
       "max_outer_rounds": 3,
-      "answer_tokens": 1024,
+      "answer_tokens": 14000,
       "reasoning_effort": "low"
     },
     {
@@ -102,7 +102,7 @@
       "title": "Staging deploy, client acceptance",
       "max_inner_repairs": 3,
       "max_outer_rounds": 3,
-      "answer_tokens": 1024,
+      "answer_tokens": 14000,
       "reasoning_effort": "low"
     },
     {
@@ -115,7 +115,7 @@
       "title": "README, runbook, source transfer",
       "max_inner_repairs": 3,
       "max_outer_rounds": 3,
-      "answer_tokens": 1024,
+      "answer_tokens": 14000,
       "reasoning_effort": "low"
     }
   ],

@@ -458,16 +458,15 @@
       },
       "critic": {
         "tier": "T1",
-        "model_id": "openrouter-muse-ember-1-1-free",
+        "model_id": "openrouter-gemma-4-31b-free",
         "pinned_on": "2026-12-10",
         "record_path": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md",
-        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb.",
+        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb. The critic runs on a different family from the author, because a critic on the author's own family is not a second opinion and the database refuses it (check_critic_family): google/gemma-4-31b-it:free, also a free endpoint, with nvidia/nemotron-3.5-super-vl:free as its free fallback.",
         "capabilities": [
           "json_schema"
         ],
         "fallbacks": [
-          "openrouter-nemotron-3-5-super-vl-free",
-          "openrouter-gemma-4-31b-free"
+          "openrouter-nemotron-3-5-super-vl-free"
         ]
       }
     },
@@ -488,16 +487,15 @@
       },
       "critic": {
         "tier": "T2",
-        "model_id": "openrouter-muse-ember-1-1-free",
+        "model_id": "openrouter-gemma-4-31b-free",
         "pinned_on": "2026-12-10",
         "record_path": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md",
-        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb.",
+        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb. The critic runs on a different family from the author, because a critic on the author's own family is not a second opinion and the database refuses it (check_critic_family): google/gemma-4-31b-it:free, also a free endpoint, with nvidia/nemotron-3.5-super-vl:free as its free fallback.",
         "capabilities": [
           "json_schema"
         ],
         "fallbacks": [
-          "openrouter-nemotron-3-5-super-vl-free",
-          "openrouter-gemma-4-31b-free"
+          "openrouter-nemotron-3-5-super-vl-free"
         ]
       }
     },
@@ -518,16 +516,15 @@
       },
       "critic": {
         "tier": "T1",
-        "model_id": "openrouter-muse-ember-1-1-free",
+        "model_id": "openrouter-gemma-4-31b-free",
         "pinned_on": "2026-12-10",
         "record_path": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md",
-        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb.",
+        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb. The critic runs on a different family from the author, because a critic on the author's own family is not a second opinion and the database refuses it (check_critic_family): google/gemma-4-31b-it:free, also a free endpoint, with nvidia/nemotron-3.5-super-vl:free as its free fallback.",
         "capabilities": [
           "json_schema"
         ],
         "fallbacks": [
-          "openrouter-nemotron-3-5-super-vl-free",
-          "openrouter-gemma-4-31b-free"
+          "openrouter-nemotron-3-5-super-vl-free"
         ]
       }
     },
@@ -548,16 +545,15 @@
       },
       "critic": {
         "tier": "T2",
-        "model_id": "openrouter-muse-ember-1-1-free",
+        "model_id": "openrouter-gemma-4-31b-free",
         "pinned_on": "2026-12-10",
         "record_path": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md",
-        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb.",
+        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb. The critic runs on a different family from the author, because a critic on the author's own family is not a second opinion and the database refuses it (check_critic_family): google/gemma-4-31b-it:free, also a free endpoint, with nvidia/nemotron-3.5-super-vl:free as its free fallback.",
         "capabilities": [
           "json_schema"
         ],
         "fallbacks": [
-          "openrouter-nemotron-3-5-super-vl-free",
-          "openrouter-gemma-4-31b-free"
+          "openrouter-nemotron-3-5-super-vl-free"
         ]
       }
     },
@@ -578,16 +574,15 @@
       },
       "critic": {
         "tier": "T2",
-        "model_id": "openrouter-muse-ember-1-1-free",
+        "model_id": "openrouter-gemma-4-31b-free",
         "pinned_on": "2026-12-10",
         "record_path": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md",
-        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb.",
+        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb. The critic runs on a different family from the author, because a critic on the author's own family is not a second opinion and the database refuses it (check_critic_family): google/gemma-4-31b-it:free, also a free endpoint, with nvidia/nemotron-3.5-super-vl:free as its free fallback.",
         "capabilities": [
           "json_schema"
         ],
         "fallbacks": [
-          "openrouter-nemotron-3-5-super-vl-free",
-          "openrouter-gemma-4-31b-free"
+          "openrouter-nemotron-3-5-super-vl-free"
         ]
       }
     },
@@ -608,16 +603,15 @@
       },
       "critic": {
         "tier": "T2",
-        "model_id": "openrouter-muse-ember-1-1-free",
+        "model_id": "openrouter-gemma-4-31b-free",
         "pinned_on": "2026-12-10",
         "record_path": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md",
-        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb.",
+        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb. The critic runs on a different family from the author, because a critic on the author's own family is not a second opinion and the database refuses it (check_critic_family): google/gemma-4-31b-it:free, also a free endpoint, with nvidia/nemotron-3.5-super-vl:free as its free fallback.",
         "capabilities": [
           "json_schema"
         ],
         "fallbacks": [
-          "openrouter-nemotron-3-5-super-vl-free",
-          "openrouter-gemma-4-31b-free"
+          "openrouter-nemotron-3-5-super-vl-free"
         ]
       }
     },
@@ -638,16 +632,15 @@
       },
       "critic": {
         "tier": "T1",
-        "model_id": "openrouter-muse-ember-1-1-free",
+        "model_id": "openrouter-gemma-4-31b-free",
         "pinned_on": "2026-12-10",
         "record_path": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md",
-        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb.",
+        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb. The critic runs on a different family from the author, because a critic on the author's own family is not a second opinion and the database refuses it (check_critic_family): google/gemma-4-31b-it:free, also a free endpoint, with nvidia/nemotron-3.5-super-vl:free as its free fallback.",
         "capabilities": [
           "json_schema"
         ],
         "fallbacks": [
-          "openrouter-nemotron-3-5-super-vl-free",
-          "openrouter-gemma-4-31b-free"
+          "openrouter-nemotron-3-5-super-vl-free"
         ]
       }
     },
@@ -684,16 +677,15 @@
       },
       "critic": {
         "tier": "T2",
-        "model_id": "openrouter-muse-ember-1-1-free",
+        "model_id": "openrouter-gemma-4-31b-free",
         "pinned_on": "2026-12-10",
         "record_path": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md",
-        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb.",
+        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb. The critic runs on a different family from the author, because a critic on the author's own family is not a second opinion and the database refuses it (check_critic_family): google/gemma-4-31b-it:free, also a free endpoint, with nvidia/nemotron-3.5-super-vl:free as its free fallback.",
         "capabilities": [
           "json_schema"
         ],
         "fallbacks": [
-          "openrouter-nemotron-3-5-super-vl-free",
-          "openrouter-gemma-4-31b-free"
+          "openrouter-nemotron-3-5-super-vl-free"
         ]
       }
     }

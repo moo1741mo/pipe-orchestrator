@@ -59,3 +59,20 @@ def test_the_pinned_route_is_openrouter() -> None:
         if pin.get("model_id") not in openrouter_rows
     )
     assert not strays, f"stage pins that are not on the OpenRouter free route: {strays}"
+
+
+def test_the_critic_runs_on_a_different_family_from_the_author() -> None:
+    """A critic on the author's own family is not a second opinion, and the database refuses it.
+
+    The refusal is a trigger (check_critic_family), so a pin that puts both roles on one family
+    fails at review time, after the stage has already been paid for. This catches it at the pin.
+    """
+    families = {row["id"]: row["family"] for row in REGISTRY["models"]}
+    same: list[str] = []
+    for stage, pins in REGISTRY["stage_pins"].items():
+        author, critic = pins.get("author"), pins.get("critic")
+        if not author or not critic:
+            continue
+        if families.get(author["model_id"]) == families.get(critic["model_id"]):
+            same.append(f"{stage}: both on {families.get(author['model_id'])}")
+    assert not same, f"stages whose critic shares the author's family: {same}"

@@ -41,15 +41,40 @@ HEADROOM_MIN_SAMPLE = 20
 # "gpt-oss-120b". Orchestration knows the family, never which provider serves it.
 REASONING_FAMILY = "gpt-oss"
 
+# Families whose thinking is paid for out of the completion budget. muse-ember is here because the
+# live model list says so: ``"reasoning": {"mandatory": true, "default_effort": "max"}``. Its
+# reasoning is not optional and, left unsent, it runs at max and eats an entire stage-sized answer,
+# which is how a 2048-token ask came back with no content at all.
+REASONING_FAMILIES: tuple[str, ...] = (REASONING_FAMILY, "muse-ember")
+
+# What each family's request is capped at, in completion tokens. gpt-oss is Groq's free tier
+# (8,000 tokens a minute, prompt and completion together). muse-ember's number is the
+# ``max_completion_tokens`` the live model list publishes for its top provider: 524,288.
+REQUEST_CEILINGS: dict[str, int] = {REASONING_FAMILY: 8000, "muse-ember": 524288}
+
 
 def is_reasoning_model(model_id: str) -> bool:
     """Whether ``model_id`` names a model whose reasoning shares the completion budget."""
-    return REASONING_FAMILY in (model_id or "").lower()
+    lowered = (model_id or "").lower()
+    return any(family in lowered for family in REASONING_FAMILIES)
+
+
+def request_ceiling(model_id: str) -> int | None:
+    """The completion ceiling this model's provider publishes, or None when none was read."""
+    lowered = (model_id or "").lower()
+    for family, ceiling in REQUEST_CEILINGS.items():
+        if family in lowered:
+            return ceiling
+    return None
 
 
 # What a family accepts for reasoning_effort. A value outside it comes back from the provider as a
-# 400, which costs a call to learn, so it is refused here instead.
-SUPPORTED_EFFORTS: dict[str, tuple[str, ...]] = {REASONING_FAMILY: ("low", "medium", "high")}
+# 400, which costs a call to learn, so it is refused here instead. muse-ember's list is the
+# ``supported_efforts`` the live model list publishes.
+SUPPORTED_EFFORTS: dict[str, tuple[str, ...]] = {
+    REASONING_FAMILY: ("low", "medium", "high"),
+    "muse-ember": ("minimal", "low", "medium", "high", "xhigh", "max"),
+}
 
 
 def supported_efforts(model_id: str) -> tuple[str, ...]:

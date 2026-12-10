@@ -34,7 +34,14 @@ class DormantAdapter(AdapterError):
 
 
 class MalformedResponse(AdapterError):
-    """The provider answered with something that is not the response the contract expects."""
+    """The provider answered with something that is not the response the contract expects.
+
+    It carries the usage the response reported, because an unusable body is still a billed call.
+    """
+
+    def __init__(self, message: str, usage: "Usage | None" = None) -> None:
+        self.usage = usage
+        super().__init__(message)
 
 
 # The words providers use for "the completion stopped at the budget". A cut answer is not evidence
@@ -51,12 +58,12 @@ class TruncatedCompletion(MalformedResponse):
     truncated answer is not repaired, because a repair call would be cut at the same budget.
     """
 
-    def __init__(self, finish_reason: str, usage: Usage | None = None) -> None:
+    def __init__(self, finish_reason: str, usage: "Usage | None" = None) -> None:
         self.finish_reason = finish_reason
         # R9-12: the usage on a cut call is the best measurement of what the stage needed, so the
         # adapters parse it before they raise and the exception carries it rather than dropping it.
-        self.usage = usage
-        super().__init__(f"the completion stopped at the budget (finish_reason {finish_reason!r})")
+        super().__init__(f"the completion stopped at the budget (finish_reason {finish_reason!r})",
+                         usage=usage)
 
 
 def require_complete(finish_reason: Any, *, what: str = "answer",
