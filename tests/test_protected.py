@@ -105,6 +105,24 @@ def test_test_skip_markers_are_refused(marker: str) -> None:
     assert [v.rule for v in found] == ["TEST-SKIP-MARKER"]
 
 
+def test_an_explicit_skip_marker_list_is_boundary_aware() -> None:
+    """D-27: an explicit list must not fall back to substring matching.
+
+    ``xit(`` in a list against ``exit(`` in the content is the pair the defect was found
+    on: substring matching reports a hit, a word-boundary pattern does not. The second
+    half is the other direction, so a change that simply stopped matching cannot pass.
+    """
+    substring_case = [{"path": "src/app.test.ts",
+                        "content": "const exit = compute();\nif (exit(1)) {}\n"}]
+    assert protected.check_files(substring_case, protected.DEFAULT_PROTECTED_PATHS,
+                                 skip_markers=["xit("]) == []
+    real_marker = [{"path": "src/app.test.ts", "content": "xit(0);\n"}]
+    hit = protected.check_files(real_marker, protected.DEFAULT_PROTECTED_PATHS,
+                               skip_markers=["xit("])
+    assert [v.rule for v in hit] == ["TEST-SKIP-MARKER"]
+    assert "xit(" in hit[0].detail
+
+
 def test_a_marker_inside_a_comment_free_file_is_not_flagged() -> None:
     assert protected.check_files([{"path": "src/app.ts", "content": "export const x = 1;\n"}],
                                  protected.DEFAULT_PROTECTED_PATHS) == []
