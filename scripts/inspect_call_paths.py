@@ -76,6 +76,7 @@ TEST_FILES: frozenset[str] = frozenset({
     "tests/test_db_and_invariants.py",
     "tests/test_digest_definition.py",
     "tests/test_evidence_immutability.py",
+    "tests/test_brief_is_an_input.py",
     "tests/test_critic_is_recorded_without_a_call.py",
     "tests/test_cli_fresh_database.py",
     "tests/test_empty_content_usage.py",

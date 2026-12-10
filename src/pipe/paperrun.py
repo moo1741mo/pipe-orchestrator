@@ -71,3 +71,11 @@ def run_paper(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
             raise RuntimeError(f"paper run does not know how to handle {key}={stage['state']}")
 
     return {"project": project["name"], "completed": True, "log": log, "bundles": bundles_written}
+
+
+# The briefs a paper or test project is given. They are labelled as test input in their own text, and
+# they live here so the golden bundles and the tests are made from the same words.
+GOLDEN_BRIEFS = {
+    "intake": "SYNTHETIC TEST BRIEF: a members-and-records sample app for tests only.",
+    "design": "SYNTHETIC TEST BRIEF: a sample design brief for tests only.",
+}

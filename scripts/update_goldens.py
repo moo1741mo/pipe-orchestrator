@@ -67,8 +67,12 @@ def regenerate(destination: Path) -> list[Path]:
             migrate.up(conn)
             registry.seed(conn, registry_path=LOCAL_REGISTRY)
             _refuse_live_pins(conn)
-            projects.create_project(conn, name="golden-synthetic", data_class="synthetic",
-                                    frontend_pack_id="frontend-react", backend_pack_id="backend-node")
+            golden = projects.create_project(conn, name="golden-synthetic", data_class="synthetic",
+                                             frontend_pack_id="frontend-react",
+                                             backend_pack_id="backend-node")
+            for brief_name, brief_text in paperrun.GOLDEN_BRIEFS.items():
+                projects.register_brief(conn, ArtifactStore(Path(directory) / "store"), golden["id"],
+                                        brief_name, brief_text, actor="golden")
             out = Path(directory) / "bundles"
             result = paperrun.run_paper(conn, ArtifactStore(Path(directory) / "store"),
                                         "golden-synthetic", outdir=str(out))

@@ -178,6 +178,14 @@ def _packs(conn: psycopg.Connection, project: dict[str, Any]) -> tuple[str, str]
     return (frontend["id"] if frontend else "?", backend["id"] if backend else "?")
 
 
+def _task_text(stage: dict[str, Any], brief: dict[str, Any] | None) -> str:
+    task = f"{stage['title']} (stage {stage['ord']} of 9, tier {stage['tier']})"
+    if brief is None:
+        return task
+    return (f"{task}\n\nINPUT BRIEF ({brief['name']} v{brief['version_no']}, "
+            f"sha256 {brief['content_hash']}). Build to this brief:\n{brief['text'].rstrip()}")
+
+
 def _render_inputs(store: ArtifactStore, versions: Iterable[dict[str, Any]]) -> str:
     blocks: list[str] = []
     for version in versions:
@@ -194,6 +202,7 @@ def build_author_prompt(
     stage: dict[str, Any],
     catalog: dict[str, Any],
     upstream_versions: list[dict[str, Any]],
+    brief: dict[str, Any] | None = None,
 ) -> str:
     frontend, backend = _packs(conn, project)
     checklist = "\n".join(
@@ -203,7 +212,7 @@ def build_author_prompt(
         stage=stage["stage_key"],
         frontend_pack=frontend,
         backend_pack=backend,
-        task=f"{stage['title']} (stage {stage['ord']} of 9, tier {stage['tier']})",
+        task=_task_text(stage, brief),
         inputs=_render_inputs(store, upstream_versions),
         protected_paths=", ".join(protected.protected_paths_for(conn, project)),
         known_mistakes=catalog["known_mistakes"].get(stage["stage_key"], ""),
@@ -221,6 +230,7 @@ def packed_author_prompt(
     upstream_versions: list[dict[str, Any]],
     budget: int,
     summarise: Any = None,
+    brief: dict[str, Any] | None = None,
 ) -> tuple[str, context.Pack]:
     """The author prompt built through the reduction ladder, with its pack and its record.
 
@@ -245,7 +255,7 @@ def packed_author_prompt(
             stage=stage["stage_key"],
             frontend_pack=frontend,
             backend_pack=backend,
-            task=f"{stage['title']} (stage {stage['ord']} of 9, tier {stage['tier']})",
+            task=_task_text(stage, brief),
             inputs=kept.get("p2-inputs", "(omitted: the context was reduced to fit)"),
             protected_paths=", ".join(protected.protected_paths_for(conn, project)),
             known_mistakes=kept.get("p3-mistakes", "(omitted: the context was reduced to fit)"),

@@ -7,8 +7,11 @@ stage: design
 outer_round: 1 of 3
 bundle_hash: 1d38667c0cc65c65a3d6bdd122b6a3f72eece1676b744fe6a609f1bf4d79130b
 hash_rule: bundle_hash = sha256 over the candidate's sorted artifact versions (logical_name, version_no, content_hash), per plan 2.6/2.7; render_hash = sha256 of this rendered text and is stored on the bundle row, so timing text never moves bundle_hash
+input_briefs (every registered version; the stage was told the newest of its own):
+  brief design v1 sha256=327f5594666c9a76b92553df2eac1d297cf65648a6466cb7c61a5ceea3e3309f
+  brief intake v1 sha256=2a1817b2768289ff3c78a89adbd9639f787197c88fdf17d54a210ee7d8f39b9e
 source_commit: <none recorded>
-source_tree: 78e136d9f7f3817eaf615179129e5326d46f3b3e155e6268da7ca3c6cffffaa7 (from the gate rows the bundle carries)
+source_tree: 0c060d1683c0520fe36cba74c0edd14f98d9d6de3b7359ee4059236c64a050a7 (from the gate rows the bundle carries)
 working_tree: <not recorded> (no source tree artifact on this bundle)
 live_validation: none (replay-only evidence: every one of the 9 gate rows is a stub replay, so no command ran; the tree hash above is the tree the replay was recorded for, not a validated run)
 pack_pair: frontend-react@1.0.0 + backend-node@1.0.0 (certified 2026-12-05T00:00:00Z; FIXTURE cert_run_id=cert-golden-react-node-1: no certification run has happened, certification is M6 work)
@@ -18,14 +21,14 @@ rounds_so_far: 1 of 3
 round_source: outer_round is derived from the review rows for this stage (one row per review, highest round + 1 for the next bundle), not from a counter
 attempts:
 --- context reduction ---
-- attempt=75e008ca-092f-5510-ad30-3d31d1dbee24 pack=31c578144980 reduced=no tokens=1641 removed=- summarised=- kept_protected=p1-packs
+- attempt=3eb47a05-7cbd-548d-9b25-0b51d6919ee4 pack=f399da8b20f1 reduced=no tokens=1641 removed=- summarised=- kept_protected=p1-packs
 --- model deviations ---
 served calls in this round: 1 (live 0, stub 1, browser 0)
 deviating served calls: 0 (live 0, stub 0, browser 0)
 zero-deviation statement: no attempt in this round served a model other than the one it was pinned to, so there is no deviating served call to enumerate.
-- id=75e008ca-092f-5510-ad30-3d31d1dbee24 kind=author round=1 inner=0 tier=T2 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=31c578144980 pinned=stub-author-v1@local-stub serving=stub-author-v1@local-stub transport=stub deviation=no prompt_hash=31c578144980 input_bundle_hash=18bb71294503
+- id=3eb47a05-7cbd-548d-9b25-0b51d6919ee4 kind=author round=1 inner=0 tier=T2 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=f399da8b20f1 pinned=stub-author-v1@local-stub serving=stub-author-v1@local-stub transport=stub deviation=no prompt_hash=f399da8b20f1 input_bundle_hash=39eeb8909f6e
 --- routing decision ---
-attempt 75e008ca-092f-5510-ad30-3d31d1dbee24 role author: refused
+attempt 3eb47a05-7cbd-548d-9b25-0b51d6919ee4 role author: refused
   pin model: stub-author-v1, provider: local-stub, pinned on: 2026-12-05
   capabilities required: ['json_schema'], model declares: ['json_schema'], capability ok: True
   data class: synthetic, provider allows: ['synthetic', 'public'], data class ok: True

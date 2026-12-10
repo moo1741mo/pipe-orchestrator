@@ -18,6 +18,7 @@ from pathlib import Path
 import pytest
 
 from pipe import db, projects, runner
+from pipe import paperrun
 from pipe.store import ArtifactStore
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -54,9 +55,16 @@ def spawn(dsn: str, project_name: str, tmp_path: Path, *, point: str | None = No
         cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
 
 
-def make_project(conn, name: str) -> dict:
-    return projects.create_project(conn, name=name, data_class="synthetic",
-                                   frontend_pack_id="frontend-react", backend_pack_id="backend-node")
+def make_project(conn, name: str, *stores: ArtifactStore) -> dict:
+    """A project with its test briefs. The briefs are content addressed, so each store that a run
+    may read them from is given the same text."""
+    project = projects.create_project(conn, name=name, data_class="synthetic",
+                                      frontend_pack_id="frontend-react", backend_pack_id="backend-node")
+    for brief_name, text in paperrun.GOLDEN_BRIEFS.items():
+        projects.register_brief(conn, stores[0], project["id"], brief_name, text, actor="test")
+        for other in stores[1:]:
+            other.put(text)
+    return project
 
 
 @pytest.mark.parametrize("point,expected_state", [
@@ -70,7 +78,7 @@ def make_project(conn, name: str) -> dict:
 ])
 def test_a_sigkill_at_a_named_point_resumes_without_duplicate_work(
         point: str, expected_state: str, conn, dsn, tmp_path):
-    project = make_project(conn, f"kill-{point}")
+    project = make_project(conn, f"kill-{point}", ArtifactStore(tmp_path / "store"))
     marker = tmp_path / f"marker-{point}"
     child = spawn(dsn, project["name"], tmp_path, point=point)
     deadline = time.time() + 120
@@ -117,7 +125,7 @@ def test_a_signal_at_a_random_point_and_moment_never_duplicates_work(conn, dsn, 
     """
     order = random.sample(["attempt", "artifacts", "gates"], 3)
     for index, point in enumerate(order):
-        project = make_project(conn, f"kill-random-{index}")
+        project = make_project(conn, f"kill-random-{index}", ArtifactStore(tmp_path / "store"), ArtifactStore(tmp_path / f"run{index}" / "store"))
         child = spawn(dsn, project["name"], tmp_path / f"run{index}", point=point)
         marker = tmp_path / f"run{index}" / f"marker-{point}"
         deadline = time.time() + 120
@@ -182,7 +190,7 @@ def test_a_kill_between_two_files_resumes_with_the_complete_output_set(conn, dsn
     _store_output returned early whenever the attempt had any version, so a resumed run
     would have kept one file and called the set complete.
     """
-    project = make_project(conn, "kill-between-files")
+    project = make_project(conn, "kill-between-files", ArtifactStore(tmp_path / "store"))
     marker = tmp_path / "marker-artifacts-between-files"
     child = spawn(dsn, project["name"], tmp_path, point="artifacts-between-files")
     deadline = time.time() + 120

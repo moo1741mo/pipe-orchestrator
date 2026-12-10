@@ -68,6 +68,11 @@ def build_parser() -> argparse.ArgumentParser:
     create.add_argument("--fe", required=True)
     create.add_argument("--be", required=True)
 
+    brief_cmd = project_sub.add_parser("brief", help="register a new version of a project's brief")
+    brief_cmd.add_argument("project")
+    brief_cmd.add_argument("--name", required=True, choices=["intake", "design"])
+    brief_cmd.add_argument("--file", required=True)
+
     run = sub.add_parser("run", help="run one stage")
     run.add_argument("project")
     run.add_argument("stage")
@@ -271,6 +276,13 @@ def main(argv: list[str] | None = None) -> int:
         with database.transaction() as conn:
             counts = registry.seed(conn)
         print("seeded:", json.dumps(counts, sort_keys=True))
+        return 0
+
+    if args.command == "project" and args.project_command == "brief":
+        with database.autocommit() as conn:
+            row = projects.register_brief(conn, store, projects.require_project(conn, args.project)["id"],
+                                          args.name, Path(args.file).read_text(encoding="utf-8"))
+        print(f"registered {args.name} brief v{row['version_no']} sha256 {row['content_hash']}")
         return 0
 
     if args.command == "project":

@@ -375,6 +375,13 @@ def _header(conn: psycopg.Connection, store: ArtifactStore, bundle: dict[str, An
         "(logical_name, version_no, content_hash), per plan 2.6/2.7; render_hash = sha256 of this "
         "rendered text and is stored on the bundle row, so timing text never moves bundle_hash",
     ]
+    briefs = db.q(conn, "SELECT name, version_no, content_hash FROM project_brief "
+                        "WHERE project_id = %s ORDER BY name, version_no", (project["id"],))
+    if briefs:
+        lines.append("input_briefs (every registered version; the stage was told the newest of its own):")
+        lines.extend(f"  brief {b['name']} v{b['version_no']} sha256={b['content_hash']}" for b in briefs)
+    else:
+        lines.append("input_briefs: none registered")
     source = _source_tree(conn, store, bundle, stage)
     gate_tree = _gate_tree(conn, bundle)
     if source is None:

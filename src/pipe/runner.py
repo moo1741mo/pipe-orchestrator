@@ -78,8 +78,11 @@ def _catalog() -> dict[str, Any]:
                 json.loads((paths.fixtures_dir() / "catalog.json").read_text(encoding="utf-8")))
 
 
-def _input_bundle_hash(upstream: list[dict[str, Any]]) -> str:
-    return canonical_hash([[v["logical_name"], v["version_no"], v["content_hash"]] for v in upstream])
+def _input_bundle_hash(upstream: list[dict[str, Any]], brief: dict[str, Any] | None = None) -> str:
+    rows: list[list[Any]] = [[v["logical_name"], v["version_no"], v["content_hash"]] for v in upstream]
+    if brief is not None:
+        rows.append([f"brief/{brief['name']}", brief["version_no"], brief["content_hash"]])
+    return canonical_hash(rows)
 
 
 def _store_output(conn: psycopg.Connection, store: ArtifactStore, *, project: dict[str, Any],
@@ -408,6 +411,15 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
     pin = registry.model_pin(conn, stage["stage_key"], "author")
     if pin is None:
         raise RunRefused(f"no author model pinned for {stage['stage_key']}")
+    brief = None
+    brief_name = projects.BRIEF_FOR_STAGE.get(stage["stage_key"])
+    if brief_name is not None:
+        brief = projects.latest_brief(conn, store, project["id"], brief_name)
+        if brief is None:
+            raise RunRefused(
+                f"{stage['stage_key']} needs a {brief_name} brief and the project has none; "
+                f"register one with `pipe project brief {project['name']} --name {brief_name} --file F`. "
+                "There is no fall back to the catalog title.")
     # The pack is built against the pinned model's context window when the registry knows it, and
     # the record of that pack is written on the attempt: a reduced prompt is a materially different
     # input, so it is never silent (R4-3).
@@ -432,13 +444,14 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
     packed = None
     if budget is None:
         prompt_text = prompt.build_author_prompt(
-            conn, store, project=project, stage=stage, catalog=catalog, upstream_versions=upstream
+            conn, store, project=project, stage=stage, catalog=catalog, upstream_versions=upstream,
+            brief=brief,
         )
     else:
         try:
             prompt_text, packed = prompt.packed_author_prompt(
                 conn, store, project=project, stage=stage, catalog=catalog,
-                upstream_versions=upstream, budget=budget
+                upstream_versions=upstream, budget=budget, brief=brief
             )
         except failures.ContextOverflow as overflow:
             raise _overflow_caused_by_the_answer_budget(overflow, shrink) from overflow
@@ -449,7 +462,7 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
         inner_index=stage["inner_repairs_used"],
         pin=pin,
         prompt_hash=sha256_text(prompt_text),
-        input_bundle_hash=_input_bundle_hash(upstream),
+        input_bundle_hash=_input_bundle_hash(upstream, brief),
         input_version_ids=[v["id"] for v in upstream],
         # a retry answers the attempt that was cut, and the key carries that, so the second attempt
         # is a new row by construction rather than by a later update on the row it replaces

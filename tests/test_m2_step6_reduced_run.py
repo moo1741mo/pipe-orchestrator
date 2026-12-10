@@ -37,7 +37,8 @@ def test_a_reduced_run_is_marked_and_cannot_be_mistaken_for_a_full_one(conn, sto
                                                                       tmp_path) -> None:
     stage = projects.stage_row(conn, project["id"], "requirements")
     full_text = prompt.build_author_prompt(conn, store, project=project, stage=stage,
-                                           catalog=_catalog(), upstream_versions=[])
+                                           catalog=_catalog(), upstream_versions=[],
+                                           brief=projects.latest_brief(conn, store, project["id"], "intake"))
     full_hash = hashing.sha256_text(full_text)
 
     _set_window(conn, 400)  # a budget of 300 tokens: enough for the protected content, not the rest
@@ -62,7 +63,8 @@ def test_a_reduced_run_is_marked_and_cannot_be_mistaken_for_a_full_one(conn, sto
 def test_a_full_run_says_so_and_carries_no_reduction(conn, store, project, tmp_path) -> None:
     stage = projects.stage_row(conn, project["id"], "requirements")
     full_text = prompt.build_author_prompt(conn, store, project=project, stage=stage,
-                                           catalog=_catalog(), upstream_versions=[])
+                                           catalog=_catalog(), upstream_versions=[],
+                                           brief=projects.latest_brief(conn, store, project["id"], "intake"))
     _set_window(conn, 100000)
     runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
 

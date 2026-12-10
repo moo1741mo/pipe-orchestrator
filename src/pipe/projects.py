@@ -80,6 +80,43 @@ def create_project(
     return project
 
 
+BRIEF_NAMES = ("intake", "design")
+BRIEF_FOR_STAGE = {"requirements": "intake", "design": "design"}
+
+
+def register_brief(conn: psycopg.Connection, store: Any, project_id: str, name: str, text: str,
+                   *, actor: str = "operator") -> dict[str, Any]:
+    """Record a new version of a project's brief. Earlier versions stay; nothing is overwritten."""
+    if name not in BRIEF_NAMES:
+        raise ProjectError(f"unknown brief {name!r}; the briefs are {', '.join(BRIEF_NAMES)}")
+    if not text.strip():
+        raise ProjectError(f"the {name} brief is empty")
+    last = db.q1(conn, "SELECT max(version_no) AS n FROM project_brief WHERE project_id = %s AND name = %s",
+                 (project_id, name))
+    version_no = ((last or {}).get("n") or 0) + 1
+    digest, ref = store.put(text)
+    db.x(conn,
+         """INSERT INTO project_brief (id, project_id, name, version_no, content_hash, storage_ref, created_by)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)""",
+         (stable_id("project_brief", project_id, name, version_no), project_id, name, version_no,
+          digest, ref, actor))
+    events.log_event(conn, actor, "project.brief_registered",
+                     {"name": name, "version_no": version_no, "content_hash": digest},
+                     project_id=project_id)
+    row = db.q1(conn, "SELECT * FROM project_brief WHERE project_id = %s AND name = %s AND version_no = %s",
+                (project_id, name, version_no))
+    assert row is not None
+    return row
+
+
+def latest_brief(conn: psycopg.Connection, store: Any, project_id: str, name: str) -> dict[str, Any] | None:
+    row = db.q1(conn, """SELECT * FROM project_brief WHERE project_id = %s AND name = %s
+                          ORDER BY version_no DESC LIMIT 1""", (project_id, name))
+    if row is None:
+        return None
+    return dict(row, text=store.get(row["storage_ref"]))
+
+
 def get_project(conn: psycopg.Connection, ref: str) -> dict[str, Any] | None:
     return db.q1(conn, "SELECT * FROM project WHERE name = %s OR id::text = %s", (ref, ref))
 

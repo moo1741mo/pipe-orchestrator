@@ -99,15 +99,25 @@ def seeded(conn):
     return conn
 
 
+from pipe.paperrun import GOLDEN_BRIEFS as STUB_BRIEFS  # noqa: E402
+
+
+def register_stub_briefs(conn, store, project):
+    """The briefs a test project is given, labelled as test input, so a stage that needs one has one."""
+    for name, text in STUB_BRIEFS.items():
+        projects.register_brief(conn, store, project["id"], name, text, actor="test")
+    return project
+
+
 @pytest.fixture()
-def project(seeded):
-    return projects.create_project(
+def project(seeded, store):
+    return register_stub_briefs(seeded, store, projects.create_project(
         seeded,
         name="golden-synthetic",
         data_class="synthetic",
         frontend_pack_id="frontend-react",
         backend_pack_id="backend-node",
-    )
+    ))
 
 
 @pytest.fixture(scope="session", autouse=True)
