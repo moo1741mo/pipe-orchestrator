@@ -42,3 +42,21 @@ The fix declares the host, and the tests hold both halves: each shipped adapter 
 literal endpoint and credential variable the test carries, and a shipped adapter's endpoint
 produces a bound transport rather than an unbound refusal. Removing the endpoint attribute fails
 both, which is the pre-fix state exactly.
+
+## Defect found and fixed: the UI's own control inside the answer container
+
+**What happened.** The browser worker read an architecture answer that was complete and valid, and
+the parse failed on it. The answer container's `innerText` ends with a control the UI appends of
+its own, "Do you like this personality?", so `json.loads` on the whole block raised
+`Extra data: line 759`.
+
+**Why it mattered.** A driver that treats a failed parse as "no answer" would have retried a stage
+that had already succeeded, spent a second call, and left two answers behind for one stage. Worse
+if it had written the block out as the answer: the bundle would have carried a complete JSON
+object followed by English, and the corruption would have shown up later as a malformed artifact
+rather than as a parse error at the point of the mistake.
+
+**The mechanism.** The answer's text is not the container's text. The worker now cuts the first
+balanced JSON object out of the block, counting braces and skipping braces inside strings, and
+validates that object before calling the stage answered. The page text is kept beside it either
+way, so what the UI actually said survives the fix.
