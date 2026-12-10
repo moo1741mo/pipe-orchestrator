@@ -37,6 +37,7 @@ def build_repair_brief(
     stage: dict[str, Any],
     *,
     protected_paths: list[str] | None = None,
+    checklist_gaps: list[str] | None = None,
 ) -> dict[str, Any]:
     """Brief for the next author attempt.
 
@@ -75,7 +76,8 @@ def build_repair_brief(
             """,
             (attempt["id"],),
         )
-    if not defects and not gate_findings:
+    gaps = list(checklist_gaps or [])
+    if not defects and not gate_findings and not gaps:
         raise ValueError(f"{stage['stage_key']}: nothing to repair (no failing review and no failing gate)")
 
     versions = _rejected_versions(conn, stage)
@@ -121,6 +123,11 @@ def build_repair_brief(
         )
     if not gate_findings:
         lines.append("- <none>")
+    if gaps:
+        lines.append("checklist items this submission did not answer, each needing status, cited "
+                     "evidence and a reason:")
+        for gap in gaps:
+            lines.append(f"- {gap}")
     lines.append("")
     lines.append("RULES")
     for index, rule in enumerate(CONSTRAINTS, start=1):

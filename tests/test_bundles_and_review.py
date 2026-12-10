@@ -230,11 +230,17 @@ def test_checklist_item_without_evidence_is_shown_as_missing(conn, store, projec
         output["checklist"] = output["checklist"][:-1]
         return output
 
+    # The item stays unfilled through the repair loop: an unfilled checklist now costs a repair,
+    # so the bundle shows MISSING only when the repair budget is spent (see
+    # tests/test_checklist_coverage.py for the repair path itself).
     monkeypatch.setattr(stub, "author_output", blank_checklist)
+    monkeypatch.setattr(stub, "repair_output",
+                        lambda stage_key, defects: blank_checklist(stage_key))
     result = runner.run_stage(conn, store, project["name"], "requirements", stubs=stub,
                               outdir=str(tmp_path))
     text = Path(result["bundle_path"]).read_text()
     assert "| MISSING | evidence: - | reason: item not filled by the author" in text
+    assert result["checklist_gaps"], "and the run names the item it could not get filled"
 
 
 def test_asks_are_capped_at_five(conn, store, project, tmp_path, monkeypatch):

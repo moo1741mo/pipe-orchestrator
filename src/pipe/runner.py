@@ -17,6 +17,7 @@ from . import (
     artifacts,
     attempts,
     bundles,
+    checklist,
     db,
     events,
     execution,
@@ -585,7 +586,8 @@ def _repair(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
     pin = registry.model_pin(conn, stage["stage_key"], "author")
     if pin is None:
         raise RunRefused(f"no author model pinned for {stage['stage_key']}")
-    brief = repair_mod.build_repair_brief(conn, store, stage)
+    brief = repair_mod.build_repair_brief(
+        conn, store, stage, checklist_gaps=checklist.gaps(conn, store, stage, catalog))
     pinned = _pinned_brief(conn, store, project, stage, upstream)
     prompt_text = prompt.build_repair_prompt(brief=brief["text"], input_brief=pinned)
     attempt, _created = attempts.get_or_create(
@@ -758,9 +760,16 @@ def _run_stage(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
         _record_gates(conn, store, stage, attempt, stubs, stage["inner_repairs_used"],
                       source_tree_hash=_run_tree())
         failures = gates.blocking_failures(conn, attempt["id"])
-        if failures and stage["inner_repairs_used"] < stage["max_inner_repairs"]:
-            stage = state.transition(conn, stage, "repairing", actor="orchestrator",
-                                     reason=f"blocking gates failed: {', '.join(f['gate_def_id'] for f in failures)}")
+        checklist_gaps = checklist.gaps(conn, store, stage, catalog)
+        if (failures or checklist_gaps) and stage["inner_repairs_used"] < stage["max_inner_repairs"]:
+            if failures:
+                reason = f"blocking gates failed: {', '.join(f['gate_def_id'] for f in failures)}"
+            else:
+                reason = (f"{len(checklist_gaps)} checklist items left unfilled by the submission")
+                events.log_event(conn, "orchestrator", "checklist.incomplete",
+                                 {"stage": stage_key, "gaps": checklist_gaps},
+                                 project_id=project["id"], stage_id=stage["id"])
+            stage = state.transition(conn, stage, "repairing", actor="orchestrator", reason=reason)
             db.x(conn, "UPDATE stage SET inner_repairs_used = inner_repairs_used + 1 WHERE id = %s",
                  (stage["id"],))
             stage = projects.stage_row(conn, project["id"], stage_key)
@@ -783,7 +792,8 @@ def _run_stage(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
                 "bundle_hash": bundle["bundle_hash"], "bundle_path": written["path"],
                 "tokens": written["tokens"], "text_ref": written["text_ref"],
                 "inner_repairs_used": stage["inner_repairs_used"],
-                "blocking_failures": [f["gate_def_id"] for f in failures]}
+                "blocking_failures": [f["gate_def_id"] for f in failures],
+                "checklist_gaps": checklist_gaps}
     raise RunRefused(f"{stage_key}: ended in {stage['state']}")
 
 

@@ -13,7 +13,7 @@ input_brief_used: intake v1 sha256=2a1817b2768289ff3c78a89adbd9639f787197c88fdf1
 SYNTHETIC TEST BRIEF: a members-and-records sample app for tests only.
 --- end input brief ---
 source_commit: <none recorded>
-source_tree: 3e5d14a12c5ede61a99f1ee70a246ccfc672797657f4737a6f3d4c648c887fd6 (from the gate rows the bundle carries)
+source_tree: 821cc006d4e8c4440d8a87eff031d87c12e2007cbb3fd32d5cafd47538d5cc92 (from the gate rows the bundle carries)
 working_tree: <not recorded> (no source tree artifact on this bundle)
 live_validation: none (replay-only evidence: every one of the 11 gate rows is a stub replay, so no command ran; the tree hash above is the tree the replay was recorded for, not a validated run)
 pack_pair: frontend-react@1.0.0 + backend-node@1.0.0 (certified 2026-12-05T00:00:00Z; FIXTURE cert_run_id=cert-golden-react-node-1: no certification run has happened, certification is M6 work)
