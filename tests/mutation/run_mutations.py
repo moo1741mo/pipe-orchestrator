@@ -66,7 +66,12 @@ TARGETS = {
                  "tests/test_m2_step6_chaos_through_the_paths.py",
                  "tests/test_m2_step6_classification_boundary.py",
                  "tests/test_m2_step6_retry_persistence.py",
-                 "tests/test_m2_step7_capacity.py"),
+                 "tests/test_m2_step7_capacity.py",
+                 # D-47: the failure-answers suite is here because it is the only place that
+                 # calls _shrink_to_the_ceiling with a None prompt budget and a real ceiling.
+                 # Without it "budget is None" could be inverted to "budget is not None" and
+                 # every mutant in this module still died, which is how that one survived.
+                 "tests/test_m2_step6_failure_answers.py"),
 }
 
 # Mutants that cannot be killed because they do not change behaviour, with the reason.
