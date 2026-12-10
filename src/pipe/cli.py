@@ -250,7 +250,12 @@ def main(argv: list[str] | None = None) -> int:
     store = _store()
 
     if args.command == "db":
-        with database.transaction() as conn:
+        # Autocommit, not one outer transaction: migrate.up wraps each migration in its own
+        # transaction, and PostgreSQL will not let a later transaction use an enum value an
+        # earlier one added until that one has committed. Inside an outer transaction those
+        # inner blocks are savepoints, so 0007's added values are invisible to 0008 and a fresh
+        # database cannot be built at all. Each migration still commits on its own.
+        with database.autocommit() as conn:
             if args.db_command == "up":
                 print("applied:", migrate.up(conn) or "nothing to do")
             elif args.db_command == "down":
