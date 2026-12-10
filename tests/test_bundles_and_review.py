@@ -152,6 +152,26 @@ def test_bundle_splits_into_numbered_parts_when_it_is_long():
     assert all("1. HEADER" in part for part in parts)
 
 
+PROVENANCE_LINES = ("source_tree:", "live_validation:")
+
+
+def _format_without_provenance(text: str) -> str:
+    """The bundle text with its two provenance lines removed.
+
+    Those two lines are properties of the tree and of the evidence, not of the format: the
+    source_tree line carries the digest of the working tree, which changes whenever any
+    covered file changes, and the live_validation line reports what the gate rows are. A
+    golden file pinned to either would move on every commit and stop being a regression
+    signal, so the golden covers the rest of the format and the two lines are held by
+    test_the_header_reads_the_tree_from_the_gate_rows and
+    test_the_header_states_that_replay_evidence_is_not_a_validation, which read them from a
+    live bundle and compare them to the measurement rather than to a fixture. Both sides of
+    the comparison drop the lines, so the golden files on disk stay as they were.
+    """
+    return "".join(line for line in text.splitlines(keepends=True)
+                   if not line.startswith(PROVENANCE_LINES))
+
+
 @pytest.mark.parametrize("stage_key", ["requirements", "design", "contract_schema", "backend",
                                        "frontend", "integration", "qa_security",
                                        "staging_acceptance", "handoff"])
@@ -162,7 +182,9 @@ def test_every_stage_bundle_matches_its_golden_file(conn, store, project, tmp_pa
     for path in produced:
         golden = GOLDEN / path.name
         assert golden.exists(), f"missing golden file {golden}"
-        assert path.read_text() == golden.read_text(), f"{path.name} differs from its golden file"
+        assert (_format_without_provenance(path.read_text())
+                == _format_without_provenance(golden.read_text())), \
+            f"{path.name} differs from its golden file"
 
 
 def test_bundle_hash_covers_the_artifact_versions(conn, store, project, tmp_path):
@@ -342,6 +364,20 @@ def test_the_header_reads_the_tree_from_the_gate_rows(conn, store, project, tmp_
     expected = selfbundle.source_tree(paths.ROOT)["tree_sha256"]
     assert f"source_tree: {expected} (from the gate rows the bundle carries)" in text
     assert "source_tree: <none recorded>" not in text
+
+
+def test_the_header_states_that_replay_evidence_is_not_a_validation(conn, store, project, tmp_path):
+    """The other provenance line: what the bundle says its evidence supports.
+
+    A stub run records a real tree digest, so the header must not leave a reader to infer
+    that a matching digest means the gates were run. The line says replay-only and names the
+    stub marker, and it is read from the rows rather than from a fixture.
+    """
+    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    text = Path(result["bundle_path"]).read_text()
+    assert "live_validation: none (replay-only evidence" in text
+    assert runner.STUB_TOOL_VERSION in gates.REPLAY_TOOL_VERSION
+    assert "no command ran" in text
 
 
 def test_a_live_validation_claim_is_refused_on_replay_only_evidence(conn, store, project, tmp_path):
