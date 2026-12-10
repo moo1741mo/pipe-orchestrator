@@ -18,7 +18,8 @@ MAX_LOOPS_PER_STAGE = 12
 
 
 def run_paper(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
-              stubs: StubAgents | None = None, outdir: str | None = None) -> dict[str, Any]:
+              stubs: StubAgents | None = None, outdir: str | None = None,
+              serve_with: str | None = None) -> dict[str, Any]:
     stubs = stubs or StubAgents()
     project = projects.require_project(conn, project_ref)
     log: list[dict[str, Any]] = []
@@ -41,7 +42,8 @@ def run_paper(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
                 return {"project": project["name"], "completed": False, "log": log,
                         "bundles": bundles_written, "stopped_at": key}
             if stage["state"] in ("pending", "ready", "repairing", "gating", "invalidated"):
-                result = runner.run_stage(conn, store, project["name"], key, stubs=stubs, outdir=outdir)
+                result = runner.run_stage(conn, store, project["name"], key, stubs=stubs,
+                                          outdir=outdir, serve_with=serve_with)
                 log.append({"stage": key, "action": "run", "state": result["state"],
                             "bundle": result["bundle_path"], "inner_repairs_used": result["inner_repairs_used"]})
                 bundles_written.append({"stage": key, "path": result["bundle_path"],

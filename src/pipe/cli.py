@@ -149,6 +149,9 @@ def build_parser() -> argparse.ArgumentParser:
     paper = sub.add_parser("paper-run", help="golden project through all nine stages (stub agents)")
     paper.add_argument("project")
     paper.add_argument("--out", default=None)
+    paper.add_argument("--serve-with", dest="serve_with", default=None, choices=["browser"],
+                       help="serve every stage from the browser worker instead of the pinned "
+                            "provider; named, never inferred, and it is not a fallback")
 
     pol = sub.add_parser("policy", help="owner-only policy changes (plan rule 9)")
     pol_sub = pol.add_subparsers(dest="policy_command", required=True)
@@ -368,7 +371,8 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.command == "paper-run":
         with database.autocommit() as conn:
-            result = paperrun.run_paper(conn, store, args.project, stubs=StubAgents(), outdir=args.out)
+            result = paperrun.run_paper(conn, store, args.project, stubs=StubAgents(),
+                                        outdir=args.out, serve_with=args.serve_with)
         print(json.dumps(result, indent=2, sort_keys=True))
         return 0 if result["completed"] else 1
 
