@@ -258,6 +258,9 @@ def test_scenario2_the_permitted_loopback_call_succeeds_and_registers(conn) -> N
     assert run["payload"] in result["response_text"], result["response_text"]
     assert result["parsed"] == {"summary": run["payload"]}, result["parsed"]
     assert result["prepared_url"] == run["url"], result
+    # the worker's own account of what it built: exactly one transport, bound, for the canary
+    # provider. A run that dialled twice, or built one for another provider, shows up here.
+    assert result["constructions"] == [[_fixture("provider")["provider"]["id"], True]], result
 
     harness.assert_dead(run["worker_pid"], "the dial worker")
     server_pid = int(run["ready"].read_text(encoding="utf-8"))
