@@ -1,0 +1,64 @@
+{
+  "note": "The four M1 review verdicts the review rows name, committed as bytes so the hashes D-22-provenance.txt recorded can be checked by anyone. The hashes did not change; the location did. Round 4's file carries its own source header; for all four the primary source is the chat URL, message position and logged time below.",
+  "copy_not_artifact": {
+    "path": "docs/evidence/verdicts/m1-review-verdicts-recovered-2026-12-10.txt",
+    "bytes": 53262,
+    "sha256": "18b7ff6da609647d3a7231601e955a982d2124bb9fce85d4cdf965a8b41d7887",
+    "what_it_is": "page text copied out of the source conversation, message by message, recovered 2026-12-10. It is a copy of the reviewer's words, not the bytes of the four verdict-*.txt artifacts above: a browser copy hashes differently, so the artifact hashes stay the ones recorded, and nothing here replaces them."
+  },
+  "two_assistants_ruled_on_the_same_identifiers": {
+    "claude": "raised D-27 to D-38 in round 4 and disposed of some of them in a delta verdict on 6 December 2026 at 10:08 PM. Claude's verdicts stay as the record of what was raised, and fixtures/m1_review_history.json naming claude on all four rows is correct as history.",
+    "owner_decision": "the owner made ChatGPT the reviewer with Claude as fallback at 11:14 PM on 6 December 2026.",
+    "authoritative": "ChatGPT's rulings of 10 December 2026 are the authoritative dispositions: D-27, D-29 and D-33 closed, D-32 partly open."
+  },
+  "verdicts": [
+    {
+      "round": 1,
+      "verdict": "fail",
+      "path": "docs/evidence/verdicts/verdict-cc81ecee.txt",
+      "bytes": 7013,
+      "sha256": "7db01430c81394bf499d71e2d50f0182641f0b6512a93ff43a8728ac78221f17",
+      "primary_source_url": "https://claude.ai/chat/4b22d3e0-fb61-4991-af9f-47aa77446c6a",
+      "primary_source_position": "message 8 of 32",
+      "primary_source_logged": "6 December 2026, 12:13 AM",
+      "defects_raised": "D-01 to D-10",
+      "recovered_on": "2026-12-10"
+    },
+    {
+      "round": 2,
+      "verdict": "fail",
+      "path": "docs/evidence/verdicts/verdict-round2-0eb26ab1.txt",
+      "bytes": 7531,
+      "sha256": "015da432bed2baa558aea52da8f0a8653af85fa78a860f9edb61603f8d4073d8",
+      "primary_source_url": "https://claude.ai/chat/4b22d3e0-fb61-4991-af9f-47aa77446c6a",
+      "primary_source_position": "message 10 of 32",
+      "primary_source_logged": "6 December 2026, 12:26 AM",
+      "defects_raised": "D-11 to D-17",
+      "recovered_on": "2026-12-10"
+    },
+    {
+      "round": 3,
+      "verdict": "escalate",
+      "path": "docs/evidence/verdicts/verdict-round3-5e85965b-58cb1bff.txt",
+      "bytes": 10468,
+      "sha256": "5e85965b65686ea86a67d128ee34abfe88971e0ba560446cebdd642a78bd1785",
+      "primary_source_url": "https://claude.ai/chat/4b22d3e0-fb61-4991-af9f-47aa77446c6a",
+      "primary_source_position": "message 14 of 32",
+      "primary_source_logged": "6 December 2026, 06:13 AM",
+      "defects_raised": "D-18 to D-26, and D-02, D-03, D-04 and D-06 reopened",
+      "recovered_on": "2026-12-10"
+    },
+    {
+      "round": 4,
+      "verdict": "escalate",
+      "path": "docs/evidence/verdicts/verdict-round4-2026-12-06-713b793a.txt",
+      "bytes": 12607,
+      "sha256": "df0ef768ff467cee73ca49444f780ea9822535c8606cb07ecbba3ca9720a1e9b",
+      "primary_source_url": "https://claude.ai/chat/4b22d3e0-fb61-4991-af9f-47aa77446c6a",
+      "primary_source_position": "message 24 of 32",
+      "primary_source_logged": "6 December 2026, 11:25 AM",
+      "defects_raised": "D-27 to D-38",
+      "recovered_on": "2026-12-10"
+    }
+  ]
+}

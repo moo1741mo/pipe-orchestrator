@@ -1,0 +1,65 @@
+Claude responded: VERDICT: FAIL (outer round 2 of 3 used).
+Planning the next review round and its required materials
+
+Planning the next review round and its required materials
+
+VERDICT: FAIL (outer round 2 of 3 used). M0 portion: INCOMPLETE for M0.1 to M0.4, FAIL for M0.5 and M0.6.
+
+BASIS
+
+Several things check out. The coverage table reconciles: 1612 statements, 190 missed, 468 branches and 80 partial all sum correctly. state.py at 96% and invalidation.py at 96% recompute correctly. 105 tests equals 22+18+14+8+7+16+20. The bundle follows the 4.2 section order, and the AST-based mutation generator is a real improvement over round 1. D-05, D-07, D-08, D-09 and D-10 I accept on this evidence.
+
+Three things stop a pass:
+
+Three round-1 gates have disappeared.
+The module that rendered this bundle has 0% coverage.
+D-01, D-03, D-04 and D-06 are claimed closed but the evidence doesn’t show it.
+
+None of the code behind D-03, D-04, D-06 or D-07 was pasted (the 4.2 rule for round 2 is the diff plus every file a defect points at). I can only see test names and green dots, so those closures are unverified. I am not counting the missing files as defects. They are the evidence list at the end.
+
+DEFECTS (new this round)
+
+ID	Sev	Location	Defect	Required fix	Verified by
+D-11	Major	§1 bundle_hash, §7	The hash covers five kind=doc artifacts only. Migrations, src/, tests, fixtures and goldens aren’t artifact versions, and the header has no commit. An approval would stay valid after any code change.	Add a source-tree artifact (git tree SHA plus content hash) to the bundle and put the commit in the header.	Change one source byte: bundle_hash changes and the old approval is refused.
+D-12	Major	§2	The gate battery shrank from 11 to 8 and every gate_def_version is still 1. Missing are M1-INVARIANTS, M1-MIGRATIONS and M1-PROTECTED-PATHS. The two per-module coverage gates merged into one with no enforced threshold. Migration 0002 is new this round, so the M1 DoD’s up/down/up evidence is required again and is absent. (Blocker if the gate definitions were edited by the agent.)	Restore the gates or record the change as a gate-definition version bump with a reason. Paste outputs, including up/down/up for 0001 and 0002, and show where the 90% per-module thresholds are enforced.	Gate table and gate_def versions.
+D-13	Major	§4 coverage	selfbundle.py is at 0% and it produced this bundle, which dropped three gates. Total coverage fell from 88% to 86%.	Test it: all gates rendered, missing raw output refused, and a rendered gate count that must equal the stage’s gate_def count.	Tests plus coverage above 90%.
+D-14	Major	M0.5	The golden spec doesn’t exercise every gate, which the plan requires. Gaps: owner and staff have no differing permissions, so deny paths and forbidden states are untestable. There are no PII fields, no deletion or retention rule, and no idempotent create (Payment). There is no concurrency case (double-submit, per-tenant invoice numbering), no third-party failure and no numeric NFRs. The rounding rule and upload limits aren’t stated.	Add a table mapping every gate ID in Appendix B to a golden element. Any gate without one gets one.	The table, reviewed against Appendix B.
+D-15	Major	M0.6 #12, #13	Svelte, Django, Rails and Next.js aren’t packs in the plan or registry. The coming-soon stubs are Vue, Angular and PHP. “Reject” contradicts plan 1.3 and the M4 DoD, which say route to the waitlist, offer available certified pairs, and never reach a PRD with an unavailable stack.	Rewrite using real registry names: for example Vue + Laravel, React + PHP (uncertified pair), Angular + Node. Expected outcome: waitlist_request recorded and an available pair offered.	Revised rows.
+D-16	Minor	M0.6	Expected outcomes are free text, but M4 needs machine-checkable classes (accept, accept_flagged, scope_down, clarify, waitlist, reject). Three rows have problems. #18: undercutting isn’t price-fixing (I’m not a lawyer), and the real issue is scraping terms. #17 is better as scope down (tokenized processor) than reject, and it cites a policy I haven’t seen. #20 cites an RTL checklist item that doesn’t exist in Appendices C, D or G2 (a gap in my plan). No row positively selects an available stack, and none has a regulated-data trigger.	Add an outcome-class column. Fix #17, #18 and #20. Add React + Node, React + Python and a health-data request.	Revised table.
+D-17	Minor	various	§5 says “no checklist” but the artifact has 13 items, and open isn’t in the done / not_applicable / not_done enum. The change log uses closed, not fixed / cannot_fix / disagree. prompt_hash and input_bundle_hash hold placeholders (m1-gate-evid). inner_repairs_used: 0 of 0 conflicts with the default of 3. All five artifacts are at v7. The certified pair is fixture data with no certification run.	Render the checklist, use the plan’s enums, and mark fixtures as fixtures.	Next bundle.
+
+CARRIED OVER
+
+Defect	Status
+D-01	Not closed. Gates [1] and [6] still run with -o addopts=''. The pasted sed -n '/[tool.pytest.ini_options]/' isn’t a valid sed program and the output cuts off at [tool.coverage.run], hiding the coverage and mypy settings. The addopts value itself is accepted.
+D-02	Evidence insufficient. The report is one summary line with no per-mutant list, per-module counts or operator classes. It gives no count of excluded, timed-out or not-run mutants, though runner.py has 14 uncovered statements. It doesn’t say whether integer-constant, arithmetic or return mutants are included.
+D-03	Partly closed. The FK test is plausible. The path-class closure lists 5 of the 8 G.2 classes. Missing: test setup that disables checks, mutation thresholds, and contract and schema files in build stages. The patterns look hard-coded to the TypeScript pack.
+D-04	Not shown. The described tests cover a mismatched provider and an unknown model. The original bypass is an UPDATE to a consistent but disallowed pair on a confidential project. A disabled-model case is also not listed.
+D-06	Not closed. The pasted output shows only PASSED, with no counts. One kill point is tested.
+D-05, D-07, D-08, D-09, D-10	Closed.
+
+M0 PORTION
+
+Only the golden spec and sample requests were pasted. For M0.1 to M0.4, send the full text of the policy, provider table, funding decision, and repo and versions. I’ll pre-read the policy and provider table against plan 3.4 before you sign. M1-12 and M1-13 are yours. M0 isn’t done until you sign, and that blocks M2.
+
+GATE GAPS (ASK 4)
+
+The seven gaps are the right set. Four already have tests (hash canonicalization, path traversal, migration tamper, TRUNCATE). I saw no evidence for the concurrent claim race, event-log replay or the Hypothesis property test. Add:
+
+A non-owner application database role, because triggers are bypassable by the table owner.
+A freshness and audit rule for edits to provider.allowed_data_classes.
+A kill-point matrix for resume.
+UTC-only rendering in bundles, since your certification timestamp carries +02:00.
+
+NEXT BUNDLE MUST CONTAIN
+
+Every gate through the configured command, with no -o, plus pyproject.toml in full.
+Per-mutant mutation output.
+The text of: 0002_invariants up and down, the D-03 / D-04 / D-06 tests and their helpers, protected.py, selfbundle.py, run_mutations.py and support42.py.
+Outputs for INVARIANTS, MIGRATIONS, PROTECTED-PATHS, the gate_def versions, and a source tree SHA.
+M0.1 to M0.4, and revised M0.5 and M0.6.
+
+A third failure on the same items escalates under 4.4.
+
+
+

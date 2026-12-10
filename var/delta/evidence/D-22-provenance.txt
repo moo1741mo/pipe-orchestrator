@@ -60,3 +60,30 @@ Round 3 was recovered from the reviewer's own delivery of the file: 10,468 bytes
 hash above, which matches the 5e85965b prefix in the artifact's own name. Round 4 is the
 copy held in this sandbox; a copy taken from the browser hashes differently and is not
 compared against this one.
+
+WHERE THE BYTES ARE NOW (correction, 2026-12-10)
+
+The section above says each file "is hashed as it is held here", and that was true only on the
+machine that wrote it: none of the four was in the tree, so a reader could not check a single hash.
+They are in the tree now, at docs/evidence/verdicts/, with the same byte counts and the same sha256
+values. The hashes did not change; the location did. docs/evidence/verdicts/manifest.json carries
+the same mapping in machine-readable form, with each file's recovery date.
+
+Round 4's file carries its own header with the source chat URL and its capture time, and the
+manifest repeats them. Rounds 1 to 3 do not: their primary source URL and message position were not
+recovered in this environment, and nothing here invents one. Until they are, the reference for
+those three rounds resolves to a committed file whose bytes hash as recorded, not to the chat.
+
+THE PRIMARY SOURCE (correction, 2026-12-10)
+
+All four verdicts, and the delta review, are in one conversation:
+https://claude.ai/chat/4b22d3e0-fb61-4991-af9f-47aa77446c6a ("Automated SaaS build pipeline
+design", dated 6 December 2026). The message positions and logged times are round 1 at message 8
+of 32, 12:13 AM; round 2 at message 10, 12:26 AM; round 3 at message 14, 06:13 AM; round 4 at
+message 24, 11:25 AM; the delta at message 32, 10:08 PM. docs/evidence/verdicts/manifest.json
+carries them with each file's hash.
+
+The page text recovered from that conversation is committed beside the artifacts as
+m1-review-verdicts-recovered-2026-12-10.txt. It is a copy of the reviewer's words, not the bytes of
+the four artifacts: a browser copy hashes differently, so the artifact hashes above stand as
+recorded and nothing here replaces them with a hash of the copy.
