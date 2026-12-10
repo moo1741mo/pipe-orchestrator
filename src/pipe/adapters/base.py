@@ -497,6 +497,13 @@ class Adapter:
     place in the production tree, ``pipe.execution``, and the value set there is a transport that
     demanded an activation and a quota reservation to exist. There is no parameter on this class
     or on any builder that takes a transport or a factory for one.
+
+    An adapter may not reach a provider by spawning a process. A spawned worker is a way around
+    the transport boundary, and that boundary is where activation and quota live: the transport is
+    the only object that demands both before it can exist, so an adapter that can spend money has
+    to be dialled through it. ``pipe.adapters.browser`` spawns a worker, and that is allowed only
+    because that worker cannot spend - no API key, no metered call, nothing to bill. Any adapter
+    added later that could spend must not take that shape, however convenient it looks.
     """
 
     provider_key: str = ""
