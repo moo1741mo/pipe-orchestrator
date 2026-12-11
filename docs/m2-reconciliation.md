@@ -54,7 +54,10 @@ the project on.)
 (16:44 EET, glossed as: he wants the project finished completely, with a senior reviewer, so it can
 be tried and shipped.)
 
-Two readings are open and this note does not choose between them. Under the first, record 14 moves
+Both entries are his own recorded decisions: record 11 for groq, record 14 for openrouter, each a
+numbered document quoting his words. The plan's section 3 says the allowlist holds exactly one entry
+in M2, and this tree holds two. The question is with him, put to him as a plain choice between the
+two readings below, and nothing here is decided until he answers. Under the first, record 14 moves
 the live route to OpenRouter's free models, which supersedes groq's activation in practice and
 leaves the allowlist with one entry, OpenRouter. Under the second, record 14 supersedes record 12,
 the provider-choice record, and says nothing about record 11, where groq's activation lives; the
@@ -62,8 +65,10 @@ first quoted message also asks for OpenRouter to be looked at rather than naming
 pipeline must run on. On that reading the two entries are both his recorded decisions and the plan's
 "exactly one entry in M2" is the statement that is out of date.
 
-The decision is with the owner. No allowlist change is made here, and neither reading is encoded in
-a test, because a test would then be a guess wearing an assertion's clothes.
+No allowlist change is made here, and neither reading is encoded in a test, because a test would
+then be a guess wearing an assertion's clothes. When his answer comes it is one code change that
+quotes the decision plus this note; if he says both stand, section 3 of the plan is edited with his
+words attached rather than quietly rewritten.
 
 ## 2. What the merged tree already carries
 
