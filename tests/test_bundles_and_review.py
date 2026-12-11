@@ -26,7 +26,8 @@ SECTION_HEADERS = [
     "5. CHECKLIST",
     "6. PRIOR ROUND",
     "7. ARTIFACTS, upstream first",
-    "8. ASKS",
+    "9. PROVIDER EVIDENCE",
+    "10. ASKS",
 ]
 
 
@@ -41,7 +42,7 @@ def _paper_run(conn, store, tmp_path) -> dict:
     return paperrun.run_paper(conn, store, "golden-synthetic", outdir=str(tmp_path / "bundles"))
 
 
-def test_bundle_has_the_eight_sections_in_the_fixed_order(conn, store, project, tmp_path):
+def test_bundle_has_the_plan_sections_and_the_provider_evidence_in_the_fixed_order(conn, store, project, tmp_path):
     result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
     text = Path(result["bundle_path"]).read_text()
     assert text.startswith("=== REVIEW BUNDLE ===\n")
@@ -153,7 +154,7 @@ def test_bundle_splits_into_numbered_parts_when_it_is_long():
     assert all("1. HEADER" in part for part in parts)
 
 
-PROVENANCE_LINES = ("source_tree:", "live_validation:")
+PROVENANCE_LINES = ("source_tree:", "live_validation:", "  record ")
 
 
 def _format_without_provenance(text: str) -> str:
@@ -171,11 +172,17 @@ def _format_without_provenance(text: str) -> str:
     reason tests/golden/bundles/README.md says the same thing where a reader of a golden file
     will find it, and records that the files still carry a stale "source_tree: <none
     recorded>" line until a legitimate regeneration.
+
+    The terms-review block carries the commit each terms row was bound to, which is the tip at
+    seed time and therefore moves with every commit in the same way the source_tree digest does.
+    Its line is dropped here for that reason and the block's own evidence is held by
+    tests/test_m2_step11_provider_evidence.py, which reads it from a bundle built in the test.
     """
     return "".join(line for line in text.splitlines(keepends=True)
                    if not line.startswith(PROVENANCE_LINES))
 
 
+@pytest.mark.no_stand_in_terms
 @pytest.mark.parametrize("stage_key", ["requirements", "design", "contract_schema", "backend",
                                        "frontend", "integration", "qa_security",
                                        "staging_acceptance", "handoff"])
@@ -257,7 +264,7 @@ def test_asks_are_capped_at_five(conn, store, project, tmp_path, monkeypatch):
     result = runner.run_stage(conn, store, project["name"], "requirements", stubs=stub,
                               outdir=str(tmp_path))
     text = Path(result["bundle_path"]).read_text()
-    asks = text.split("8. ASKS")[1]
+    asks = text.split("10. ASKS")[1]
     assert asks.count("question ") == 5
     assert "2 further asks omitted" in asks
 

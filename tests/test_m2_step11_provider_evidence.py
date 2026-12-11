@@ -1,0 +1,114 @@
+"""M2 step 11: the bundle carries the provider evidence, and says so when it has none.
+
+The plan asks the bundle to carry activation evidence, dormant isolation, the terms review,
+quota-wall parking and resumption, and an explicit list of what is unmeasured. Each block is
+asserted here from a bundle the test builds, and the negative is asserted too: a block with
+nothing to show has to say what it does not claim, because a missing block reads as a clean bill.
+
+The activation block reads the allowlist at the commit the bundle names, so its positive case is
+driven through the function with the repository's own HEAD, and its absent case through a bundle
+that names no commit at all.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from pipe import activation, bundles, paths, runner
+
+BLOCKS = [
+    "--- activation evidence ---",
+    "--- dormant isolation ---",
+    "--- terms review ---",
+    "--- quota-wall parking and resumption ---",
+    "--- unmeasured or incomplete results ---",
+]
+
+
+def _bundle_text(conn, store, project, tmp_path: Path) -> str:
+    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    return Path(result["bundle_path"]).read_text()
+
+
+def test_the_section_sits_after_the_plan_sections_and_carries_every_block(
+        conn, store, project, tmp_path) -> None:
+    text = _bundle_text(conn, store, project, tmp_path)
+    assert "9. PROVIDER EVIDENCE" in text, "the section is in the bundle"
+    assert text.index("9. PROVIDER EVIDENCE") > text.index("7. ARTIFACTS, upstream first")
+    assert text.index("9. PROVIDER EVIDENCE") < text.index("10. ASKS"), (
+        "the provider evidence comes before the asks, so the reviewer reads the facts first")
+    for block in BLOCKS:
+        assert block in text, f"the bundle carries {block!r}"
+
+
+@pytest.mark.no_stand_in_terms
+def test_a_draft_terms_row_is_printed_as_a_draft_with_the_gate_s_own_refusal(
+        conn, store, project, tmp_path) -> None:
+    """Production state: every seeded terms row is a draft, and the block must not dress it up."""
+    text = _bundle_text(conn, store, project, tmp_path)
+    terms_block = text.split("--- terms review ---")[1].split("--- quota-wall")[0]
+    assert "DRAFT, no owner review recorded" in terms_block, (
+        "a row with no owner review is printed as a draft, not as a review")
+    assert "a live call would be refused today by the terms gate:" in terms_block
+    assert "the owner's review is not recorded" in terms_block, (
+        "the refusal is the gate's own sentence, so the reason is never a paraphrase")
+
+
+def test_the_quota_block_says_no_park_rather_than_implying_a_clean_run(
+        conn, store, project, tmp_path) -> None:
+    text = _bundle_text(conn, store, project, tmp_path)
+    block = text.split("--- quota-wall parking and resumption ---")[1].split(
+        "--- unmeasured")[0]
+    assert "no capacity park is recorded for this project" in block
+    assert "not evidence" in block, (
+        "a project that never hit a wall must not read as a project whose walls are handled")
+
+
+def test_the_unmeasured_block_names_the_gaps_instead_of_staying_silent(
+        conn, store, project, tmp_path) -> None:
+    text = _bundle_text(conn, store, project, tmp_path)
+    block = text.split("--- unmeasured or incomplete results ---")[1]
+    assert "not measured: tokens per call for requirements rest on" in block, (
+        "a thin sample is named as a sample, not reported as a rate")
+    assert "not measured: this bundle does not measure the model bake-off" in block, (
+        "the gates this bundle did not run are named, so silence cannot pass for a pass")
+
+
+@pytest.mark.no_stand_in_terms
+def test_an_unreviewed_terms_row_is_named_as_unmeasured(conn, store, project, tmp_path) -> None:
+    text = _bundle_text(conn, store, project, tmp_path)
+    block = text.split("--- unmeasured or incomplete results ---")[1]
+    assert "not measured: the terms review is not recorded for" in block, (
+        "a draft terms row is a gap in what the bundle can claim, so it is listed as one")
+
+
+def test_the_activation_block_reads_the_allowlist_at_the_commit_it_is_given() -> None:
+    commit = activation.head_commit(paths.ROOT)
+    lines = bundles._activation_block(commit)
+    text = "\n".join(lines)
+    assert f"the allowlist at {commit[:12]}" not in text or "provider" in text
+    assert "provider groq: activated_on" in text, "the entry this tree holds is named"
+    assert "the quoted decision appears in that record: yes" in text
+    assert "match" in text, "the record at that commit is hashed against the entry's own value"
+
+
+def test_the_activation_block_says_what_it_cannot_claim_without_a_commit() -> None:
+    text = "\n".join(bundles._activation_block(None))
+    assert "this bundle names no git commit" in text
+    assert "nothing here is claimed about activation" in text
+
+
+def test_a_provider_with_no_allowlist_entry_is_reported_dormant(conn, project) -> None:
+    """The block names every implemented provider the tree does not activate, and what this
+    project did with it, so a dormant provider cannot pass as a spare."""
+    commit = activation.head_commit(paths.ROOT)
+    text = "\n".join(bundles._dormant_block(conn, project, commit))
+    live = {entry["provider"] for entry in activation.entries_at(paths.ROOT, commit)}
+    dormant = [row["provider_id"] for row in bundles.db.q(
+        conn, "SELECT DISTINCT provider_id FROM model_registry ORDER BY provider_id")
+        if row["provider_id"] not in live]
+    assert dormant, "the fixture database holds a provider the allowlist does not activate"
+    for provider in dormant:
+        assert f"provider {provider}: dormant, no allowlist entry at {commit[:12]}" in text
+    assert "routing decisions in this project" in text

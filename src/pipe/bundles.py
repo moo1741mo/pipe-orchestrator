@@ -1,4 +1,4 @@
-"""Review bundles: the fixed 8-section format of plan section 4.2.
+"""Review bundles: the fixed format of plan section 4.2, plus step 11's provider evidence.
 
 A bundle is a set of artifact version ids plus a hash over their contents. The
 renderer writes the sections in the order the plan fixes, so the reviewer sees the
@@ -10,13 +10,13 @@ import difflib
 import json
 import re
 from collections.abc import Iterable
-from datetime import timezone
+from datetime import date, timezone
 from pathlib import Path
 from typing import Any, cast
 
 import psycopg
 
-from . import artifacts, db, gates, paths, projects
+from . import activation, artifacts, db, gates, paths, projects, terms
 from .hashing import canonical_hash, sha256_text
 from .ids import stable_id
 from .store import ArtifactStore
@@ -803,8 +803,283 @@ def _artifact_section(conn: psycopg.Connection, store: ArtifactStore, bundle: di
     return lines
 
 
+def _activation_block(commit: str | None) -> list[str]:
+    """What authorised a provider call in the tree this bundle names, and on whose decision."""
+    lines = ["--- activation evidence ---"]
+    if commit is None:
+        lines.append("<not recorded: this bundle names no git commit, so there is no committed "
+                     "allowlist to read; nothing here is claimed about activation>")
+        return lines
+    try:
+        entries = activation.entries_at(paths.ROOT, commit)
+    except activation.ActivationRefused as refused:
+        lines.append(f"<not readable at {commit[:12]}: {refused}>")
+        return lines
+    if not entries:
+        lines.append(f"the allowlist at {commit[:12]} holds no entry: no provider is activated in "
+                     "the tree this bundle names, so that tree authorises no provider call")
+        return lines
+    for entry in entries:
+        carried = str(entry.get("record_sha256") or "")
+        lines.append(f"provider {entry.get('provider')}: activated_on {entry.get('activated_on')}, "
+                     f"record {entry.get('record_path')}, sha256 {carried[:12]}")
+        try:
+            text = activation.record_at(paths.ROOT, commit, str(entry.get("record_path")))
+        except activation.ActivationRefused as refused:
+            lines.append(f"  the record at {commit[:12]}: <not there: {refused}>")
+            continue
+        digest = sha256_text(text)
+        lines.append(f"  the record at {commit[:12]} hashes to {digest[:12]} and the entry carries "
+                     f"{carried[:12]}: {'match' if digest == carried else 'MISMATCH'}")
+        quote = str(entry.get("decision_quote") or "")
+        lines.append("  the quoted decision appears in that record: "
+                     f"{'yes' if quote and quote in text else 'NO'}")
+    lines.append("an allowlist entry is one of two conditions on a call; the terms row below is "
+                 "the other, and both are read on every call")
+    return lines
+
+
+def _dormant_block(conn: psycopg.Connection, project: dict[str, Any],
+                   commit: str | None) -> list[str]:
+    """Every provider the build implements and the tree does not activate, and what this project
+    did with it. A provider with no entry is dormant: not a fallback, not a spare."""
+    lines = ["--- dormant isolation ---"]
+    registry = db.q(conn, "SELECT provider_id, count(*) AS models, "
+                          "count(*) FILTER (WHERE enabled) AS enabled FROM model_registry "
+                          "GROUP BY provider_id ORDER BY provider_id")
+    if not registry:
+        lines.append("<no model registry row: nothing is implemented, so nothing is dormant>")
+        return lines
+    if commit is None:
+        lines.append("<not recorded: no commit to read the allowlist from, so which providers are "
+                     "dormant is not claimed; the row counts below are still what this project did>")
+        live: set[str] = set()
+    else:
+        try:
+            live = {str(entry.get("provider")) for entry in activation.entries_at(paths.ROOT, commit)}
+        except activation.ActivationRefused as refused:
+            lines.append(f"<the allowlist at {commit[:12]} is not readable: {refused}>")
+            live = set()
+    for row in registry:
+        provider = row["provider_id"]
+        pins = db.scalar(
+            conn,
+            """
+            SELECT count(*) FROM stage_model_pin p JOIN model_registry m
+              ON m.id = p.primary_model_id OR m.id = ANY(p.fallback_model_ids)
+             WHERE m.provider_id = %s
+            """,
+            (provider,),
+        )
+        decisions = db.scalar(
+            conn,
+            """
+            SELECT count(*) FROM routing_decision d JOIN attempt a ON a.id = d.attempt_id
+              JOIN stage s ON s.id = a.stage_id
+             WHERE s.project_id = %s AND d.provider_id = %s
+            """,
+            (project["id"], provider),
+        )
+        attempts = db.scalar(
+            conn,
+            """
+            SELECT count(*) FROM attempt a JOIN stage s ON s.id = a.stage_id
+             WHERE s.project_id = %s AND a.provider_id = %s
+            """,
+            (project["id"], provider),
+        )
+        head = f"provider {provider}: "
+        if provider in live:
+            head += "activated"
+        elif commit is None:
+            head += "activation state not recorded here"
+        else:
+            head += f"dormant, no allowlist entry at {commit[:12]}"
+        lines.append(head + f"; registry models {row['models']} ({row['enabled']} enabled), "
+                     f"stage pins naming it {pins}, routing decisions in this project {decisions}, "
+                     f"attempts {attempts}")
+    if commit is not None and all(row["provider_id"] in live for row in registry):
+        lines.append("every provider in the registry holds an allowlist entry at this commit: "
+                     "nothing is dormant")
+    else:
+        lines.append("a provider with no entry is refused by name before a transport is built, and "
+                     "the counts above are what this project did with it")
+    return lines
+
+
+def _terms_block(conn: psycopg.Connection, project: dict[str, Any]) -> list[str]:
+    """The terms row behind every provider this database knows, in the row's own words, with the
+    gate's own verdict. A draft is printed as a draft, never as a review."""
+    lines = ["--- terms review ---"]
+    providers = db.q(conn, "SELECT id FROM provider ORDER BY id")
+    if not providers:
+        lines.append("<no provider row in this database: nothing to say about terms>")
+        return lines
+    for provider_row in providers:
+        provider = provider_row["id"]
+        state = terms.state(conn, provider)
+        row = terms.current(conn, provider)
+        if row is None:
+            newest = terms.latest(conn, provider)
+            lines.append(f"provider {provider}: no current terms row (state {state}); "
+                         + (f"the newest row is superseded on {newest['superseded_on']}"
+                            if newest else "no row has ever been written")
+                         + ", so this provider is not usable and this bundle claims nothing "
+                           "about its terms")
+            continue
+        review = (f"owner review {row['owner_review_ref']} recorded {row['owner_reviewed_on']}"
+                  if row.get("owner_review_ref") else "DRAFT, no owner review recorded")
+        lines.append(f"provider {provider}: state {state}, {review}; terms read on "
+                     f"{row['reviewed_on']} by {row['reviewed_by']} from {row['terms_url']}")
+        lines.append(f"  training: {row['training_terms']}")
+        lines.append(f"  retention: {row['retention_terms']}")
+        lines.append(f"  quota: {row['quota_terms']}")
+        lines.append(f"  record {row['record_path']} at {str(row['record_commit'])[:12]}, "
+                     f"sha256 {str(row['record_sha256'])[:12]}")
+        drift = terms.drift(row)
+        lines.append("  the record on disk matches the row: "
+                     + ("yes" if drift is None else f"no, {drift}"))
+        mismatch = terms.class_mismatch(conn, provider, row)
+        lines.append("  the terms row and the provider row agree on the data classes: "
+                     + ("yes" if mismatch is None else f"no, {mismatch}"))
+        # The verdict is what the live gate would say today, not what this bundle's run did: a
+        # paper or stubbed run never consults the gate, and a line saying "unusable" beside a
+        # bundle that ran on that provider would be a contradiction the reviewer would have to
+        # resolve. The refusal text is the gate's own, so the reason is never a paraphrase.
+        try:
+            terms.assert_usable(conn, provider, on=date.today())
+        except terms.TermsRefused as refused:
+            lines.append(f"  a live call would be refused today by the terms gate: {refused}")
+        else:
+            lines.append("  a live call would pass the terms gate today: yes")
+    return lines
+
+
+def _quota_block(conn: psycopg.Connection, project: dict[str, Any]) -> list[str]:
+    """What a quota wall did to this project: where it parked, what it held, and whether resuming
+    duplicated anything. No park is reported as no park, not as a clean run."""
+    lines = ["--- quota-wall parking and resumption ---"]
+    parks = db.q(
+        conn,
+        """
+        SELECT e.id, e.ts, e.stage_id, e.payload_json, s.stage_key
+          FROM event_log e LEFT JOIN stage s ON s.id = e.stage_id
+         WHERE e.project_id = %s AND e.type = 'stage.capacity_park'
+         ORDER BY e.id
+        """,
+        (project["id"],),
+    )
+    if not parks:
+        lines.append("no capacity park is recorded for this project, so this bundle claims nothing "
+                     "about parking or resumption; a run that never hit a wall is not evidence "
+                     "that a wall is handled")
+    for park in parks:
+        payload = park["payload_json"] or {}
+        before = db.scalar(
+            conn,
+            "SELECT count(*) FROM attempt a JOIN stage s ON s.id = a.stage_id "
+            "WHERE s.id = %s AND a.started_at <= %s",
+            (park["stage_id"], park["ts"]),
+        )
+        after = db.scalar(
+            conn,
+            "SELECT count(*) FROM attempt a JOIN stage s ON s.id = a.stage_id "
+            "WHERE s.id = %s AND a.started_at > %s",
+            (park["stage_id"], park["ts"]),
+        )
+        lines.append(f"park {park['id']} at {park['ts'].isoformat()}: stage {park['stage_key']}, "
+                     f"availability {payload.get('availability')}, data class "
+                     f"{payload.get('data_class')}, candidates {payload.get('candidates')}; "
+                     f"attempts before it {before}, after it {after}")
+        lines.append("  a park writes no attempt, so it consumes no retry and fabricates no output")
+    duplicates = db.q(
+        conn,
+        """
+        SELECT s.stage_key, a.outer_round, a.inner_index, count(*) AS done
+          FROM attempt a JOIN stage s ON s.id = a.stage_id
+         WHERE s.project_id = %s AND a.status = 'ok'
+         GROUP BY 1, 2, 3 HAVING count(*) > 1
+         ORDER BY 1, 2, 3
+        """,
+        (project["id"],),
+    )
+    if duplicates:
+        for row in duplicates:
+            lines.append(f"completed work appears {row['done']} times for {row['stage_key']} round "
+                         f"{row['outer_round']} inner {row['inner_index']}: resumption duplicated it")
+    else:
+        lines.append("completed attempts per stage round and inner index appear once each: this "
+                     "project's own rows show no duplicated completed work")
+    return lines
+
+
+def _unmeasured_block(conn: psycopg.Connection, project: dict[str, Any]) -> list[str]:
+    """What this bundle does not measure. Written even when the list is short, because a bundle
+    that stays silent about a gap reads as a bundle that has none."""
+    lines = ["--- unmeasured or incomplete results ---"]
+    findings: list[str] = []
+    unmeasured = db.q(
+        conn,
+        """
+        SELECT s.stage_key, count(*) AS calls FROM attempt a JOIN stage s ON s.id = a.stage_id
+         WHERE s.project_id = %s AND a.status = 'ok' AND NOT a.usage_available
+         GROUP BY 1 ORDER BY 1
+        """,
+        (project["id"],),
+    )
+    for row in unmeasured:
+        findings.append(f"tokens are unmeasured for {row['calls']} completed {row['stage_key']} "
+                        "call(s): the provider reported no usage, and no figure is inferred")
+    thin = db.q(
+        conn,
+        """
+        SELECT s.stage_key, count(*) AS calls FROM attempt a JOIN stage s ON s.id = a.stage_id
+         WHERE s.project_id = %s AND a.status = 'ok' AND a.usage_available
+         GROUP BY 1 HAVING count(*) < 3 ORDER BY 1
+        """,
+        (project["id"],),
+    )
+    for row in thin:
+        findings.append(f"tokens per call for {row['stage_key']} rest on {row['calls']} measured "
+                        "call(s), which is a sample and not a rate")
+    drafts = [row["id"] for row in db.q(conn, "SELECT id FROM provider ORDER BY id")
+              if terms.state(conn, row["id"]) != "reviewed"]
+    if drafts:
+        findings.append("the terms review is not recorded for "
+                        f"{', '.join(drafts)}: nothing about their terms is claimed here")
+    findings.append("this bundle does not measure the model bake-off, the canary, the egress "
+                    "allowlist or the token reconciliation: the first three are separate gates and "
+                    "the reconciliation is judged per attempt at the accounting boundary, and a "
+                    "bundle that stayed silent about them would read as if it had run them")
+    lines.extend(f"not measured: {finding}" for finding in findings)
+    return lines
+
+
+def _provider_evidence(conn: psycopg.Connection, store: ArtifactStore, bundle: dict[str, Any],
+                       stage: dict[str, Any], project: dict[str, Any]) -> list[str]:
+    """The provider-side facts a reviewer cannot read off the artifacts.
+
+    Plan step 11 asks the bundle to carry activation evidence, dormant isolation, the terms
+    review, quota-wall parking and resumption, and an explicit list of what is unmeasured. Each
+    block is written whether or not it has something to show: an absent block reads as a clean
+    bill, and this section exists to say the opposite when that is the truth.
+    """
+    source = _source_tree(conn, store, bundle, stage)
+    commit = None
+    if source is not None and source.get("commit_kind") == "git":
+        commit = str(source["commit"])
+    lines = ["9. PROVIDER EVIDENCE"]
+    lines += _activation_block(commit)
+    lines += _dormant_block(conn, project, commit)
+    lines += _terms_block(conn, project)
+    lines += _quota_block(conn, project)
+    lines += _unmeasured_block(conn, project)
+    lines.append("")
+    return lines
+
+
 def _asks(conn: psycopg.Connection, store: ArtifactStore, stage: dict[str, Any]) -> list[str]:
-    lines = ["8. ASKS"]
+    lines = ["10. ASKS"]
     output = _agent_output(conn, store, stage)
     asks = output.get("asks", [])[:MAX_ASKS]
     if not asks:
@@ -905,6 +1180,7 @@ def render_bundle(conn: psycopg.Connection, store: ArtifactStore, bundle_id: str
     lines += _checklist(conn, store, stage, catalog)
     lines += _prior_round(conn, stage)
     lines += _artifact_section(conn, store, bundle, stage, defect_locations)
+    lines += _provider_evidence(conn, store, bundle, stage, project)
     lines += _asks(conn, store, stage)
     text = "\n".join([*lines, "=== END BUNDLE ==="]) + "\n"
     render_hash = sha256_text(text)
@@ -943,7 +1219,7 @@ def split_bundle(text: str, max_tokens: int = MAX_TOKENS_PER_MESSAGE) -> list[st
     breaks = {
         index
         for index, line in enumerate(body)
-        if re.match(r"^[3-8]\. ", line) or line.startswith("--- m1_gate/")
+        if re.match(r"^[3-9]\. ", line) or line.startswith("--- m1_gate/")
     }
     chunks: list[list[str]] = []
     current: list[str] = []

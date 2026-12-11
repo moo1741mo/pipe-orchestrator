@@ -97,6 +97,7 @@ TEST_FILES: frozenset[str] = frozenset({
     "tests/test_m2_step10_execution_path.py",
     "tests/test_m2_step10_provider_config.py",
     "tests/test_m2_step10_provider_rows.py",
+    "tests/test_m2_step11_provider_evidence.py",
     "tests/test_inspection_fails_closed.py",
     "tests/test_m2_step10_signature_contract.py",
     "tests/test_m2_step1_schema.py",

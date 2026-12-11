@@ -154,3 +154,20 @@ step sequence. That is also where the two red `ci.yml` jobs would matter, if the
 they fail today on the hosted image's unprivileged-userns restriction, and the carrier workflow
 already carries the lift that `ci.yml` lacks. Nothing in `ci.yml` is touched on this branch, and if
 the M2 battery cannot run without that change it is reported for a decision rather than made.
+
+## The bundle gains a ninth section, and the eight keep their numbers
+
+Plan step 11 asks the bundle to carry activation evidence, dormant isolation, the terms review,
+quota-wall parking and resumption, and an explicit list of unmeasured results. The bundle format
+in plan section 4.2 has eight sections and no place for them, so `render_bundle` now writes
+`9. PROVIDER EVIDENCE` between the artifacts and the asks, and the asks become `10. ASKS`. The
+eight keep their order and their numbers, so a reader who knows the old format finds every old
+section where it was, and `docs/BUNDLE_FORMAT.md` describes the new one.
+
+Two consequences, both deliberate. The section is written even when it has nothing to show, and
+says what it does not claim: no capacity park in this project is reported as no park, not as a
+clean run, and a bundle that names no git commit says so rather than reading the working tree for
+an allowlist. And the golden files carry the new section; the terms block prints the commit each
+row was bound to, which moves with the tree, so that line is dropped from the golden comparison
+the same way the source_tree digest already is, and the block's evidence is held by
+`tests/test_m2_step11_provider_evidence.py` instead.
