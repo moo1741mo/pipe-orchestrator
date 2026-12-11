@@ -226,8 +226,69 @@ def junit_test_ids(run_dir: Path) -> set[str]:
             for case in root.iter("testcase")}
 
 
+def junit_skipped_ids(run_dir: Path) -> set[str]:
+    """The test ids the run's JUnit report marks skipped.
+
+    junit_test_ids reads every testcase whatever its status, so a skipped test counts as present
+    there. A substitution whose replacement was skipped is not a replacement that ran, which is
+    why the check needs this set as well.
+    """
+    root = ET.parse(run_dir / "junit.xml").getroot()
+    return {f"{case.get('classname').replace('.', '/')}.py::{case.get('name')}"
+            for case in root.iter("testcase") if case.find("skipped") is not None}
+
+
+def baseline_substitutions(baseline: dict[str, Any]) -> list[dict[str, str]]:
+    """The declared substitutions in the baseline, each one checked for all four fields.
+
+    A substitution records a test that was deliberately replaced. It names the old id, the new
+    id, the commit that made the change and a reason; an entry that cannot name all four is
+    refused here rather than read as an absence. The map is append-only, as ``replaced_rule``
+    in the baseline says: an entry is never edited or removed, and the only way to change it is
+    a new baseline revision whose diff is committed with it.
+    """
+    entries = baseline.get("replaced", [])
+    if not isinstance(entries, list):
+        raise RunRefused("the baseline's 'replaced' entry is not a list of substitutions")
+    out: list[dict[str, str]] = []
+    for entry in entries:
+        if not isinstance(entry, dict):
+            raise RunRefused(f"a baseline substitution is {type(entry).__name__}, not an object")
+        absent = [key for key in ("old", "new", "commit", "reason")
+                  if not str(entry.get(key, "")).strip()]
+        if absent:
+            raise RunRefused(
+                f"a baseline substitution is missing {', '.join(absent)} ({entry!r}); every entry "
+                "names the old id, the new id, the commit that made the change and a reason")
+        out.append({key: str(entry[key]).strip() for key in ("old", "new", "commit", "reason")})
+    for key in ("old", "new"):
+        seen: set[str] = set()
+        for entry in out:
+            if entry[key] in seen:
+                raise RunRefused(
+                    f"the baseline declares {entry[key]} twice as the {key} id of a substitution")
+            seen.add(entry[key])
+    return out
+
+
+def substitution_text(baseline: dict[str, Any]) -> str:
+    """The clause the checklist writes when the baseline declares substitutions.
+
+    Every bundle that carries the checklist carries the exception in the open: the count, both
+    ids, the commit and the reason.
+    """
+    entries = baseline_substitutions(baseline)
+    if not entries:
+        return ""
+    parts = [f"{entry['old']} replaced by {entry['new']} at {entry['commit']}: {entry['reason']}"
+             for entry in entries]
+    noun = "substitution" if len(entries) == 1 else "substitutions"
+    return f"; {len(entries)} declared baseline {noun}: " + "; ".join(parts)
+
+
 def check_m1_02(recorded: str, tests: dict[str, int], present: set[str],
-                baseline: dict[str, Any]) -> tuple[int, list[str]]:
+                baseline: dict[str, Any], skipped: set[str] | None = None
+                ) -> tuple[int, list[str]]:
     """M1-02 against the run's own JUnit report, not against the baseline's total (D-43).
 
     fixtures/m1_baseline_tests.json records the test ids the M1 baseline ran at commit
@@ -235,13 +296,39 @@ def check_m1_02(recorded: str, tests: dict[str, int], present: set[str],
     total. The checklist reports the tests this run actually ran, and this compares that
     number, the failure count and the error count with the JUnit report, then checks that
     every baseline id is still present. A growing suite passes; a lost baseline test does not.
+
+    A declared substitution is the one exception, and it is narrow: the old id must be gone, the
+    new id must be present and must not have been skipped, and the entry must carry all four
+    fields. What that trades, plainly: M1-02 verifies presence and surfaces every declared
+    substitution, and the machine no longer proves the replacement is equivalent. A reader does,
+    from the reason the entry carries.
     """
     problems: list[str] = []
-    missing = sorted(set(baseline["tests"]) - present)
+    skipped = skipped or set()
+    replaced = baseline_substitutions(baseline)
+    old_ids = {entry["old"] for entry in replaced}
+    new_ids = {entry["new"] for entry in replaced}
+    required = (set(baseline["tests"]) - old_ids) | new_ids
+    if len(required) != baseline["count"]:
+        raise RunRefused(
+            f"the baseline's substitutions leave {len(required)} ids a run must show, and its "
+            f"count says {baseline['count']}; a substitution that changes that number moves the "
+            "count in the same commit")
+    missing = sorted(required - present)
     if missing:
         problems.append(
             f"MISMATCH M1-02\n  the M1 baseline is not intact: {len(missing)} of "
             f"{baseline['count']} M1 test ids are missing from the run, e.g. {missing[:3]}")
+    for entry in replaced:
+        if entry["new"] in skipped:
+            problems.append(
+                f"MISMATCH M1-02\n  the declared substitution {entry['new']} was skipped in this "
+                f"run; a skipped test does not stand in for {entry['old']}")
+        if entry["old"] in present:
+            problems.append(
+                f"MISMATCH M1-02\n  {entry['old']} is declared replaced and is still present; a "
+                "replacement is not an alias, and an entry that does nothing will later be used "
+                "to do something")
     expected = (f"{tests['tests']} tests ran, {tests['failures']} failed, "
                 f"{tests['errors']} errored")
     if not recorded.startswith(expected):
@@ -249,11 +336,21 @@ def check_m1_02(recorded: str, tests: dict[str, int], present: set[str],
             f"MISMATCH M1-02\n  checklist: {recorded}\n  this run's JUnit report: {expected}")
     if problems:
         return 1, problems
-    added = len(present - set(baseline["tests"]))
+    added = len(present - required)
+    clause = ""
+    if replaced:
+        noun = "substitution" if len(replaced) == 1 else "substitutions"
+        clause = (f"; {len(replaced)} declared baseline {noun}, each one present and not skipped")
     return 0, [
         f"M1-02: the checklist reports this run's own total ({expected}); all "
         f"{baseline['count']} baseline test ids (commit {baseline['commit']}) are present in "
-        f"the run, which also holds {added} tests added since that baseline"]
+        f"the run, which also holds {added} tests added since that baseline{clause}"]
+
+
+def _baseline_file() -> dict[str, Any]:
+    """fixtures/m1_baseline_tests.json as this tree has it, or an empty record."""
+    path = ROOT / "fixtures" / "m1_baseline_tests.json"
+    return json.loads(path.read_text(encoding="utf-8")) if path.is_file() else {}
 
 
 def evidence(record: dict[str, Any], tests: dict[str, int], cov: dict[str, float],
@@ -261,7 +358,8 @@ def evidence(record: dict[str, Any], tests: dict[str, int], cov: dict[str, float
     tree = expected_tree_lines(ROOT, gaps)
     written = {
         "M1-02": (f"{tests['tests']} tests ran, {tests['failures']} failed, {tests['errors']} errored, "
-                  "from the JUnit report of the battery run"),
+                  "from the JUnit report of the battery run"
+                  f"{substitution_text(_baseline_file())}"),
         "M1-03": tree["M1-03"],
         "M1-08": (f"state.py {cov['state.py']:.0f}% and invalidation.py "
                   f"{cov['invalidation.py']:.0f}% line coverage, measured by the battery run"),
@@ -421,9 +519,15 @@ def main() -> int:
         # ran; this checks that statement against the run's own JUnit report and checks that no
         # baseline test id was silently lost. It never requires the total to equal the baseline
         # count, which is why a growing suite passes.
-        baseline = json.loads((ROOT / "fixtures" / "m1_baseline_tests.json").read_text(encoding="utf-8"))
+        baseline = _baseline_file()
         present = junit_test_ids(run_dir)
-        code, messages = check_m1_02(committed.get("M1-02", ""), tests, present, baseline)
+        skipped = junit_skipped_ids(run_dir)
+        try:
+            code, messages = check_m1_02(committed.get("M1-02", ""), tests, present, baseline,
+                                         skipped)
+        except RunRefused as refusal:
+            print(f"REFUSED: {refusal}", file=sys.stderr)
+            return 2
         for message in messages:
             print(message, file=sys.stderr if code else sys.stdout)
         if code:
