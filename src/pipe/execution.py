@@ -25,10 +25,13 @@ that reconciles.
 """
 from __future__ import annotations
 
+from datetime import date
+
 from typing import Any
 
 import psycopg
 
+from . import usability
 from . import adapters, db, events, pins, prompt, quota, routed_call, router
 from .adapters.browser import BrowserAdapter
 from .adapters.transport import LiveTransport
@@ -111,7 +114,12 @@ def run(conn: psycopg.Connection, *, attempt: dict[str, Any], stage_key: str, ro
     held: dict[str, Any] = {}
 
     def _authorized_call() -> Any:
-        # The reservation comes first: a call that cannot reserve never gets an adapter or a
+        # Terms, then activation, then the reservation, and all three before anything is built: a
+        # provider whose terms row is missing, stale, incomplete or no longer the record it cites
+        # must not reserve capacity, and must not have a transport to dial with. Asked on every
+        # call, because a terms reading goes stale on a date rather than at a process boundary.
+        usability.require_usable(conn, provider_id, on=date.today())
+        # The reservation comes next: a call that cannot reserve never gets an adapter or a
         # transport, so there is nothing to dial with when the window is full.
         held["reservation"] = quota.reserve(
             conn, provider_id=provider_id, model_id=str(model_row["model_id"]),

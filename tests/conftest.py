@@ -139,3 +139,84 @@ def _only_the_canary_builds_a_network_transport():
                       if not key.startswith("local-") and not bound})
     assert unbound == [], (
         f"a live transport was built for {unbound} without a destination or a credential")
+
+
+# A STAND-IN THAT ASSERTS A REVIEW WHICH HAS NOT HAPPENED.
+#
+# The production seed writes one provider_terms row per provider as a draft, with no owner review,
+# and the terms gate refuses a draft by design. That is the correct production state: the owner has
+# not yet reviewed the training position, the retention position and the quota for groq or
+# openrouter. Tests that exist to exercise the live call path cannot run against a refusal, so this
+# fixture writes a reviewed row for them, and it is named and documented so nobody mistakes it for
+# evidence that a review happened. It lives in tests/ and is reachable only from here; the
+# production seed in src/pipe/registry.py is untouched by it.
+#
+# A test that is about the gate's refusal asks for the "no_stand_in_terms" marker and gets the
+# production state instead.
+STAND_IN_REVIEW_REF = "test stand-in: no owner review has happened for this provider"
+
+
+@pytest.fixture(autouse=True)
+def stand_in_terms_review_for_the_suite(request, conn):
+    """Seeds a reviewed terms row so the live-path tests can exercise the path, not the gate."""
+    if "no_stand_in_terms" in request.keywords:
+        return
+    from datetime import date
+    from pipe import terms
+    from pipe.ids import stable_id
+    for provider_id in ("groq", "openrouter"):
+        row = terms.current(conn, provider_id)
+        if row is None:
+            continue
+        if row["owner_review_ref"]:
+            continue
+        db.x(conn, "UPDATE provider_terms SET superseded_on = %s "
+                   "WHERE provider_id = %s AND superseded_on IS NULL",
+             (row["reviewed_on"], provider_id))
+        db.x(conn, """
+            INSERT INTO provider_terms (id, provider_id, terms_url, reviewed_on, reviewed_by,
+                                        allowed_data_classes, training_terms, retention_terms,
+                                        quota_terms, record_path, record_commit, record_sha256,
+                                        owner_review_ref, owner_reviewed_on)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+            """,
+            (stable_id("standin-terms", provider_id), provider_id, row["terms_url"], row["reviewed_on"],
+             row["reviewed_by"], row["allowed_data_classes"], row["training_terms"],
+             row["retention_terms"], row["quota_terms"], row["record_path"],
+             row["record_commit"], row["record_sha256"], STAND_IN_REVIEW_REF, date.today()))
+
+
+def pytest_configure(config):
+    config.addinivalue_line(
+        "markers",
+        "no_stand_in_terms: run against the production state, where every seeded terms row is a "
+        "draft and the gate refuses it")
+
+def seed_stand_in_terms(conn, provider_id: str, *, terms_url: str = "https://example.invalid/terms",
+                        allowed_data_classes=("synthetic", "public")) -> None:
+    """A reviewed terms row for a provider a test creates itself.
+
+    Same stand-in as the autouse fixture above, for the tests that add a provider of their own: the
+    review reference says in words that no owner review happened, and the row is bound to the
+    committed provider-terms fixture so the drift check has something real to hash. Never reachable
+    from the production seed.
+    """
+    from datetime import date
+    from pipe import terms
+    from pipe.ids import stable_id
+
+    commit, sha = terms.binding("fixtures/provider_terms.json")
+    db.x(conn, """
+        INSERT INTO provider_terms (id, provider_id, terms_url, reviewed_on, reviewed_by,
+                                    allowed_data_classes, training_terms, retention_terms,
+                                    quota_terms, record_path, record_commit, record_sha256,
+                                    owner_review_ref, owner_reviewed_on)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        ON CONFLICT (provider_id) WHERE superseded_on IS NULL DO NOTHING
+        """,
+        (stable_id("standin-terms", provider_id), provider_id, terms_url, date(2026, 12, 11),
+         "build-side", list(allowed_data_classes),
+         "stand-in: this provider is created by a test and no terms were read for it",
+         "stand-in: nothing was read, so nothing is claimed about retention",
+         "stand-in: no quota was measured", "fixtures/provider_terms.json", commit, sha,
+         STAND_IN_REVIEW_REF, date(2026, 12, 11)))

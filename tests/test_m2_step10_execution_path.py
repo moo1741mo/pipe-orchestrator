@@ -104,6 +104,8 @@ def _pin_to_gemini(conn) -> None:
                "'{json_schema}', true, '2026-12-07', 'the clause as this test read it', "
                " 'https://example.invalid/model-terms', CURRENT_DATE) "
                "ON CONFLICT (id) DO NOTHING")
+    from conftest import seed_stand_in_terms
+    seed_stand_in_terms(conn, "gemini")
     db.x(conn, "UPDATE stage_model_pin SET primary_model_id = 'gemini-test-v1', "
                "pinned_on = '2026-12-07', record_path = 'docs/00-m0-decisions/02-provider-terms.md', "
                " basis = 'this test moves the pin to gemini-test-v1 on the same provider, as a model change' "
@@ -225,6 +227,9 @@ def test_an_exhausted_window_stops_the_call_before_any_transport(conn, project,
          (datetime.now(timezone.utc) + timedelta(hours=1),))
     wire, built = wire_harness.install(monkeypatch)
     monkeypatch.setattr("pipe.routed_call.authorization_for", lambda provider_id: _activation("gemini"))
+    # The use-time gate resolves activation too, so the fake has to reach both.
+    monkeypatch.setattr("pipe.usability.activation_mod.require_activated",
+                        lambda root, provider_id: _activation(provider_id))
 
     from pipe import routed_call
     with pytest.raises(routed_call.CallFailed) as failed:
@@ -246,6 +251,9 @@ def test_a_failed_call_releases_its_reservation_and_records_no_usage(conn, proje
 
     wire_harness.install(monkeypatch, adapter=Failing())
     monkeypatch.setattr("pipe.routed_call.authorization_for", lambda provider_id: _activation("gemini"))
+    # The use-time gate resolves activation too, so the fake has to reach both.
+    monkeypatch.setattr("pipe.usability.activation_mod.require_activated",
+                        lambda root, provider_id: _activation(provider_id))
 
     from pipe import routed_call
     with pytest.raises(routed_call.CallFailed):
@@ -302,6 +310,8 @@ def test_a_provider_this_build_does_not_ship_can_be_driven_through_the_path_in_p
     db.x(conn, "INSERT INTO provider (id, name, allowed_data_classes, terms_url, status) "
                "VALUES ('free-second', 'Second free provider', '{synthetic,public}', "
                "'https://example.invalid', 'active') ON CONFLICT (id) DO NOTHING")
+    from conftest import seed_stand_in_terms
+    seed_stand_in_terms(conn, "free-second")
     db.x(conn, "INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens, "
                "supports_json_schema, capabilities, enabled, checked_on, terms_reference, "
                "terms_source, terms_checked_on) VALUES "
@@ -316,6 +326,8 @@ def test_a_provider_this_build_does_not_ship_can_be_driven_through_the_path_in_p
     monkeypatch.setattr(adapters, "IMPLEMENTED",
                         {**adapters.IMPLEMENTED, "free-second": adapters.GeminiAdapter})
     monkeypatch.setattr("pipe.routed_call.authorization_for", lambda provider_id: _activation("free-second"))
+    monkeypatch.setattr("pipe.usability.activation_mod.require_activated",
+                        lambda root, provider_id: _activation(provider_id))
     answer = {"candidates": [{"content": {"parts": [{"text": "{\"summary\": \"ok\"}"}]},
                               "finishReason": "STOP"}],
               "usageMetadata": {"promptTokenCount": 11, "candidatesTokenCount": 7,
