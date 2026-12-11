@@ -67,7 +67,7 @@ jobs:
         id: battery
         run: |
           rm -f var/m1ev/evidence.json
-          python scripts/m1_gates.py --out var/m1ev/evidence.json || true
+          python scripts/m1_gates.py --out var/m1ev/evidence.json
 
       - name: publish the verdicts
         if: always()
@@ -95,13 +95,18 @@ jobs:
           for g in gates:
               lines.append(f"{g['status']:<4} {g['id']:<28} exit {g.get('exit_code')} "
                            f"{g.get('duration_ms')} ms {g.get('tool_version')}")
+          def esc(text):
+              return (str(text).replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
+
           table = "\n".join(lines)
           print(table)
-          for line in table.splitlines():
-              print(f"::notice title=battery::{line}")
+          # GitHub keeps only ten notice annotations per step, and a literal newline ends a
+          # workflow command, so the whole table goes in one notice with escaped newlines.
+          print(f"::notice title=battery table::{esc(table)}")
           for g in failed[:9]:
               raw = (g.get("raw_output") or "").strip()
-              print(f"::error title={g['id']} {g.get('status')}::exit {g.get('exit_code')}\n{raw[-1200:]}")
+              print(f"::error title={g['id']} {g.get('status')}::"
+                    f"exit {g.get('exit_code')}{esc(chr(10) + raw[-1500:])}")
           pathlib.Path("battery-table.txt").write_text(table + "\n", encoding="utf-8")
           raise SystemExit(1 if failed else 0)
           PY
