@@ -65,6 +65,17 @@ def _record_at(root: Any, commit: str, path: str) -> str | None:
     return result.stdout
 
 
+def binding(path: str, root: Any = None) -> tuple[str, str]:
+    """(commit, sha256) for a committed record, so a seeded row is bound to what it cites."""
+    root = root or paths.ROOT
+    commit = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"],
+                            capture_output=True, text=True, check=True).stdout.strip()
+    text = _record_at(root, commit, path)
+    if text is None:
+        raise TermsRefused(f"the seed cannot bind {path!r}: commit {commit[:12]} does not carry it")
+    return commit, hashlib.sha256(text.encode("utf-8")).hexdigest()
+
+
 def drift(row: dict[str, Any], root: Any = None) -> str | None:
     """A reason when the record no longer matches the row's binding, or None when it does.
 

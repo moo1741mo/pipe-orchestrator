@@ -1,0 +1,75 @@
+{
+  "note": "The terms rows the seed writes, one per provider. Nothing here is an owner review: owner_review_ref and owner_reviewed_on are left null on purpose, so every row is a draft and the terms gate refuses it until the owner has reviewed the material points. groq and openrouter are bound to the decision records that activated them, not to docs/00-m0-decisions/02-provider-terms.md, because a row reviewed on a date later than the document it cites would be a review of nothing.",
+  "rows": [
+    {
+      "provider": "local-stub",
+      "terms_url": "local://stub/no-terms",
+      "reviewed_on": "2026-12-11",
+      "reviewed_by": "build-side",
+      "allowed_data_classes": [
+        "synthetic",
+        "public"
+      ],
+      "training_terms": "no network: the stub adapter answers in process and never reaches a provider, so there are no terms to read",
+      "retention_terms": "nothing leaves the process, so nothing is retained by anyone",
+      "quota_terms": "no provider quota: the stub spends nothing",
+      "record_path": "fixtures/provider_terms.json"
+    },
+    {
+      "provider": "local-stub-critic",
+      "terms_url": "local://stub/no-terms",
+      "reviewed_on": "2026-12-11",
+      "reviewed_by": "build-side",
+      "allowed_data_classes": [
+        "synthetic",
+        "public"
+      ],
+      "training_terms": "no network: the stub adapter answers in process and never reaches a provider, so there are no terms to read",
+      "retention_terms": "nothing leaves the process, so nothing is retained by anyone",
+      "quota_terms": "no provider quota: the stub spends nothing",
+      "record_path": "fixtures/provider_terms.json"
+    },
+    {
+      "provider": "local-escalation-author",
+      "terms_url": "local://escalation-author/no-terms",
+      "reviewed_on": "2026-12-11",
+      "reviewed_by": "build-side",
+      "allowed_data_classes": [
+        "synthetic",
+        "public"
+      ],
+      "training_terms": "no network: the escalation author is a local slot and never reaches a provider, so there are no terms to read",
+      "retention_terms": "nothing leaves the process, so nothing is retained by anyone",
+      "quota_terms": "no provider quota: the local slot spends nothing",
+      "record_path": "fixtures/provider_terms.json"
+    },
+    {
+      "provider": "groq",
+      "terms_url": "https://console.groq.com/docs/legal/services-agreement",
+      "reviewed_on": "2026-12-09",
+      "reviewed_by": "build-side",
+      "allowed_data_classes": [
+        "synthetic",
+        "public"
+      ],
+      "training_terms": "Groq is not permitted to use Inputs or Outputs for training or fine-tuning any AI Model Services or other models, unless explicitly granted permission or instructed by Customer (services agreement section 4.2, read 2026-12-11)",
+      "retention_terms": "not retained by default; reliability and abuse logs up to 30 days; batch files 30 days; fine-tuning data until deleted; Zero Data Retention available in Data Controls (data page, read 2026-12-11)",
+      "quota_terms": "free tier: the account's own limits page is authoritative; the published table is the base",
+      "record_path": "docs/00-m0-decisions/11-owner-decisions-2026-12-09.md"
+    },
+    {
+      "provider": "openrouter",
+      "terms_url": "https://openrouter.ai/terms",
+      "reviewed_on": "2026-12-10",
+      "reviewed_by": "build-side",
+      "allowed_data_classes": [
+        "synthetic",
+        "public"
+      ],
+      "training_terms": "OpenRouter's own terms say some models may store or train on inputs and that, where possible, OpenRouter has opted out; the per-model terms govern, and the pinned model's own Model Terms page was not read, so the per-model training position is unread. The model page carries no training or retention statement to quote. What makes this acceptable is the data class: synthetic and public only, never confidential (sections 6.1 and 6.2 read 2026-12-11; the model page fetched 2026-12-11 and quoted nothing because it states nothing)",
+      "retention_terms": "varies by feature and model; zero data retention and prompt logging are account settings; the prompt logging setting must stay off, because opting in grants a perpetual irrevocable licence (sections 6.2 and 6.3, read 2026-12-11)",
+      "quota_terms": "free tier: 50 requests a day and 20 a minute for this account, measured; failed attempts count toward the daily 50",
+      "record_path": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md"
+    }
+  ]
+}

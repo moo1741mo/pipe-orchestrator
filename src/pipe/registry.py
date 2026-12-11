@@ -12,7 +12,7 @@ from typing import Any, cast
 
 import psycopg
 
-from . import db, paths
+from . import db, terms as terms_mod, paths
 from .hashing import canonical_hash
 
 
@@ -83,6 +83,11 @@ def load_json(path: str | Path) -> dict[str, Any]:
 # whose stage pins are the local slots, because the shipped fixture pins every stage to
 # the activated provider and a test database must never be able to build a live adapter.
 DEFAULT_REGISTRY_PATH: Path | None = None
+
+
+def _terms_row_id(row: dict[str, Any]) -> str:
+    from .ids import stable_id
+    return stable_id("terms", row["provider"], row["reviewed_on"])
 
 
 def seed(conn: psycopg.Connection, catalog_path: str | Path | None = None,
@@ -245,6 +250,28 @@ def seed(conn: psycopg.Connection, catalog_path: str | Path | None = None,
     # is what refuses a model whose terms are missing, so an older schema fails there rather than
     # passing quietly.
     model_terms = _has_column(conn, "model_registry", "terms_reference")
+    # The terms rows: one per provider, bound to the record it cites, inserted as drafts. The gate
+    # refuses a draft, which is the point: a row exists so the questions are asked, and the owner's
+    # review is what makes it usable. Nothing here invents a review.
+    terms_fixture = paths.fixtures_dir() / "provider_terms.json"
+    if terms_fixture.exists() and _has_column(conn, "provider_terms", "owner_review_ref"):
+        for row in load_json(terms_fixture)["rows"]:
+            commit, sha = terms_mod.binding(row["record_path"])
+            db.x(
+                conn,
+                """
+                INSERT INTO provider_terms (id, provider_id, terms_url, reviewed_on, reviewed_by,
+                                            allowed_data_classes, training_terms, retention_terms,
+                                            quota_terms, record_path, record_commit, record_sha256)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (provider_id) WHERE superseded_on IS NULL DO NOTHING
+                """,
+                (_terms_row_id(row), row["provider"],
+                 row["terms_url"], row["reviewed_on"], row["reviewed_by"],
+                 row["allowed_data_classes"], row["training_terms"], row["retention_terms"],
+                 row["quota_terms"], row["record_path"], commit, sha),
+            )
+
     for model in registry["models"]:
         columns = ["id", "tier", "provider_id", "model_id", "family", "context_tokens",
                    "supports_json_schema", "enabled", "checked_on", "capabilities"]

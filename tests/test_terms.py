@@ -41,6 +41,10 @@ def _row(conn, *, provider="groq", reviewed_on="2026-12-07", owner_review_ref=No
          owner_reviewed_on=None, superseded_on=None, record_commit=None,
          record_sha256=None) -> str:
     row_id = stable_id("terms", provider, reviewed_on, str(superseded_on))
+    # The seed writes a current row per provider, and the table allows one. A test that wants its
+    # own row supersedes the seeded one first, which is the only change the table permits.
+    db.x(conn, "UPDATE provider_terms SET superseded_on = %s "
+               "WHERE provider_id = %s AND superseded_on IS NULL", (reviewed_on, provider))
     db.x(conn, """
         INSERT INTO provider_terms (id, provider_id, terms_url, reviewed_on, reviewed_by,
                                     allowed_data_classes, training_terms, retention_terms,
