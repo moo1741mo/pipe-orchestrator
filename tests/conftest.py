@@ -164,9 +164,14 @@ def stand_in_terms_review_for_the_suite(request, conn):
     from datetime import date
     from pipe import terms
     from pipe.ids import stable_id
-    for provider_id in ("groq", "openrouter"):
+    # Every provider this database has, not only the two the seed writes: a test that adds a
+    # provider of its own gets the same stand-in, so the gate is exercised on the path rather than
+    # refusing a provider the test invented.
+    for provider_row in db.q(conn, "SELECT id FROM provider ORDER BY id"):
+        provider_id = provider_row["id"]
         row = terms.current(conn, provider_id)
         if row is None:
+            seed_stand_in_terms(conn, provider_id)
             continue
         if row["owner_review_ref"]:
             continue
