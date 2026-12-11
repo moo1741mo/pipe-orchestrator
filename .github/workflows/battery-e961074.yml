@@ -9,13 +9,18 @@ name: battery-e961074
 # names, 20261209T122146Z-checklist-final-fd313b41, is not in this repository and never was.
 #
 # That run cannot be recovered and cannot be invented, so this job regenerates it: it runs the run
-# harness on the tested tree, writes the checklist from that run, measures the tree the checklist
-# write produced, runs the harness again on that tree, points the pointer at the second run, and
-# only then runs the battery. The checklist's own writer refuses to write a number that is not in
-# a run directory, and the gate refuses a run from another tree, so nothing here is typed by hand.
+# harness on the tested tree, sweeps runner.py so M1-09 has this tree's sweep, writes the checklist
+# from that run, measures the tree the checklist write produced, runs the harness again on that
+# tree, points the pointer at the second run, and only then runs the battery. The checklist's own
+# writer refuses to write a number that is not in a run directory, and the gate refuses a run from
+# another tree, so nothing here is typed by hand.
 #
 # var/ is outside the source-tree digest (v2-workflows excludes it), so committing the run and the
 # pointer does not move the tree the gates measured; the job asserts that before and after.
+#
+# Every step writes its own words to a file, and the "publish what the steps said" step republishes
+# them as annotations, because job logs need an authenticated token this machine does not have. A
+# failure therefore names itself instead of costing another guess.
 #
 # No secrets, no provider key, no live provider call: the gates are stub-only by their own
 # definitions and nothing here sets PIPE_ALLOW_LIVE_PROVIDER.
@@ -91,48 +96,31 @@ jobs:
             exit 1
           fi
 
-      - name: sweep runner.py in the eight shards the battery uses
-        # M1-09 quotes the runner.py sweep from var/delta/evidence/runner-sweep-summary.json, and
-        # the recorded summary in the tree names a different runner.py blob, so it is refused. These
-        # are the same commands the battery's M1-MUTATION-RUNNER-S1..S8 gates run.
-        run: |
-          set -eu
-          mkdir -p var/m1ev
-          for s in 1 2 3 4 5 6 7 8; do
-            python tests/mutation/run_mutations.py --fresh --module runner.py \
-              --shard "$s/8" --results "var/m1ev/mutations-runner-s$s.jsonl"
-          done
-          python scripts/m1_runner_sweep_summary.py \
-            --records var/m1ev/mutations-runner-s1.jsonl var/m1ev/mutations-runner-s2.jsonl \
-                      var/m1ev/mutations-runner-s3.jsonl var/m1ev/mutations-runner-s4.jsonl \
-                      var/m1ev/mutations-runner-s5.jsonl var/m1ev/mutations-runner-s6.jsonl \
-                      var/m1ev/mutations-runner-s7.jsonl var/m1ev/mutations-runner-s8.jsonl \
-            --measured-tree "$(cat tree.txt)" \
-            --measured-commit "$TESTED_COMMIT" \
-            --measured-blob "$(git hash-object src/pipe/runner.py)"
-          python3 -c "import sys; sys.path.insert(0, 'src'); from pathlib import Path; from pipe import selfbundle; print('tree after the sweep:', selfbundle.source_tree(Path('.'))['tree_sha256'])"
-
       - name: the run the checklist will be written from
         id: runa
+        # First, on the tree exactly as committed: this is the run the checklist is written from, and
+        # nothing has been written into the tree yet when it measures it.
         run: |
-          set -eu
+          set +e
           before=$(ls var/runs | sort)
           python scripts/m1_battery_run.py --label round4-a --mutations state.py invalidation.py \
-            --mutation-shards 3
+            --mutation-shards 3 > harness-a.log 2>&1
+          code=$?
+          echo "harness exit $code"
+          tail -c 3000 harness-a.log
           after=$(ls var/runs | sort)
           run_a=$(comm -13 <(printf '%s\n' "$before") <(printf '%s\n' "$after"))
-          if [ -z "$run_a" ]; then
-            echo "::error title=harness::the harness wrote no new run directory"
-            exit 1
-          fi
-          echo "run_a=$run_a"
-          echo "$run_a" > run-a.txt
-          python3 - "$run_a" run-a-record.txt <<'PY'
+          if [ -n "$run_a" ]; then
+            echo "run_a=$run_a"
+            echo "$run_a" > run-a.txt
+            python3 - "$run_a" run-a-record.txt <<'PY'
           import json, pathlib, sys
+          import xml.etree.ElementTree as ET
           sys.path.insert(0, "src")
           from pipe import selfbundle
           run_id = sys.argv[1]
-          record = json.loads((pathlib.Path("var/runs") / run_id / "run.json").read_text())
+          run_dir = pathlib.Path("var/runs") / run_id
+          record = json.loads((run_dir / "run.json").read_text())
           now = selfbundle.source_tree(pathlib.Path("."))["tree_sha256"]
           lines = [f"run {run_id}",
                    f"recorded status {record.get('status')}",
@@ -143,10 +131,43 @@ jobs:
                    f"tests exit {record.get('tests', {}).get('exit_code')}",
                    f"tests tail {record.get('tests', {}).get('stdout_tail')}",
                    f"files {json.dumps(record.get('files'))}",
-                   "mutations " + json.dumps({k: v.get('exit_code') for k, v in (record.get('mutations') or {}).items()})]
+                   "mutations " + json.dumps({k: v.get("exit_code") for k, v in (record.get("mutations") or {}).items()})]
+          xml = run_dir / "junit.xml"
+          if xml.is_file():
+              root = ET.parse(xml).getroot()
+              failed = [f"{case.get('classname', '')}::{case.get('name', '')}"
+                        for case in root.iter("testcase")
+                        if case.find("failure") is not None or case.find("error") is not None]
+              lines.append(f"failed testcases {len(failed)}: " + json.dumps(failed[:25]))
+          else:
+              lines.append("junit.xml absent, so no testcase names")
           pathlib.Path(sys.argv[2]).write_text("\n".join(lines) + "\n", encoding="utf-8")
           print("\n".join(lines))
           PY
+          fi
+          exit $code
+
+      - name: sweep runner.py in the eight shards the battery uses
+        # M1-09 quotes the runner.py sweep from var/delta/evidence/runner-sweep-summary.json, and
+        # the summary in the tree names a different runner.py blob, so it is refused. These are the
+        # same commands the battery's M1-MUTATION-RUNNER-S1..S8 gates run.
+        run: |
+          set -eu
+          mkdir -p var/m1ev
+          for s in 1 2 3 4 5 6 7 8; do
+            python tests/mutation/run_mutations.py --fresh --module runner.py \
+              --shard "$s/8" --results "var/m1ev/mutations-runner-s$s.jsonl" > "sweep-s$s.log" 2>&1 || {
+                echo "::error title=sweep::shard $s failed"; tail -c 1500 "sweep-s$s.log"; exit 1; }
+          done
+          python scripts/m1_runner_sweep_summary.py \
+            --records var/m1ev/mutations-runner-s1.jsonl var/m1ev/mutations-runner-s2.jsonl \
+                      var/m1ev/mutations-runner-s3.jsonl var/m1ev/mutations-runner-s4.jsonl \
+                      var/m1ev/mutations-runner-s5.jsonl var/m1ev/mutations-runner-s6.jsonl \
+                      var/m1ev/mutations-runner-s7.jsonl var/m1ev/mutations-runner-s8.jsonl \
+            --measured-tree "$(cat tree.txt)" \
+            --measured-commit "$TESTED_COMMIT" \
+            --measured-blob "$(git hash-object src/pipe/runner.py)"
+          python3 -c "import sys; sys.path.insert(0, 'src'); from pathlib import Path; from pipe import selfbundle; print('tree after the sweep:', selfbundle.source_tree(Path('.'))['tree_sha256'])"
 
       - name: write the checklist from that run
         run: |
@@ -167,18 +188,46 @@ jobs:
       - name: the run the pointer will name
         id: runb
         run: |
-          set -eu
+          set +e
           before=$(ls var/runs | sort)
           python scripts/m1_battery_run.py --label round4-b --mutations state.py invalidation.py \
-            --mutation-shards 3
+            --mutation-shards 3 > harness-b.log 2>&1
+          code=$?
+          echo "harness exit $code"
+          tail -c 3000 harness-b.log
           after=$(ls var/runs | sort)
           run_b=$(comm -13 <(printf '%s\n' "$before") <(printf '%s\n' "$after"))
-          if [ -z "$run_b" ]; then
-            echo "::error title=harness::the second harness wrote no new run directory"
-            exit 1
+          if [ -n "$run_b" ]; then
+            echo "run_b=$run_b"
+            echo "$run_b" > run-b.txt
+            python3 - "$run_b" run-b-record.txt <<'PY'
+          import json, pathlib, sys
+          import xml.etree.ElementTree as ET
+          sys.path.insert(0, "src")
+          from pipe import selfbundle
+          run_id = sys.argv[1]
+          run_dir = pathlib.Path("var/runs") / run_id
+          record = json.loads((run_dir / "run.json").read_text())
+          now = selfbundle.source_tree(pathlib.Path("."))["tree_sha256"]
+          lines = [f"run {run_id}",
+                   f"recorded status {record.get('status')}",
+                   f"recorded tree {record.get('tree_sha256')}",
+                   f"tree measured now {now}",
+                   f"same tree {record.get('tree_sha256') == now}",
+                   f"tests exit {record.get('tests', {}).get('exit_code')}",
+                   f"tests tail {record.get('tests', {}).get('stdout_tail')}"]
+          xml = run_dir / "junit.xml"
+          if xml.is_file():
+              root = ET.parse(xml).getroot()
+              failed = [f"{case.get('classname', '')}::{case.get('name', '')}"
+                        for case in root.iter("testcase")
+                        if case.find("failure") is not None or case.find("error") is not None]
+              lines.append(f"failed testcases {len(failed)}: " + json.dumps(failed[:25]))
+          pathlib.Path(sys.argv[2]).write_text("\n".join(lines) + "\n", encoding="utf-8")
+          print("\n".join(lines))
+          PY
           fi
-          echo "run_b=$run_b"
-          echo "$run_b" > run-b.txt
+          exit $code
 
       - name: point the checklist at that run and check it
         run: |
@@ -225,8 +274,10 @@ jobs:
           def esc(text):
               return (str(text).replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
 
+          names = ("run-a-record.txt", "run-b-record.txt", "checklist-write.log", "check.log",
+                   "harness-a.log", "harness-b.log")
           parts = []
-          for name in ("run-a-record.txt", "run-b-record.txt", "checklist-write.log", "check.log"):
+          for name in names:
               path = pathlib.Path(name)
               parts.append(f"== {name}")
               parts.append(path.read_text(errors="replace")[-2500:] if path.is_file() else "(absent)")
@@ -310,10 +361,6 @@ jobs:
           git config user.name "battery evidence"
           git add fixtures/m1_checklist.json var/delta/checklist-run.txt var/m1ev/evidence.json
           git add -f "var/runs/$run_a" "var/runs/$run_b" var/delta/evidence/runner-sweep-summary.json
-          git add -f var/m1ev/mutations-runner-s1.jsonl var/m1ev/mutations-runner-s2.jsonl \
-                     var/m1ev/mutations-runner-s3.jsonl var/m1ev/mutations-runner-s4.jsonl \
-                     var/m1ev/mutations-runner-s5.jsonl var/m1ev/mutations-runner-s6.jsonl \
-                     var/m1ev/mutations-runner-s7.jsonl var/m1ev/mutations-runner-s8.jsonl
           git commit -m "checklist: written from run $run_a and checked against run $run_b, with the runner sweep this tree has"
           git push origin "HEAD:$EVIDENCE_BRANCH"
           echo "::notice title=commit::pushed $(git rev-parse --short HEAD) to $EVIDENCE_BRANCH"
