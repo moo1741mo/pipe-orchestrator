@@ -33,7 +33,7 @@ refuses a model row that references a provider with no row at all. The three are
 `tests/test_m2_gemini_implemented_only.py`. The rule lives in code and tests, not in the registry
 fixtures, because it is a statement about what the data means rather than data.
 
-### Two activation entries, one plan requirement: open, and with the owner
+### Two activation entries: ruled, and the plan is what changed
 
 The plan says the allowlist holds exactly one entry in M2. `fixtures/provider_activation.json` holds
 two: groq, on the record `docs/00-m0-decisions/11-owner-decisions-2026-12-09.md`, and openrouter, on
@@ -65,10 +65,34 @@ first quoted message also asks for OpenRouter to be looked at rather than naming
 pipeline must run on. On that reading the two entries are both his recorded decisions and the plan's
 "exactly one entry in M2" is the statement that is out of date.
 
-No allowlist change is made here, and neither reading is encoded in a test, because a test would
-then be a guess wearing an assertion's clothes. When his answer comes it is one code change that
-quotes the decision plus this note; if he says both stand, section 3 of the plan is edited with his
-words attached rather than quietly rewritten.
+**Ruled on 11 December 2026.** The owner was asked which reading was his and delegated the choice
+(relayed to this task as: اختار الافضل مع ChatGPT). The ruling: both entries stand, OpenRouter is
+the provider the pipeline runs on, and groq's activation is not removed. The plan's "one entry in
+M2" was the stale artifact, so the plan is what changed: revision 9 replaces that sentence with the
+rule, quotes the 16:37 message above, and names both entries with their dates. The allowlist is
+untouched.
+
+The reasoning, recorded because it is the part that has to survive a later reader: record 11 is his
+own authorization, quoting his answer at 12:10 on 9 December, with the terms read that day, the key
+created in his account and the free-tier limits measured. Record 12 is the part that was delegated,
+and record 14 supersedes record 12's pick and says in its own words that it is "not an allowlist
+change beyond the one entry it names". Removing groq's entry would reverse an activation he
+personally authorized, on the strength of a message that says it is not doing that.
+
+The sequence, as it actually happened, because writing it as though the conflict never existed would
+be a lie of omission: record 11, 9 December, says Groq and only Groq is activated. Record 14, 10
+December, adds a second activation and makes OpenRouter the route the pipeline runs on. Both were
+true at their own dates, and both are still true; what changed on 11 December is the plan's summary
+sentence, which had frozen the earlier state.
+
+Four tests now hold what only makes sense with two activations, in
+`tests/test_m2_activation_pair.py`: the allowlist holds both recorded activations; the router never
+treats the second activated provider as a candidate, and its refusal names both; a pin naming a
+dormant provider refuses; and every stage pin's provider is activated, so a quiet removal from the
+allowlist fails a test that names the pin and the provider it lost. The last one was proved by
+committing the removal of the openrouter entry on a scratch branch: three of the five tests fail,
+and pass again on the real tree. There is no "current provider" flag anywhere: the pin is the
+selector, and changing a pin is a code change with a record.
 
 ## 2. What the merged tree already carries
 
@@ -110,12 +134,16 @@ M2's own tree.
 - The confidential worker pool exists in M2 with the boundary canary as its only exercise; no other
   confidential path is built.
 
-## 5. Consequence for step 10, if both activations stand
+## 5. Consequence for step 10, now that both activations stand
 
-If groq stays activated alongside OpenRouter, the boundary canary's free-provider-only
-configuration has two candidates rather than one, and the step-10 bundle must say which
-configuration it ran under rather than leaving a reader to infer it from the tree. Recorded here so
-it is not discovered in the step-10 review.
+The boundary canary's configuration, as it must appear in the step-10 bundle: both free providers
+enabled and both activated, stage pins on OpenRouter's free models, the project confidential, the
+stage ending in `waiting_capacity`, and zero outbound connections to any provider host proved at the
+network layer. The bundle names both providers, both model sets, the exact pins and the CI run id.
+
+The bake-off runs on the pinned provider, OpenRouter, and the bundle says so and says why: groq's
+models are activated but unpinned, so a bake-off that included them would measure models the
+pipeline does not use.
 
 ## 6. The obstacle I expect first
 

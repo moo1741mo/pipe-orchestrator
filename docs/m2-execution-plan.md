@@ -1,5 +1,11 @@
 # M2 execution plan: router, adapters, registry
 
+Revision 9, 11 December 2026. Revision 9 records the owner's ruling on the activation allowlist.
+The sentence "one entry in M2" was the stale artifact, not the allowlist: both recorded activations
+stand, groq on record 11 and openrouter on record 14, and section 3 now states the rule, quotes the
+message behind record 14 and says which provider the stage pins select. The two summary rows that
+said "three built, one activated" say what is true instead. Nothing else changes.
+
 Revision 8, 7 December 2026. Revision 8 records what the step 6 review ruled on: the P2 summarisation order is the ladder the code runs (R8-1), transport failures are classified at the routed-call boundary and nowhere else (R8-2), and the retry path and the repair budget are stated as the review required them (R8-3). Revision 7 is left exactly as delivered, because the bundle the reviewer hashed quotes its sha256 and that hash must keep naming the bytes it named. Nothing else changes.
 
 Revision 7, 7 December 2026. Revision 7 records the reviewer's ruling on what a failed attempt means for a stage (R7-1) and one product decision on where provider credentials come from (R7-2). It changes no code, adds no migration, and leaves the accepted state machine exactly as it is.
@@ -53,7 +59,7 @@ resulting code: each step's code is reviewed on its own evidence.
 | R9-14. A constrained decode that fails validation is a refusal, not a malformed answer. Groq answers a schema-constrained call whose output fails validation with 400 and its own code json_validate_failed, and the body is not a completion at all: no usage, no choices, no id, and the model's raw text in failed_generation. The capture is the bytes that arrived, kept byte for byte in fixtures/adapters/groq-live-captures.json, and the class is held with the provider's code in the reason and no retry or repair, because the same call fails validation again. A body with no usage block is not priced at all, never at zero, since a zero that means unknown inflates every per-token figure downstream. Gap this row states rather than hides: the raw body survives in the error message only while it is shorter than the message's 400-character cut, so keeping it as evidence in its own right is the next piece, not a claim here | Section 4.1, step 10 |
 | R9-4. A failed call records which phase it failed in. A connection that was refused or never established is marked connect and gets the bounded retry with jitter, because nothing was sent and a retry cannot spend a second time. A call that was sent and whose answer did not arrive is marked read and stays ambiguous, reconciled rather than retried, because it may have run. The phase is set by the one function that dials, not guessed by the classifier | Section 4.1, step 6 |
 | 11. The bundle carries activation evidence, dormant-isolation evidence, terms-review evidence, quota-wall parking and resumption evidence, and explicit unmeasured or incomplete results | Step 11 |
-| Three built, one activated | Section 3 |
+| Three built, two activated | Section 3 |
 | Free-quota measurement basis | Section 5 |
 | R3-1. Activation provenance: the exact evidence that counts as the owner's decision, how the activation setting is changed, how the decision is linked to the change; no test that only proves a record exists | Section 3.4, step 1 |
 | R3-2. Step 6: separate handling for capacity failures with a known reset, transient failures with bounded retry, ambiguous timeouts, malformed output and context overflow, with chaos tests that assert the distinctions | Step 6 |
@@ -83,7 +89,7 @@ code-quality gates as M1.
 | Condition | Where it bites |
 | --- | --- |
 | Provider code stays behind a single adapter | Step 2: one interface; a test imports the router with the adapter package emptied and requires it to import cleanly, and a test fails if any provider name appears in orchestration code. |
-| Three built, one activated; no second provider without a new owner decision | Section 3 and step 2: all three adapters exist and are fixture-tested; exactly one is activated; storing credentials for the dormant two, calling them live, including them in the bake-off, or activating a second is refused by the activation allowlist. |
+| Three built, two activated, each on its own owner decision; no further provider without a new one | Section 3 and step 2: all three adapters exist and are fixture-tested; groq and openrouter are activated, each bound to its own record; Gemini is implemented and nothing else; storing credentials for the dormant provider, calling it live, including it in the bake-off, or activating a provider without its own record is refused by the activation allowlist. |
 | The exception expires at the end of M2 | Section 7: M0.2 is signed on documented terms or replaced by a new decision before M2 closes; the exception does not carry into M3. |
 | No provider activation or integration until that provider's current terms are read and documented | Steps 1 and 4 gate activation. A provider cannot be activated without a terms record whose date is inside the freshness window and whose content matches the current terms. |
 | No confidential data to an uncleared provider or to any free-tier service | Steps 3 and 7: free tiers carry [synthetic, public] only, a stage pin is checked against the data class before the call, and the canary proves a confidential project parks with zero outbound attempts. |
@@ -97,8 +103,25 @@ Three distinct states, stored distinctly and never inferred from one another.
   alone makes a provider usable for nothing.
 - Configured: a registry row exists with the provider's terms record, capability flags, allowed
   data classes and quota limits. A registry row alone also makes a provider usable for nothing.
-- Activated: the provider is named in the activation allowlist, a single explicit setting with
-  one entry in M2. Only an activated provider may be selected by the router.
+- Activated: the provider is named in the activation allowlist, a single explicit setting. Only an
+  activated provider may be selected by the router, and the allowlist holds every activation the
+  owner has authorized and none he has not. In M2 there are two: groq, on record 11
+  (`docs/00-m0-decisions/11-owner-decisions-2026-12-09.md`, 2026-12-09), and openrouter, on record
+  14 (`docs/00-m0-decisions/14-openrouter-free-2026-12-10.md`, 2026-12-10).
+
+  Record 14 supersedes record 12's pick, so OpenRouter is the route the pipeline runs on, and it
+  says in its own words that it is "not an allowlist change beyond the one entry it names": the
+  earlier activation stands. The owner's message behind it, quoted in record 14:
+
+  > طب انت معاك الاكونت سجل ب open router وشوف كل ال ai الفري اللي نقدر نشغل المشروع
+
+  (16:37 EET, 10 December 2026.) On 11 December 2026 the owner was asked which reading was his and
+  answered that the choice was delegated (relayed to this task as: اختار الافضل مع ChatGPT), and
+  the ruling recorded here follows that answer.
+
+  The stage pins name which provider serves which stage; in M2 every pin names an OpenRouter free
+  model, so groq's models are activated and unpinned. No code path selects between activated
+  providers: the pin is the selector, and changing a pin is a code change with a record.
 
 Rules the code must enforce, each with its own test:
 
@@ -136,7 +159,8 @@ side's summary of a conversation, not a row in a table, not an entry in a regist
 statement that the owner "has been told".
 
 How the activation setting is changed. The activation allowlist is a committed file,
-fixtures/provider_activation.json, with exactly one entry in M2. An entry carries: the provider
+fixtures/provider_activation.json, holding one entry per activation the owner has authorized; in M2
+that is two, groq and openrouter, each bound to its own record. An entry carries: the provider
 key, the activation date, the path of the decision record, the sha256 of that record at the time
 of the commit, and the quoted decision line itself. The only way to activate a provider is a
 commit that adds or updates the record and the entry together. There is no runtime command, no
