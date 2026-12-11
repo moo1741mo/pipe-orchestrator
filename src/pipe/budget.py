@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import math
 from collections.abc import Iterable
+from typing import Any
 
 # The p95 of what six real calls reported, and nothing more than that: 54, 84, 96, 100, 117 and 333
 # reasoning tokens on gpt-oss-120b, which is 333. The sample is
@@ -173,3 +174,48 @@ def prompt_allowance(ceiling: int, completion_ask: int) -> int:
     prompt to the ceiling itself re-sends a request that is still over it and earns a second 413.
     """
     return max(int(ceiling) - int(completion_ask), 0)
+
+
+def reconciliation_verdict(tolerance_pct: float, *, estimated_in: int | None,
+                           estimated_out: int | None, reported_in: int | None,
+                           reported_out: int | None, usage_available: bool) -> dict[str, Any]:
+    """Compare an estimate with what the provider reported, and say whether it is inside the
+    tolerance. Pure arithmetic: no connection, no reservation, no writes.
+
+    The rule lives here rather than in the module that reserves because two callers need it and a
+    second implementation of "within tolerance" would drift from the first: the accounting boundary
+    applies it to decide what a call cost, and the review bundle prints it per stage. A module that
+    cannot write cannot mint a reservation, so the invariant that one module reserves stays true.
+    """
+    estimate = int(estimated_in or 0) + int(estimated_out or 0)
+    if not usage_available:
+        return {
+            "status": "unavailable",
+            "counted_as_reconciled": False,
+            "estimate": estimate,
+            "reported": None,
+            "delta": None,
+            "delta_pct": None,
+            "tolerance_pct": float(tolerance_pct),
+            "direction": None,
+            "reason": "the provider reported no usage, so there is nothing to reconcile against",
+        }
+    reported = int(reported_in or 0) + int(reported_out or 0)
+    delta = reported - estimate
+    if delta == 0:
+        status = "exact"
+        percent = 0.0
+    else:
+        percent = (abs(delta) / estimate * 100) if estimate else 100.0
+        status = "within_tolerance" if percent <= float(tolerance_pct) else "outside_tolerance"
+    return {
+        "status": status,
+        "counted_as_reconciled": True,
+        "estimate": estimate,
+        "reported": reported,
+        "delta": delta,
+        "delta_pct": percent,
+        "tolerance_pct": float(tolerance_pct),
+        "direction": "under_reported" if delta < 0 else "over_reported" if delta > 0 else "none",
+        "reason": "a comparison of the two stored numbers",
+    }

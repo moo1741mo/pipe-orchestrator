@@ -16,7 +16,7 @@ from typing import Any, cast
 
 import psycopg
 
-from . import activation, artifacts, db, gates, paths, projects, terms
+from . import activation, artifacts, budget, db, gates, paths, projects, terms
 from .hashing import canonical_hash, sha256_text
 from .ids import stable_id
 from .store import ArtifactStore
@@ -446,6 +446,8 @@ def _header(conn: psycopg.Connection, store: ArtifactStore, bundle: dict[str, An
     ]
     lines.extend(_brief_lines(conn, store, stage, project))
     source = _source_tree(conn, store, bundle, stage)
+    commit = (str(source["commit"]) if source is not None
+              and source.get("commit_kind") == "git" else None)
     gate_trees = _gate_trees(conn, bundle)
     if source is None:
         lines.append("source_commit: <none recorded>")
@@ -465,6 +467,7 @@ def _header(conn: psycopg.Connection, store: ArtifactStore, bundle: dict[str, An
         clean = source.get("working_tree_clean")
         state_text = "clean" if clean is True else "dirty" if clean is False else "<not recorded>"
         lines.append(f"working_tree: {state_text} ({source.get('commit_kind', 'git')})")
+    lines.append(_provider_state_line(conn, project, commit))
     lines.append(_live_validation(conn, bundle))
     if pack_pair:
         lines.append(
@@ -1055,6 +1058,39 @@ def _unmeasured_block(conn: psycopg.Connection, project: dict[str, Any]) -> list
     return lines
 
 
+def _provider_state_line(conn: psycopg.Connection, project: dict[str, Any],
+                        commit: str | None) -> str:
+    """One line in the header naming the four provider states, with sections 9 and 10 named.
+
+    The detail is in those sections; this line exists so a reviewer cannot read the header without
+    seeing that a provider is dormant or that a terms row is a draft. It is one line for the same
+    reason the source_tree and live_validation lines are one line each: the header is a summary, and
+    a summary that grows paragraphs stops being read.
+    """
+    activated: list[str] = []
+    if commit is not None:
+        try:
+            activated = sorted(str(entry.get("provider"))
+                               for entry in activation.entries_at(paths.ROOT, commit))
+        except activation.ActivationRefused:
+            activated = []
+    registry = [str(row["provider_id"]) for row in db.q(
+        conn, "SELECT DISTINCT provider_id FROM model_registry ORDER BY provider_id")]
+    dormant = sorted(set(registry) - set(activated))
+    providers = [str(row["id"]) for row in db.q(conn, "SELECT id FROM provider ORDER BY id")]
+    reviewed = [provider for provider in providers if terms.state(conn, provider) == "reviewed"]
+    draft = [provider for provider in providers if terms.state(conn, provider) != "reviewed"]
+    if commit is None:
+        activated_text = "not recorded in this bundle (it names no commit)"
+    else:
+        activated_text = ", ".join(activated) or f"none at {commit[:12]}"
+    return ("providers: activated " + activated_text
+            + "; dormant (implemented, not activated) " + (", ".join(dormant) or "none")
+            + "; terms reviewed " + (", ".join(reviewed) or "none")
+            + "; terms draft, no owner review " + (", ".join(draft) or "none")
+            + "; the evidence is section 9, the token arithmetic section 10")
+
+
 def _provider_evidence(conn: psycopg.Connection, store: ArtifactStore, bundle: dict[str, Any],
                        stage: dict[str, Any], project: dict[str, Any]) -> list[str]:
     """The provider-side facts a reviewer cannot read off the artifacts.
@@ -1078,8 +1114,86 @@ def _provider_evidence(conn: psycopg.Connection, store: ArtifactStore, bundle: d
     return lines
 
 
+def _reconciliation_section(conn: psycopg.Connection, project: dict[str, Any]) -> list[str]:
+    """Per stage, the estimate against what the provider reported, judged by the tolerance in force.
+
+    The comparison is budget.reconciliation_verdict's, not a second copy of it: the bundle prints
+    the verdict the accounting boundary applies, so a stage cannot be inside the tolerance there and
+    outside it here. A call that reported no usage is named with its id and never counted as
+    reconciled, because a zero that means unknown would read as a pass.
+    """
+    lines = ["10. RECONCILIATION"]
+    tolerance = db.q1(conn, "SELECT * FROM quota_tolerance ORDER BY set_on DESC, id DESC LIMIT 1")
+    if tolerance is None:
+        lines.append("no quota tolerance is recorded, so nothing here is judged: the numbers below "
+                     "are printed without a verdict and no stage is called reconciled")
+    else:
+        source = f"{tolerance['source']}"
+        if tolerance.get("measured_from_run"):
+            source += f", measured from run {tolerance['measured_from_run']}"
+        lines.append(f"tolerance in force: {tolerance['tolerance_pct']}% from {source}, "
+                     f"set on {tolerance['set_on']}")
+    lines.append("stage | calls measured | estimated in | reported in | estimated out | "
+                 "reported out | delta tokens | delta % | verdict")
+    attempts = db.q(
+        conn,
+        """
+        SELECT a.*, s.stage_key FROM attempt a JOIN stage s ON s.id = a.stage_id
+         WHERE s.project_id = %s AND a.status = 'ok'
+         ORDER BY s.stage_key, a.started_at
+        """,
+        (project["id"],),
+    )
+    if not attempts:
+        lines.append("<no completed attempt in this project: there is nothing to reconcile>")
+        return lines
+    by_stage: dict[str, list[dict[str, Any]]] = {}
+    for attempt in attempts:
+        by_stage.setdefault(str(attempt["stage_key"]), []).append(attempt)
+    for stage_key in sorted(by_stage):
+        measured = [row for row in by_stage[stage_key] if row["usage_available"]]
+        if not measured:
+            lines.append(f"{stage_key} | 0 | - | - | - | - | - | - | "
+                         "unreconciled: no call in this stage reported usage")
+            continue
+        totals = {
+            "estimated_in": sum(int(row["tokens_estimated_in"] or 0) for row in measured),
+            "estimated_out": sum(int(row["tokens_estimated_out"] or 0) for row in measured),
+            "reported_in": sum(int(row["tokens_in"] or 0) for row in measured),
+            "reported_out": sum(int(row["tokens_out"] or 0) for row in measured),
+        }
+        if tolerance is None:
+            lines.append(f"{stage_key} | {len(measured)} | {totals['estimated_in']} | "
+                         f"{totals['reported_in']} | {totals['estimated_out']} | "
+                         f"{totals['reported_out']} | - | - | no tolerance recorded, not judged")
+            continue
+        verdict = budget.reconciliation_verdict(
+            float(tolerance["tolerance_pct"]),
+            estimated_in=totals["estimated_in"], estimated_out=totals["estimated_out"],
+            reported_in=totals["reported_in"], reported_out=totals["reported_out"],
+            usage_available=True,
+        )
+        note = ""
+        if not (totals["estimated_in"] or totals["estimated_out"]):
+            # A zero estimate is not an estimate of zero: on a stub run nothing is priced, and a
+            # percentage against nothing would read as a 100% miss by the provider.
+            note = ", estimate not recorded for these calls"
+        lines.append(f"{stage_key} | {len(measured)} | {totals['estimated_in']} | "
+                     f"{totals['reported_in']} | {totals['estimated_out']} | "
+                     f"{totals['reported_out']} | {verdict['delta']} | "
+                     f"{verdict['delta_pct']:.1f}% | {verdict['status']} ({verdict['direction']})"
+                     f"{note}")
+    for attempt in attempts:
+        if attempt["usage_available"]:
+            continue
+        lines.append(f"unreconciled attempt {attempt['id']} ({attempt['stage_key']}): the provider "
+                     "reported no usage, so it is named here and not counted as reconciled")
+    lines.append("")
+    return lines
+
+
 def _asks(conn: psycopg.Connection, store: ArtifactStore, stage: dict[str, Any]) -> list[str]:
-    lines = ["10. ASKS"]
+    lines = ["8. ASKS"]
     output = _agent_output(conn, store, stage)
     asks = output.get("asks", [])[:MAX_ASKS]
     if not asks:
@@ -1088,6 +1202,8 @@ def _asks(conn: psycopg.Connection, store: ArtifactStore, stage: dict[str, Any])
         lines.append(f"{index}. {ask}")
     if len(output.get("asks", [])) > MAX_ASKS:
         lines.append(f"({len(output['asks']) - MAX_ASKS} further asks omitted; the cap is {MAX_ASKS})")
+    lines.append("the evidence behind these asks is in section 9 (the provider facts: activation, "
+                 "dormancy, terms, quota walls) and section 10 (the token reconciliation)")
     return lines
 
 
@@ -1180,8 +1296,9 @@ def render_bundle(conn: psycopg.Connection, store: ArtifactStore, bundle_id: str
     lines += _checklist(conn, store, stage, catalog)
     lines += _prior_round(conn, stage)
     lines += _artifact_section(conn, store, bundle, stage, defect_locations)
-    lines += _provider_evidence(conn, store, bundle, stage, project)
     lines += _asks(conn, store, stage)
+    lines += _provider_evidence(conn, store, bundle, stage, project)
+    lines += _reconciliation_section(conn, project)
     text = "\n".join([*lines, "=== END BUNDLE ==="]) + "\n"
     render_hash = sha256_text(text)
     db.x(conn, "UPDATE bundle SET render_hash = %s WHERE id = %s", (render_hash, bundle_id))
@@ -1219,7 +1336,7 @@ def split_bundle(text: str, max_tokens: int = MAX_TOKENS_PER_MESSAGE) -> list[st
     breaks = {
         index
         for index, line in enumerate(body)
-        if re.match(r"^[3-9]\. ", line) or line.startswith("--- m1_gate/")
+        if re.match(r"^(?:[3-9]|10)\. ", line) or line.startswith("--- m1_gate/")
     }
     chunks: list[list[str]] = []
     current: list[str] = []

@@ -1,8 +1,7 @@
 # Review bundle format (plan section 4.2)
 
-Every stage produces one bundle, and the same sections in the same order: the eight
-of plan section 4.2, then the provider evidence that plan step 11 asks the bundle to
-carry, then the asks.
+Every stage produces one bundle, and the same sections in the same order: the eight of
+plan section 4.2 with ASKS still eighth, then the two sections plan step 11 asks for.
 `pipe.bundles.render_bundle` writes it; `tests/golden/bundles/` holds a byte-exact
 golden file per stage so any drift fails a test.
 
@@ -20,6 +19,8 @@ golden file per stage so any drift fails a test.
    since. Empty on round 1.
 7. **ARTIFACTS, upstream first** - the artifacts this stage produced and the upstream
    ones it consumed, in dependency order, with version ids and content hashes.
+8. **ASKS** - what the reviewer or the owner has to decide, phrased as questions. It closes with
+   one line pointing at sections 9 and 10 for the evidence behind them.
 9. **PROVIDER EVIDENCE** - the provider-side facts a reviewer cannot read off the
    artifacts, added for plan step 11: activation evidence (the allowlist entry at the
    commit the bundle names, the record hashed against it, and whether the quoted
@@ -31,9 +32,15 @@ golden file per stage so any drift fails a test.
    completed work appears twice), and an explicit list of what the bundle does not
    measure. A block with nothing to show says what it does not claim: a run that never
    hit a quota wall is not evidence that a wall is handled.
-10. **ASKS** - what the reviewer or the owner has to decide, phrased as questions.
 
-The bundle hash is sha256 over the candidate's artifact versions (sections 2-8 in the
-M1 wording, which predates the provider evidence section), so the header can
-carry its own hash without circularity. A bundle holds only the candidate attempt's
+The bundle hash is sha256 over the candidate's sorted artifact versions, keyed by logical name,
+version number and content hash (`compute_bundle_hash`). It is not a hash of this text, which is why
+the header can carry its own hash without circularity; the render hash, sha256 of the rendered text,
+is stored on the bundle row beside it. A bundle holds only the candidate attempt's
 gate results and version ids; earlier repair attempts are history and never appear.
+
+10. **RECONCILIATION** - per stage, the calls measured, the estimated tokens in and out against the
+   reported tokens in and out, the delta and its percentage, the tolerance in force with where it
+   came from, and the verdict. The verdict is `budget.reconciliation_verdict`'s, the same function
+   the accounting boundary applies, so the two cannot disagree. A call whose provider reported no
+   usage is named with its attempt id and never counted as reconciled.

@@ -155,19 +155,29 @@ they fail today on the hosted image's unprivileged-userns restriction, and the c
 already carries the lift that `ci.yml` lacks. Nothing in `ci.yml` is touched on this branch, and if
 the M2 battery cannot run without that change it is reported for a decision rather than made.
 
-## The bundle gains a ninth section, and the eight keep their numbers
+## The bundle gains sections 9 and 10, and the plan's eight keep their numbers
 
 Plan step 11 asks the bundle to carry activation evidence, dormant isolation, the terms review,
-quota-wall parking and resumption, and an explicit list of unmeasured results. The bundle format
-in plan section 4.2 has eight sections and no place for them, so `render_bundle` now writes
-`9. PROVIDER EVIDENCE` between the artifacts and the asks, and the asks become `10. ASKS`. The
-eight keep their order and their numbers, so a reader who knows the old format finds every old
-section where it was, and `docs/BUNDLE_FORMAT.md` describes the new one.
+quota-wall parking and resumption, the token reconciliation, and an explicit list of unmeasured
+results. The format in plan section 4.2 has eight sections, so `render_bundle` now writes
+`9. PROVIDER EVIDENCE` and `10. RECONCILIATION` after the asks, and section 8 closes with one line
+pointing at both. The eight keep their order and their numbers, ASKS stays eighth, and the header
+gains one line naming the four provider states, the way it already carries one line each for
+source_tree and live_validation.
 
-Two consequences, both deliberate. The section is written even when it has nothing to show, and
-says what it does not claim: no capacity park in this project is reported as no park, not as a
-clean run, and a bundle that names no git commit says so rather than reading the working tree for
-an allowlist. And the golden files carry the new section; the terms block prints the commit each
-row was bound to, which moves with the tree, so that line is dropped from the golden comparison
-the same way the source_tree digest already is, and the block's evidence is held by
-`tests/test_m2_step11_provider_evidence.py` instead.
+The reconciliation is its own section rather than part of section 9, and its verdict is not
+computed there. `budget.reconciliation_verdict` is the pure comparison: it takes the tolerance and
+the four numbers and returns the verdict and its reason, with no connection, no reservation and no
+writes. `quota.reconcile` applies it, and the bundle prints it, so there is one implementation of
+"within tolerance" rather than two that can drift. The call-path inspection keeps its rule that one
+module reserves, and the bundle reads the tolerance row with a plain SELECT instead of importing the
+reserving module.
+
+Two consequences, both deliberate. The sections are written even when they have nothing to show,
+and say what they do not claim: no capacity park in this project is reported as no park, not as a
+clean run, and a bundle that names no git commit says so rather than reading the working tree for an
+allowlist. And the golden files carry the new sections; the terms block prints the commit each row
+was bound to, which moves with the tree, so that one line is masked from the golden comparison by a
+pattern anchored to its exact shape, and the set of masks is asserted by a test so a further one
+cannot be added quietly. The block's own evidence is held by
+`tests/test_m2_step11_provider_evidence.py`.

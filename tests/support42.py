@@ -13,8 +13,9 @@ SECTIONS = [
     "5. CHECKLIST",
     "6. PRIOR ROUND",
     "7. ARTIFACTS, upstream first",
+    "8. ASKS",
     "9. PROVIDER EVIDENCE",
-    "10. ASKS",
+    "10. RECONCILIATION",
 ]
 
 HEADER_KEYS = [

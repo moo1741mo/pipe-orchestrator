@@ -34,12 +34,86 @@ def _bundle_text(conn, store, project, tmp_path: Path) -> str:
 def test_the_section_sits_after_the_plan_sections_and_carries_every_block(
         conn, store, project, tmp_path) -> None:
     text = _bundle_text(conn, store, project, tmp_path)
-    assert "9. PROVIDER EVIDENCE" in text, "the section is in the bundle"
-    assert text.index("9. PROVIDER EVIDENCE") > text.index("7. ARTIFACTS, upstream first")
-    assert text.index("9. PROVIDER EVIDENCE") < text.index("10. ASKS"), (
-        "the provider evidence comes before the asks, so the reviewer reads the facts first")
+    assert text.index("7. ARTIFACTS, upstream first") < text.index("8. ASKS"), (
+        "the plan's eight keep their order, with ASKS still eighth")
+    assert text.index("8. ASKS") < text.index("9. PROVIDER EVIDENCE")
+    assert text.index("9. PROVIDER EVIDENCE") < text.index("10. RECONCILIATION"), (
+        "the provider facts come before the per-stage arithmetic")
     for block in BLOCKS:
         assert block in text, f"the bundle carries {block!r}"
+
+
+def test_section_eight_points_at_the_two_sections_behind_its_asks(
+        conn, store, project, tmp_path) -> None:
+    text = _bundle_text(conn, store, project, tmp_path)
+    asks = text.split("8. ASKS")[1].split("9. PROVIDER EVIDENCE")[0]
+    assert "the evidence behind these asks is in section 9" in asks
+    assert "section 10" in asks
+
+
+def test_the_header_names_the_four_provider_states_in_one_line(
+        conn, store, project, tmp_path) -> None:
+    text = _bundle_text(conn, store, project, tmp_path)
+    lines = [line for line in text.splitlines() if line.startswith("providers: activated")]
+    assert len(lines) == 1, "the header carries exactly one provider line"
+    line = lines[0]
+    assert "; dormant (implemented, not activated) " in line
+    assert "; terms reviewed " in line
+    assert "; terms draft, no owner review " in line
+    assert "the evidence is section 9, the token arithmetic section 10" in line
+
+
+def test_the_reconciliation_table_prints_every_column_the_review_asked_for(
+        conn, store, project, tmp_path) -> None:
+    text = _bundle_text(conn, store, project, tmp_path)
+    block = text.split("10. RECONCILIATION")[1]
+    assert ("stage | calls measured | estimated in | reported in | estimated out | reported out | "
+            "delta tokens | delta % | verdict") in block
+    assert "tolerance in force:" in block, "the tolerance and where it came from are printed"
+
+
+def test_a_stage_at_six_percent_output_delta_fails_the_table_under_a_five_percent_tolerance(
+        conn, store, project) -> None:
+    """The tolerance is applied, not printed: the planted call is 6% over and must be outside."""
+    from pipe import db, quota
+
+    quota.set_tolerance(conn, tolerance_pct=5.0, source="proposal")
+    stage = db.q1(conn, "SELECT * FROM stage WHERE project_id = %s AND stage_key = 'requirements'",
+                  (project["id"],))
+    # The row has to name a model the registry puts on that provider, because the data-class
+    # invariant refuses an attempt whose model does not belong to its provider.
+    model = db.q1(conn, "SELECT * FROM model_registry WHERE provider_id = 'local-stub' LIMIT 1")
+    db.x(conn, """
+        INSERT INTO attempt (id, stage_id, outer_round, inner_index, kind, tier, provider_id,
+                             model_id, prompt_hash, input_bundle_hash, idempotency_key, status,
+                             tokens_estimated_in, tokens_estimated_out, tokens_in, tokens_out,
+                             usage_available)
+        VALUES ('00000000-0000-0000-0000-00000000d1a6', %s, 9, 0, 'author', 'T1', %s,
+                %s, 'p', 'i', 'reconciliation-planted', 'ok', 0, 1000, 0, 1060, true)
+        """, (stage["id"], model["provider_id"], model["id"]))
+    block = "\n".join(bundles._reconciliation_section(conn, project))
+    assert "6.0%" in block, block
+    assert "outside_tolerance (over_reported)" in block, block
+    assert "5.00% from proposal" in block
+
+
+def test_a_call_with_no_reported_usage_is_named_and_not_counted_as_reconciled(
+        conn, store, project) -> None:
+    from pipe import db
+
+    stage = db.q1(conn, "SELECT * FROM stage WHERE project_id = %s AND stage_key = 'requirements'",
+                  (project["id"],))
+    model = db.q1(conn, "SELECT * FROM model_registry WHERE provider_id = 'local-stub' LIMIT 1")
+    db.x(conn, """
+        INSERT INTO attempt (id, stage_id, outer_round, inner_index, kind, tier, provider_id,
+                             model_id, prompt_hash, input_bundle_hash, idempotency_key, status,
+                             tokens_estimated_in, tokens_estimated_out, usage_available)
+        VALUES ('00000000-0000-0000-0000-00000000b1a6', %s, 9, 0, 'author', 'T1', %s,
+                %s, 'p', 'i', 'reconciliation-unmeasured', 'ok', 10, 10, false)
+        """, (stage["id"], model["provider_id"], model["id"]))
+    block = "\n".join(bundles._reconciliation_section(conn, project))
+    assert "unreconciled attempt 00000000-0000-0000-0000-00000000b1a6" in block
+    assert "not counted as reconciled" in block
 
 
 @pytest.mark.no_stand_in_terms

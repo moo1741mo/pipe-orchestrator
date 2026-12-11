@@ -7,6 +7,7 @@ visible diff, not a silent one. Regenerate deliberately with
 from __future__ import annotations
 
 from datetime import datetime, timezone
+import re
 from pathlib import Path
 
 import psycopg
@@ -26,8 +27,9 @@ SECTION_HEADERS = [
     "5. CHECKLIST",
     "6. PRIOR ROUND",
     "7. ARTIFACTS, upstream first",
+    "8. ASKS",
     "9. PROVIDER EVIDENCE",
-    "10. ASKS",
+    "10. RECONCILIATION",
 ]
 
 
@@ -154,7 +156,16 @@ def test_bundle_splits_into_numbered_parts_when_it_is_long():
     assert all("1. HEADER" in part for part in parts)
 
 
-PROVENANCE_LINES = ("source_tree:", "live_validation:", "  record ")
+PROVENANCE_LINES = ("source_tree:", "live_validation:")
+
+# The one line the terms block carries whose value moves with the tree: the commit each terms row
+# was bound to. It is masked by a pattern anchored to that line's exact shape rather than by the
+# prefix it happens to start with, because a prefix wide enough to catch it would also swallow any
+# later line that begins the same way. The set of masks is asserted below, so a further one cannot
+# be added without a failing test and a reviewer seeing it.
+PROVENANCE_PATTERNS = (
+    re.compile(r"^  record \S+ at [0-9a-f]{12}, sha256 [0-9a-f]{12}$"),
+)
 
 
 def _format_without_provenance(text: str) -> str:
@@ -178,8 +189,15 @@ def _format_without_provenance(text: str) -> str:
     Its line is dropped here for that reason and the block's own evidence is held by
     tests/test_m2_step11_provider_evidence.py, which reads it from a bundle built in the test.
     """
-    return "".join(line for line in text.splitlines(keepends=True)
-                   if not line.startswith(PROVENANCE_LINES))
+    kept = []
+    for line in text.splitlines(keepends=True):
+        bare = line.rstrip("\n")
+        if bare.startswith(PROVENANCE_LINES):
+            continue
+        if any(pattern.match(bare) for pattern in PROVENANCE_PATTERNS):
+            continue
+        kept.append(line)
+    return "".join(kept)
 
 
 @pytest.mark.no_stand_in_terms
@@ -264,7 +282,7 @@ def test_asks_are_capped_at_five(conn, store, project, tmp_path, monkeypatch):
     result = runner.run_stage(conn, store, project["name"], "requirements", stubs=stub,
                               outdir=str(tmp_path))
     text = Path(result["bundle_path"]).read_text()
-    asks = text.split("10. ASKS")[1]
+    asks = text.split("8. ASKS")[1]
     assert asks.count("question ") == 5
     assert "2 further asks omitted" in asks
 
@@ -590,3 +608,10 @@ def test_every_stage_bundle_names_the_tree_and_no_bundle_claims_a_validation(
         assert "live_validation: none (replay-only evidence" in text, path.name
         assert "live_validation: available" not in text, path.name
         assert "source_tree_gates:" not in text, path.name
+
+
+def test_the_masked_lines_are_exactly_the_ones_the_comparison_may_ignore():
+    """A mask is a hole in a byte-exact comparison, so the set of holes is asserted, not implied."""
+    assert PROVENANCE_LINES == ("source_tree:", "live_validation:")
+    assert [pattern.pattern for pattern in PROVENANCE_PATTERNS] == [
+        r"^  record \S+ at [0-9a-f]{12}, sha256 [0-9a-f]{12}$"]

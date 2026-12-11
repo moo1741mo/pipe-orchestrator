@@ -12,7 +12,7 @@ from typing import Any
 
 import psycopg
 
-from . import db
+from . import budget, db
 
 WINDOWS = ("minute", "day")
 
@@ -326,34 +326,17 @@ def _has_column(conn: psycopg.Connection, table: str, column: str) -> bool:
 
 
 def reconcile(conn: psycopg.Connection, attempt: dict[str, Any]) -> dict[str, Any]:
-    """Compare the estimate with the reported usage. The tolerance comes from the registry."""
+    """Compare the estimate with the reported usage. The tolerance comes from the registry.
+
+    The arithmetic is budget.reconciliation_verdict's, and this module applies it: one rule, one
+    implementation, so what a call is judged by and what the review bundle prints cannot drift.
+    """
     tol = float(tolerance(conn)["tolerance_pct"])
-    estimate = (attempt["tokens_estimated_in"] or 0) + (attempt["tokens_estimated_out"] or 0)
-    if not attempt["usage_available"]:
-        return {
-            "status": "unavailable",
-            "counted_as_reconciled": False,
-            "estimate": estimate,
-            "reported": None,
-            "delta": None,
-            "tolerance_pct": tol,
-            "direction": None,
-            "reason": "the provider reported no usage, so there is nothing to reconcile against",
-        }
-    reported = (attempt["tokens_in"] or 0) + (attempt["tokens_out"] or 0)
-    delta = reported - estimate
-    if delta == 0:
-        status = "exact"
-    else:
-        percent = (abs(delta) / estimate * 100) if estimate else 100.0
-        status = "within_tolerance" if percent <= tol else "outside_tolerance"
-    return {
-        "status": status,
-        "counted_as_reconciled": True,
-        "estimate": estimate,
-        "reported": reported,
-        "delta": delta,
-        "tolerance_pct": tol,
-        "direction": "under_reported" if delta < 0 else "over_reported" if delta > 0 else "none",
-        "reason": "a comparison of the two stored numbers",
-    }
+    return budget.reconciliation_verdict(
+        tol,
+        estimated_in=attempt["tokens_estimated_in"],
+        estimated_out=attempt["tokens_estimated_out"],
+        reported_in=attempt["tokens_in"],
+        reported_out=attempt["tokens_out"],
+        usage_available=bool(attempt["usage_available"]),
+    )
