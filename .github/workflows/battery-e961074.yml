@@ -109,7 +109,11 @@ jobs:
           echo "harness exit $code"
           tail -c 3000 harness-a.log
           after=$(ls var/runs | sort)
-          run_a=$(comm -13 <(printf '%s\n' "$before") <(printf '%s\n' "$after"))
+          # The suite itself writes var/runs/<stamp>-canary-scenario* directories while it runs, so
+          # "a new directory appeared" is not the same as "the harness wrote a run". The harness
+          # names its directory <stamp>-<label>-<tree prefix>, and only that one carries run.json.
+          run_a=$(comm -13 <(printf '%s\n' "$before") <(printf '%s\n' "$after") \
+                   | grep -- "-round4-a-${TESTED_TREE:0:8}$" | head -1)
           if [ -n "$run_a" ]; then
             echo "run_a=$run_a"
             echo "$run_a" > run-a.txt
@@ -196,7 +200,8 @@ jobs:
           echo "harness exit $code"
           tail -c 3000 harness-b.log
           after=$(ls var/runs | sort)
-          run_b=$(comm -13 <(printf '%s\n' "$before") <(printf '%s\n' "$after"))
+          run_b=$(comm -13 <(printf '%s\n' "$before") <(printf '%s\n' "$after") \
+                   | grep -- "-round4-b-${TESTED_TREE:0:8}$" | head -1)
           if [ -n "$run_b" ]; then
             echo "run_b=$run_b"
             echo "$run_b" > run-b.txt
