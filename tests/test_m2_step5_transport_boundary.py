@@ -59,6 +59,8 @@ def _pin_to_gemini(conn) -> None:
     db.x(conn, "INSERT INTO provider (id, name, allowed_data_classes, terms_url, status) "
                "VALUES ('gemini', 'Gemini', '{synthetic,public}', 'https://example.invalid', 'proposed') "
                "ON CONFLICT (id) DO NOTHING")
+    from conftest import seed_stand_in_terms
+    seed_stand_in_terms(conn, "gemini")
     db.x(conn, "INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens, "
                "supports_json_schema, capabilities, enabled, checked_on, terms_reference, "
                "terms_source, terms_checked_on) VALUES "
@@ -134,6 +136,9 @@ def test_the_authorized_path_dials_once_and_settles_its_reservation(conn, projec
                                                                    monkeypatch) -> None:
     """The only positive path: the resolver and the wire are substituted in this test, nothing else."""
     _pin_to_gemini(conn)
+    # The use-time gate resolves activation too, so the substitution has to reach it as well.
+    monkeypatch.setattr("pipe.usability.activation_mod.require_activated",
+                        lambda root, provider_id: _activation(provider_id))
     attempt = _attempt(conn, project)
     case = json.loads((paths.fixtures_dir() / "adapters" / "gemini.json").read_text())["cases"]["valid"]
     url = adapters.build("gemini").prepare(REQUEST).url.split("/v1beta/")[0] + "/"

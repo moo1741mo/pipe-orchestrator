@@ -156,7 +156,10 @@ def _run(conn, project, provider: str, root: Path, monkeypatch) -> dict:
         seen.append({"activation": activation, "reservation": reservation})
         return wire
 
-    monkeypatch.setattr("pipe.routed_call.authorization_for", _resolver(root))
+    resolver = _resolver(root)
+    monkeypatch.setattr("pipe.routed_call.authorization_for", resolver)
+    monkeypatch.setattr("pipe.usability.activation_mod.require_activated",
+                        lambda root_dir, provider_id: resolver(provider_id))
     monkeypatch.setattr("pipe.execution.LiveTransport", transport)
     attempt = _attempt(conn, project, provider)
     outcome = execution.run(conn, attempt=attempt, stage_key="requirements", role="author",
@@ -230,6 +233,8 @@ def test_adding_a_provider_this_build_does_not_support_is_not_a_row_change(conn)
     db.x(conn, "INSERT INTO provider (id, name, allowed_data_classes, terms_url, status) "
                "VALUES ('unsupported', 'Unsupported', '{synthetic,public}', "
                "'https://example.invalid', 'active') ON CONFLICT (id) DO NOTHING")
+    from conftest import seed_stand_in_terms
+    seed_stand_in_terms(conn, "unsupported")
     with pytest.raises(adapters.AdapterError, match="no adapter is implemented"):
         adapters.build("unsupported", activation=None)
     assert "unsupported" not in adapters.implemented()
