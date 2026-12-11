@@ -11,8 +11,6 @@ name: battery-diagnose
 #
 # No secrets, no provider key, no live provider call.
 on:
-  push:
-    branches: [battery-native-round4]
   workflow_dispatch:
 
 permissions:

@@ -63,6 +63,25 @@ jobs:
           echo "measured tree: $(cat tree.txt)"
           echo "::notice title=battery tree::$(cat tree.txt)"
 
+      - name: give the runner the capability the canary job gives it
+        # The hosted ubuntu image sets kernel.apparmor_restrict_unprivileged_userns=1, which makes
+        # "unshare -rn" fail to write /proc/self/uid_map. Three suite tests (test_m2_step7_canary)
+        # run the canary through unshare, so without this they fail on that image with
+        # "unshare: write failed /proc/self/uid_map: Operation not permitted". The repository's own
+        # canary job lifts the restriction in a step before it runs the same three scenarios, and
+        # this mirrors that step exactly. No assertion changes: the same tests run, on a kernel that
+        # permits what they ask for.
+        run: |
+          set -u
+          echo "apparmor_restrict_unprivileged_userns: $(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null || echo absent)"
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || echo "no such sysctl on this kernel"
+          if unshare -rn true; then
+            echo "unshare -rn: ok"
+          else
+            echo "::error title=userns::unshare -rn true is denied on this runner; the canary tests in the suite need it"
+            exit 1
+          fi
+
       - name: the full battery
         id: battery
         run: |
