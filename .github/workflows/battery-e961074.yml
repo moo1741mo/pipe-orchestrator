@@ -1,7 +1,11 @@
 name: battery-e961074
 
-# The full M1 battery on the exact commit this branch was cut from, plus the one thing the gate
-# battery cannot do by itself: produce the run that M1-CHECKLIST reads.
+# The full M1 battery on the shipped candidate, plus the one thing the gate battery cannot do by
+# itself: produce the run that M1-CHECKLIST reads.
+#
+# This file lives on the carrier branch battery-native-round4. The job checks out the candidate
+# branch round4-candidate, which carries the round 4 work and no CI harness at all, so the digest
+# the gates measure is the shipped tree's and never a tree with this workflow in it.
 #
 # Run 48686056482 proved the tested tree 35a1da213da86a5d589f1b7b38bbc360d7803200982b1f3a4b2502a7c123838e
 # on a hosted runner: 32 gates ran, 29 passed, M1-TESTS and M1-COVERAGE failed on a kernel
@@ -40,13 +44,13 @@ jobs:
     permissions:
       contents: write
     env:
-      TESTED_COMMIT: e9610744dc1fd97e8984f50dcfca5f32272acd69
-      TESTED_TREE: 35a1da213da86a5d589f1b7b38bbc360d7803200982b1f3a4b2502a7c123838e
-      EVIDENCE_BRANCH: gates-fast-ci
+      TESTED_COMMIT: 4486c912b7f209d1e234fa3af7c1c41e625e2620
+      TESTED_TREE: 9690f650035e3b9b8d0cce7cdd3a057910a1820d69df9d6ce0971bd37c103622
+      EVIDENCE_BRANCH: round4-candidate
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: e9610744dc1fd97e8984f50dcfca5f32272acd69
+          ref: 4486c912b7f209d1e234fa3af7c1c41e625e2620
           fetch-depth: 0
 
       - uses: actions/setup-python@v5
