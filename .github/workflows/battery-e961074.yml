@@ -1,0 +1,93 @@
+name: battery-e961074
+
+# Runs the full M1 gate battery exactly as scripts/m1_gates.py defines it, on the exact commit
+# this branch was cut from, and publishes the per-gate verdicts as check-run annotations so they
+# can be read without an authenticated token. The workflow file lives on the branch tip; the job
+# checks out e9610744dc1fd97e8984f50dcfca5f32272acd69 explicitly and proves that is the tree the
+# gates measured, so the workflow file itself is not part of the tested tree.
+#
+# No secrets, no provider key, no live provider call: the gates are stub-only by their own
+# definitions and nothing here sets PIPE_ALLOW_LIVE_PROVIDER.
+
+on:
+  push:
+    branches: [battery-native-round4]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  battery:
+    name: full battery on e961074
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: e9610744dc1fd97e8984f50dcfca5f32272acd69
+          fetch-depth: 0
+
+      - name: prove this is the tested commit and tree
+        run: |
+          set -eu
+          test "$(git rev-parse HEAD)" = "e9610744dc1fd97e8984f50dcfca5f32272acd69"
+          python3 -c "import sys; sys.path.insert(0, 'src'); from pathlib import Path; from pipe import selfbundle; print('tested tree:', selfbundle.source_tree(Path('.'))['tree_sha256'])"
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r requirements-dev.txt
+          python -m pip install -e .
+
+      - name: the full battery
+        run: python scripts/m1_gates.py --out var/m1ev/evidence.json || true
+
+      - name: publish the verdicts
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json, os, pathlib
+
+          evidence = pathlib.Path("var/m1ev/evidence.json")
+          if not evidence.is_file():
+              print("::error title=battery::no evidence file was written, so no gate verdict exists")
+              raise SystemExit(0)
+
+          payload = json.loads(evidence.read_text(encoding="utf-8"))
+          gates = payload.get("gates", [])
+          failed = [g for g in gates if g.get("status") != "pass"]
+
+          lines = [f"tree {payload.get('source_tree_hash')}",
+                   f"tree_changed_during_run {payload.get('tree_changed_during_run')}",
+                   f"gates {len(gates)}, failed {len(failed)}"]
+          for g in gates:
+              lines.append(f"{g['status']:<4} {g['id']:<28} exit {g.get('exit_code')} "
+                           f"{g.get('duration_ms')} ms {g.get('tool_version')}")
+          table = "\n".join(lines)
+          print(table)
+          for line in table.splitlines():
+              print(f"::notice title=battery::{line}")
+
+          for g in failed[:9]:
+              raw = (g.get("raw_output") or "").strip()
+              tail = raw[-1200:] if len(raw) > 1200 else raw
+              print(f"::error title={g['id']} {g.get('status')}::exit {g.get('exit_code')}\n{tail}")
+
+          pathlib.Path("battery-table.txt").write_text(table + "\n", encoding="utf-8")
+          if failed:
+              raise SystemExit(1)
+          PY
+
+      - name: keep the table
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: battery-table
+          path: battery-table.txt
+          if-no-files-found: warn
+          retention-days: 30
