@@ -44,13 +44,13 @@ jobs:
     permissions:
       contents: write
     env:
-      TESTED_COMMIT: 4486c912b7f209d1e234fa3af7c1c41e625e2620
-      TESTED_TREE: 9690f650035e3b9b8d0cce7cdd3a057910a1820d69df9d6ce0971bd37c103622
+      TESTED_COMMIT: f6fef87ebcd4fbb21ea6432dbbae6df0ac4cee32
+      TESTED_TREE: c53285fad1062b6ada3ba59bac6adfe6abe2cf51abce82b110270ba7b7ea7595
       EVIDENCE_BRANCH: round4-candidate
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 4486c912b7f209d1e234fa3af7c1c41e625e2620
+          ref: f6fef87ebcd4fbb21ea6432dbbae6df0ac4cee32
           fetch-depth: 0
 
       - uses: actions/setup-python@v5
