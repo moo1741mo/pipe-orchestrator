@@ -1,0 +1,25 @@
+Labels for the mutation records kept in this directory
+=====================================================
+
+Written 11 December 2026. Nothing here was deleted and nothing was rewritten: these are the files
+as committed, with what each one is recorded beside it.
+
+mutations-runner-s1.jsonl .. mutations-runner-s8.jsonl
+  Records of an earlier tree, last written in commit 4a88a8c ("Retain the gate evidence and the
+  battery run that substantiates it"). They are not the records the 11 December 2026 battery run
+  wrote: between them they hold 54 mutant records and none of the 92 names in this run's runner
+  sweep (var/delta/evidence/runner-sweep-summary.json: module runner.py, total 92, killed 91,
+  survivors 0). The numbers M1-MUTATION-RUNNER-S1..S8 report come from that sweep and from the gate
+  rows in evidence.json, not from these eight files.
+
+mutations-state.jsonl, mutations-invalidation.jsonl
+  Also copies from 4a88a8c, but they agree with this run: the same 39 state.py mutant names and the
+  same 8 invalidation.py mutant names as the run's own state.py.jsonl and invalidation.py.jsonl, in
+  a different order. Neither module changed, so these copies are duplicates that agree, not
+  contradictions, and nothing here needs re-litigating.
+
+M1-09's version_reason
+  It still says "runner.py's 37 mutants" while this run's eight shards covered 92. The
+  version_reason sits inside the source-tree digest, so correcting the sentence here would move the
+  tree and cost a battery run for a sentence. It is corrected in M2's tree, which runs its own
+  battery; this is the note that it is known, and where it gets fixed.

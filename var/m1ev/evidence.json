@@ -1,4 +1,9 @@
 {
+  "reconciliation": [
+    "run.json records commit f6fef87 with working_tree_clean false; this bundle is committed at 98e2ecc. Both are true and they describe the same tree: the run measured a5a442f1 on a working tree at f6fef87 that already held the checklist the run itself wrote, and 98e2ecc commits that same tree, which measures identically and is clean.",
+    "var/m1ev/mutations-runner-s1.jsonl through s8.jsonl are records of an earlier tree, last written in commit 4a88a8c, not the records this run wrote; the run's runner numbers come from the eight shards recorded in var/delta/evidence/runner-sweep-summary.json (92 mutants, 91 killed, 0 survivors). The state and invalidation copies in var/m1ev are also from 4a88a8c but agree with the run name for name. See var/m1ev/LABELS-mutation-records.txt.",
+    "M1-09's version_reason still says \"runner.py's 37 mutants\" while the eight shards covered 92. It is inside the source-tree digest, so it is not corrected here; it is corrected in M2's tree, which runs its own battery."
+  ],
   "source_tree_hash": "a5a442f176fa09b8fcd70ccdffeb32a9e7b9278887140e8278285c850a318319",
   "source_definition": "v2-workflows",
   "source_commit": "f6fef87ebcd4fbb21ea6432dbbae6df0ac4cee32",
