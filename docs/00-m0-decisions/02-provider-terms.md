@@ -218,3 +218,70 @@ documented limitation rather than upgrading or switching.
 - The quota figures: the Gemini free-tier text-model numbers are unmeasured here and are read
   at step 10, and Groq's page says the published table is the base and the account's own limits
   page is authoritative.
+
+## Revision, 11 December 2026: the two activated providers re-read
+
+The table above was read on 7 December 2026, before either provider was activated. This revision
+records a fresh read of the two providers the allowlist now holds, groq and openrouter, done on
+11 December 2026 from their own pages. Nothing above is deleted; this is what the pages say today
+and what changed since.
+
+Read on 11 December 2026, from the public pages named, with no API call and no key.
+
+### groq: https://console.groq.com/docs/legal/services-agreement and https://console.groq.com/docs/your-data
+
+Training, section 4.2 of the services agreement, read today: "For clarity, Groq is not permitted to
+use Inputs or Outputs for training or fine-tuning any AI Model Services or other models, unless
+explicitly granted permission or instructed by Customer."
+
+Retention, the same section: "Groq does not access, use, store, or retain Inputs or Outputs except
+as necessary to provide the Cloud Services, in accordance with the Customer's permission or
+instruction, comply with applicable law, ensure the reliable operation of the Cloud Services, or
+confirm Customer's compliance with the AUP."
+
+Retention in practice, from the data page read today: "By default, Groq does not retain customer
+data for inference requests." The retention that does happen is "up to 30 days" for reliability and
+abuse logs, 30 days for batch files, and fine-tuning data "until deleted by the customer". Zero Data
+Retention is available to all customers in Data Controls: "When ZDR is enabled, Groq will not retain
+customer data for system reliability and abuse monitoring." Usage metadata is always collected and
+"does not contain customer inputs or outputs". Customer data is retained in GCP buckets in the
+United States.
+
+### openrouter: https://openrouter.ai/terms
+
+Training, section 6.1, read today: "Some Models may store or train on your Inputs for improving
+their own large language models and may allow you to opt-out of model training, as described in
+their Model Terms. Where possible, OpenRouter has opted out of model training with the Models it
+uses." The same section says OpenRouter "is not liable for errors or misrepresentations made in any
+Model Terms". The per-model terms therefore govern, which is why each model row carries its own
+terms.
+
+Prompt logging, section 6.2, and this is the sentence that matters to a client: logging is opt-in,
+and opting in grants OpenRouter a "worldwide, perpetual, irrevocable, non-exclusive, royalty-free,
+fully paid right and license" to host, store and use the content, including licensing or selling it
+"in anonymized form". **The setting must stay off for this project, in every account and every
+environment.** Opting in would turn every prompt this pipeline sends into content OpenRouter may
+license onward, and no technical control here can take that back once it is on.
+
+Retention, section 6.3: "Retention periods for User Content stored under this Section 6.3 vary by
+feature and are described in the applicable feature documentation." Files uploaded through the Files
+API are kept "until you delete them or close your account".
+
+### gemini: not re-read
+
+https://ai.google.dev/gemini-api/terms returned a title and no readable body to the reader used on
+11 December 2026. No date is recorded for it here and nothing in this revision is a claim about
+Gemini's current terms. Gemini is implemented and nothing else in this tree: no registry row, no
+activation, so no activation depends on its terms.
+
+### What changed since the table above
+
+- Groq's training and retention positions are unchanged in substance, and are now recorded from the
+  agreement as read on 11 December rather than carried from 7 December. The data page's retention
+  specifics, the 30-day limits and the Zero Data Retention control, are recorded here for the first
+  time; the earlier table carried the agreement's wording only.
+- OpenRouter's training position is unchanged, and the prompt-logging licence in section 6.2 is
+  stated here explicitly, with the requirement that the setting stays off. The earlier table did not
+  carry that sentence.
+- The data classes do not change: both providers remain synthetic and public only. Free tiers are
+  not cleared for confidential material, and nothing in this revision widens that.

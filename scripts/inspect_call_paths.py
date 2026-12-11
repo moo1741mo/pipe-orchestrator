@@ -91,6 +91,7 @@ TEST_FILES: frozenset[str] = frozenset({
     "tests/test_m2_activation_pair.py",
     "tests/test_m2_gemini_implemented_only.py",
     "tests/test_m2_step2_adapter_boundary.py",
+    "tests/test_m2_terms_revision.py",
     "tests/test_monkeypatch_targets_are_live.py",
     "tests/test_m2_step10_execution_path.py",
     "tests/test_m2_step10_provider_config.py",
