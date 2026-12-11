@@ -6,8 +6,8 @@ visible diff, not a silent one. Regenerate deliberately with
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
 import re
+from datetime import datetime, timezone
 from pathlib import Path
 
 import psycopg

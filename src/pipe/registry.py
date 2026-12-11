@@ -12,7 +12,8 @@ from typing import Any, cast
 
 import psycopg
 
-from . import db, terms as terms_mod, paths
+from . import db, paths
+from . import terms as terms_mod
 from .hashing import canonical_hash
 
 

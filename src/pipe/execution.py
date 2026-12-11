@@ -26,13 +26,11 @@ that reconciles.
 from __future__ import annotations
 
 from datetime import date
-
 from typing import Any
 
 import psycopg
 
-from . import usability
-from . import adapters, db, events, pins, prompt, quota, routed_call, router
+from . import adapters, db, events, pins, prompt, quota, routed_call, router, usability
 from .adapters.browser import BrowserAdapter
 from .adapters.transport import LiveTransport
 from .stubs import StubAgents

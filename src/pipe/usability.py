@@ -26,6 +26,7 @@ from typing import Any
 import psycopg
 
 from . import activation as activation_mod
+from . import paths
 from . import terms as terms_mod
 
 
@@ -46,7 +47,7 @@ def require_usable(conn: psycopg.Connection, provider_id: str, *, on: date,
     """
     row = terms_mod.assert_usable(conn, provider_id, on=on, root=root)
     live = (activation if activation is not None
-            else activation_mod.require_activated(root or terms_mod.paths.ROOT, provider_id))
+            else activation_mod.require_activated(root or paths.ROOT, provider_id))
     named = getattr(live, "provider", None)
     if named is not None and named != provider_id:
         raise activation_mod.ActivationRefused(

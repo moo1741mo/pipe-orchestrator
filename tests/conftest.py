@@ -173,6 +173,7 @@ def stand_in_terms_review_for_the_suite(request):
         return
     conn = request.getfixturevalue("conn")
     from datetime import date
+
     from pipe import terms
     from pipe.ids import stable_id
     # Every provider this database has, not only the two the seed writes: a test that adds a
@@ -218,6 +219,7 @@ def seed_stand_in_terms(conn, provider_id: str, *, terms_url: str = "https://exa
     from the production seed.
     """
     from datetime import date
+
     from pipe import terms
     from pipe.ids import stable_id
 
