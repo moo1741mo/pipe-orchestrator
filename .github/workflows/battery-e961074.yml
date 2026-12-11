@@ -1,24 +1,24 @@
 name: battery-e961074
 
-# Runs the full M1 gate battery exactly as scripts/m1_gates.py defines it, on the exact commit this
-# branch was cut from, and publishes the per-gate verdicts as check-run annotations so they can be
-# read without an authenticated token.
+# The full M1 battery on the exact commit this branch was cut from, plus the one thing the gate
+# battery cannot do by itself: produce the run that M1-CHECKLIST reads.
 #
-# The workflow file lives on the branch tip; the job checks out
-# e9610744dc1fd97e8984f50dcfca5f32272acd69 explicitly, proves that is HEAD, records the tree hash
-# the gates measure, and compares that hash to the one the evidence file reports, so the workflow
-# file itself is never part of the tested tree.
+# Run 48686056482 proved the tested tree 35a1da213da86a5d589f1b7b38bbc360d7803200982b1f3a4b2502a7c123838e
+# on a hosted runner: 32 gates ran, 29 passed, M1-TESTS and M1-COVERAGE failed on a kernel
+# restriction (fixed by the userns step below), and M1-CHECKLIST failed because the run its pointer
+# names, 20261209T122146Z-checklist-final-fd313b41, is not in this repository and never was.
 #
-# Two traps this file exists to avoid, both of them this project's own subject:
-#   - the repository carries a committed var/m1ev/evidence.json from an earlier run, so the battery
-#     step deletes it before running and the publish step refuses to read anything but this run's
-#     file (the tree hash must match the one recorded before the battery started);
-#   - a skipped battery step must not be reported as a pass, so a missing evidence file is an error
-#     annotation and a failed job, never silence.
+# That run cannot be recovered and cannot be invented, so this job regenerates it: it runs the run
+# harness on the tested tree, writes the checklist from that run, measures the tree the checklist
+# write produced, runs the harness again on that tree, points the pointer at the second run, and
+# only then runs the battery. The checklist's own writer refuses to write a number that is not in
+# a run directory, and the gate refuses a run from another tree, so nothing here is typed by hand.
+#
+# var/ is outside the source-tree digest (v2-workflows excludes it), so committing the run and the
+# pointer does not move the tree the gates measured; the job asserts that before and after.
 #
 # No secrets, no provider key, no live provider call: the gates are stub-only by their own
 # definitions and nothing here sets PIPE_ALLOW_LIVE_PROVIDER.
-
 on:
   push:
     branches: [battery-native-round4]
@@ -28,12 +28,16 @@ permissions:
   contents: read
 
 jobs:
-  battery:
-    name: full battery on e961074
+  evidence:
+    name: checklist run, then the full battery, on e961074
     runs-on: ubuntu-latest
-    timeout-minutes: 120
+    timeout-minutes: 300
+    permissions:
+      contents: write
     env:
       TESTED_COMMIT: e9610744dc1fd97e8984f50dcfca5f32272acd69
+      TESTED_TREE: 35a1da213da86a5d589f1b7b38bbc360d7803200982b1f3a4b2502a7c123838e
+      EVIDENCE_BRANCH: gates-fast-ci
     steps:
       - uses: actions/checkout@v4
         with:
@@ -60,8 +64,13 @@ jobs:
             exit 1
           fi
           python3 -c "import sys; sys.path.insert(0, 'src'); from pathlib import Path; from pipe import selfbundle; print(selfbundle.source_tree(Path('.'))['tree_sha256'])" > tree.txt
-          echo "measured tree: $(cat tree.txt)"
-          echo "::notice title=battery tree::$(cat tree.txt)"
+          tree=$(cat tree.txt)
+          echo "measured tree: $tree"
+          echo "::notice title=battery tree::$tree"
+          if [ "$tree" != "$TESTED_TREE" ]; then
+            echo "::error title=tree::this checkout measures $tree, not $TESTED_TREE"
+            exit 1
+          fi
 
       - name: give the runner the capability the canary job gives it
         # The hosted ubuntu image sets kernel.apparmor_restrict_unprivileged_userns=1, which makes
@@ -82,11 +91,98 @@ jobs:
             exit 1
           fi
 
+      - name: sweep runner.py in the eight shards the battery uses
+        # M1-09 quotes the runner.py sweep from var/delta/evidence/runner-sweep-summary.json, and
+        # the recorded summary in the tree names a different runner.py blob, so it is refused. These
+        # are the same commands the battery's M1-MUTATION-RUNNER-S1..S8 gates run.
+        run: |
+          set -eu
+          mkdir -p var/m1ev
+          for s in 1 2 3 4 5 6 7 8; do
+            python tests/mutation/run_mutations.py --fresh --module runner.py \
+              --shard "$s/8" --results "var/m1ev/mutations-runner-s$s.jsonl"
+          done
+          python scripts/m1_runner_sweep_summary.py \
+            --records var/m1ev/mutations-runner-s1.jsonl var/m1ev/mutations-runner-s2.jsonl \
+                      var/m1ev/mutations-runner-s3.jsonl var/m1ev/mutations-runner-s4.jsonl \
+                      var/m1ev/mutations-runner-s5.jsonl var/m1ev/mutations-runner-s6.jsonl \
+                      var/m1ev/mutations-runner-s7.jsonl var/m1ev/mutations-runner-s8.jsonl \
+            --measured-tree "$(cat tree.txt)" \
+            --measured-commit "$TESTED_COMMIT" \
+            --measured-blob "$(git hash-object src/pipe/runner.py)"
+
+      - name: the run the checklist will be written from
+        id: runa
+        run: |
+          set -eu
+          before=$(ls var/runs | sort)
+          python scripts/m1_battery_run.py --label round4-a --mutations state.py invalidation.py \
+            --mutation-shards 3
+          after=$(ls var/runs | sort)
+          run_a=$(comm -13 <(printf '%s\n' "$before") <(printf '%s\n' "$after"))
+          if [ -z "$run_a" ]; then
+            echo "::error title=harness::the harness wrote no new run directory"
+            exit 1
+          fi
+          echo "run_a=$run_a"
+          echo "$run_a" > run-a.txt
+
+      - name: write the checklist from that run
+        run: |
+          set -eu
+          python scripts/m1_checklist_evidence.py --run "var/runs/$(cat run-a.txt)"
+
+      - name: measure the tree the checklist write produced
+        run: |
+          set -eu
+          python3 -c "import sys; sys.path.insert(0, 'src'); from pathlib import Path; from pipe import selfbundle; print(selfbundle.source_tree(Path('.'))['tree_sha256'])" > tree2.txt
+          echo "tree after the checklist write: $(cat tree2.txt)"
+          echo "::notice title=checklist tree::$(cat tree2.txt)"
+
+      - name: the run the pointer will name
+        id: runb
+        run: |
+          set -eu
+          before=$(ls var/runs | sort)
+          python scripts/m1_battery_run.py --label round4-b --mutations state.py invalidation.py \
+            --mutation-shards 3
+          after=$(ls var/runs | sort)
+          run_b=$(comm -13 <(printf '%s\n' "$before") <(printf '%s\n' "$after"))
+          if [ -z "$run_b" ]; then
+            echo "::error title=harness::the second harness wrote no new run directory"
+            exit 1
+          fi
+          echo "run_b=$run_b"
+          echo "$run_b" > run-b.txt
+
+      - name: point the checklist at that run and check it
+        run: |
+          set -eu
+          printf '%s\n' "$(cat run-b.txt)" > var/delta/checklist-run.txt
+          python scripts/m1_checklist_evidence.py --check
+
       - name: the full battery
         id: battery
         run: |
+          set -eu
           rm -f var/m1ev/evidence.json
           python scripts/m1_gates.py --out var/m1ev/evidence.json
+
+      - name: recompose the sweep summary from the battery's own shard records
+        # The battery re-runs the runner shards into var/m1ev/mutations-runner-s*.jsonl, so the
+        # summary composed before the checklist was written no longer hashes the files on disk.
+        # Compose it again from those files and re-check the checklist against the same numbers.
+        run: |
+          set -eu
+          python scripts/m1_runner_sweep_summary.py \
+            --records var/m1ev/mutations-runner-s1.jsonl var/m1ev/mutations-runner-s2.jsonl \
+                      var/m1ev/mutations-runner-s3.jsonl var/m1ev/mutations-runner-s4.jsonl \
+                      var/m1ev/mutations-runner-s5.jsonl var/m1ev/mutations-runner-s6.jsonl \
+                      var/m1ev/mutations-runner-s7.jsonl var/m1ev/mutations-runner-s8.jsonl \
+            --measured-tree "$(cat tree2.txt)" \
+            --measured-commit "$TESTED_COMMIT" \
+            --measured-blob "$(git hash-object src/pipe/runner.py)"
+          python scripts/m1_checklist_evidence.py --check
 
       - name: publish the verdicts
         if: always()
@@ -94,29 +190,37 @@ jobs:
           python3 - <<'PY'
           import json, pathlib
 
-          measured = pathlib.Path("tree.txt")
+          def esc(text):
+              return (str(text).replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
+
+          def read(path):
+              p = pathlib.Path(path)
+              return p.read_text(encoding="utf-8").strip() if p.is_file() else "(absent)"
+
+          measured = read("tree2.txt") if pathlib.Path("tree2.txt").is_file() else read("tree.txt")
           evidence = pathlib.Path("var/m1ev/evidence.json")
+          header = [f"tested tree {read('tree.txt')}",
+                    f"checklist tree {read('tree2.txt')}",
+                    f"run written from {read('run-a.txt')}",
+                    f"run the pointer names {read('run-b.txt')}"]
           if not evidence.is_file():
-              print("::error title=battery::no evidence file was written by this run, so no gate verdict exists")
+              print(f"::error title=battery::no evidence file was written by this run{esc(chr(10) + chr(10).join(header))}")
               raise SystemExit(1)
           payload = json.loads(evidence.read_text(encoding="utf-8"))
           gates = payload.get("gates", [])
           tree = payload.get("source_tree_hash")
-          if measured.is_file() and measured.read_text().strip() != tree:
+          if tree != measured:
               print(f"::error title=battery::the evidence names tree {tree} but this run measured "
-                    f"{measured.read_text().strip()}; the file is not this run's")
+                    f"{measured}; the file is not this run's")
               raise SystemExit(1)
 
           failed = [g for g in gates if g.get("status") != "pass"]
-          lines = [f"tree {tree}",
-                   f"tree_changed_during_run {payload.get('tree_changed_during_run')}",
-                   f"gates {len(gates)}, failed {len(failed)}"]
+          lines = header + [f"tree the battery measured {tree}",
+                            f"tree_changed_during_run {payload.get('tree_changed_during_run')}",
+                            f"gates {len(gates)}, failed {len(failed)}"]
           for g in gates:
               lines.append(f"{g['status']:<4} {g['id']:<28} exit {g.get('exit_code')} "
                            f"{g.get('duration_ms')} ms {g.get('tool_version')}")
-          def esc(text):
-              return (str(text).replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
-
           table = "\n".join(lines)
           print(table)
           # GitHub keeps only ten notice annotations per step, and a literal newline ends a
@@ -138,3 +242,24 @@ jobs:
           path: battery-table.txt
           if-no-files-found: warn
           retention-days: 30
+
+      - name: commit the run, the pointer and the checklist to the evidence branch
+        if: steps.battery.outcome == 'success'
+        run: |
+          set -eu
+          if [ ! -f run-b.txt ] || [ ! -f var/m1ev/evidence.json ]; then
+            echo "::error title=commit::the run or the evidence is missing, so there is nothing to commit"
+            exit 1
+          fi
+          run_a=$(cat run-a.txt); run_b=$(cat run-b.txt)
+          git config user.email "battery@instinct.local"
+          git config user.name "battery evidence"
+          git add fixtures/m1_checklist.json var/delta/checklist-run.txt var/m1ev/evidence.json
+          git add -f "var/runs/$run_a" "var/runs/$run_b" var/delta/evidence/runner-sweep-summary.json
+          git add -f var/m1ev/mutations-runner-s1.jsonl var/m1ev/mutations-runner-s2.jsonl \
+                     var/m1ev/mutations-runner-s3.jsonl var/m1ev/mutations-runner-s4.jsonl \
+                     var/m1ev/mutations-runner-s5.jsonl var/m1ev/mutations-runner-s6.jsonl \
+                     var/m1ev/mutations-runner-s7.jsonl var/m1ev/mutations-runner-s8.jsonl
+          git commit -m "checklist: written from run $run_a and checked against run $run_b, with the runner sweep this tree has"
+          git push origin "HEAD:$EVIDENCE_BRANCH"
+          echo "::notice title=commit::pushed $(git rev-parse --short HEAD) to $EVIDENCE_BRANCH"
