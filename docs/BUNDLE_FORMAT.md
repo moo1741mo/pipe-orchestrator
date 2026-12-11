@@ -39,8 +39,12 @@ the header can carry its own hash without circularity; the render hash, sha256 o
 is stored on the bundle row beside it. A bundle holds only the candidate attempt's
 gate results and version ids; earlier repair attempts are history and never appear.
 
-10. **RECONCILIATION** - per stage, the calls measured, the estimated tokens in and out against the
-   reported tokens in and out, the delta and its percentage, the tolerance in force with where it
-   came from, and the verdict. The verdict is `budget.reconciliation_verdict`'s, the same function
+10. **RECONCILIATION** - project-wide, not scoped to the bundle's own stage: every `ok` attempt in
+   the project, grouped by stage, so a stage the bundle does not own is still judged here. Per
+   stage, the calls measured, the estimated tokens in and out against the
+   reported tokens in and out, the delta and its percentage, the tolerance applied with where it came
+   from, and the verdict. The tolerance is the newest recorded row, applied to every stage in
+   the table, and the line says so rather than claiming a per-attempt tolerance; a stage whose
+   estimate was never recorded prints as not judged rather than as an overspend. The verdict is `budget.reconciliation_verdict`'s, the same function
    the accounting boundary applies, so the two cannot disagree. A call whose provider reported no
    usage is named with its attempt id and never counted as reconciled.

@@ -88,6 +88,31 @@ def test_t1_capacity_is_reserved_for_synthetic_and_public_work(conn) -> None:
                   tokens_out=10, tier="T1", data_class="synthetic")
 
 
+def test_a_call_with_no_estimate_is_unestimated_and_never_counted_as_reconciled(
+        conn, project) -> None:
+    """A zero estimate is not an estimate of zero: the provider is not blamed for our silence."""
+    attempt_id = _attempt(conn, project)
+    quota.record_usage(conn, attempt_id, tokens_in=900, tokens_out=400)
+    attempt = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))
+    outcome = quota.reconcile(conn, attempt)
+    assert outcome["status"] == "unestimated", outcome
+    assert outcome["counted_as_reconciled"] is False
+    assert outcome["delta"] is None and outcome["delta_pct"] is None
+    assert "the estimate was not recorded" in outcome["reason"]
+
+
+def test_six_percent_against_a_five_percent_tolerance_is_outside_it(conn, project) -> None:
+    quota.set_tolerance(conn, tolerance_pct=5.0, source="proposal")
+    attempt_id = _attempt(conn, project)
+    quota.record_estimate(conn, attempt_id, tokens_in=0, tokens_out=1000)
+    quota.record_usage(conn, attempt_id, tokens_in=0, tokens_out=1060)
+    attempt = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))
+    outcome = quota.reconcile(conn, attempt)
+    assert outcome["status"] == "outside_tolerance", outcome
+    assert outcome["delta_pct"] == 6.0
+    assert outcome["counted_as_reconciled"] is True
+
+
 def test_exact_under_and_over_reported_usage_each_get_their_own_answer(conn, project) -> None:
     for estimated, reported, expected, direction in (
         ((500, 500), (500, 500), "exact", "none"),

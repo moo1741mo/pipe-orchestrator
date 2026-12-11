@@ -201,6 +201,22 @@ def reconciliation_verdict(tolerance_pct: float, *, estimated_in: int | None,
             "reason": "the provider reported no usage, so there is nothing to reconcile against",
         }
     reported = int(reported_in or 0) + int(reported_out or 0)
+    if not estimate:
+        # An estimate of zero is not an estimate: nothing was recorded, so the provider's report has
+        # nothing to be compared against. Calling that a 100% overspend would blame the provider for
+        # a number this side never produced, and would count it as reconciled.
+        return {
+            "status": "unestimated",
+            "counted_as_reconciled": False,
+            "estimate": 0,
+            "reported": reported,
+            "delta": None,
+            "delta_pct": None,
+            "tolerance_pct": float(tolerance_pct),
+            "direction": None,
+            "reason": "the estimate was not recorded, so there is nothing to compare the report "
+                      "against",
+        }
     delta = reported - estimate
     if delta == 0:
         status = "exact"

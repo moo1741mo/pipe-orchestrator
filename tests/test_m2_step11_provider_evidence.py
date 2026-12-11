@@ -69,7 +69,9 @@ def test_the_reconciliation_table_prints_every_column_the_review_asked_for(
     block = text.split("10. RECONCILIATION")[1]
     assert ("stage | calls measured | estimated in | reported in | estimated out | reported out | "
             "delta tokens | delta % | verdict") in block
-    assert "tolerance in force:" in block, "the tolerance and where it came from are printed"
+    assert "newest recorded tolerance, applied to every stage below:" in block, (
+        "the line says what the query does: the newest row, applied to every stage")
+    assert "set on" in block, "and when it was recorded"
 
 
 def test_a_stage_at_six_percent_output_delta_fails_the_table_under_a_five_percent_tolerance(

@@ -1131,8 +1131,12 @@ def _reconciliation_section(conn: psycopg.Connection, project: dict[str, Any]) -
         source = f"{tolerance['source']}"
         if tolerance.get("measured_from_run"):
             source += f", measured from run {tolerance['measured_from_run']}"
-        lines.append(f"tolerance in force: {tolerance['tolerance_pct']}% from {source}, "
-                     f"set on {tolerance['set_on']}")
+        # The wording says exactly what the query does: the newest recorded row, applied to every
+        # stage in the table. Stamping a tolerance id on each attempt at call time is the proper
+        # fix and is recorded as a follow-up; this sentence must not claim more than that until it
+        # lands.
+        lines.append("newest recorded tolerance, applied to every stage below: "
+                     f"{tolerance['tolerance_pct']}% from {source}, set on {tolerance['set_on']}")
     lines.append("stage | calls measured | estimated in | reported in | estimated out | "
                  "reported out | delta tokens | delta % | verdict")
     attempts = db.q(
@@ -1173,16 +1177,18 @@ def _reconciliation_section(conn: psycopg.Connection, project: dict[str, Any]) -
             reported_in=totals["reported_in"], reported_out=totals["reported_out"],
             usage_available=True,
         )
-        note = ""
-        if not (totals["estimated_in"] or totals["estimated_out"]):
+        if verdict["status"] == "unestimated":
             # A zero estimate is not an estimate of zero: on a stub run nothing is priced, and a
             # percentage against nothing would read as a 100% miss by the provider.
-            note = ", estimate not recorded for these calls"
+            lines.append(f"{stage_key} | {len(measured)} | {totals['estimated_in']} | "
+                         f"{totals['reported_in']} | {totals['estimated_out']} | "
+                         f"{totals['reported_out']} | - | - | not judged (unestimated), estimate "
+                         "not recorded for these calls")
+            continue
         lines.append(f"{stage_key} | {len(measured)} | {totals['estimated_in']} | "
                      f"{totals['reported_in']} | {totals['estimated_out']} | "
                      f"{totals['reported_out']} | {verdict['delta']} | "
-                     f"{verdict['delta_pct']:.1f}% | {verdict['status']} ({verdict['direction']})"
-                     f"{note}")
+                     f"{verdict['delta_pct']:.1f}% | {verdict['status']} ({verdict['direction']})")
     for attempt in attempts:
         if attempt["usage_available"]:
             continue
