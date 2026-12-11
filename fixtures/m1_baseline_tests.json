@@ -8,6 +8,12 @@
       "new": "tests/test_mutation_harness.py::test_every_equivalent_entry_resolves_to_a_mutant_the_module_actually_generates",
       "commit": "7afe4a3",
       "reason": "round 25 resolves an equivalence claim by the line it names, so the replacement asserts the same property with a uniqueness requirement and is stricter than the id it replaced"
+    },
+    {
+      "old": "tests/test_bundles_and_review.py::test_bundle_has_the_eight_sections_in_the_fixed_order",
+      "new": "tests/test_bundles_and_review.py::test_bundle_has_the_plan_sections_and_the_provider_evidence_in_the_fixed_order",
+      "commit": "0f075bf",
+      "reason": "the reviewer's correction gave the bundle two sections after the plan's eight, so the test that asserts the section order now asserts it over those too; it is renamed to say what it asserts, and it still fails if a section is missing, out of order or renumbered"
     }
   ],
   "tests": [

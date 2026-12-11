@@ -250,10 +250,14 @@ def test_the_shipped_baseline_puts_its_substitution_in_the_m1_02_line(tmp_path):
     written = evidence.evidence(record, evidence.junit_numbers(run),
                                 evidence.coverage_numbers(run), {}, [])
     line = written["M1-02"]
-    assert "1 declared baseline substitution" in line
+    assert "2 declared baseline substitutions" in line
     assert "test_every_equivalent_entry_names_a_mutant_the_module_actually_generates" in line
     assert "test_every_equivalent_entry_resolves_to_a_mutant_the_module_actually_generates" in line
     assert "7afe4a3" in line
+    # The second one is the section-order test renamed when the bundle gained sections 9 and 10.
+    assert "test_bundle_has_the_eight_sections_in_the_fixed_order" in line
+    assert "test_bundle_has_the_plan_sections_and_the_provider_evidence_in_the_fixed_order" in line
+    assert "0f075bf" in line
 
 
 def test_the_skipped_set_is_read_from_the_junit_report(tmp_path):
