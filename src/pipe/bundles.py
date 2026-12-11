@@ -366,7 +366,7 @@ def _live_validation_line(state: str, reasons: list[str], row_count: int) -> str
         return (f"live_validation: none (replay-only evidence: {reasons[0]}, so no command ran; "
                 "the tree hash above is the tree the replay was recorded for, not a validated run)")
     if state == "partial":
-        return f"live_validation: partial ({'; '.join(reasons)} and cannot be counted as validated)"
+        return f"live_validation: partial ({'; '.join(reasons)}; none of it is counted as validated)"
     if state == "unknown":
         return (f"live_validation: unknown ({'; '.join(reasons)}; {row_count} gate rows, none of "
                 "them a recognised live run, so nothing here is counted as validated)")

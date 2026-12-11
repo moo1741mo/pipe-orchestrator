@@ -41,14 +41,21 @@ loopback server the test starts itself.
 
 6. The header's `live_validation` line reports which of five states the gate rows are in, and
    "available" is earned only by positive evidence: every row carries a tool version shaped
-   like the battery's version probe (a tool name and a dotted version, as
-   `scripts/m1_gates.py` records), an exit code and a start time. A row whose tool version is
+   like the battery's version probe (a single-token tool name and a dotted version, as
+   `scripts/m1_gates.py` records it: `pytest 9.2.0`, `python 3.10.12`, `ruff 0.17.6`,
+   `mypy 2.4.1 (compiled: yes)`), an exit code and a start time. A row whose tool version is
    unrecognised, or that lacks the exit code or the start time, reads
    `live_validation: unknown (unrecognised tool version ...)` and is explicitly not counted as
-   validated. Replay rows read `none (replay-only evidence: ...)`; a mix reads `partial`. Held
-   by `test_a_tool_version_one_character_off_the_replay_marker_is_not_a_validation`,
+   validated. Replay rows read `none (replay-only evidence: ...)`; a mix reads
+   `partial (<reasons>; none of it is counted as validated)`. A future tool whose name contains
+   a space reads unknown, which is the safe direction and is visible in the header rather than
+   silent. Held by
+   `test_a_tool_version_one_character_off_the_replay_marker_is_not_a_validation`,
+   `test_every_tool_version_the_battery_writes_is_recognised`,
+   `test_a_multi_word_description_is_not_a_tool_version`,
    `test_a_probe_shaped_tool_version_with_an_exit_code_and_a_start_time_earns_available`,
-   `test_a_live_tool_version_without_an_exit_code_is_not_available` and
+   `test_a_live_tool_version_without_an_exit_code_is_not_available`,
+   `test_a_partial_bundle_reads_as_a_state_and_then_its_reasons` and
    `test_the_header_states_that_replay_evidence_is_not_a_validation`.
 
 7. The golden files stay a format signal: `tests/test_bundles_and_review.py`
@@ -81,6 +88,9 @@ loopback server the test starts itself.
   origin, not the socket's destination, so a proxy configured in the environment is outside it.
 - That a tree digest identifies a commit. It is the digest of the files on disk under the digest
   definition, so any covered file change, committed or not, changes it.
+- That a gate row is evidence of its own execution. A row records a tool version, an exit code and
+  a start time; nothing in the row proves the command ran. That is why the replay marker and
+  `gates.assert_live_validation` still carry the refusal when a caller appears.
 
 ## The live-validation guard has no caller
 

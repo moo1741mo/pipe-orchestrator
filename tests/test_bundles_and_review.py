@@ -439,6 +439,36 @@ def test_a_tool_version_one_character_off_the_replay_marker_is_not_a_validation(
     assert "available" not in line, line
 
 
+@pytest.mark.parametrize("tool_version", ["pytest 9.2.0", "python 3.10.12", "ruff 0.17.6",
+                                          "mypy 2.4.1 (compiled: yes)"])
+def test_every_tool_version_the_battery_writes_is_recognised(tool_version):
+    assert gates.is_live_tool_version(tool_version)
+
+
+def test_a_multi_word_description_is_not_a_tool_version():
+    """One token for the tool name, so a description is not read as a run."""
+    state, reasons = gates.live_validation_state([
+        {"gate_def_id": "G1", "tool_version": "stub replay 1.0", "exit_code": 0,
+         "started_at": datetime.now(timezone.utc)}])
+    assert state == "unknown", (state, reasons)
+    line = bundles._live_validation_line(state, reasons, 1)
+    assert line.startswith("live_validation: unknown (unrecognised tool version 'stub replay 1.0'"), line
+    assert "counted as validated" in line, line
+
+
+def test_a_partial_bundle_reads_as_a_state_and_then_its_reasons():
+    rows = [{"gate_def_id": "G1", "tool_version": gates.REPLAY_TOOL_VERSION, "exit_code": 0,
+             "started_at": datetime.now(timezone.utc)},
+            {"gate_def_id": "G2", "tool_version": "stub replay 1.0", "exit_code": 0,
+             "started_at": datetime.now(timezone.utc)}]
+    state, reasons = gates.live_validation_state(rows)
+    assert state == "partial", (state, reasons)
+    line = bundles._live_validation_line(state, reasons, 2)
+    assert line.startswith("live_validation: partial ("), line
+    assert "; none of it is counted as validated)" in line, line
+    assert "and cannot be counted" not in line, line
+
+
 def test_a_probe_shaped_tool_version_with_an_exit_code_and_a_start_time_earns_available():
     state, reasons = gates.live_validation_state([
         {"gate_def_id": "G1", "tool_version": "pytest 9.2.0", "exit_code": 0,

@@ -223,10 +223,13 @@ def stale_evidence(conn: psycopg.Connection, bundle_id: str, expected_tree_hash:
 REPLAY_TOOL_VERSION = "stub-gate-replay/1 (M1 stub agents: no command ran)"
 
 # What a live gate row's tool version looks like. scripts/m1_gates.py records the first line of
-# the tool's own version probe, which is a tool name followed by a dotted version ("pytest 9.2.0",
-# "python 3.10.12", "ruff 0.17.6"). The replay marker, the 0004 backfill marker and a marker that
-# differs from the replay by one character do not match, so none of them is read as a live run.
-LIVE_TOOL_VERSION = re.compile(r"^[A-Za-z][\w .+/-]* \d+(\.\d+)+")
+# the tool's own version probe, which is a single-token tool name followed by a dotted version
+# ("pytest 9.2.0", "python 3.10.12", "ruff 0.17.6", "mypy 2.4.1 (compiled: yes)"). One token,
+# so a description like "stub replay 1.0" is not a tool version; the replay marker, the 0004
+# backfill marker and a marker one character off the replay do not match either. A future tool
+# whose name contains a space reads as unknown, which is the safe direction and is visible in the
+# header rather than silent.
+LIVE_TOOL_VERSION = re.compile(r"^[A-Za-z][\w.+-]* \d+(\.\d+)+")
 
 
 def is_live_tool_version(tool_version: str | None) -> bool:
