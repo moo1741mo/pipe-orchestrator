@@ -102,13 +102,14 @@ jobs:
         # nothing has been written into the tree yet when it measures it.
         run: |
           set +e
-          before=$(ls var/runs | sort)
+          list_runs() { find var/runs -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort; }
+          before=$(list_runs)
           python scripts/m1_battery_run.py --label round4-a --mutations state.py invalidation.py \
             --mutation-shards 3 > harness-a.log 2>&1
           code=$?
           echo "harness exit $code"
           tail -c 3000 harness-a.log
-          after=$(ls var/runs | sort)
+          after=$(list_runs)
           # The suite itself writes var/runs/<stamp>-canary-scenario* directories while it runs, so
           # "a new directory appeared" is not the same as "the harness wrote a run". The harness
           # names its directory <stamp>-<label>-<tree prefix>, and only that one carries run.json.
@@ -176,8 +177,12 @@ jobs:
       - name: write the checklist from that run
         run: |
           set +e
-          python scripts/m1_checklist_evidence.py --run "var/runs/$(cat run-a.txt)" \
-            > checklist-write.log 2>&1
+          run_a=$(cat run-a.txt 2>/dev/null || true)
+          if [ -z "$run_a" ]; then
+            echo "::error title=checklist::no first run id was recorded, so there is nothing to write from"
+            exit 1
+          fi
+          python scripts/m1_checklist_evidence.py --run "var/runs/$run_a" > checklist-write.log 2>&1
           code=$?
           tail -c 2000 checklist-write.log
           exit $code
@@ -193,15 +198,16 @@ jobs:
         id: runb
         run: |
           set +e
-          before=$(ls var/runs | sort)
+          list_runs() { find var/runs -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort; }
+          before=$(list_runs)
           python scripts/m1_battery_run.py --label round4-b --mutations state.py invalidation.py \
             --mutation-shards 3 > harness-b.log 2>&1
           code=$?
           echo "harness exit $code"
           tail -c 3000 harness-b.log
-          after=$(ls var/runs | sort)
+          after=$(list_runs)
           run_b=$(comm -13 <(printf '%s\n' "$before") <(printf '%s\n' "$after") \
-                   | grep -- "-round4-b-${TESTED_TREE:0:8}$" | head -1)
+                   | grep -- "-round4-b-" | head -1)
           if [ -n "$run_b" ]; then
             echo "run_b=$run_b"
             echo "$run_b" > run-b.txt
@@ -237,7 +243,12 @@ jobs:
       - name: point the checklist at that run and check it
         run: |
           set +e
-          printf '%s\n' "$(cat run-b.txt)" > var/delta/checklist-run.txt
+          run_b=$(cat run-b.txt 2>/dev/null || true)
+          if [ -z "$run_b" ]; then
+            echo "::error title=pointer::no second run id was recorded, so the pointer would name nothing"
+            exit 1
+          fi
+          printf '%s\n' "$run_b" > var/delta/checklist-run.txt
           python scripts/m1_checklist_evidence.py --check > check.log 2>&1
           code=$?
           tail -c 2000 check.log
