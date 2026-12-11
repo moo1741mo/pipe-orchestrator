@@ -4,6 +4,11 @@ Reconciliation of run.json with the commit this bundle is committed at
 run.json in this directory records commit f6fef87 with working_tree_clean false, and this bundle
 is committed at 98e2ecc. Both are true and they describe the same tree.
 
+These notes were added at 36e9bb6, on top of 98e2ecc, in a commit that touches nothing outside var/:
+the tree the run measured is still a5a442f1 at 98e2ecc and did not move. Merged main's own tree is
+633fb185 and has not had a battery run; the run in this directory is the candidate tree's, which is
+why the checklist here refuses on merged main.
+
 - The run measured tree a5a442f1 (v2-workflows) on a working tree at f6fef87 that already held the
   checklist the run itself wrote. The checklist was written from the first run and committed
   afterwards, which is why git saw the checkout as dirty at the moment of this second run.
