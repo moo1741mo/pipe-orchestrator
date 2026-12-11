@@ -7,7 +7,8 @@ recorded as ``error`` and blocks; it is never recorded as a pass.
 """
 from __future__ import annotations
 
-from collections.abc import Iterable
+import re
+from collections.abc import Iterable, Mapping, Sequence
 from datetime import datetime
 from typing import Any
 
@@ -220,6 +221,65 @@ def stale_evidence(conn: psycopg.Connection, bundle_id: str, expected_tree_hash:
 
 
 REPLAY_TOOL_VERSION = "stub-gate-replay/1 (M1 stub agents: no command ran)"
+
+# What a live gate row's tool version looks like. scripts/m1_gates.py records the first line of
+# the tool's own version probe, which is a tool name followed by a dotted version ("pytest 9.2.0",
+# "python 3.10.12", "ruff 0.17.6"). The replay marker, the 0004 backfill marker and a marker that
+# differs from the replay by one character do not match, so none of them is read as a live run.
+LIVE_TOOL_VERSION = re.compile(r"^[A-Za-z][\w .+/-]* \d+(\.\d+)+")
+
+
+def is_live_tool_version(tool_version: str | None) -> bool:
+    """Whether this tool version is one the gate battery writes when a command ran."""
+    if not tool_version or tool_version == REPLAY_TOOL_VERSION:
+        return False
+    return LIVE_TOOL_VERSION.match(tool_version) is not None
+
+
+def live_validation_state(rows: Sequence[Mapping[str, Any]]) -> tuple[str, list[str]]:
+    """What a set of gate rows can support as a live-validation claim, and why not.
+
+    The states, strongest first:
+
+    ``none``
+        no rows at all.
+    ``replay``
+        every row is a stub replay, so no command ran.
+    ``partial``
+        some rows are stub replays, so the bundle cannot be validated as a whole.
+    ``unknown``
+        no replays, but at least one row carries a tool version the battery does not write, or
+        lacks the exit code or start time a run records. Nothing in this state is counted as
+        validated, which is the difference between an unrecognised row and a live one.
+    ``live``
+        every row is a recognised live run: a probe-shaped tool version, an exit code and a
+        start time.
+    """
+    if not rows:
+        return "none", ["no gate rows"]
+    replay = [row for row in rows if row["tool_version"] == REPLAY_TOOL_VERSION]
+    if len(replay) == len(rows):
+        return "replay", [f"every one of the {len(rows)} gate rows is a stub replay"]
+    reasons: list[str] = []
+    if replay:
+        reasons.append(f"{len(replay)} of {len(rows)} gate rows are stub replays")
+    unrecognised = sorted({str(row["tool_version"]) for row in rows
+                           if row["tool_version"] != REPLAY_TOOL_VERSION
+                           and not is_live_tool_version(row["tool_version"])})
+    if unrecognised:
+        reasons.append("unrecognised tool version " + ", ".join(repr(value) for value in unrecognised))
+    incomplete = sorted(row["gate_def_id"] for row in rows
+                        if row["tool_version"] != REPLAY_TOOL_VERSION
+                        and is_live_tool_version(row["tool_version"])
+                        and (row.get("exit_code") is None or row.get("started_at") is None))
+    if incomplete:
+        reasons.append("no exit code or start time on " + ", ".join(incomplete[:4])
+                       + (" and others" if len(incomplete) > 4 else ""))
+    if replay:
+        return "partial", reasons
+    if unrecognised or incomplete:
+        return "unknown", reasons
+    return "live", [f"{len(rows)} gate rows, each a live run with an exit code and a start time"]
 
 
 def replay_only(conn: psycopg.Connection, bundle_id: str) -> list[dict[str, Any]]:
