@@ -1,0 +1,446 @@
+name: battery-m2-0f075bf
+
+# The full M1 battery on the shipped candidate, plus the one thing the gate battery cannot do by
+# itself: produce the run that M1-CHECKLIST reads.
+#
+# This file lives on the carrier branch battery-m2, which carries nothing but this workflow, and
+# measures the M2 branch. The job
+# checks out m2-router-and-adapters at 96ffd9b, which carries the M2 work and no CI harness of its
+# own, so the digest the gates measure is the shipped tree's and never a tree with this workflow in
+# it. M2's own tree measures 48fc6a810a718653e7ca14221aed4e88d6f28026871941397d1e722f31795b0f, and
+# the first step refuses to go on unless HEAD and that digest both hold.
+#
+# Run 48686056482 proved the tested tree 35a1da213da86a5d589f1b7b38bbc360d7803200982b1f3a4b2502a7c123838e
+# on a hosted runner: 32 gates ran, 29 passed, M1-TESTS and M1-COVERAGE failed on a kernel
+# restriction (fixed by the userns step below), and M1-CHECKLIST failed because the run its pointer
+# names, 20261209T122146Z-checklist-final-fd313b41, is not in this repository and never was.
+#
+# That run cannot be recovered and cannot be invented, so this job regenerates it: it runs the run
+# harness on the tested tree, sweeps runner.py so M1-09 has this tree's sweep, writes the checklist
+# from that run, measures the tree the checklist write produced, runs the harness again on that
+# tree, points the pointer at the second run, and only then runs the battery. The checklist's own
+# writer refuses to write a number that is not in a run directory, and the gate refuses a run from
+# another tree, so nothing here is typed by hand.
+#
+# var/ is outside the source-tree digest (v2-workflows excludes it), so committing the run and the
+# pointer does not move the tree the gates measured; the job asserts that before and after.
+#
+# Every step writes its own words to a file, and the "publish what the steps said" step republishes
+# them as annotations, because job logs need an authenticated token this machine does not have. A
+# failure therefore names itself instead of costing another guess.
+#
+# No secrets, no provider key, no live provider call: the gates are stub-only by their own
+# definitions and nothing here sets PIPE_ALLOW_LIVE_PROVIDER.
+on:
+  push:
+    branches: [battery-m2]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  evidence:
+    name: checklist run, then the full battery, on 96ffd9b
+    runs-on: ubuntu-latest
+    timeout-minutes: 300
+    permissions:
+      contents: write
+    env:
+      TESTED_COMMIT: 0f075bf0e1531bdfa53fb7b7d8b5d6f4fe5b3498
+      TESTED_TREE: 48fc6a810a718653e7ca14221aed4e88d6f28026871941397d1e722f31795b0f
+      EVIDENCE_BRANCH: m2-router-and-adapters
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 0f075bf0e1531bdfa53fb7b7d8b5d6f4fe5b3498
+          fetch-depth: 0
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+
+      - name: install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r requirements-dev.txt
+          python -m pip install -e .
+
+      - name: prove this is the tested commit and record the tree
+        run: |
+          set -eu
+          head=$(git rev-parse HEAD)
+          echo "HEAD=$head"
+          if [ "$head" != "$TESTED_COMMIT" ]; then
+            echo "::error title=checkout::HEAD is $head, not $TESTED_COMMIT; the battery would prove another tree"
+            exit 1
+          fi
+          python3 -c "import sys; sys.path.insert(0, 'src'); from pathlib import Path; from pipe import selfbundle; print(selfbundle.source_tree(Path('.'))['tree_sha256'])" > tree.txt
+          tree=$(cat tree.txt)
+          echo "measured tree: $tree"
+          echo "::notice title=battery tree::$tree"
+          if [ "$tree" != "$TESTED_TREE" ]; then
+            echo "::error title=tree::this checkout measures $tree, not $TESTED_TREE"
+            exit 1
+          fi
+
+      - name: give the runner the capability the canary job gives it
+        # The hosted ubuntu image sets kernel.apparmor_restrict_unprivileged_userns=1, which makes
+        # "unshare -rn" fail to write /proc/self/uid_map. Three suite tests (test_m2_step7_canary)
+        # run the canary through unshare, so without this they fail on that image with
+        # "unshare: write failed /proc/self/uid_map: Operation not permitted". The repository's own
+        # canary job lifts the restriction in a step before it runs the same three scenarios, and
+        # this mirrors that step exactly. No assertion changes: the same tests run, on a kernel that
+        # permits what they ask for.
+        run: |
+          set -u
+          echo "apparmor_restrict_unprivileged_userns: $(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null || echo absent)"
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || echo "no such sysctl on this kernel"
+          if unshare -rn true; then
+            echo "unshare -rn: ok"
+          else
+            echo "::error title=userns::unshare -rn true is denied on this runner; the canary tests in the suite need it"
+            exit 1
+          fi
+
+      - name: the run the checklist will be written from
+        id: runa
+        # First, on the tree exactly as committed: this is the run the checklist is written from, and
+        # nothing has been written into the tree yet when it measures it.
+        run: |
+          set +e
+          list_runs() { find var/runs -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort; }
+          before=$(list_runs)
+          python scripts/m1_battery_run.py --label round4-a --mutations state.py invalidation.py \
+            --mutation-shards 3 > harness-a.log 2>&1
+          code=$?
+          echo "harness exit $code"
+          tail -c 3000 harness-a.log
+          after=$(list_runs)
+          # The suite itself writes var/runs/<stamp>-canary-scenario* directories while it runs, so
+          # "a new directory appeared" is not the same as "the harness wrote a run". The harness
+          # names its directory <stamp>-<label>-<tree prefix>, and only that one carries run.json.
+          run_a=$(comm -13 <(printf '%s\n' "$before") <(printf '%s\n' "$after") \
+                   | grep -- "-round4-a-${TESTED_TREE:0:8}$" | head -1)
+          if [ -n "$run_a" ]; then
+            echo "run_a=$run_a"
+            echo "$run_a" > run-a.txt
+            python3 - "$run_a" run-a-record.txt <<'PY'
+          import json, pathlib, sys
+          import xml.etree.ElementTree as ET
+          sys.path.insert(0, "src")
+          from pipe import selfbundle
+          run_id = sys.argv[1]
+          run_dir = pathlib.Path("var/runs") / run_id
+          record = json.loads((run_dir / "run.json").read_text())
+          now = selfbundle.source_tree(pathlib.Path("."))["tree_sha256"]
+          lines = [f"run {run_id}",
+                   f"recorded status {record.get('status')}",
+                   f"recorded tree {record.get('tree_sha256')}",
+                   f"recorded definition {record.get('tree_definition')}",
+                   f"tree measured now {now}",
+                   f"same tree {record.get('tree_sha256') == now}",
+                   f"tests exit {record.get('tests', {}).get('exit_code')}",
+                   f"tests tail {record.get('tests', {}).get('stdout_tail')}",
+                   f"files {json.dumps(record.get('files'))}",
+                   "mutations " + json.dumps({k: v.get("exit_code") for k, v in (record.get("mutations") or {}).items()})]
+          xml = run_dir / "junit.xml"
+          if xml.is_file():
+              root = ET.parse(xml).getroot()
+              failed = [f"{case.get('classname', '')}::{case.get('name', '')}"
+                        for case in root.iter("testcase")
+                        if case.find("failure") is not None or case.find("error") is not None]
+              lines.append(f"failed testcases {len(failed)}: " + json.dumps(failed[:25]))
+          else:
+              lines.append("junit.xml absent, so no testcase names")
+          pathlib.Path(sys.argv[2]).write_text("\n".join(lines) + "\n", encoding="utf-8")
+          print("\n".join(lines))
+          PY
+          fi
+          exit $code
+
+      - name: sweep runner.py in the eight shards the battery uses
+        # M1-09 quotes the runner.py sweep from var/delta/evidence/runner-sweep-summary.json, and
+        # the summary in the tree names a different runner.py blob, so it is refused. These are the
+        # same commands the battery's M1-MUTATION-RUNNER-S1..S8 gates run.
+        run: |
+          set -eu
+          mkdir -p var/m1ev
+          for s in 1 2 3 4 5 6 7 8; do
+            python tests/mutation/run_mutations.py --fresh --module runner.py \
+              --shard "$s/8" --results "var/m1ev/mutations-runner-s$s.jsonl" > "sweep-s$s.log" 2>&1 || {
+                echo "::error title=sweep::shard $s failed"; tail -c 1500 "sweep-s$s.log"; exit 1; }
+          done
+          python scripts/m1_runner_sweep_summary.py \
+            --records var/m1ev/mutations-runner-s1.jsonl var/m1ev/mutations-runner-s2.jsonl \
+                      var/m1ev/mutations-runner-s3.jsonl var/m1ev/mutations-runner-s4.jsonl \
+                      var/m1ev/mutations-runner-s5.jsonl var/m1ev/mutations-runner-s6.jsonl \
+                      var/m1ev/mutations-runner-s7.jsonl var/m1ev/mutations-runner-s8.jsonl \
+            --measured-tree "$(cat tree.txt)" \
+            --measured-commit "$TESTED_COMMIT" \
+            --measured-blob "$(git hash-object src/pipe/runner.py)"
+          python3 -c "import sys; sys.path.insert(0, 'src'); from pathlib import Path; from pipe import selfbundle; print('tree after the sweep:', selfbundle.source_tree(Path('.'))['tree_sha256'])"
+
+      - name: write the checklist from that run
+        run: |
+          set +e
+          run_a=$(cat run-a.txt 2>/dev/null || true)
+          if [ -z "$run_a" ]; then
+            echo "::error title=checklist::no first run id was recorded, so there is nothing to write from"
+            exit 1
+          fi
+          python scripts/m1_checklist_evidence.py --run "var/runs/$run_a" > checklist-write.log 2>&1
+          code=$?
+          tail -c 2000 checklist-write.log
+          exit $code
+
+      - name: measure the tree the checklist write produced
+        run: |
+          set -eu
+          python3 -c "import sys; sys.path.insert(0, 'src'); from pathlib import Path; from pipe import selfbundle; print(selfbundle.source_tree(Path('.'))['tree_sha256'])" > tree2.txt
+          echo "tree after the checklist write: $(cat tree2.txt)"
+          echo "::notice title=checklist tree::$(cat tree2.txt)"
+
+      - name: the run the pointer will name
+        id: runb
+        run: |
+          set +e
+          list_runs() { find var/runs -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort; }
+          before=$(list_runs)
+          python scripts/m1_battery_run.py --label round4-b --mutations state.py invalidation.py \
+            --mutation-shards 3 > harness-b.log 2>&1
+          code=$?
+          echo "harness exit $code"
+          tail -c 3000 harness-b.log
+          after=$(list_runs)
+          run_b=$(comm -13 <(printf '%s\n' "$before") <(printf '%s\n' "$after") \
+                   | grep -- "-round4-b-" | head -1)
+          if [ -n "$run_b" ]; then
+            echo "run_b=$run_b"
+            echo "$run_b" > run-b.txt
+            python3 - "$run_b" run-b-record.txt <<'PY'
+          import json, pathlib, sys
+          import xml.etree.ElementTree as ET
+          sys.path.insert(0, "src")
+          from pipe import selfbundle
+          run_id = sys.argv[1]
+          run_dir = pathlib.Path("var/runs") / run_id
+          record = json.loads((run_dir / "run.json").read_text())
+          now = selfbundle.source_tree(pathlib.Path("."))["tree_sha256"]
+          lines = [f"run {run_id}",
+                   f"recorded status {record.get('status')}",
+                   f"recorded tree {record.get('tree_sha256')}",
+                   f"tree measured now {now}",
+                   f"same tree {record.get('tree_sha256') == now}",
+                   f"tests exit {record.get('tests', {}).get('exit_code')}",
+                   f"tests tail {record.get('tests', {}).get('stdout_tail')}"]
+          xml = run_dir / "junit.xml"
+          if xml.is_file():
+              root = ET.parse(xml).getroot()
+              failed = [f"{case.get('classname', '')}::{case.get('name', '')}"
+                        for case in root.iter("testcase")
+                        if case.find("failure") is not None or case.find("error") is not None]
+              lines.append(f"failed testcases {len(failed)}: " + json.dumps(failed[:25]))
+          pathlib.Path(sys.argv[2]).write_text("\n".join(lines) + "\n", encoding="utf-8")
+          print("\n".join(lines))
+          PY
+          fi
+          exit $code
+
+      - name: point the checklist at that run and check it
+        run: |
+          set +e
+          run_b=$(cat run-b.txt 2>/dev/null || true)
+          if [ -z "$run_b" ]; then
+            echo "::error title=pointer::no second run id was recorded, so the pointer would name nothing"
+            exit 1
+          fi
+          printf '%s\n' "$run_b" > var/delta/checklist-run.txt
+          python scripts/m1_checklist_evidence.py --check > check.log 2>&1
+          code=$?
+          tail -c 2000 check.log
+          exit $code
+
+      - name: the full battery
+        id: battery
+        # var/m1ev/evidence.json is tracked, and deleting it breaks the tooling inspection two
+        # suite tests run ("tracked at HEAD but missing from the working tree"). It is not
+        # deleted: the file's own timestamp, recorded here, proves the battery wrote it, and the
+        # publish step refuses any evidence whose tree is not the tree this run measured.
+        run: |
+          set -eu
+          date +%s > battery-start.txt
+          python scripts/m1_gates.py --out var/m1ev/evidence.json
+
+      - name: recompose the sweep summary from the battery's own shard records
+        # The battery re-runs the runner shards into var/m1ev/mutations-runner-s*.jsonl, so the
+        # summary composed before the checklist was written no longer hashes the files on disk.
+        # Compose it again from those files and re-check the checklist against the same numbers.
+        run: |
+          set -eu
+          python scripts/m1_runner_sweep_summary.py \
+            --records var/m1ev/mutations-runner-s1.jsonl var/m1ev/mutations-runner-s2.jsonl \
+                      var/m1ev/mutations-runner-s3.jsonl var/m1ev/mutations-runner-s4.jsonl \
+                      var/m1ev/mutations-runner-s5.jsonl var/m1ev/mutations-runner-s6.jsonl \
+                      var/m1ev/mutations-runner-s7.jsonl var/m1ev/mutations-runner-s8.jsonl \
+            --measured-tree "$(cat tree2.txt)" \
+            --measured-commit "$TESTED_COMMIT" \
+            --measured-blob "$(git hash-object src/pipe/runner.py)"
+          python scripts/m1_checklist_evidence.py --check
+
+      - name: publish what the steps said
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import pathlib
+
+          def esc(text):
+              return (str(text).replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
+
+          names = ("run-a-record.txt", "run-b-record.txt", "checklist-write.log", "check.log",
+                   "harness-a.log", "harness-b.log", "commit.log")
+          parts = []
+          for name in names:
+              path = pathlib.Path(name)
+              parts.append(f"== {name}")
+              parts.append(path.read_text(errors="replace")[-2500:] if path.is_file() else "(absent)")
+          print(f"::notice title=steps::{esc(chr(10).join(parts))}")
+          PY
+
+      - name: publish the verdicts
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import json, pathlib
+
+          def esc(text):
+              return (str(text).replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
+
+          def read(path):
+              p = pathlib.Path(path)
+              return p.read_text(encoding="utf-8").strip() if p.is_file() else "(absent)"
+
+          measured = read("tree2.txt") if pathlib.Path("tree2.txt").is_file() else read("tree.txt")
+          evidence = pathlib.Path("var/m1ev/evidence.json")
+          header = [f"tested tree {read('tree.txt')}",
+                    f"checklist tree {read('tree2.txt')}",
+                    f"run written from {read('run-a.txt')}",
+                    f"run the pointer names {read('run-b.txt')}"]
+          if not evidence.is_file():
+              print(f"::error title=battery::no evidence file was written by this run{esc(chr(10) + chr(10).join(header))}")
+              raise SystemExit(1)
+          payload = json.loads(evidence.read_text(encoding="utf-8"))
+          gates = payload.get("gates", [])
+          tree = payload.get("source_tree_hash")
+          if tree != measured:
+              print(f"::error title=battery::the evidence names tree {tree} but this run measured "
+                    f"{measured}; the file is not this run's")
+              raise SystemExit(1)
+          started = pathlib.Path("battery-start.txt")
+          if not started.is_file() or evidence.stat().st_mtime < int(started.read_text().strip()):
+              print("::error title=battery::the evidence file was not written by this run's battery; "
+                    "it predates the step that ran it")
+              raise SystemExit(1)
+
+          failed = [g for g in gates if g.get("status") != "pass"]
+          lines = header + [f"tree the battery measured {tree}",
+                            f"tree_changed_during_run {payload.get('tree_changed_during_run')}",
+                            f"gates {len(gates)}, failed {len(failed)}"]
+          for g in gates:
+              lines.append(f"{g['status']:<4} {g['id']:<28} exit {g.get('exit_code')} "
+                           f"{g.get('duration_ms')} ms {g.get('tool_version')}")
+          table = "\n".join(lines)
+          print(table)
+          # GitHub keeps only ten notice annotations per step, and a literal newline ends a
+          # workflow command, so the whole table goes in one notice with escaped newlines.
+          print(f"::notice title=battery table::{esc(table)}")
+          for g in failed[:9]:
+              raw = (g.get("raw_output") or "").strip()
+              print(f"::error title={g['id']} {g.get('status')}::"
+                    f"exit {g.get('exit_code')}{esc(chr(10) + raw[-1500:])}")
+          pathlib.Path("battery-table.txt").write_text(table + "\n", encoding="utf-8")
+          raise SystemExit(1 if failed else 0)
+          PY
+
+      - name: keep the table
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: battery-table
+          path: battery-table.txt
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: stage the evidence package for upload
+        # Added after a green battery was lost because the commit step failed and nothing else
+        # carried the run directories: a failed commit now costs a download, not another two hours.
+        # The two run directories are named by the files the earlier steps wrote, so this copies
+        # what this execution produced and never a run directory that was already in the tree.
+        if: always()
+        run: |
+          set +e
+          mkdir -p upload
+          for f in fixtures/m1_checklist.json var/delta/checklist-run.txt var/m1ev/evidence.json \
+                   var/delta/evidence/runner-sweep-summary.json commit.log run-a.txt run-b.txt \
+                   battery-table.txt tree.txt; do
+            if [ -f "$f" ]; then
+              mkdir -p "upload/$(dirname "$f")"
+              cp "$f" "upload/$f"
+            fi
+          done
+          for name in $(cat run-a.txt run-b.txt 2>/dev/null); do
+            if [ -d "var/runs/$name" ]; then
+              mkdir -p "upload/var/runs"
+              cp -r "var/runs/$name" "upload/var/runs/$name"
+            fi
+          done
+          du -sh upload || true
+          find upload -maxdepth 4 -type f | head -40
+
+      - name: keep the evidence package
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidence-package
+          path: upload
+          if-no-files-found: warn
+          retention-days: 30
+
+      - name: commit the run, the pointer and the checklist to the evidence branch
+        if: steps.battery.outcome == 'success'
+        # Every command's own words go to commit.log, because a failure here used to leave only
+        # "exit code 1" in a log this machine cannot read.
+        run: |
+          set +e
+          land() {
+            echo "== head $(git rev-parse HEAD)"
+            echo "== branch $(git rev-parse --abbrev-ref HEAD)"
+            if [ ! -f run-b.txt ] || [ ! -f var/m1ev/evidence.json ]; then
+              echo "MISSING: run-b.txt or var/m1ev/evidence.json"
+              exit 1
+            fi
+            run_a=$(cat run-a.txt); run_b=$(cat run-b.txt)
+            echo "== run a $run_a"
+            echo "== run b $run_b"
+            git config user.email "battery@instinct.local"
+            git config user.name "battery evidence"
+            git add fixtures/m1_checklist.json var/delta/checklist-run.txt var/m1ev/evidence.json
+            rc=$?; echo "== add tracked exit $rc"
+            git add -f "var/runs/$run_a" "var/runs/$run_b" var/delta/evidence/runner-sweep-summary.json
+            rc=$?; echo "== add runs exit $rc"
+            git status --porcelain | head -20
+            git commit -m "checklist: written from run $run_a and checked against run $run_b, with the runner sweep this tree has"
+            rc=$?; echo "== commit exit $rc"
+            git push --porcelain origin "HEAD:refs/heads/$EVIDENCE_BRANCH"
+            rc=$?; echo "== push exit $rc"
+            echo "== tip $(git rev-parse --short HEAD)"
+          }
+          land > commit.log 2>&1
+          code=$?
+          tail -c 4000 commit.log
+          if [ $code -ne 0 ]; then
+            echo "::error title=commit::the evidence commit did not land; commit.log is in the steps annotation"
+          else
+            echo "::notice title=commit::pushed $(git rev-parse --short HEAD) to $EVIDENCE_BRANCH"
+          fi
+          exit $code
