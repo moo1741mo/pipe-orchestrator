@@ -19,6 +19,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -271,7 +272,12 @@ def main() -> int:
                 "pg: PIPE_DSN is set and does not answer; refusing to run the gates against "
                 "a dead DSN")
     else:
-        dsn = provision_cluster(workdir)
+        # The cluster is not an artifact of the gates: it is a live database whose files come and
+        # go while it runs, so it is started outside the tree, exactly as tests/conftest.py starts
+        # its throwaway cluster. Inside the tree the secret scan walks it, because var/m1ev/pg is
+        # not a path its store list names, and a tree walk then sees files that appear and vanish
+        # between two walks of the same tree.
+        dsn = provision_cluster(Path(tempfile.mkdtemp(prefix="pipe-gates-pg-")))
     extra_env = {"PIPE_DSN": dsn, "PIPE_TEST_DSN": dsn,
                  "PIPE_STORE": str(workdir / "store"), "PIPE_VAR": str(workdir / "var")}
 
