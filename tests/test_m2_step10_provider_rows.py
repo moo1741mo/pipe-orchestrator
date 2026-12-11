@@ -112,11 +112,18 @@ def _resolver(root: Path):
 # --- the rows ---------------------------------------------------------------
 
 def _provider_rows(conn, provider: str) -> None:
+    from conftest import seed_stand_in_terms
+
     spec = PROVIDERS[provider]
     db.x(conn, "INSERT INTO provider (id, name, allowed_data_classes, terms_url, status) "
                "VALUES (%s, %s, '{synthetic,public}', 'https://example.invalid', 'active') "
                "ON CONFLICT (id) DO UPDATE SET status = 'active'",
          (provider, provider))
+    # The use-time gate reads a reviewed terms row, and this file builds its database from nothing.
+    # The row is the test-only stand-in: its review reference says in words that no owner reviewed
+    # anything, and it is never reachable from the production seed.
+    seed_stand_in_terms(conn, provider, terms_url="https://example.invalid",
+                        allowed_data_classes=("synthetic", "public"))
     db.x(conn, "INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens, "
                "supports_json_schema, capabilities, enabled, checked_on, terms_reference, "
                "terms_source, terms_checked_on) VALUES "
@@ -158,8 +165,6 @@ def _run(conn, project, provider: str, root: Path, monkeypatch) -> dict:
 
     resolver = _resolver(root)
     monkeypatch.setattr("pipe.routed_call.authorization_for", resolver)
-    monkeypatch.setattr("pipe.usability.activation_mod.require_activated",
-                        lambda root_dir, provider_id: resolver(provider_id))
     monkeypatch.setattr("pipe.execution.LiveTransport", transport)
     attempt = _attempt(conn, project, provider)
     outcome = execution.run(conn, attempt=attempt, stage_key="requirements", role="author",

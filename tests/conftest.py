@@ -166,6 +166,11 @@ def stand_in_terms_review_for_the_suite(request):
     """
     if "no_stand_in_terms" in request.keywords:
         return
+    # Only a test that uses the seeded database gets the stand-in. Resolving "conn" for a test that
+    # asked only for "dsn" would create and migrate a database that test is about to migrate itself,
+    # which is how the populated-migration tests started seeing nothing to apply.
+    if "conn" not in request.fixturenames:
+        return
     conn = request.getfixturevalue("conn")
     from datetime import date
     from pipe import terms

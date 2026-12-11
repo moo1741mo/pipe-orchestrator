@@ -475,6 +475,14 @@ def main() -> int:
     # fixtures beside it or it would migrate nothing and seed nothing.
     shutil.copytree(ROOT / "migrations", workdir / "migrations")
     shutil.copytree(ROOT / "fixtures", workdir / "fixtures")
+    # The terms rows a seed writes are bound to the record they cite: the commit that carries it and
+    # the sha256 of its bytes. So the copy needs the records, and a commit, or the seed cannot bind a
+    # row and every test that seeds fails on a tree that is not a checkout.
+    shutil.copytree(ROOT / "docs", workdir / "docs")
+    for args in (("init", "-q"), ("add", "-A"),
+                 ("-c", "user.email=mutation-harness@example.invalid",
+                  "-c", "user.name=mutation harness", "commit", "-q", "-m", "the copied tree")):
+        subprocess.run(["git", "-C", str(workdir), *args], check=True, capture_output=True)
     dsn = start_postgres(workdir)
     env = child_env(package, workdir)
     env["PIPE_TEST_DSN"] = dsn

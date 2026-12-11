@@ -98,6 +98,12 @@ def test_the_execution_path_classifies_a_failing_adapter_after_the_decision_is_r
     db.x(conn, "INSERT INTO provider (id, name, allowed_data_classes, terms_url, status) "
                "VALUES ('gemini', 'Gemini', '{synthetic,public}', 'https://example.invalid', 'proposed') "
                "ON CONFLICT (id) DO NOTHING")
+    # This provider is created here, after the suite fixture ran, so the use-time gate has no
+    # reviewed terms row to read. The row below is the test-only stand-in: its review reference says
+    # in words that no owner reviewed anything.
+    from conftest import seed_stand_in_terms
+    seed_stand_in_terms(conn, "gemini", terms_url="https://example.invalid",
+                        allowed_data_classes=("synthetic", "public"))
     db.x(conn, "INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens, "
                "supports_json_schema, capabilities, enabled, checked_on, terms_reference, "
                "terms_source, terms_checked_on) VALUES "

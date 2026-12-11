@@ -118,7 +118,8 @@ def run(conn: psycopg.Connection, *, attempt: dict[str, Any], stage_key: str, ro
         # provider whose terms row is missing, stale, incomplete or no longer the record it cites
         # must not reserve capacity, and must not have a transport to dial with. Asked on every
         # call, because a terms reading goes stale on a date rather than at a process boundary.
-        usability.require_usable(conn, provider_id, on=date.today())
+        usability.require_usable(conn, provider_id, on=date.today(),
+                                 activation=authorization)
         # The reservation comes next: a call that cannot reserve never gets an adapter or a
         # transport, so there is nothing to dial with when the window is full.
         held["reservation"] = quota.reserve(

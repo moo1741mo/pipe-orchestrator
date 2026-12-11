@@ -46,6 +46,12 @@ def _install_canary_fixture(conn: psycopg.Connection) -> None:
         """,
          (provider["id"], provider["name"], provider["allowed_data_classes"],
           provider["terms_url"], provider["terms_checked_on"], provider["status"]))
+    # The use-time gate reads a reviewed terms row, and this provider is created here, after the
+    # suite fixture ran. The row below is the test-only stand-in: its review reference says in words
+    # that no owner reviewed anything, and it is never reachable from the production seed.
+    from conftest import seed_stand_in_terms
+    seed_stand_in_terms(conn, provider["id"], terms_url=provider["terms_url"],
+                        allowed_data_classes=tuple(provider["allowed_data_classes"]))
     model = _fixture("model")["model"]
     db.x(conn, """
         INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens,

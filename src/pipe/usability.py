@@ -37,8 +37,18 @@ class Usable:
 
 
 def require_usable(conn: psycopg.Connection, provider_id: str, *, on: date,
-                   root: Path | None = None) -> Usable:
-    """The terms row and the activation, or the refusal of whichever gate refused first."""
+                   activation: Any = None, root: Path | None = None) -> Usable:
+    """The terms row and the activation, or the refusal of whichever gate refused first.
+
+    ``activation`` is the authority the caller already resolved on this call's path. Passing it
+    keeps the question asked once, at the boundary that answers it, rather than twice through two
+    lookups; when it is absent this resolves it, for a caller that has no resolved authority yet.
+    """
     row = terms_mod.assert_usable(conn, provider_id, on=on, root=root)
-    live = activation_mod.require_activated(root or terms_mod.paths.ROOT, provider_id)
+    live = (activation if activation is not None
+            else activation_mod.require_activated(root or terms_mod.paths.ROOT, provider_id))
+    named = getattr(live, "provider", None)
+    if named is not None and named != provider_id:
+        raise activation_mod.ActivationRefused(
+            f"the resolved activation is for {named!r} and this call is for {provider_id!r}")
     return Usable(provider_id=provider_id, terms=row, activation=live)

@@ -227,9 +227,6 @@ def test_an_exhausted_window_stops_the_call_before_any_transport(conn, project,
          (datetime.now(timezone.utc) + timedelta(hours=1),))
     wire, built = wire_harness.install(monkeypatch)
     monkeypatch.setattr("pipe.routed_call.authorization_for", lambda provider_id: _activation("gemini"))
-    # The use-time gate resolves activation too, so the fake has to reach both.
-    monkeypatch.setattr("pipe.usability.activation_mod.require_activated",
-                        lambda root, provider_id: _activation(provider_id))
 
     from pipe import routed_call
     with pytest.raises(routed_call.CallFailed) as failed:
@@ -251,9 +248,6 @@ def test_a_failed_call_releases_its_reservation_and_records_no_usage(conn, proje
 
     wire_harness.install(monkeypatch, adapter=Failing())
     monkeypatch.setattr("pipe.routed_call.authorization_for", lambda provider_id: _activation("gemini"))
-    # The use-time gate resolves activation too, so the fake has to reach both.
-    monkeypatch.setattr("pipe.usability.activation_mod.require_activated",
-                        lambda root, provider_id: _activation(provider_id))
 
     from pipe import routed_call
     with pytest.raises(routed_call.CallFailed):
@@ -326,8 +320,6 @@ def test_a_provider_this_build_does_not_ship_can_be_driven_through_the_path_in_p
     monkeypatch.setattr(adapters, "IMPLEMENTED",
                         {**adapters.IMPLEMENTED, "free-second": adapters.GeminiAdapter})
     monkeypatch.setattr("pipe.routed_call.authorization_for", lambda provider_id: _activation("free-second"))
-    monkeypatch.setattr("pipe.usability.activation_mod.require_activated",
-                        lambda root, provider_id: _activation(provider_id))
     answer = {"candidates": [{"content": {"parts": [{"text": "{\"summary\": \"ok\"}"}]},
                               "finishReason": "STOP"}],
               "usageMetadata": {"promptTokenCount": 11, "candidatesTokenCount": 7,
