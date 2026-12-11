@@ -14,14 +14,56 @@ quoted it is a number I produced on this tree today, and the command is named.
 | --- | --- | --- |
 | The seven data-model invariants enforced by the database itself, with violation tests passing | Enforced and passing | `M1-INVARIANTS` exit 0, 5670 ms, run today on a9f34c8 with `scripts/m1_gates.py --only` |
 | Models, tiers and pins existing only as registry rows, with migrations that apply up and down on real Postgres | Holds; 29 migrations | `M1-MIGRATIONS` exit 0, 405 ms; `M1-SCHEMA-EQUALITY` exit 0, 387 ms (pg_dump identical after down and up) |
-| Every provider's allowed data classes set by hand from its current terms, with the terms URL and the date recorded, free tiers synthetic and public only | Holds for the two providers that have rows | `fixtures/registry.json`: groq and openrouter carry `allowed_data_classes` `["synthetic","public"]`, a `terms_url` and a `terms_checked_on` of 2026-12-05 and 2026-12-10, both inside the 90-day freshness window in `src/pipe/terms.py` |
+| Every provider's allowed data classes set by hand from its current terms, with the terms URL and the date recorded, free tiers synthetic and public only | Holds for the two providers that have rows | `fixtures/registry.json`: groq and openrouter carry `allowed_data_classes` `["synthetic","public"]`, a `terms_url` and and a `terms_checked_on` of 2026-12-09 for groq and 2026-12-10 for openrouter, both inside the 90-day freshness window in `src/pipe/terms.py`. The 2026-12-05 dates in that file belong to the three local-stub rows, not to a provider |
 | The M1 battery green on M2's own tree, which means the battery runs there rather than being inherited from a5a442f1 | Not satisfied yet, and not claimed | The 32-gate pass is recorded against tree a5a442f1 at round4-candidate 98e2ecc. This tree measures 633fb185, and `M1-CHECKLIST` refuses on it by its own words because the run its pointer names was produced on another tree |
 
-Open question on the third row, recorded rather than settled: Gemini has an adapter
-(`src/pipe/adapters/gemini.py`) and no provider row. The plan's "three built, one activated" allows
-a provider to exist as implemented only, so whether the reviewer wants a terms row and data classes
-for a provider that is never configured is a question for the reviewer, not a gap I will close by
-guessing.
+### Gemini: implemented, and nothing else, on purpose
+
+Gemini has an adapter (`src/pipe/adapters/gemini.py`) and no registry row, and that is the decided
+state rather than an omission. The plan separates implemented, configured and activated, and says
+implementation alone makes a provider usable for nothing. A registry row is not a neutral record: it
+asserts that a person read that provider's current terms and hand-set its allowed data classes,
+which nobody has done for Gemini. Adding one would also create a 90-day staleness obligation on
+terms nobody read and a bake-off entry for a model that was never measured, and it would make the
+tree look as though a decision had been taken that has not been.
+
+What follows is enforced rather than described: `activation.require_activated` refuses Gemini and
+names it, the router refuses a model row whose provider is not the activated one, and the database
+refuses a model row that references a provider with no row at all. The three are held by
+`tests/test_m2_gemini_implemented_only.py`. The rule lives in code and tests, not in the registry
+fixtures, because it is a statement about what the data means rather than data.
+
+### Two activation entries, one plan requirement: open, and with the owner
+
+The plan says the allowlist holds exactly one entry in M2. `fixtures/provider_activation.json` holds
+two: groq, on the record `docs/00-m0-decisions/11-owner-decisions-2026-12-09.md`, and openrouter, on
+`docs/00-m0-decisions/14-openrouter-free-2026-12-10.md`.
+
+Record 14 is the later decision and it is written to the standard the plan sets for one: a numbered
+document that quotes the owner's messages verbatim with their times, and it opens by saying it
+supersedes the provider choice in record 12 for the live route. Its two quoted messages, as they
+stand in the file, are:
+
+> طب انت معاك الاكونت سجل ب open router وشوف كل ال ai الفري اللي نقدر نشغل المشروع
+
+(16:37 EET, glossed in the file as: sign in to OpenRouter and look at every free model we can run
+the project on.)
+
+> انا عاوز اخلص المشروه كامل 100 في الميه مع chatgpt ب senior عشان نقدر نجرب بقا ونرفع المشروع
+
+(16:44 EET, glossed as: he wants the project finished completely, with a senior reviewer, so it can
+be tried and shipped.)
+
+Two readings are open and this note does not choose between them. Under the first, record 14 moves
+the live route to OpenRouter's free models, which supersedes groq's activation in practice and
+leaves the allowlist with one entry, OpenRouter. Under the second, record 14 supersedes record 12,
+the provider-choice record, and says nothing about record 11, where groq's activation lives; the
+first quoted message also asks for OpenRouter to be looked at rather than naming the provider the
+pipeline must run on. On that reading the two entries are both his recorded decisions and the plan's
+"exactly one entry in M2" is the statement that is out of date.
+
+The decision is with the owner. No allowlist change is made here, and neither reading is encoded in
+a test, because a test would then be a guess wearing an assertion's clothes.
 
 ## 2. What the merged tree already carries
 
@@ -63,7 +105,14 @@ M2's own tree.
 - The confidential worker pool exists in M2 with the boundary canary as its only exercise; no other
   confidential path is built.
 
-## 5. The obstacle I expect first
+## 5. Consequence for step 10, if both activations stand
+
+If groq stays activated alongside OpenRouter, the boundary canary's free-provider-only
+configuration has two candidates rather than one, and the step-10 bundle must say which
+configuration it ran under rather than leaving a reader to infer it from the tree. Recorded here so
+it is not discovered in the step-10 review.
+
+## 6. The obstacle I expect first
 
 The battery is coupled to a run and a checklist that describe a5a442f1, and `M1-CHECKLIST` refuses
 on any other tree by design. A battery on M2's tree therefore needs its own checklist regenerated
