@@ -780,7 +780,18 @@ def _run_stage(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
         # between creating the bundle row and writing the text would otherwise leave a
         # stage that is in review with nothing for the reviewer to read, and the resume
         # path refuses to run a stage that is in review.
-        bundle = bundles.create_bundle(conn, stage, store, expected_tree_hash=_run_tree())
+        # The gate rows carry the tree measured at the first gate record in this process, and
+        # the bundle is checked against that same cached value, so on its own the check compares
+        # a value with itself. Measure again here: a tree edited during a long run would
+        # otherwise bundle evidence from another tree and pass.
+        expected_tree = _run_tree()
+        measured_now = selfbundle.source_tree(paths.ROOT)["tree_sha256"]
+        if measured_now != expected_tree:
+            raise RunRefused(
+                f"{stage_key}: the tree changed during the run: the gates ran on {expected_tree} "
+                f"and the tree now measures {measured_now}; a bundle whose evidence names another "
+                "tree is refused")
+        bundle = bundles.create_bundle(conn, stage, store, expected_tree_hash=expected_tree)
         _fault_point("bundle-created")
         written = bundles.write_bundle(conn, store, bundle["id"], outdir=outdir)
         stage = state.transition(conn, stage, "in_review", actor="orchestrator",

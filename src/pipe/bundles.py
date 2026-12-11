@@ -329,20 +329,37 @@ def _round_label(round_no: int, max_rounds: int) -> str:
     return f"{round_no} (escalation round beyond the {max_rounds}-round limit, plan 4.4 level 1)"
 
 
-def _gate_tree(conn: psycopg.Connection, bundle: dict[str, Any]) -> str:
-    """The tree the gate rows name, as the header line that says so.
+def _gate_trees(conn: psycopg.Connection, bundle: dict[str, Any]) -> set[str]:
+    """The trees the gate rows name.
 
     Read from the gate rows, not from an artifact version: only the self-bundle writes a
     source_tree.json, so the artifact-only reading printed "<none recorded>" for every
-    ordinary stage while its gate rows were naming a tree all along. The line says where
-    the value came from, because a digest without its source is a claim without evidence.
+    ordinary stage while its gate rows were naming a tree all along.
     """
-    trees = sorted({row["source_tree_hash"] for row in gates.results_for_bundle(conn, bundle["id"])})
+    return {row["source_tree_hash"] for row in gates.results_for_bundle(conn, bundle["id"])}
+
+
+def _gate_tree_line(trees: set[str]) -> str:
+    """The header line for the tree the gates ran on, and where the value came from."""
     if not trees:
         return "source_tree: <none recorded> (this bundle carries no gate rows)"
     if len(trees) > 1:
-        return f"source_tree: <conflicting> ({', '.join(trees)} across the gate rows)"
-    return f"source_tree: {trees[0]} (from the gate rows the bundle carries)"
+        return f"source_tree: <conflicting> ({', '.join(sorted(trees))} across the gate rows)"
+    return f"source_tree: {sorted(trees)[0]} (from the gate rows the bundle carries)"
+
+
+def _tree_disagreement_line(artifact_tree: str, gate_trees: set[str]) -> str | None:
+    """One line naming both trees when the artifact and the gate rows disagree.
+
+    Compared as values, not as rendered lines: two digests that render the same string can
+    still come from two different sources, and when they differ the reader needs one line
+    that says which tree the gates ran on rather than two source_tree lines to choose from.
+    """
+    if not gate_trees or gate_trees == {artifact_tree}:
+        return None
+    return ("source_tree_gates: the gates ran on "
+            f"{', '.join(sorted(gate_trees))}; the source-tree artifact names {artifact_tree}; "
+            "the gate rows are the tree the evidence came from")
 
 
 def _live_validation(conn: psycopg.Connection, bundle: dict[str, Any]) -> str:
@@ -350,20 +367,27 @@ def _live_validation(conn: psycopg.Connection, bundle: dict[str, Any]) -> str:
 
     A tree hash that matches proves the rows were written for this tree. It does not prove
     a command ran, so the line separates the two instead of letting a matching digest read
-    as a validation.
+    as a validation, and a row nobody recognises reads as unknown rather than as available.
     """
     rows = gates.results_for_bundle(conn, bundle["id"])
-    replay = gates.replay_only(conn, bundle["id"])
-    if not rows:
+    state, reasons = gates.live_validation_state(rows)
+    return _live_validation_line(state, reasons, len(rows))
+
+
+def _live_validation_line(state: str, reasons: list[str], row_count: int) -> str:
+    """The header line for one live-validation state, and nothing stronger."""
+    if state == "none":
         return "live_validation: none (this bundle carries no gate rows)"
-    if len(replay) == len(rows):
-        return ("live_validation: none (replay-only evidence: every one of the "
-                f"{len(rows)} gate rows is a stub replay, so no command ran; the tree hash "
-                "above is the tree the replay was recorded for, not a validated run)")
-    if replay:
-        return (f"live_validation: partial ({len(replay)} of {len(rows)} gate rows are stub "
-                "replays and cannot be counted as validated)")
-    return f"live_validation: available ({len(rows)} gate rows, none of them a replay)"
+    if state == "replay":
+        return (f"live_validation: none (replay-only evidence: {reasons[0]}, so no command ran; "
+                "the tree hash above is the tree the replay was recorded for, not a validated run)")
+    if state == "partial":
+        return f"live_validation: partial ({'; '.join(reasons)}; none of it is counted as validated)"
+    if state == "unknown":
+        return (f"live_validation: unknown ({'; '.join(reasons)}; {row_count} gate rows, none of "
+                "them a recognised live run, so nothing here is counted as validated)")
+    return (f"live_validation: available ({row_count} gate rows, each a live run with an exit "
+            "code and a start time)")
 
 
 def _brief_lines(conn: psycopg.Connection, store: ArtifactStore, stage: dict[str, Any],
@@ -422,16 +446,20 @@ def _header(conn: psycopg.Connection, store: ArtifactStore, bundle: dict[str, An
     ]
     lines.extend(_brief_lines(conn, store, stage, project))
     source = _source_tree(conn, store, bundle, stage)
-    gate_tree = _gate_tree(conn, bundle)
+    gate_trees = _gate_trees(conn, bundle)
     if source is None:
         lines.append("source_commit: <none recorded>")
-        lines.append(gate_tree)
+        lines.append(_gate_tree_line(gate_trees))
         lines.append("working_tree: <not recorded> (no source tree artifact on this bundle)")
     else:
         lines.append(f"source_commit: {source['commit']}")
         lines.append(f"source_tree: {source['tree_sha256']} files={len(source['files'])}")
-        if gate_tree.split(": ", 1)[1] != f"{source['tree_sha256']} (from the gate rows the bundle carries)":
-            lines.append(gate_tree)
+        if not gate_trees:
+            lines.append(_gate_tree_line(gate_trees))
+        else:
+            disagreement = _tree_disagreement_line(source["tree_sha256"], gate_trees)
+            if disagreement is not None:
+                lines.append(disagreement)
         # D-26: the header says whether the tree the gates ran on was clean, so a bundle
         # built on top of uncommitted edits cannot pass for a bundle of the commit.
         clean = source.get("working_tree_clean")

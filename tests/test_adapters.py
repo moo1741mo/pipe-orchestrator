@@ -475,21 +475,45 @@ def test_an_unbound_network_construction_is_refused(monkeypatch) -> None:
 # here and they are different: the redirect is refused rather than followed, and the refusal
 # is classified as ambiguous and held rather than retried. The second is the one that costs
 # the owner money if it is wrong, so the server counts the requests it receives.
+#
+# tests/test_m2_step5_transport_boundary.py holds the same refusal over its own loopback
+# server and is the superset: it also checks the refusal's phase and message. Both are kept on
+# purpose, because one duplicate is cheaper than another tree move. Neither may be weakened;
+# if either goes, it goes together with the other.
 
 def _redirecting_server(location: str = "/elsewhere"):
-    """A loopback server that answers every POST with a redirect and records the path."""
+    """A loopback server that answers every request with a redirect and records it.
+
+    The record carries the method as well as the path, because urllib turns a redirected POST
+    into a GET: a counter that watched only POST could not see the second destination being
+    dialled, and the count would pass in exactly the case it exists to catch.
+    """
     import http.server
     import threading
 
     seen: list[str] = []
 
     class Handler(http.server.BaseHTTPRequestHandler):
-        def do_POST(self) -> None:
-            seen.append(self.path)
+        def _answer_with_a_redirect(self) -> None:
+            seen.append(f"{self.command} {self.path}")
+            if self.path == location:
+                # the destination answers, so a followed redirect is one extra request and not a
+                # loop: the count then reads as the second destination rather than as a repeat
+                self.send_response(200)
+                self.send_header("Content-Length", "2")
+                self.end_headers()
+                self.wfile.write(b"{}")
+                return
             self.send_response(302)
             self.send_header("Location", location)
             self.send_header("Content-Length", "0")
             self.end_headers()
+
+        def do_POST(self) -> None:
+            self._answer_with_a_redirect()
+
+        def do_GET(self) -> None:
+            self._answer_with_a_redirect()
 
         def log_message(self, *args: object) -> None:  # keep the test output quiet
             return
@@ -508,13 +532,21 @@ def test_a_redirect_is_refused_and_the_second_destination_is_never_dialled():
         port = server.server_address[1]
         prepared = PreparedRequest(url=f"http://127.0.0.1:{port}/v1/answer",
                                    headers={"content-type": "application/json"}, body=b"{}")
-        with pytest.raises(RedirectRefused, match="does not follow it"):
+        refusal: RedirectRefused | None = None
+        try:
             transport_module._send(prepared, 5.0)
+        except RedirectRefused as error:
+            refusal = error
     finally:
         server.shutdown()
         server.server_close()
         thread.join(timeout=5)
-    assert seen == ["/v1/answer"], f"the redirect was followed: the server saw {seen}"
+    # the count is asserted before the refusal, and it records every method: with the guard
+    # removed the redirect is followed, the second destination shows up here, and this is the
+    # line that fails instead of a bare "did not raise"
+    assert seen == ["POST /v1/answer"], f"the second destination was dialled: the server saw {seen}"
+    assert refusal is not None, "the call returned an answer instead of refusing the redirect"
+    assert "does not follow it" in str(refusal), str(refusal)
 
 
 def test_a_refused_redirect_is_held_for_reconciliation_not_retried():

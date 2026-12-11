@@ -6,6 +6,7 @@ visible diff, not a silent one. Regenerate deliberately with
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
 from pathlib import Path
 
 import psycopg
@@ -385,8 +386,17 @@ def test_the_header_states_that_replay_evidence_is_not_a_validation(conn, store,
     result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
     text = Path(result["bundle_path"]).read_text()
     assert "live_validation: none (replay-only evidence" in text
-    assert runner.STUB_TOOL_VERSION in gates.REPLAY_TOOL_VERSION
     assert "no command ran" in text
+    # the property is the tool version a row actually carries, not a constant compared to
+    # itself: runner.STUB_TOOL_VERSION is defined as gates.REPLAY_TOOL_VERSION, so comparing
+    # those two would pass whatever the constant said.
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    bundle = bundles.current_bundle(conn, stage["id"])
+    assert bundle is not None
+    versions = {row["tool_version"] for row in
+                db.q(conn, "SELECT tool_version FROM gate_result WHERE bundle_id = %s",
+                     (bundle["id"],))}
+    assert versions == {gates.REPLAY_TOOL_VERSION}, versions
 
 
 def test_a_live_validation_claim_is_refused_on_replay_only_evidence(conn, store, project, tmp_path):
@@ -459,3 +469,117 @@ def test_the_goldens_regenerate_on_the_local_slots(tmp_path, monkeypatch):
         assert "source_tree: <none recorded>" not in text
         assert "source_tree: " in text and "(from the gate rows the bundle carries)" in text
         assert "live_validation: none (replay-only evidence" in text
+def test_a_tool_version_one_character_off_the_replay_marker_is_not_a_validation():
+    """The line fails open on anything that is not the replay marker: this is the fix.
+
+    A stub run whose marker changed by one character used to read as "available", which is
+    the one direction the line exists to prevent. Only a tool version the battery actually
+    writes, with the exit code and start time a run records, earns "available".
+    """
+    near_miss = gates.REPLAY_TOOL_VERSION + " "
+    state, reasons = gates.live_validation_state([
+        {"gate_def_id": "G1", "tool_version": near_miss, "exit_code": 0,
+         "started_at": datetime.now(timezone.utc)}])
+    assert state == "unknown", (state, reasons)
+    line = bundles._live_validation_line(state, reasons, 1)
+    assert line.startswith("live_validation: unknown (unrecognised tool version"), line
+    assert "counted as validated" in line, line
+    assert "available" not in line, line
+
+
+@pytest.mark.parametrize("tool_version", ["pytest 9.2.0", "python 3.10.12", "ruff 0.17.6",
+                                          "mypy 2.4.1 (compiled: yes)"])
+def test_every_tool_version_the_battery_writes_is_recognised(tool_version):
+    assert gates.is_live_tool_version(tool_version)
+
+
+def test_a_multi_word_description_is_not_a_tool_version():
+    """One token for the tool name, so a description is not read as a run."""
+    state, reasons = gates.live_validation_state([
+        {"gate_def_id": "G1", "tool_version": "stub replay 1.0", "exit_code": 0,
+         "started_at": datetime.now(timezone.utc)}])
+    assert state == "unknown", (state, reasons)
+    line = bundles._live_validation_line(state, reasons, 1)
+    assert line.startswith("live_validation: unknown (unrecognised tool version 'stub replay 1.0'"), line
+    assert "counted as validated" in line, line
+
+
+def test_a_partial_bundle_reads_as_a_state_and_then_its_reasons():
+    rows = [{"gate_def_id": "G1", "tool_version": gates.REPLAY_TOOL_VERSION, "exit_code": 0,
+             "started_at": datetime.now(timezone.utc)},
+            {"gate_def_id": "G2", "tool_version": "stub replay 1.0", "exit_code": 0,
+             "started_at": datetime.now(timezone.utc)}]
+    state, reasons = gates.live_validation_state(rows)
+    assert state == "partial", (state, reasons)
+    line = bundles._live_validation_line(state, reasons, 2)
+    assert line.startswith("live_validation: partial ("), line
+    assert "; none of it is counted as validated)" in line, line
+    assert "and cannot be counted" not in line, line
+
+
+def test_a_probe_shaped_tool_version_with_an_exit_code_and_a_start_time_earns_available():
+    state, reasons = gates.live_validation_state([
+        {"gate_def_id": "G1", "tool_version": "pytest 9.2.0", "exit_code": 0,
+         "started_at": datetime.now(timezone.utc)}])
+    assert state == "live", (state, reasons)
+    line = bundles._live_validation_line(state, reasons, 1)
+    assert line.startswith("live_validation: available (1 gate rows, each a live run"), line
+
+
+def test_a_live_tool_version_without_an_exit_code_is_not_available():
+    state, reasons = gates.live_validation_state([
+        {"gate_def_id": "G1", "tool_version": "pytest 9.2.0", "exit_code": None,
+         "started_at": datetime.now(timezone.utc)}])
+    assert state == "unknown", (state, reasons)
+    line = bundles._live_validation_line(state, reasons, 1)
+    assert "no exit code or start time on G1" in line, line
+    assert "available" not in line, line
+
+
+def test_a_tree_that_changes_during_a_run_refuses_the_bundle(conn, store, project, tmp_path,
+                                                             monkeypatch):
+    """The gate rows and the bundle check share one cached measurement.
+
+    check_evidence compares the gate rows against the same cached value the rows were written
+    with, so on its own it compares a value with itself. The runner measures again before
+    bundling; this holds the second measurement by making the cached one stale.
+    """
+    monkeypatch.setitem(runner._RUN_TREE, "tree_sha256", "0" * 64)
+    with pytest.raises(runner.RunRefused, match="the tree changed during the run"):
+        runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+
+
+def test_a_bundle_whose_artifact_tree_differs_says_which_tree_the_gates_ran_on(
+        conn, store, project, tmp_path, monkeypatch):
+    """One line naming both trees, compared as values rather than as rendered lines."""
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    bundle = bundles.current_bundle(conn, stage["id"])
+    assert bundle is not None
+    gate_tree = next(iter(_tree_of_the_gates(conn)))
+    artifact_tree = "0" * 64
+    monkeypatch.setattr(bundles, "_source_tree", lambda *args, **kwargs: {
+        "commit": "0" * 40, "tree_sha256": artifact_tree, "files": {"a": "b"},
+        "working_tree_clean": True, "commit_kind": "git"})
+    text = bundles.render_bundle(conn, store, bundle["id"])
+    disagreement = [line for line in text.splitlines() if line.startswith("source_tree_gates:")]
+    assert len(disagreement) == 1, disagreement
+    assert f"the gates ran on {gate_tree}" in disagreement[0], disagreement[0]
+    assert artifact_tree in disagreement[0], disagreement[0]
+
+
+def test_every_stage_bundle_names_the_tree_and_no_bundle_claims_a_validation(
+        conn, store, project, tmp_path):
+    """The two provenance lines on all ten bundles, not only on requirements."""
+    from pipe import paths, selfbundle
+
+    paperrun.run_paper(conn, store, project["name"], outdir=str(tmp_path / "bundles"))
+    produced = sorted((tmp_path / "bundles").glob("*-r*.bundle.txt"))
+    assert len(produced) == 10, [path.name for path in produced]
+    expected = selfbundle.source_tree(paths.ROOT)["tree_sha256"]
+    for path in produced:
+        text = path.read_text()
+        assert f"source_tree: {expected} (from the gate rows the bundle carries)" in text, path.name
+        assert "live_validation: none (replay-only evidence" in text, path.name
+        assert "live_validation: available" not in text, path.name
+        assert "source_tree_gates:" not in text, path.name

@@ -257,12 +257,23 @@ def test_a_redirect_is_refused_and_its_target_is_never_requested() -> None:
     A real loopback server answers 302 and would answer 200 at the target. The refusal must be the
     typed RedirectRefused the guard raises, and the target must never be requested: the point of the
     guard is that the bytes do not travel to a host nobody named.
+
+    tests/test_adapters.py holds the same refusal a second time, deliberately: see the note above
+    its redirect tests for why both are kept.
     """
     requested: list[str] = []
 
     class Handler(http.server.BaseHTTPRequestHandler):
         def do_POST(self):
-            requested.append(self.path)
+            self._record_and_answer()
+
+        def do_GET(self):
+            # a followed redirect arrives here as a GET, because urllib turns a redirected POST
+            # into one: the record has to see it or the count cannot catch the second destination
+            self._record_and_answer()
+
+        def _record_and_answer(self):
+            requested.append(f"{self.command} {self.path}")
             if self.path == "/v1/chat":
                 self.send_response(302)
                 self.send_header("Location", f"http://127.0.0.1:{self.server.server_address[1]}/elsewhere")
@@ -283,25 +294,32 @@ def test_a_redirect_is_refused_and_its_target_is_never_requested() -> None:
     try:
         port = server.server_address[1]
         prepared = PreparedRequest(f"http://127.0.0.1:{port}/v1/chat", {}, b"{}")
-        with pytest.raises(RedirectRefused) as refused:
+        refusal: RedirectRefused | None = None
+        try:
             transport_mod._send(prepared, 5.0)
-        assert refused.value.phase == "read", (
-            "a 302 is an answer: the bytes left the process, so the refusal must not claim that "
-            "nothing was sent, and only phase connect is retry-safe")
-        assert "redirect to" in str(refused.value), str(refused.value)
-        assert "/elsewhere" in str(refused.value), str(refused.value)
-        assert requested == ["/v1/chat"], f"the redirect target was requested: {requested}"
-        # the refusal must be survivable: classified, held, and never raised as an escape
-        # identity, not category: a generic ambiguous_timeout is also held, so asserting "held"
-        # would pass whether or not the redirect branch ran. The error_class and the reason are
-        # what only this branch can produce.
-        outcome = failures.classify(refused.value)
-        assert outcome.error_class == "redirect_refused", outcome
-        assert "redirect" in outcome.reason, outcome.reason
-        # the transition fields the state graph needs, which must match the generic branch
-        assert outcome.attempt_status == "ambiguous", outcome
-        assert outcome.retry_policy == "held", outcome
-        assert outcome.stage_state == "waiting_reconciliation", outcome
+        except RedirectRefused as error:
+            refusal = error
     finally:
         server.shutdown()
         server.server_close()
+    # the request log is asserted first, and it records the method too: a followed redirect
+    # arrives as a GET, so a count of POSTs alone would pass in exactly the case this test exists
+    # to catch
+    assert requested == ["POST /v1/chat"], f"the redirect target was requested: {requested}"
+    assert refusal is not None, "the call returned an answer instead of refusing the redirect"
+    assert refusal.phase == "read", (
+        "a 302 is an answer: the bytes left the process, so the refusal must not claim that "
+        "nothing was sent, and only phase connect is retry-safe")
+    assert "redirect to" in str(refusal), str(refusal)
+    assert "/elsewhere" in str(refusal), str(refusal)
+    # the refusal must be survivable: classified, held, and never raised as an escape
+    # identity, not category: a generic ambiguous_timeout is also held, so asserting "held"
+    # would pass whether or not the redirect branch ran. The error_class and the reason are
+    # what only this branch can produce.
+    outcome = failures.classify(refusal)
+    assert outcome.error_class == "redirect_refused", outcome
+    assert "redirect" in outcome.reason, outcome.reason
+    # the transition fields the state graph needs, which must match the generic branch
+    assert outcome.attempt_status == "ambiguous", outcome
+    assert outcome.retry_policy == "held", outcome
+    assert outcome.stage_state == "waiting_reconciliation", outcome
