@@ -474,6 +474,11 @@ def test_an_unbound_network_construction_is_refused(monkeypatch) -> None:
 # here and they are different: the redirect is refused rather than followed, and the refusal
 # is classified as ambiguous and held rather than retried. The second is the one that costs
 # the owner money if it is wrong, so the server counts the requests it receives.
+#
+# tests/test_m2_step5_transport_boundary.py holds the same refusal over its own loopback
+# server and is the superset: it also checks the refusal's phase and message. Both are kept on
+# purpose, because one duplicate is cheaper than another tree move. Neither may be weakened;
+# if either goes, it goes together with the other.
 
 def _redirecting_server(location: str = "/elsewhere"):
     """A loopback server that answers every request with a redirect and records it.
