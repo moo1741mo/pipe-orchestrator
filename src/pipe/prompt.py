@@ -12,7 +12,7 @@ from typing import Any
 
 import psycopg
 
-from . import artifacts, context, db, protected
+from . import artifacts, budget, context, db, protected
 from .adapters.base import Request
 from .hashing import sha256_text
 from .store import ArtifactStore
@@ -150,7 +150,9 @@ AUTHOR_SYSTEM = ("You are a stage author in a staged pipeline. Answer only with 
 
 
 def author_request(*, prompt_text: str, model_id: str, stage_key: str,
-                   max_output_tokens: int, repair: bool = False) -> Request:
+                   max_output_tokens: int, repair: bool = False,
+                   reasoning_effort: str | None = None,
+                   headroom: int | None = None) -> Request:
     """The request a provider is asked to answer: the rendered prompt, and the shape to answer in.
 
     ``prompt_text`` is the prompt this module built, unchanged and complete. The schema is the
@@ -162,7 +164,10 @@ def author_request(*, prompt_text: str, model_id: str, stage_key: str,
         system_prompt=AUTHOR_SYSTEM,
         context=prompt_text,
         response_schema=REPAIR_OUTPUT_SCHEMA if repair else AUTHOR_OUTPUT_SCHEMA,
-        max_output_tokens=max(int(max_output_tokens), 1),
+        # R9-2: a reasoning model spends its thinking out of this same budget, so the caller's
+        # wanted answer size is not the number to ask the provider for.
+        max_output_tokens=budget.output_budget(model_id, max_output_tokens, headroom=headroom),
+        reasoning_effort=reasoning_effort,
         schema_name=f"{stage_key}_{'repair' if repair else 'author'}",
     )
 
@@ -171,6 +176,14 @@ def _packs(conn: psycopg.Connection, project: dict[str, Any]) -> tuple[str, str]
     frontend = db.q1(conn, "SELECT id FROM pack WHERE id = %s", (project["frontend_pack_id"],))
     backend = db.q1(conn, "SELECT id FROM pack WHERE id = %s", (project["backend_pack_id"],))
     return (frontend["id"] if frontend else "?", backend["id"] if backend else "?")
+
+
+def _task_text(stage: dict[str, Any], brief: dict[str, Any] | None) -> str:
+    task = f"{stage['title']} (stage {stage['ord']} of 9, tier {stage['tier']})"
+    if brief is None:
+        return task
+    return (f"{task}\n\nINPUT BRIEF ({brief['name']} v{brief['version_no']}, "
+            f"sha256 {brief['content_hash']}). Build to this brief:\n{brief['text'].rstrip()}")
 
 
 def _render_inputs(store: ArtifactStore, versions: Iterable[dict[str, Any]]) -> str:
@@ -189,6 +202,7 @@ def build_author_prompt(
     stage: dict[str, Any],
     catalog: dict[str, Any],
     upstream_versions: list[dict[str, Any]],
+    brief: dict[str, Any] | None = None,
 ) -> str:
     frontend, backend = _packs(conn, project)
     checklist = "\n".join(
@@ -198,7 +212,7 @@ def build_author_prompt(
         stage=stage["stage_key"],
         frontend_pack=frontend,
         backend_pack=backend,
-        task=f"{stage['title']} (stage {stage['ord']} of 9, tier {stage['tier']})",
+        task=_task_text(stage, brief),
         inputs=_render_inputs(store, upstream_versions),
         protected_paths=", ".join(protected.protected_paths_for(conn, project)),
         known_mistakes=catalog["known_mistakes"].get(stage["stage_key"], ""),
@@ -216,6 +230,7 @@ def packed_author_prompt(
     upstream_versions: list[dict[str, Any]],
     budget: int,
     summarise: Any = None,
+    brief: dict[str, Any] | None = None,
 ) -> tuple[str, context.Pack]:
     """The author prompt built through the reduction ladder, with its pack and its record.
 
@@ -240,7 +255,7 @@ def packed_author_prompt(
             stage=stage["stage_key"],
             frontend_pack=frontend,
             backend_pack=backend,
-            task=f"{stage['title']} (stage {stage['ord']} of 9, tier {stage['tier']})",
+            task=_task_text(stage, brief),
             inputs=kept.get("p2-inputs", "(omitted: the context was reduced to fit)"),
             protected_paths=", ".join(protected.protected_paths_for(conn, project)),
             known_mistakes=kept.get("p3-mistakes", "(omitted: the context was reduced to fit)"),
@@ -270,8 +285,16 @@ def build_critic_prompt(
     )
 
 
-def build_repair_prompt(*, brief: str) -> str:
-    return REPAIR_ROLE.format(brief=brief.rstrip("\n"))
+def build_repair_prompt(*, brief: str, input_brief: dict[str, Any] | None = None) -> str:
+    """The repair prompt. A stage that was authored against an input brief is repaired against the
+    same revision of it, so the repair cannot drift to words the author never saw."""
+    text = REPAIR_ROLE.format(brief=brief.rstrip("\n"))
+    if input_brief is None:
+        return text
+    return text.replace("\nOUTPUT (JSON only)", (
+        f"\nINPUT BRIEF the submission was authored against ({input_brief['name']} "
+        f"v{input_brief['version_no']}, sha256 {input_brief['content_hash']}):\n"
+        f"{input_brief['text'].rstrip()}\n\nOUTPUT (JSON only)"), 1)
 
 
 def upstream_versions(conn: psycopg.Connection, project: dict[str, Any],

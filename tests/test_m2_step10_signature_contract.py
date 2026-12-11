@@ -22,11 +22,12 @@ argument arriving under a name nobody thought to list.
 """
 from __future__ import annotations
 
+import ast
 import inspect
 from pathlib import Path
 
 from pipe import adapters, execution, routed_call, router
-from pipe.adapters import base, gemini, groq, openai_shape, openrouter, transport
+from pipe.adapters import base, browser, gemini, groq, openai_shape, openrouter, transport
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -36,6 +37,7 @@ ROOT = Path(__file__).resolve().parents[1]
 COVERED = {
     "adapters": adapters,
     "adapters.base": base,
+    "adapters.browser": browser,
     "adapters.gemini": gemini,
     "adapters.groq": groq,
     "adapters.openai_shape": openai_shape,
@@ -49,6 +51,7 @@ COVERED = {
 ADAPTER_FILES = {
     "adapters/__init__.py": "adapters",
     "adapters/base.py": "adapters.base",
+    "adapters/browser.py": "adapters.browser",
     "adapters/gemini.py": "adapters.gemini",
     "adapters/groq.py": "adapters.groq",
     "adapters/openai_shape.py": "adapters.openai_shape",
@@ -88,6 +91,14 @@ EXPECTED = {
         "max_output_tokens:KEYWORD_ONLY:1024",
         "stubs:KEYWORD_ONLY:None",
         "defects:KEYWORD_ONLY:None",
+        # round 25 added these two deliberately, and the contract records it rather than drifting:
+        # how hard the pinned model should think (R9-10) and the headroom the caller adds for that
+        # thinking (R9-11). Both are material the caller hands in, like the prompt and the answer
+        # budget; neither carries a wire, an adapter, a transport, a reservation or an
+        # authorization, which is the property this list exists to hold. A parameter that did
+        # would still fail here, and the name blacklist and the no-variadic rule still apply.
+        "reasoning_effort:KEYWORD_ONLY:None",
+        "headroom:KEYWORD_ONLY:None",
     ],
 }
 
@@ -185,11 +196,24 @@ BOUNDARY_CONSTRUCTORS: dict[str, tuple[list[str], str]] = {
          "credential_env:POSITIONAL_OR_KEYWORD:''", "extra_headers:POSITIONAL_OR_KEYWORD:None"],
         "the same field as Adapter: a dataclass field, not an argument the execution path takes",
     ),
+    "adapters.browser.BrowserAdapter": (
+        ["self:POSITIONAL_OR_KEYWORD:required", "provider_key:POSITIONAL_OR_KEYWORD:'browser-chat'",
+         "transport:POSITIONAL_OR_KEYWORD:None", "endpoint:POSITIONAL_OR_KEYWORD:None",
+         "credential_env:POSITIONAL_OR_KEYWORD:None"],
+        "inherits the transport field from Adapter and leaves it None. There is no wire to bind: "
+        "endpoint and credential_env are None by declaration, and what this adapter reaches is a "
+        "process it spawns, not a host. The names are inherited from the base class rather than "
+        "being a way past a check, which is why this one is declared and the API adapters' names "
+        "carry a value",
+    ),
     "adapters.gemini.GeminiAdapter": (
         ["self:POSITIONAL_OR_KEYWORD:required", "provider_key:POSITIONAL_OR_KEYWORD:'gemini'",
          "transport:POSITIONAL_OR_KEYWORD:None",
+         "endpoint:POSITIONAL_OR_KEYWORD:'https://generativelanguage.googleapis.com/v1beta/models'",
          "credential_env:POSITIONAL_OR_KEYWORD:'GEMINI_API_KEY'"],
-        "inherits the transport field from Adapter; nothing here dials",
+        "inherits the transport field from Adapter; nothing here dials. endpoint is declared "
+        "because execution binds the transport from this attribute: without it a gemini "
+        "transport is refused as unbound, so the adapter could never dial at all",
     ),
     "adapters.groq.GroqAdapter": (
         ["self:POSITIONAL_OR_KEYWORD:required", "provider_key:POSITIONAL_OR_KEYWORD:'groq'",
@@ -209,10 +233,13 @@ BOUNDARY_CONSTRUCTORS: dict[str, tuple[list[str], str]] = {
     ),
     "adapters.transport.LiveTransport": (
         ["self:POSITIONAL_OR_KEYWORD:required", "activation:POSITIONAL_OR_KEYWORD:None",
-         "reservation:POSITIONAL_OR_KEYWORD:None", "timeout_seconds:POSITIONAL_OR_KEYWORD:30.0"],
+         "reservation:POSITIONAL_OR_KEYWORD:None", "endpoint:POSITIONAL_OR_KEYWORD:None",
+         "credential_env:POSITIONAL_OR_KEYWORD:None", "timeout_seconds:POSITIONAL_OR_KEYWORD:30.0"],
         "this is the boundary itself: it refuses to exist without an activation proved against the "
-        "committed allowlist and a reservation minted by the quota module, and it re-proves the "
-        "activation at post, so these parameters are the check rather than a way past it",
+        "committed allowlist and a reservation minted by the quota module, it re-proves the "
+        "activation at post, and it is bound to the adapter's endpoint and credential: a request "
+        "for another origin is refused, and so is a provider whose key this process does not hold, "
+        "so these parameters are the check rather than a way past it",
     ),
 }
 
@@ -272,3 +299,82 @@ def test_the_build_and_route_functions_are_the_package_functions() -> None:
         (ROOT / "src" / "pipe" / "adapters" / "__init__.py").resolve()
     assert Path(inspect.getsourcefile(router.adapter_for)).resolve() == \
         (ROOT / "src" / "pipe" / "router.py").resolve()
+
+
+def _reads_the_environment(node: ast.AST) -> bool:
+    """A call that reads the process environment: ``getenv(...)`` or ``os.environ.get(...)``.
+
+    ``stage.get("reasoning_effort")`` is a dictionary read and must not be mistaken for one, which
+    is why the receiver is checked and not only the method name.
+    """
+    if not isinstance(node, ast.Call) or not isinstance(node.func, ast.Attribute):
+        return False
+    if node.func.attr == "getenv":
+        return True
+    return node.func.attr == "get" and isinstance(node.func.value, ast.Attribute) \
+        and node.func.value.attr == "environ"
+
+
+def test_no_configuration_can_supply_the_headroom_or_the_effort() -> None:
+    """Neither number may arrive from a file, an environment variable or a command line.
+
+    A caller who can pass headroom=0 can make a reasoning model's request fit under a provider
+    ceiling and get a truncated answer that reads like a provider fault, and a caller who can pass
+    reasoning_effort can buy prompt room by making the model think less than the stage declared. So
+    both are derived inside the pipeline, from the attempt table and from stage_def, and this test
+    holds the ways in shut: no environment read, no command-line flag, and the headroom constant is
+    a literal in the source rather than a value loaded from anywhere.
+    """
+    names = ("headroom", "reasoning_effort")
+    modules = sorted((ROOT / "src" / "pipe").rglob("*.py"))
+    assert modules, "the sweep found no modules"
+    for path in modules:
+        tree = ast.parse(path.read_text(encoding="utf-8"))
+        for node in ast.walk(tree):
+            if _reads_the_environment(node):
+                for argument in node.args:
+                    if isinstance(argument, ast.Constant) and any(n in str(argument.value) for n in names):
+                        raise AssertionError(
+                            f"{path.name} reads {argument.value!r} from the environment")
+            if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Attribute) \
+                    and node.value.attr == "environ":
+                key = node.slice
+                if isinstance(key, ast.Constant) and any(n in str(key.value) for n in names):
+                    raise AssertionError(f"{path.name} reads {key.value!r} from the environment")
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) \
+                    and node.func.attr == "add_argument":
+                for argument in node.args:
+                    if isinstance(argument, ast.Constant) and any(n in str(argument.value) for n in names):
+                        raise AssertionError(
+                            f"{path.name} accepts {argument.value!r} on the command line")
+                # a flag under another name is still a route in: add_argument("--hr", dest="headroom")
+                for keyword in node.keywords:
+                    if keyword.arg in {"dest", "default"} and isinstance(keyword.value, ast.Constant) \
+                            and any(n in str(keyword.value.value) for n in names):
+                        raise AssertionError(
+                            f"{path.name} routes {keyword.value.value!r} into {keyword.arg} from the "
+                            "command line")
+            if isinstance(node, ast.Call) and isinstance(node.func, ast.Name) \
+                    and node.func.id == "setattr":
+                for argument in node.args:
+                    if isinstance(argument, ast.Constant) and any(n in str(argument.value) for n in names):
+                        raise AssertionError(
+                            f"{path.name} sets {argument.value!r} at runtime")
+            if isinstance(node, ast.Attribute) and node.attr == "REASONING_HEADROOM_TOKENS" \
+                    and isinstance(node.ctx, ast.Store):
+                raise AssertionError(f"{path.name} reassigns the headroom constant at runtime")
+
+    budget_tree = ast.parse((ROOT / "src" / "pipe" / "budget.py").read_text(encoding="utf-8"))
+    assigned = [node for node in budget_tree.body if isinstance(node, ast.Assign)
+                and any(getattr(target, "id", None) == "REASONING_HEADROOM_TOKENS"
+                        for target in node.targets)]
+    assert len(assigned) == 1, "the headroom constant is assigned exactly once"
+    assert isinstance(assigned[0].value, ast.Constant), (
+        "the headroom is a number written in the source, not a value read from anywhere")
+
+    readers = [path.name for path in modules
+               if "SELECT reasoning_tokens FROM attempt" in path.read_text(encoding="utf-8")]
+    assert readers == ["headroom.py"], (
+        "the attempt table's reasoning is read in exactly one place, headroom.py, which is where "
+        f"the stage sample lives so the build and the truncation correction read the same number: "
+        f"{readers}")

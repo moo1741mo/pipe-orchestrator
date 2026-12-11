@@ -27,6 +27,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import hashlib
 import json
 import os
 import shutil
@@ -77,13 +78,61 @@ TARGETS = {
 # tests/test_state_guards.py::test_the_approval_refusal_quotes_twelve_characters_of_the_bundle_hash
 # now pins it.
 EQUIVALENT: dict[str, str] = {
-    # D-33. The defect change log is inserted into a jsonb column, and jsonb does not keep
-    # key order: it parses the document and stores it in its own normal form, so sorting the
-    # keys before the insert changes no stored value and nothing a read can tell apart.
-    "runner.py:constant:L347:C99":
+    # D-33. The defect change log is inserted into a jsonb column, and jsonb does not keep key
+    # order: it parses the document and stores it in its own normal form, so sorting the keys
+    # before the insert changes no stored value and nothing a read can tell apart.
+    #
+    # The key is where the sweep measured this mutant, re-pointed by hand once when a function was
+    # inserted above it. The claim itself is the context line in EQUIVALENT_CONTEXT, which is what
+    # resolves it now: the same mutant, the same verdict, and a line that moves keeps its claim
+    # instead of needing another hand re-point.
+    "runner.py:constant:L379:C99":
         "the entry is inserted into a jsonb column, which normalises key order, "
         "so sort_keys=True and sort_keys=False store the same value",
 }
+
+
+# The source line each claim is about. A claim is keyed by line and column, and any insertion above
+# it moves the key, so the claim is resolved by this line instead: a line that moves keeps its
+# claim, and a line that changes or disappears expires loudly rather than quietly excusing whatever
+# now sits at that coordinate. The key is where the sweep measured it.
+EQUIVALENT_CONTEXT: dict[str, str] = {
+    "runner.py:constant:L379:C99": 'if key != "id"}, sort_keys=True',
+}
+
+
+def resolve_equivalents(module: str, source: str, mutants: list[dict]) -> dict[str, str]:
+    """The equivalence claim each mutant in this plan carries, keyed by the name it has now (D-33).
+
+    An entry whose recorded coordinate still names a mutant in the plan resolves to itself. One
+    whose coordinate has moved resolves by the source line it names, and only when exactly one
+    mutant in the plan sits on that line. One whose line is gone or ambiguous does not resolve at
+    all, and the sweep refuses to score rather than treating the mutant as a survivor or as
+    equivalent.
+    """
+    lines = source.splitlines()
+    names = {mutant["name"] for mutant in mutants}
+    resolved: dict[str, str] = {}
+    for name, reason in EQUIVALENT.items():
+        if not name.startswith(f"{module}:"):
+            continue
+        if name in names:
+            resolved[name] = reason
+            continue
+        context = EQUIVALENT_CONTEXT.get(name, "")
+        if not context:
+            continue
+        label = name.split(":")[1]
+        matches = []
+        for mutant in mutants:
+            line_no = source[:mutant["start"]].count("\n")
+            if (mutant["label"] == label and 0 <= line_no < len(lines)
+                    and context in lines[line_no]):
+                matches.append(mutant["name"])
+        if len(matches) == 1:
+            resolved[matches[0]] = reason
+    return resolved
+
 
 COMPARE_SWAPS = {
     ast.Gt: ast.LtE, ast.GtE: ast.Lt, ast.Lt: ast.GtE, ast.LtE: ast.Gt,
@@ -165,6 +214,25 @@ def apply_mutant(path: Path, source: str, mutant: dict) -> str:
     return mutated
 
 
+def failing_test_ids(junit: Path) -> list[str]:
+    """The tests that actually failed, so a kill names its judge instead of only its verdict."""
+    if not junit.exists():
+        return []
+    try:
+        root = ET.parse(junit).getroot()
+    except ET.ParseError:
+        return []
+    ids: list[str] = []
+    for case in root.iter("testcase"):
+        if case.find("failure") is None and case.find("error") is None:
+            continue
+        classname = (case.get("classname") or "").strip()
+        if not classname:
+            continue
+        ids.append(f"{classname}::{case.get('name') or ''}")
+    return sorted(ids)
+
+
 def classify(junit: Path) -> str:
     """killed | survived | invalid, from the JUnit report of one mutant run."""
     if not junit.exists():
@@ -209,6 +277,12 @@ def run_mutant(package: Path, mutant: dict, env: dict[str, str], workdir: Path) 
         if code != 0 and status == "survived":
             # a non-zero exit with no failing test is a harness-level failure, not a kill
             status = "invalid"
+        if status == "killed":
+            # the same junit classify() just read, so the judge cannot drift from the verdict
+            record["killed_by"] = failing_test_ids(junit)
+            if not record["killed_by"]:
+                # a kill with no judge is not a result: it becomes invalid rather than an empty list
+                raise RuntimeError(f"{mutant['name']}: killed, but its junit named no failing test")
     except subprocess.TimeoutExpired:
         status = "timed_out"
     except Exception as error:
@@ -218,6 +292,22 @@ def run_mutant(package: Path, mutant: dict, env: dict[str, str], workdir: Path) 
         target.write_text(original)
     record["status"] = status
     return record
+
+
+def tree_binding(root: Path) -> tuple[str, str]:
+    """The tree digest and commit this run is bound to, defined the way the battery defines them.
+
+    The digest is sha256 over ``git ls-tree -r --full-tree <commit>``, the same definition
+    ``scripts/inspect_call_paths.py`` and the battery records use, so a record line and the
+    battery it belongs to name the same tree by the same number. A file inside the tree never
+    carries a run id or a tree hash; this is the record beside the bytes, and the binding travels
+    with each line so a line copied out of the file still says which tree it came from.
+    """
+    commit = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"],
+                            capture_output=True, text=True, check=True).stdout.strip()
+    listing = subprocess.run(["git", "-C", str(root), "ls-tree", "-r", "--full-tree", commit],
+                             capture_output=True, text=True, check=True).stdout
+    return hashlib.sha256(listing.encode()).hexdigest(), commit
 
 
 def summary(records: list[dict]) -> tuple[int, dict[str, int]]:
@@ -314,7 +404,13 @@ def baseline(package: Path, env: dict[str, str], workdir: Path) -> list[str]:
     for tests in sorted(set(TARGETS.values())):
         junit = workdir / "baseline.xml"
         code = run_tests(env, tests, junit)
-        if code != 0 or classify(junit) != "survived":
+        verdict = classify(junit)
+        # one line per check, printed inside the loop because baseline.xml is reused and
+        # overwritten: a reader of the shard record must see the baseline, not infer it from a
+        # refusal that did not appear
+        print(json.dumps({"baseline": {"tests": list(tests), "exit_code": code,
+                                       "classify": verdict}}), flush=True)
+        if code != 0 or verdict != "survived":
             broken.append(", ".join(tests))
     return broken
 
@@ -397,14 +493,19 @@ def main() -> int:
 
     records: list[dict] = []
     plan: list[dict] = []
+    sources: dict[str, str] = {}
     targets = [options.module] if options.module else list(TARGETS)
     if options.module and options.module not in TARGETS:
         print(f"unknown module {options.module!r}; choose from {sorted(TARGETS)}")
         return 2
     for file in targets:
         source = (package / "pipe" / file).read_text()
+        sources[file] = source
         plan.extend(mutants_for(file, source))
     print(f"mutants generated: {len(plan)} over {len(targets)} modules ({', '.join(targets)})")
+    for name in targets:
+        # the kill set is a named list of test files, so it goes in the record as one
+        print(json.dumps({"targets": {"module": name, "tests": list(TARGETS[name])}}), flush=True)
     shard_label = "all"
     if options.shard:
         try:
@@ -420,37 +521,63 @@ def main() -> int:
         plan = [mutant for position, mutant in enumerate(plan) if position % total == index - 1]
         shard_label = f"{index}/{total}"
         print(f"shard {index}/{total}: {len(plan)} of {whole} mutants")
-    names = {mutant["name"] for mutant in plan}
-    problems = equivalent_problems(names, options.module, sharded=bool(options.shard))
+    # An equivalence claim is about code, not about a coordinate, so it is resolved by the line it
+    # names before anything is scored: a line that moved keeps its claim, and a line that changed or
+    # vanished refuses the sweep instead of quietly excusing a mutant.
+    claims: dict[str, str] = {}
+    for file in targets:
+        claims.update(resolve_equivalents(file, sources[file],
+                                          [m for m in plan if m["file"] == file]))
+    expired = [] if options.shard else sorted(
+        name for name in EQUIVALENT
+        if (options.module is None or name.startswith(f"{options.module}:"))
+        and name not in claims)
+    if expired:
+        print("EQUIVALENT is not justified: " + ", ".join(expired) +
+              " no longer resolve: the line they name has changed or gone")
+        return 2
+    names = set(claims)
+    problems = equivalent_problems(names, options.module, sharded=bool(options.shard),
+                                   equivalent=claims)
     if problems:
         print("EQUIVALENT is not justified: " + "; ".join(problems))
         return 2
     started = time.monotonic()
+    tree_sha256, commit = tree_binding(ROOT)
+    results_path = Path(options.results) if options.results else None
+    if results_path is not None:
+        results_path.parent.mkdir(parents=True, exist_ok=True)
+        if options.fresh or not results_path.exists():
+            results_path.write_text("")
+
+    def write(record: dict) -> None:
+        # written per mutant, not once at the end: a sweep that is cut short by a wall clock must
+        # still leave the mutants it finished, each line carrying the tree it came from
+        record["tree_sha256"] = tree_sha256
+        record["commit"] = commit
+        if results_path is not None:
+            with results_path.open("a", encoding="utf-8") as handle:
+                handle.write(json.dumps(record) + "\n")
+
     for mutant in plan:
         if options.limit and len(records) >= options.limit:
             break
         if options.max_seconds and time.monotonic() - started > options.max_seconds:
             print(f"stopping after {options.max_seconds}s; the run is incomplete")
             break
-        if mutant["name"] in EQUIVALENT:
+        if mutant["name"] in claims:
             record = {"name": mutant["name"], "status": "equivalent",
-                      "reason": EQUIVALENT[mutant["name"]], "duration_ms": 0,
+                      "reason": claims[mutant["name"]], "duration_ms": 0,
                       "label": mutant["label"], "file": mutant["file"],
                       "start": mutant["start"], "old": mutant["old"], "new": mutant["new"]}
             print(f"{record['status']:<9} {record['name']}", flush=True)
             records.append(record)
+            write(record)
             continue
         record = run_mutant(package, mutant, env, workdir)
         records.append(record)
+        write(record)
         print(f"{record['status']:<9} {record['name']}", flush=True)
-    if options.results:
-        path = Path(options.results)
-        path.parent.mkdir(parents=True, exist_ok=True)
-        if options.fresh or not path.exists():
-            path.write_text("")
-        with path.open("a", encoding="utf-8") as handle:
-            for record in records:
-                handle.write(json.dumps(record) + "\n")
     print(f"elapsed {time.monotonic() - started:.0f}s")
     status = report(records, generated=len(plan), shard=shard_label)
     shutil.rmtree(workdir, ignore_errors=True)

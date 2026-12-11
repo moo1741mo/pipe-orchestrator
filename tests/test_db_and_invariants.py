@@ -13,15 +13,19 @@ from pipe.ids import stable_id
 from pipe.store import ArtifactStore
 
 
+def _migration_versions() -> list[str]:
+    """Every migration in the directory, in the order the runner applies them."""
+    directory = migrate.DEFAULT_MIGRATIONS_DIR
+    return sorted(path.name.split("_")[0] for path in directory.glob("*.up.sql"))
+
+
 def test_migrations_apply_down_and_up_again(conn, dsn):
     assert migrate.status(conn)[0]["state"] == "applied"
-    assert migrate.down(conn, steps=15) == [
-        "0015", "0014", "0013", "0012", "0011", "0010", "0009", "0008",
-        "0007", "0006", "0005", "0004", "0003", "0002", "0001"]
+    # The list is derived from the directory, not copied into the test: a hand-kept count is the
+    # same fact in two places, and every migration moves it.
+    assert migrate.down(conn, steps=len(_migration_versions())) == list(reversed(_migration_versions()))
     assert all(row["state"] == "pending" for row in migrate.status(conn))
-    assert migrate.up(conn) == [
-        "0001", "0002", "0003", "0004", "0005", "0006", "0007",
-        "0008", "0009", "0010", "0011", "0012", "0013", "0014", "0015"]
+    assert migrate.up(conn) == _migration_versions()
     tables = {row["tablename"] for row in conn.execute(
         "SELECT tablename FROM pg_tables WHERE schemaname = 'public'").fetchall()}
     assert {"project", "stage", "attempt", "artifact_version", "bundle", "gate_result",
@@ -94,7 +98,7 @@ def test_invariant_2_approval_must_reference_the_current_bundle(conn, store, pro
     current = bundles.current_bundle(conn, stage["id"])
     assert current is not None
     with pytest.raises(review.ApprovalRefused, match="not the current bundle"):
-        review.record_approval(conn, stage, approver="client", role="client",
+        review.record_approval(conn, stage, store, approver="client", role="client",
                                evidence_ref="paper", bundle_hash="0" * 64)
 
 
@@ -103,8 +107,10 @@ def test_invariant_3_critic_family_must_differ_from_the_author(seeded, project):
     _insert_attempt(seeded, stage["id"], kind="author")
     seeded.execute(
         """
-        INSERT INTO model_registry (id, tier, provider_id, model_id, family, enabled)
-        VALUES ('stub-author-copy', 'T1', 'local-stub', 'stub-author-copy', 'stub-author', true)
+        INSERT INTO model_registry (id, tier, provider_id, model_id, family, enabled,
+                                    terms_reference, terms_source, terms_checked_on)
+        VALUES ('stub-author-copy', 'T1', 'local-stub', 'stub-author-copy', 'stub-author', true,
+                'no terms to read: this test row sits on a local slot', 'local://test/no-terms', '2026-12-05')
         """
     )
     with pytest.raises(psycopg.errors.RaiseException, match="critic family"):
@@ -263,11 +269,12 @@ def test_a_tampered_down_file_is_refused(conn, tmp_path):
     copy.mkdir()
     for path in source.glob("*.sql"):
         (copy / path.name).write_text(path.read_text())
-    assert migrate.down(conn, migrations_dir=copy, steps=1) == ["0015"]
+    latest = migrate.discover(copy)[-1].version
+    assert migrate.down(conn, migrations_dir=copy, steps=1) == [latest]
     (copy / "0001_init.down.sql").write_text(
         (copy / "0001_init.down.sql").read_text() + "\n-- edited after it was applied\n")
     with pytest.raises(RuntimeError, match="down file changed after it was applied"):
-        migrate.down(conn, migrations_dir=copy, steps=14)
+        migrate.down(conn, migrations_dir=copy, steps=len(migrate.discover(copy)))
 
 
 def test_the_schema_is_identical_after_down_and_up(dsn):

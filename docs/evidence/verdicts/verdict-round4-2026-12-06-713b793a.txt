@@ -1,0 +1,91 @@
+M1 gate review, round 4 (escalation round): Claude's verdict
+Source: claude.ai chat https://claude.ai/chat/4b22d3e0-fb61-4991-af9f-47aa77446c6a
+Captured: Sunday, December 6, 2026, 11:24 AM EET, copied verbatim from the chat (interface lines removed)
+Bundle: m1-review-bundle-round4, source commit 29400c2, bundle_hash f8367b2327a115644bceb8fab8cb194c653c5b5977d0950bb5d3367aa922d258
+
+
+
+VERDICT: ESCALATE. Round 4 does not pass. Under plan 4.4 the stage now goes to human takeover (level 2). There is no round 5 on this approach.
+
+BASIS
+
+What checks out
+
+Arithmetic. The coverage table sums correctly (1,949 statements, 176 missed). The 244 tests add up per file. The 20-gate set equals 13 − 1 + 8.
+Source tree. The per-file hashes in source_tree.json match the artifact hashes I was shown. 15 files are unchanged since round 3 by hash, including artifacts.py, attempts.py, invalidation.py, cli.py and store.py.
+Cited tests. I checked each cited test against the pasted test text. For the files I was shown, every one exists.
+Harness design. The AST-span mutation harness, the self-test, and the SIGKILL-by-parent test (exit code −9) are real improvements. So are the gate runner’s recorded exit code, tool version and tree hash, and the gate_def immutability trigger.
+Schema. The trigger and function counts in the schema-equality output match migrations 0001 to 0004.
+
+Why it doesn’t pass. I found no Blocker, but there are eight Majors. Most come from reading code that is now complete. Four are boundary or integrity problems: D-27 to D-29 and D-31.
+
+What I could not verify
+
+Never pasted in any round: artifacts.py, attempts.py, invalidation.py, repair.py, cli.py, prompt.py.
+Not pasted this round: the text of test_bundles_and_review.py, test_mutation_harness.py, test_paper_run.py, test_state_and_artifacts.py, test_state_guards.py and test_preconditions.py, plus the full m1-changelog.json. The M1-CLAIMS output says the cited tests in test_bundles_and_review.py and test_mutation_harness.py passed, but I haven’t read what they assert.
+Cold-cache runs: LINT at 22 ms and TYPECHECK at 125 ms are plausible only with warm .ruff_cache and .mypy_cache, which the tree hash excludes. Run both once with caching off.
+DEFECTS (new this round)
+ID	Sev	Location	Defect	Required fix	Verified by
+D-27	Major	protected.py TEST_SKIP_MARKERS	"xit(" is a substring of exit(. Any agent file containing process.exit(1), sys.exit(0) or os._exit( is rejected as TEST-SKIP-MARKER. Markers also apply to non-test files and docs. No negative test exists.	Word-boundary match for xit( and xdescribe(; limit markers to test files; add negative cases.	check_files returns no violations for process.exit(1) and sys.exit(0)
+D-28	Major	0004_*.up/down.sql	The up migration cannot apply to a populated database. SET NOT NULL on the newly added exit_code and started_at fails when gate_result has rows. The down migration’s review.bundle_id SET NOT NULL fails on this project’s own review rows, whose bundle is NULL. The comment says the defaults are dropped, but tool_version and source_tree_hash keep DEFAULT '', so SQL inserts with no evidence succeed.	Backfill before NOT NULL. Drop the defaults and add CHECK (<> ''). Make down refuse or clean up explicitly.	A test that populates at 0003, applies 0004, then runs down and up
+D-29	Major	registry.seed, selfbundle.ensure_stage_def, runbook step 1	Two boundary problems. (a) Seed upserts provider.allowed_data_classes, pack status and certified_at, and stage approval and round limits from a fixture on every run. That contradicts policy rule 9, “owner only, by hand”. (b) Runbook step 1 says set provider.status = 'disabled', but the data-class trigger and preconditions never read status.	Seed inserts only. Changing classes, status or approvals needs an explicit owner command with an audit event. The trigger and preconditions refuse a provider whose status isn’t active.	A fixture that widens local-stub is refused. A disabled provider can’t take an attempt and doesn’t count as an allowed provider.
+D-30	Major	state.py guard in_review → escalated, review.record_review, selfbundle.build	A reviewer’s escalate verdict raises unless outer_round == max. The 4.4 early triggers can’t be recorded. escalation_level is never set. The escalated → rerun_on_higher_tier → ready path is untested. selfbundle’s failed → repairing → authoring branch is illegal under ALLOWED (no repairing → authoring edge) and would raise.	Allow early escalation with a recorded reason. Set the level. Fix or remove the dead branch.	Test record_review(verdict='escalate') at round 1. Test the full escalation walk.
+D-31	Major	runner._store_output, test_kill_matrix.py	Kills only happen between phases. _store_output returns early if the attempt has any version, so a kill between two files would resume with a partial set accepted as complete. That is reachable if create_version commits per file; I haven’t seen artifacts.py. The “random moment” test blocks at a named point first, as its own docstring admits.	Write the set atomically or complete it against the expected list. Add fault points between files, between gate results, and around bundle creation and review recording.	SIGKILL at each new point resumes with a complete set and no duplicates
+D-32	Major	selfbundle.record_review_history, build, §6, §7	D-22 is only partly closed for m1_gate. Only round 3 exists as a review row, so round 4 is derived from a row the same script writes from a file it controls. Round 3 is stored as fail; my verdict was ESCALATE. The stage never passes through failed, escalated or rerun_on_higher_tier. Every artifact is v1 and no previous bundle exists. The writer’s required-file list names diff-vs-round3.patch and m1-defect-log.json, so the diff (5.3M chars) and the change log were summarised.	Record all four reviews with their true verdicts and walk the stage through the machine. Keep one database across rounds. Fix the filename mismatch. Supply a diff limited to src/, scripts/, migrations/ and tests/*.py, excluding goldens.	A database with three recorded reviews and a stage in escalated. A bundle that carries a source diff.
+D-33	Major	run_mutations.py, M1-09	runner.py went from 30 killed mutants in round 3 to none. The 120-second limit is your shell’s, not the harness’s. The new harness can’t be sharded: --limit has no offset, and nothing skips finished mutants. A truncated run (--limit or --max-seconds) also exits 0, because report() counts only executed mutants.	Add --shard i/n and fail unless executed equals generated. Add M1-MUTATION-RUNNER shards. Consider mutating the ALLOWED and GUARDS tables.	Per-mutant report for runner.py. A truncated run exits non-zero.
+D-34	Major	04-repo-and-versions.md	The pins say Python 3.12, but every gate ran on Python 3.10.12. pyproject.toml, mypy and ruff all target 3.10. The M0 test only greps the document text. You would be signing a false pin.	Run the battery on 3.12 and move the targets, or state plainly that development stays on 3.10 until a dated change.	Gate tool-version lines show 3.12, or the document is corrected
+D-35	Minor	EQUIVALENT in run_mutations.py	state.py:integer:L135:C38 is [:12] to [:13] in an error message. That changes observable text, so it isn’t equivalent. It is merely unpinned by any test. Labelling it equivalent lifts the state score from 96.6% to 100%.	Count it as a survivor, or add the assertion. Require a justification for any entry in EQUIVALENT.	
+D-36	Minor	catalog.json, m1_checklist.json	Extraction corruption survives: probl em+json (G3-02), sta ging (G8-02), break s uniqueness, and two truncated checklist items: C3-03 (“token or sessi”) and C5-10 (“no console errors during”). These feed the prompts. The M1 checklist evidence is stale: M1-02 says 105 tests (244 ran), M1-03 says migrations 0001 and 0002, M1-08 says 96%, M1-12 says “seven and four” next to 18 gaps, and the asks still say seven. GG-06 is open though its test exists, and GG-11 targets M1 but is open.	Compare extracted text against the plan. Generate checklist evidence from the run.	A text-equality test against the plan
+D-37	Minor	bundles.check_evidence, gates, review	check_evidence compares gate ids only. Version and blocking differences are reported but don’t refuse a bundle. gate_result, finding, defect and review rows are mutable, since record_gate_result upserts. review isn’t unique per (stage, round). Evidence status derivation (GateEvidenceError) has no direct test, and gates.py is at 83%.	Make results immutable once attached to a bundle. Refuse on version or blocking mismatch. Add a unique constraint.	Tests for each
+D-38	Minor	protected.py	fnmatchcase is case-sensitive, so PYPROJECT.TOML bypasses it on a case-insensitive filesystem. Symlinks aren’t handled. conftest.py, pyproject.toml, setup.cfg and any directory named gates are blocked everywhere, which will stop normal work such as new test fixtures or dependency additions.	Casefold compare. Refuse symlinked targets. Define a dependency step or per-pack allow-list.	
+CARRIED OVER
+ID	Status
+D-02	Partly closed. The harness is sound, but see D-33 and D-35.
+D-03	Closed. 59 protected-path cases; see D-27 and D-38.
+D-04	Closed. Both tests exist and the trigger is correct.
+D-06	Closed as specified. Real SIGKILL at attempt, artifacts and gates. Residual in D-31.
+D-18	Closed. The claims gate exists and the cited tests exist.
+D-19	Closed, with D-27 and D-38 as new findings.
+D-20	Mostly closed. Real commands, exit codes and tree hashes. See D-28 and D-37.
+D-21	Closed for gate_def immutability. The rest is in D-37.
+D-22	Partly closed. See D-32.
+D-23	Closed.
+D-24	Partly verified. TRUNCATE and down-file tamper are verified. The hash tests are in an unpasted file.
+D-25	Closed.
+D-26	Closed, except the header still doesn’t state working_tree_clean.
+M0.1 to M0.3	See below.
+M0 PORTION
+M0.1: passes. Rule 8 refers to “the private channel the owner named”, but no channel is named. Add a blank line for the owner to fill. Do not sign yet.
+M0.2: ready to sign only once real terms are read; that is M2 work.
+M0.3: passes. The choice is yours.
+M0.4: FAIL until D-34 is fixed.
+M0.5: the document text wasn’t pasted. The golden map still says “half-up to 2 dp” (G1-11) although the document now says the currency’s own exponent; reconcile. The map matches the catalog.
+M0.6: passes with minors. Row 19’s “scraping breaks the sites’ terms” is a blanket claim, and “out of policy” in rows 18, 19 and 22 points at a policy that doesn’t exist yet.
+Breach runbook: the document is fine, but step 1 doesn’t work until D-29(b) is fixed.
+GATE GAPS (ASK 4)
+
+The 18 recorded gaps are the right set. Add these:
+
+Compare-and-swap in transition: UPDATE ... WHERE state = %s, check rowcount (joins GG-01).
+A seed that never widens allowed_data_classes.
+A populated-database migration test.
+Kill points inside phases.
+Evidence immutability.
+A skip-marker false-positive corpus: process.exit, sys.exit, a markdown quote.
+Catalog text equals plan text.
+A cold-cache gate run.
+Exact-match node ids in verify_claims. Its _lookup falls back to a suffix match.
+FOR HUMAN
+Provenance. The round-4 author is a fixture slot, escalation-author-r4, with “no vendor id claimed”. Level 1 requires a different model family. Confirm who or what actually wrote round 4. I can’t verify it from the bundle.
+Choose a takeover path, from plan 4.4:
+(a) Fix by hand D-27 to D-34. Each is small and test-driven. This is my recommendation.
+(b) Split: fix D-27, D-28 and D-29 now, and carry the rest into M2 as gate gaps. D-29 is a data-boundary issue, so I’d fix it before M2 regardless.
+(c) Accept the residual risk. I advise against it for D-27 to D-29.
+Read these yourself: protected.py, 0004_*.sql, registry.seed, state.py guards and runner._store_output. They hold the invariants, and I have been reviewing them through test names and pasted text only.
+Record this verdict as escalate at round 4. The guard allows it because the round is at or beyond the limit.
+A human-fixed delta isn’t a numbered round. I’ll review a delta bundle, which is my suggestion and not plan text. It should contain:
+a source-only diff against this tree’s 128 files;
+for each of D-27 to D-34, the failing-then-passing test with raw output;
+the full text of the files listed above under “I could not verify”;
+corrected M0.4 and M0.1.
+Your own asks. ASK 1 and ASK 2 are still open. M2 stays blocked until M1 closes and M0 is signed. The funding decision doesn’t depend on any of this.

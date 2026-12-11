@@ -10,7 +10,9 @@
       "approval_role": "client",
       "title": "Intake, feasibility pass, scoped requirements",
       "max_inner_repairs": 3,
-      "max_outer_rounds": 3
+      "max_outer_rounds": 3,
+      "answer_tokens": 14000,
+      "reasoning_effort": "medium"
     },
     {
       "key": "design",
@@ -19,9 +21,11 @@
       "gate_set": "G2",
       "needs_approval": true,
       "approval_role": "client",
-      "title": "Interactive HTML mockups from design system",
+      "title": "Design a premium product interface, not a document about one. Deliver: (1) a design system - a type scale with named steps and line heights, a colour system with the actual contrast ratio recorded for every text/background pair, spacing, radius and elevation rules, and the token names the frontend will consume; (2) every component with its states - default, hover, focus visible, active, disabled, loading, error, empty, success - and what changes in each; (3) motion specified rather than implied: which transition, its duration in milliseconds, its easing curve and what triggers it, plus a reduced-motion alternative; (4) responsive behaviour at 390, 768 and 1440 CSS pixels, saying what reflows, what collapses and what is dropped; (5) a styled, interactive HTML mockup at docs/design/mockups/index.html with its own stylesheet and script, that looks like a product a person would want to use - real hierarchy, real spacing, a considered palette, no paragraphs of requirements text painted on the screen, no placeholder boxes where a real control belongs. Every element that carries the hidden attribute must actually be hidden: a class-level display rule must never beat it, and a modal backdrop must never paint over a screen that is not showing its modal. The requirements text belongs in the bundle and in the gates, not on the screen.",
       "max_inner_repairs": 3,
-      "max_outer_rounds": 3
+      "max_outer_rounds": 3,
+      "answer_tokens": 14000,
+      "reasoning_effort": "medium"
     },
     {
       "key": "contract_schema",
@@ -32,7 +36,9 @@
       "approval_role": "human_reviewer",
       "title": "Architecture, OpenAPI, SQL schema, authz matrix, threat model",
       "max_inner_repairs": 3,
-      "max_outer_rounds": 3
+      "max_outer_rounds": 3,
+      "answer_tokens": 14000,
+      "reasoning_effort": "medium"
     },
     {
       "key": "backend",
@@ -43,7 +49,9 @@
       "approval_role": null,
       "title": "Backend build in the chosen pack",
       "max_inner_repairs": 3,
-      "max_outer_rounds": 3
+      "max_outer_rounds": 3,
+      "answer_tokens": 14000,
+      "reasoning_effort": "medium"
     },
     {
       "key": "frontend",
@@ -54,7 +62,9 @@
       "approval_role": null,
       "title": "Frontend build in the chosen pack",
       "max_inner_repairs": 3,
-      "max_outer_rounds": 3
+      "max_outer_rounds": 3,
+      "answer_tokens": 14000,
+      "reasoning_effort": "medium"
     },
     {
       "key": "integration",
@@ -65,7 +75,9 @@
       "approval_role": null,
       "title": "Both composed, e2e on acceptance criteria",
       "max_inner_repairs": 3,
-      "max_outer_rounds": 3
+      "max_outer_rounds": 3,
+      "answer_tokens": 14000,
+      "reasoning_effort": "low"
     },
     {
       "key": "qa_security",
@@ -76,7 +88,9 @@
       "approval_role": "human_reviewer",
       "title": "Full scans, ASVS evidence, traceability",
       "max_inner_repairs": 3,
-      "max_outer_rounds": 3
+      "max_outer_rounds": 3,
+      "answer_tokens": 14000,
+      "reasoning_effort": "low"
     },
     {
       "key": "staging_acceptance",
@@ -87,7 +101,9 @@
       "approval_role": "client",
       "title": "Staging deploy, client acceptance",
       "max_inner_repairs": 3,
-      "max_outer_rounds": 3
+      "max_outer_rounds": 3,
+      "answer_tokens": 14000,
+      "reasoning_effort": "low"
     },
     {
       "key": "handoff",
@@ -98,7 +114,9 @@
       "approval_role": "owner",
       "title": "README, runbook, source transfer",
       "max_inner_repairs": 3,
-      "max_outer_rounds": 3
+      "max_outer_rounds": 3,
+      "answer_tokens": 14000,
+      "reasoning_effort": "low"
     }
   ],
   "gates": [
@@ -124,7 +142,7 @@
       "id": "G1-03",
       "stage_key": "requirements",
       "name": "Vague-word lint",
-      "rule": "Flags unquantified “fast”, “user-friendly”, “intuitive”, “scalable”, “robust”, “seamless”, “modern”, “secure”, “etc.”, “and/or”, “as needed”, “appropriate”, “TBD”",
+      "rule": "Flags unquantified \u201cfast\u201d, \u201cuser-friendly\u201d, \u201cintuitive\u201d, \u201cscalable\u201d, \u201crobust\u201d, \u201cseamless\u201d, \u201cmodern\u201d, \u201csecure\u201d, \u201cetc.\u201d, \u201cand/or\u201d, \u201cas needed\u201d, \u201cappropriate\u201d, \u201cTBD\u201d",
       "blocking": true,
       "blocking_raw": "Yes",
       "version": 1
@@ -151,7 +169,7 @@
       "id": "G1-06",
       "stage_key": "requirements",
       "name": "Role coverage",
-      "rule": "Every story names a role from the matrix; every role has a story; the matrix gives each role’s permission per entity",
+      "rule": "Every story names a role from the matrix; every role has a story; the matrix gives each role\u2019s permission per entity",
       "blocking": true,
       "blocking_raw": "Yes",
       "version": 1
@@ -340,7 +358,7 @@
       "id": "G3-07",
       "stage_key": "contract_schema",
       "name": "Coverage",
-      "rule": "Every screen’s data needs are served by an endpoint; every endpoint traces to a story; every response field maps to a column or a declared computed field",
+      "rule": "Every screen\u2019s data needs are served by an endpoint; every endpoint traces to a story; every response field maps to a column or a declared computed field",
       "blocking": true,
       "blocking_raw": "Yes",
       "version": 1
@@ -430,7 +448,7 @@
       "id": "G4-06",
       "stage_key": "backend",
       "name": "Contract drift",
-      "rule": "Generated server types are current; the running app’s exported spec has zero oasdiff differences from the contract",
+      "rule": "Generated server types are current; the running app\u2019s exported spec has zero oasdiff differences from the contract",
       "blocking": true,
       "blocking_raw": "Yes",
       "version": 1
@@ -691,7 +709,7 @@
       "id": "G6-03",
       "stage_key": "integration",
       "name": "Traceability",
-      "rule": "Requirement → screen → endpoint → test matrix has no gaps",
+      "rule": "Requirement \u2192 screen \u2192 endpoint \u2192 test matrix has no gaps",
       "blocking": true,
       "blocking_raw": "Yes",
       "version": 1
@@ -1132,7 +1150,7 @@
     "backend": [
       {
         "id": "C4-01",
-        "text": "Authentication uses the skeleton’s mechanism; no custom cryptography."
+        "text": "Authentication uses the skeleton\u2019s mechanism; no custom cryptography."
       },
       {
         "id": "C4-02",
@@ -1336,7 +1354,7 @@
       },
       {
         "id": "C8-03",
-        "text": "The client’s sign-off is recorded with evidence."
+        "text": "The client\u2019s sign-off is recorded with evidence."
       }
     ],
     "handoff": [
@@ -1421,15 +1439,15 @@
     ]
   },
   "known_mistakes": {
-    "requirements": "Vague NFRs; roles missing (admin, support, anonymous); no deletion or export story; integrations assumed always up; hidden compliance triggers; contradictory stories; “the user” without a role; acceptance criteria that merely restate the story; specifying technology instead of behavior; nice-to-haves slipped in without a scope decision; assuming single tenancy.",
-    "design": "Happy-path-only screens; status shown by color alone; low contrast on disabled and placeholder text; invisible focus; dialogs without focus trap or focus return; clickable divs instead of buttons; inputs without labels; placeholder used as label; generic errors (“Something went wrong”); endless lists with no pagination; fixed heights that clip at 200% zoom; icon-only buttons without accessible names; autoplaying carousels; destructive actions without confirmation.",
-    "contract_schema": "List endpoints without pagination; an operation marked public that shouldn’t be; one schema reused for request and response (mass assignment, data leaks); guessable IDs with no ownership check; float money; timestamps without time zone; missing tenant key; foreign keys without indexes; ON DELETE CASCADE where data must be retained; soft delete that breaks uniqueness; unbounded strings; verbs in paths; inconsistent error shapes; breaking change without a version bump; long operations modeled as synchronous; no idempotency on payments; PII in URLs or query strings; overly broad CORS; no rate limits; migrations that lock large tables.",
+    "requirements": "Vague NFRs; roles missing (admin, support, anonymous); no deletion or export story; integrations assumed always up; hidden compliance triggers; contradictory stories; \u201cthe user\u201d without a role; acceptance criteria that merely restate the story; specifying technology instead of behavior; nice-to-haves slipped in without a scope decision; assuming single tenancy.",
+    "design": "Happy-path-only screens; status shown by color alone; low contrast on disabled and placeholder text; invisible focus; dialogs without focus trap or focus return; clickable divs instead of buttons; inputs without labels; placeholder used as label; generic errors (\u201cSomething went wrong\u201d); endless lists with no pagination; fixed heights that clip at 200% zoom; icon-only buttons without accessible names; autoplaying carousels; destructive actions without confirmation.",
+    "contract_schema": "List endpoints without pagination; an operation marked public that shouldn\u2019t be; one schema reused for request and response (mass assignment, data leaks); guessable IDs with no ownership check; float money; timestamps without time zone; missing tenant key; foreign keys without indexes; ON DELETE CASCADE where data must be retained; soft delete that breaks uniqueness; unbounded strings; verbs in paths; inconsistent error shapes; breaking change without a version bump; long operations modeled as synchronous; no idempotency on payments; PII in URLs or query strings; overly broad CORS; no rate limits; migrations that lock large tables.",
     "backend": "Missing object-level authorization (IDOR); authorization performed only in the UI; trusting a role or tenant ID sent by the client; string-built SQL; returning database entities directly (leaking password hashes and internal fields); swallowed exceptions and catch-alls that return success; float money; local-time storage; unbounded page size; N+1 queries; missing transactions; race conditions on double submit; retries that duplicate side effects; hallucinated packages, functions or flags; wrong-version or deprecated API usage; weak token handling (no expiry, no algorithm pinning, secret in code); weak password hashing; secrets or PII in logs; verbose error messages; permissive CORS; SSRF through user-supplied URLs; path traversal in uploads; unsafe deserialization; catastrophic regular expressions; missing timeouts on outbound calls; tests that mock the unit under test; tests that assert only the status code; tests that still pass with the code deleted; TODO stubs returning fake data; hard-coded credentials in tests; disabling lint or type rules; editing gate configuration.",
     "frontend": "Tokens in local storage; raw HTML injection; network calls that bypass the generated client; missing loading, empty or error states; swallowed errors; fetch race conditions with no cancellation; array index used as a list key; derived state stored separately; authorization enforced only in the client; unvalidated post-login redirect; external links without safe attributes; hard-coded colors; non-semantic clickable elements; focus lost on navigation; double-submit on forms; importing whole libraries; images without dimensions; dates formatted without locale or time zone; untyped API responses; ignoring server validation errors; logging data to the console.",
     "integration": "Fixed sleeps instead of waiting on conditions; tests that only check a page loads; shared test data between tests; no cleanup; happy path only; assertions tied to copy that will change; roles skipped.",
-    "qa_security": "A scan pointed at an unauthenticated landing page so it passes trivially; ASVS evidence that points at unrelated code; waivers with no reason; “not applicable” used to skip items; scans that exclude directories; secrets scan of the working tree only; stale SBOM.",
-    "staging_acceptance": "README commands that depend on undisclosed local state; undocumented environment variables; works only on the author’s machine; assumes cached images; outdated screenshots; “see the code” in place of documentation.",
-    "handoff": "README commands that depend on undisclosed local state; undocumented environment variables; works only on the author’s machine; assumes cached images; outdated screenshots; “see the code” in place of documentation."
+    "qa_security": "A scan pointed at an unauthenticated landing page so it passes trivially; ASVS evidence that points at unrelated code; waivers with no reason; \u201cnot applicable\u201d used to skip items; scans that exclude directories; secrets scan of the working tree only; stale SBOM.",
+    "staging_acceptance": "README commands that depend on undisclosed local state; undocumented environment variables; works only on the author\u2019s machine; assumes cached images; outdated screenshots; \u201csee the code\u201d in place of documentation.",
+    "handoff": "README commands that depend on undisclosed local state; undocumented environment variables; works only on the author\u2019s machine; assumes cached images; outdated screenshots; \u201csee the code\u201d in place of documentation."
   },
   "gate_gaps": [
     {

@@ -245,6 +245,47 @@ def _read_jsonl(path: Path) -> list[dict[str, Any]]:
     return [json.loads(line) for line in path.read_text(encoding="utf-8").splitlines() if line.strip()]
 
 
+def _json_lines(log_text: str, key: str) -> list[dict]:
+    """Structured lines the mutation harness prints, read back as data rather than as prose."""
+    found: list[dict] = []
+    for line in log_text.splitlines():
+        line = line.strip()
+        if not line.startswith('{"' + key + '"'):
+            continue
+        try:
+            found.append(json.loads(line)[key])
+        except (ValueError, KeyError):
+            continue
+    return found
+
+
+def _baseline_checks(log_text: str) -> list[dict]:
+    """Every baseline the harness ran before it measured, with its exit code and verdict."""
+    return _json_lines(log_text, "baseline")
+
+
+def _baseline_ok(checks: list[dict]) -> bool:
+    """The one expression that decides whether a shard's baseline held.
+
+    Extracted so the shard record and the test that guards it read the same rule: a change here
+    changes both, and the test cannot keep asserting an older copy of it.
+    """
+    return bool(checks) and all(check.get("exit_code") == 0 and check.get("classify") == "survived"
+                                for check in checks)
+
+
+def _targets(log_text: str, module: str) -> list[str]:
+    """The named test files this module's mutants are judged by, matched on the module.
+
+    A shard log can carry more than one module's line, so the module is matched rather than the
+    first line taken: one module must never be recorded with another module's kill set.
+    """
+    for entry in _json_lines(log_text, "targets"):
+        if entry.get("module") == module:
+            return list(entry.get("tests") or [])
+    return []
+
+
 def _status_counts(records: list[dict[str, Any]]) -> dict[str, int]:
     counts: dict[str, int] = {}
     for record in records:
@@ -406,8 +447,14 @@ def run_mutations(run_dir: Path, modules: list[str], shards: int = 1, *,
             shard_records = _read_jsonl(results)
             records.extend(shard_records)
             covered, known = _covered_and_known(log_text, shard_records)
+            baseline_checks = _baseline_checks(log_text)
             entry = {
                 "module": module,
+                # the kill set is a subset of the suite, so the record says which subset and what
+                # it scored unmutated; a reader should not have to infer either from silence
+                "targets": _targets(log_text, module),
+                "baseline_ok": _baseline_ok(baseline_checks),
+                "baseline_checks": baseline_checks,
                 "shard": f"{index}/{shards}",
                 "run_dir": str(shard_dir.relative_to(ROOT)),
                 "command": " ".join(command),

@@ -1,0 +1,33 @@
+/usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+  return Path(self.user_runtime_dir)
+mutants generated: 86 over 1 modules (runner.py)
+shard 5/8: 11 of 86 mutants
+survived  runner.py:comparison:L214:C7
+killed    runner.py:comparison:L376:C7
+killed    runner.py:comparison:L626:C7
+killed    runner.py:comparison:L709:C7
+survived  runner.py:constant:L193:C18
+survived  runner.py:comparison:L334:C54
+killed    runner.py:comparison:L645:C11
+survived  runner.py:integer:L274:C41
+killed    runner.py:integer:L146:C22
+killed    runner.py:comparison:L146:C55
+equivalent runner.py:constant:L567:C99
+elapsed 131s
+mutants generated 11; statuses {"equivalent": 1, "killed": 6, "survived": 4}; 1 equivalent excluded; score 60.0% of 10 live mutants
+  class comparison  5/7 killed
+  class constant    0/2 killed
+  class integer     1/2 killed
+  module runner.py          6/11 killed
+per-mutant results:
+  killed    runner.py:comparison:L146:C55              offset   5311 'status == "error"' -> 'status != "error"'
+  survived  runner.py:comparison:L214:C7               offset   8298 'shrink is None' -> 'shrink is not None'
+  survived  runner.py:comparison:L334:C54              offset  14608 'row["error_class"] == "token_window_' -> 'row["error_class"] != "token_window_'
+  killed    runner.py:comparison:L376:C7               offset  17151 'budget is None' -> 'budget is not None'
+  killed    runner.py:comparison:L626:C7               offset  31608 'stage["state"] == "approved"' -> 'stage["state"] != "approved"'
+  killed    runner.py:comparison:L645:C11              offset  32963 'park is not None' -> 'park is None'
+  killed    runner.py:comparison:L709:C7               offset  37037 'artifact is None' -> 'artifact is not None'
+  survived  runner.py:constant:L193:C18                offset   7381 'True' -> 'False'
+  equivalent runner.py:constant:L567:C99                offset  28374 'True' -> 'False'
+  killed    runner.py:integer:L146:C22                 offset   5278 '0' -> '1'
+  survived  runner.py:integer:L274:C41                 offset  11424 '0' -> '1'

@@ -1,0 +1,10 @@
+{"name": "runner.py:comparison:L288:C7", "file": "runner.py", "label": "comparison", "start": 12059, "end": 12078, "old": "present is not None", "new": "present is None", "status": "killed"}
+{"name": "runner.py:negation:L487:C7", "file": "runner.py", "label": "negation", "start": 23890, "end": 23904, "old": "not change_log", "new": "change_log", "status": "killed"}
+{"name": "runner.py:comparison:L632:C7", "file": "runner.py", "label": "comparison", "start": 32038, "end": 32065, "old": "stage[\"state\"] == \"pending\"", "new": "stage[\"state\"] != \"pending\"", "status": "killed"}
+{"name": "runner.py:comparison:L87:C11", "file": "runner.py", "label": "comparison", "start": 2726, "end": 2736, "old": "index == 0", "new": "index != 0", "status": "killed"}
+{"name": "runner.py:comparison:L268:C22", "file": "runner.py", "label": "comparison", "start": 11075, "end": 11110, "old": "row[\"corrected_completion\"] is None", "new": "row[\"corrected_completion\"] is not None", "status": "killed"}
+{"name": "runner.py:boolean:L358:C19", "file": "runner.py", "label": "boolean", "start": 16025, "end": 16050, "old": "pin.get(\"model_id\") or \"\"", "new": "pin.get(\"model_id\") and \"\"", "status": "survived"}
+{"name": "runner.py:boolean:L670:C11", "file": "runner.py", "label": "boolean", "start": 34363, "end": 34432, "old": "failures and stage[\"inner_repairs_used\"] < stage[\"max_inner_repairs\"]", "new": "failures or stage[\"inner_repairs_used\"] < stage[\"max_inner_repairs\"]", "status": "killed"}
+{"name": "runner.py:comparison:L656:C9", "file": "runner.py", "label": "comparison", "start": 33695, "end": 33721, "old": "stage[\"state\"] != \"gating\"", "new": "stage[\"state\"] == \"gating\"", "status": "killed"}
+{"name": "runner.py:integer:L469:C85", "file": "runner.py", "label": "integer", "start": 22963, "end": 22966, "old": "400", "new": "401", "status": "killed"}
+{"name": "runner.py:integer:L468:C102", "file": "runner.py", "label": "integer", "start": 22875, "end": 22876, "old": "4", "new": "5", "status": "killed"}

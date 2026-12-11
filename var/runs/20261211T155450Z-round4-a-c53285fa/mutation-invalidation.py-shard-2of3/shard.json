@@ -1,0 +1,72 @@
+{
+  "module": "invalidation.py",
+  "targets": [
+    "tests/test_state_guards.py"
+  ],
+  "baseline_ok": true,
+  "baseline_checks": [
+    {
+      "tests": [
+        "tests/test_migration_inventory.py",
+        "tests/test_checklist_evidence.py"
+      ],
+      "exit_code": 0,
+      "classify": "survived"
+    },
+    {
+      "tests": [
+        "tests/test_state_and_artifacts.py",
+        "tests/test_rounds.py",
+        "tests/test_m2_step5_routing.py",
+        "tests/test_db_and_invariants.py",
+        "tests/test_m2_step6_prompt_budget.py",
+        "tests/test_m2_step6_reduced_run.py",
+        "tests/test_m2_step6_chaos_through_the_paths.py",
+        "tests/test_m2_step6_classification_boundary.py",
+        "tests/test_m2_step6_retry_persistence.py",
+        "tests/test_m2_step7_capacity.py"
+      ],
+      "exit_code": 0,
+      "classify": "survived"
+    },
+    {
+      "tests": [
+        "tests/test_state_guards.py"
+      ],
+      "exit_code": 0,
+      "classify": "survived"
+    },
+    {
+      "tests": [
+        "tests/test_state_guards.py",
+        "tests/test_rounds.py",
+        "tests/test_takeover.py"
+      ],
+      "exit_code": 0,
+      "classify": "survived"
+    }
+  ],
+  "shard": "2/3",
+  "run_dir": "var/runs/20261211T155450Z-round4-a-c53285fa/mutation-invalidation.py-shard-2of3",
+  "command": "/opt/hostedtoolcache/Python/3.10.22/x64/bin/python /home/runner/work/pipe-orchestrator/pipe-orchestrator/tests/mutation/run_mutations.py --module invalidation.py --fresh --results /home/runner/work/pipe-orchestrator/pipe-orchestrator/var/runs/20261211T155450Z-round4-a-c53285fa/mutation-invalidation.py-shard-2of3/invalidation.py.jsonl --shard 2/3",
+  "exit_code": 0,
+  "duration_s": 53.2,
+  "known": 8,
+  "covered": 3,
+  "complete": true,
+  "mutant_ids": [
+    "invalidation.py:comparison:L132:C7",
+    "invalidation.py:comparison:L104:C15",
+    "invalidation.py:comparison:L97:C32"
+  ],
+  "status_counts": {
+    "killed": 3
+  },
+  "survivors": [],
+  "results": "invalidation.py.jsonl",
+  "results_sha256": "5c4309fd109351f4310ce446bcd9ac7d9ae5b2f1ff2f3d28e6792103cd1c92f3",
+  "tree_sha256": "c53285fad1062b6ada3ba59bac6adfe6abe2cf51abce82b110270ba7b7ea7595",
+  "measured_in_this_run": true,
+  "reused_from": null,
+  "tail": "  killed    invalidation.py:comparison:L97:C32         offset   3538 'row[\"id\"] not in {o[\"id\"] for o in o' -> 'row[\"id\"] in {o[\"id\"] for o in owner'"
+}

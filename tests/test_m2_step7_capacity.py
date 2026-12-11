@@ -11,17 +11,20 @@ import json
 
 import pytest
 
-from pipe import activation, db, paths, projects, runner, state
+from pipe import activation, db, paperrun, paths, projects, runner, state
 from pipe.ids import stable_id
 
 CONFIDENTIAL = "confidential"
 
 
-def confidential_project(conn):
-    return projects.create_project(
+def confidential_project(conn, store):
+    project = projects.create_project(
         conn, name="confidential-canary", data_class=CONFIDENTIAL,
         frontend_pack_id="frontend-react", backend_pack_id="backend-node",
     )
+    for brief_name, text in paperrun.GOLDEN_BRIEFS.items():
+        projects.register_brief(conn, store, project["id"], brief_name, text, actor="test")
+    return project
 
 
 def set_stage(conn, stage, **fields):
@@ -30,27 +33,29 @@ def set_stage(conn, stage, **fields):
     return projects.stage_row(conn, stage["project_id"], stage["stage_key"])
 
 
-def test_the_data_class_case_is_classified_as_capacity(conn, project):
-    secret = confidential_project(conn)
+def test_the_data_class_case_is_classified_as_capacity(conn, project, store):
+    secret = confidential_project(conn, store)
     result = projects.availability(conn, secret)
     assert result.outcome == projects.ProviderAvailability.NO_PROVIDER_FOR_DATA_CLASS
     assert result.is_capacity is True
     assert result.data_class == CONFIDENTIAL
-    assert set(result.candidates) == {"local-stub", "local-stub-critic", "local-escalation-author"}
+    # the exact set of the three local slots: a fourth candidate is a failure, not a widening
+    assert set(result.candidates) == {"local-stub", "local-stub-critic",
+                                      "local-escalation-author"}
     assert result.eligible == ()
     assert projects.availability(conn, project).outcome == projects.ProviderAvailability.ELIGIBLE
 
 
-def test_a_disabled_registry_is_a_configuration_refusal_not_capacity(conn):
-    secret = confidential_project(conn)
+def test_a_disabled_registry_is_a_configuration_refusal_not_capacity(conn, store):
+    secret = confidential_project(conn, store)
     db.x(conn, "UPDATE provider SET status = 'disabled'")
     result = projects.availability(conn, secret)
     assert result.outcome == projects.ProviderAvailability.NO_PROVIDER_CONFIGURED
     assert result.is_capacity is False
 
 
-def test_an_empty_registry_is_a_configuration_refusal_not_capacity(conn):
-    secret = confidential_project(conn)
+def test_an_empty_registry_is_a_configuration_refusal_not_capacity(conn, store):
+    secret = confidential_project(conn, store)
     db.x(conn, "DELETE FROM stage_model_pin")
     db.x(conn, "DELETE FROM model_registry")
     db.x(conn, "DELETE FROM provider")
@@ -68,7 +73,7 @@ def test_activation_is_not_part_of_the_classification(conn, project):
 
 
 def test_a_confidential_project_parks_through_the_runner(conn, store, project, tmp_path):
-    secret = confidential_project(conn)
+    secret = confidential_project(conn, store)
     before = projects.stage_row(conn, secret["id"], "requirements")
 
     result = runner.run_stage(conn, store, secret["name"], "requirements", outdir=str(tmp_path))
@@ -88,7 +93,7 @@ def test_a_confidential_project_parks_through_the_runner(conn, store, project, t
 
 
 def test_the_park_records_the_classification_it_was_made_from(conn, store, tmp_path):
-    secret = confidential_project(conn)
+    secret = confidential_project(conn, store)
     runner.run_stage(conn, store, secret["name"], "requirements", outdir=str(tmp_path))
     logged = db.q(conn, "SELECT payload_json FROM event_log WHERE type = 'stage.capacity_park'")
     assert len(logged) == 1
@@ -106,8 +111,8 @@ def test_a_ready_stage_cannot_be_parked_without_the_capacity_condition(conn, pro
         state.transition(conn, stage, "waiting_capacity", reason="arbitrary park")
 
 
-def test_a_disabled_registry_cannot_park_a_stage(conn):
-    secret = confidential_project(conn)
+def test_a_disabled_registry_cannot_park_a_stage(conn, store):
+    secret = confidential_project(conn, store)
     db.x(conn, "UPDATE provider SET status = 'disabled'")
     stage = projects.stage_row(conn, secret["id"], "requirements")
     with pytest.raises(state.TransitionRefused, match="no_provider_configured"):
@@ -115,7 +120,7 @@ def test_a_disabled_registry_cannot_park_a_stage(conn):
 
 
 def test_recovery_requires_a_provider_that_may_serve_the_class(conn, store, tmp_path):
-    secret = confidential_project(conn)
+    secret = confidential_project(conn, store)
     runner.run_stage(conn, store, secret["name"], "requirements", outdir=str(tmp_path))
     stage = projects.stage_row(conn, secret["id"], "requirements")
     assert stage["state"] == "waiting_capacity"
@@ -136,7 +141,7 @@ def test_recovery_requires_a_provider_that_may_serve_the_class(conn, store, tmp_
 
 
 def test_a_parked_attempt_is_left_exactly_as_it_was(conn, store, tmp_path):
-    secret = confidential_project(conn)
+    secret = confidential_project(conn, store)
     db.x(conn, "UPDATE provider SET allowed_data_classes = '{synthetic,public,confidential}' "
                "WHERE id = 'local-stub'")
     stage = projects.stage_row(conn, secret["id"], "requirements")
@@ -181,7 +186,7 @@ def test_hard_refusals_stay_refusals(conn, store, project, tmp_path):
     assert db.scalar(conn, "SELECT count(*) FROM attempt") == 0
 
 
-def test_the_diagnostic_problem_list_survives_the_classification(conn):
-    secret = confidential_project(conn)
+def test_the_diagnostic_problem_list_survives_the_classification(conn, store):
+    secret = confidential_project(conn, store)
     problems = projects.preconditions(conn, secret, "requirements")
     assert f"no active enabled provider is allowed for data class {CONFIDENTIAL}" in problems

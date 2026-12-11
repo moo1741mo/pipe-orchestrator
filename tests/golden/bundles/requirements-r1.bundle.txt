@@ -7,9 +7,15 @@ stage: requirements
 outer_round: 1 of 3
 bundle_hash: 18bb712945030cfe0cbd0ea6a7a4f818d6d06beb8c551e7273adf3529f96be68
 hash_rule: bundle_hash = sha256 over the candidate's sorted artifact versions (logical_name, version_no, content_hash), per plan 2.6/2.7; render_hash = sha256 of this rendered text and is stored on the bundle row, so timing text never moves bundle_hash
+input_brief (intake): registered versions v1 sha256=2a1817b2768289ff3c78a89adbd9639f787197c88fdf17d54a210ee7d8f39b9e
+input_brief_used: intake v1 sha256=2a1817b2768289ff3c78a89adbd9639f787197c88fdf17d54a210ee7d8f39b9e (everything between the markers is INPUT, the words the author was told; the generated output starts at the artifact sections)
+--- input brief intake v1 | sha256=2a1817b2768289ff3c78a89adbd9639f787197c88fdf17d54a210ee7d8f39b9e ---
+SYNTHETIC TEST BRIEF: a members-and-records sample app for tests only.
+--- end input brief ---
 source_commit: <none recorded>
-source_tree: <none recorded>
+source_tree: 821cc006d4e8c4440d8a87eff031d87c12e2007cbb3fd32d5cafd47538d5cc92 (from the gate rows the bundle carries)
 working_tree: <not recorded> (no source tree artifact on this bundle)
+live_validation: none (replay-only evidence: every one of the 11 gate rows is a stub replay, so no command ran; the tree hash above is the tree the replay was recorded for, not a validated run)
 pack_pair: frontend-react@1.0.0 + backend-node@1.0.0 (certified 2026-12-05T00:00:00Z; FIXTURE cert_run_id=cert-golden-react-node-1: no certification run has happened, certification is M6 work)
 pipeline_version: 0.1.0
 inner_repairs_used: 1 of 3
@@ -17,21 +23,21 @@ rounds_so_far: 1 of 3
 round_source: outer_round is derived from the review rows for this stage (one row per review, highest round + 1 for the next bundle), not from a counter
 attempts:
 --- context reduction ---
-- attempt=3eb7e40c-b05d-51a3-bb0d-a6670edc7e51 pack=3e5d2d7d9ca9 reduced=no tokens=426 removed=- summarised=- kept_protected=p1-packs
+- attempt=590376b2-649d-5298-ba7a-c8b2e98974d3 pack=b50938b52eef reduced=no tokens=426 removed=- summarised=- kept_protected=p1-packs
 --- model deviations ---
-served calls in this round: 2 (live 0, stub 2)
-deviating served calls: 0 (live 0, stub 0)
+served calls in this round: 2 (live 0, stub 2, browser 0)
+deviating served calls: 0 (live 0, stub 0, browser 0)
 zero-deviation statement: no attempt in this round served a model other than the one it was pinned to, so there is no deviating served call to enumerate.
-- id=3eb7e40c-b05d-51a3-bb0d-a6670edc7e51 kind=author round=1 inner=0 tier=T1 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=3e5d2d7d9ca9 pinned=stub-author-v1@local-stub serving=stub-author-v1@local-stub transport=stub deviation=no prompt_hash=3e5d2d7d9ca9 input_bundle_hash=4f53cda18c2b
-- id=4e5c4b16-e2c6-50be-b5fc-28f06d47dabf kind=repair round=1 inner=1 tier=T1 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=- pinned=stub-author-v1@local-stub serving=stub-author-v1@local-stub transport=stub deviation=no prompt_hash=ec613db5303f input_bundle_hash=4f53cda18c2b
+- id=590376b2-649d-5298-ba7a-c8b2e98974d3 kind=author round=1 inner=0 tier=T1 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=b50938b52eef pinned=stub-author-v1@local-stub serving=stub-author-v1@local-stub transport=stub deviation=no prompt_hash=b50938b52eef input_bundle_hash=0810a04a5542
+- id=a7aacc0a-02c8-5cf8-a566-d04d7e82bbea kind=repair round=1 inner=1 tier=T1 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=- pinned=stub-author-v1@local-stub serving=stub-author-v1@local-stub transport=stub deviation=no prompt_hash=8e204d576f07 input_bundle_hash=0810a04a5542
 --- routing decision ---
-attempt 3eb7e40c-b05d-51a3-bb0d-a6670edc7e51 role author: refused
+attempt 590376b2-649d-5298-ba7a-c8b2e98974d3 role author: refused
   pin model: stub-author-v1, provider: local-stub, pinned on: 2026-12-05
   capabilities required: ['json_schema'], model declares: ['json_schema'], capability ok: True
   data class: synthetic, provider allows: ['synthetic', 'public'], data class ok: True
   activated provider: None
   reason: no provider is activated
-attempt 4e5c4b16-e2c6-50be-b5fc-28f06d47dabf role author: refused
+attempt a7aacc0a-02c8-5cf8-a566-d04d7e82bbea role author: refused
   pin model: stub-author-v1, provider: local-stub, pinned on: 2026-12-05
   capabilities required: ['json_schema'], model declares: ['json_schema'], capability ok: True
   data class: synthetic, provider allows: ['synthetic', 'public'], data class ok: True

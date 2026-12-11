@@ -144,6 +144,9 @@ def test_a_run_that_finished_is_not_resumed(
         base: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     run = interrupted_run(base, status="complete")
     monkeypatch.setattr(battery, "source_tree", lambda root: dict(FAKE_TREE))
+    # the battery refuses to run on a tree whose committed checklist does not match it, and a
+    # branch with changes can never match; this test is about the resume, so the check is stubbed
+    monkeypatch.setattr(battery.subprocess, "run", fake_pytest([]))
     monkeypatch.setattr(battery.sys, "argv", ["m1_battery_run.py", "--resume-run", str(run)])
 
     assert battery.main() == 2
@@ -194,6 +197,8 @@ def test_a_run_started_as_two_commands_is_continued_as_two_commands(
         base: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]) -> None:
     run = interrupted_run(base)
     monkeypatch.setattr(battery, "source_tree", lambda root: dict(FAKE_TREE))
+    # the checklist check cannot hold on a branch with changes; this test is about the resume
+    monkeypatch.setattr(battery.subprocess, "run", fake_pytest([]))
     monkeypatch.setattr(battery.sys, "argv", ["m1_battery_run.py", "--resume-run", str(run)])
 
     assert battery.main() == 2

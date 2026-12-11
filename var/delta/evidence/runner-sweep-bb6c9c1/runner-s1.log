@@ -1,0 +1,33 @@
+/usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+  return Path(self.user_runtime_dir)
+mutants generated: 86 over 1 modules (runner.py)
+shard 1/8: 11 of 86 mutants
+killed    runner.py:comparison:L99:C7
+killed    runner.py:boolean:L329:C7
+killed    runner.py:comparison:L501:C7
+killed    runner.py:comparison:L634:C7
+killed    runner.py:integer:L167:C47
+survived  runner.py:boolean:L273:C16
+killed    runner.py:comparison:L374:C30
+killed    runner.py:integer:L87:C20
+killed    runner.py:comparison:L670:C24
+killed    runner.py:comparison:L572:C45
+killed    runner.py:integer:L572:C102
+elapsed 63s
+mutants generated 11; statuses {"killed": 10, "survived": 1}; 0 equivalent excluded; score 90.9% of 11 live mutants
+  class boolean     1/2 killed
+  class comparison  6/6 killed
+  class integer     3/3 killed
+  module runner.py          10/11 killed
+per-mutant results:
+  survived  runner.py:boolean:L273:C16                 offset  11358 'row["retry_index"] or 1' -> 'row["retry_index"] and 1'
+  killed    runner.py:boolean:L329:C7                  offset  14271 'row is None or row["shrink_to"] is N' -> 'row is None and row["shrink_to"] is '
+  killed    runner.py:comparison:L374:C30              offset  17081 'shrink is not None' -> 'shrink is None'
+  killed    runner.py:comparison:L501:C7               offset  24538 'pin is None' -> 'pin is not None'
+  killed    runner.py:comparison:L572:C45              offset  28595 'served["tokens_in"] is not None' -> 'served["tokens_in"] is None'
+  killed    runner.py:comparison:L634:C7               offset  32183 'stage["state"] == "waiting_capacity"' -> 'stage["state"] != "waiting_capacity"'
+  killed    runner.py:comparison:L670:C24              offset  34376 'stage["inner_repairs_used"] < stage[' -> 'stage["inner_repairs_used"] >= stage'
+  killed    runner.py:comparison:L99:C7                offset   3286 'summary_version is None' -> 'summary_version is not None'
+  killed    runner.py:integer:L167:C47                 offset   6209 '1' -> '2'
+  killed    runner.py:integer:L572:C102                offset  28652 '4' -> '5'
+  killed    runner.py:integer:L87:C20                  offset   2735 '0' -> '1'

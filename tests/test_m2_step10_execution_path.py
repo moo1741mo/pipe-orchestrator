@@ -25,9 +25,20 @@ import wire_harness
 
 from pipe import activation, adapters, db, execution, paths, projects, quota, runner
 from pipe.adapters import transport as transport_mod
-from pipe.adapters.base import Request, TransportError
+from pipe.adapters.base import Request, TransportError, WireAnswer
 from pipe.adapters.transport import DormantAdapter, LiveTransport, PreparedRequest
 from pipe.ids import stable_id
+
+
+@pytest.fixture(autouse=True)
+def _live_path_opted_in(monkeypatch):
+    """These tests are about the live path, so they are the ones that opt in.
+
+    ``LiveTransport`` refuses to exist unless the process set PIPE_ALLOW_LIVE_PROVIDER=1, which is
+    what makes an accidental live call impossible rather than unlikely. Nothing here dials: the
+    transport's own send is patched, so the flag permits the object and no request leaves.
+    """
+    monkeypatch.setenv("PIPE_ALLOW_LIVE_PROVIDER", "1")
 
 ROOT = Path(__file__).resolve().parents[1]
 REQUEST = Request(
@@ -87,10 +98,15 @@ def _pin_to_gemini(conn) -> None:
                "VALUES ('gemini', 'Gemini', '{synthetic,public}', 'https://example.invalid', 'active') "
                "ON CONFLICT (id) DO UPDATE SET status = 'active'")
     db.x(conn, "INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens, "
-               "supports_json_schema, capabilities, enabled, checked_on) VALUES "
+               "supports_json_schema, capabilities, enabled, checked_on, terms_reference, "
+               "terms_source, terms_checked_on) VALUES "
                "('gemini-test-v1', 'T1', 'gemini', 'gemini-test-v1', 'gemini', 32000, true, "
-               "'{json_schema}', true, '2026-12-07') ON CONFLICT (id) DO NOTHING")
-    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = 'gemini-test-v1', pinned_on = '2026-12-07' "
+               "'{json_schema}', true, '2026-12-07', 'the clause as this test read it', "
+               " 'https://example.invalid/model-terms', CURRENT_DATE) "
+               "ON CONFLICT (id) DO NOTHING")
+    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = 'gemini-test-v1', "
+               "pinned_on = '2026-12-07', record_path = 'docs/00-m0-decisions/02-provider-terms.md', "
+               " basis = 'this test moves the pin to gemini-test-v1 on the same provider, as a model change' "
                "WHERE stage_key = 'requirements' AND role = 'author'")
 
 
@@ -127,9 +143,9 @@ class _Sends:
         self.status = status
         self.body = body
 
-    def __call__(self, prepared: PreparedRequest, timeout_seconds: float) -> tuple[int, str]:
+    def __call__(self, prepared: PreparedRequest, timeout_seconds: float) -> WireAnswer:
         self.sent.append(prepared)
-        return self.status, self.body
+        return WireAnswer(self.status, self.body)
 
 
 # --- the transport refuses what it cannot prove ------------------------------
@@ -164,8 +180,10 @@ def test_a_transport_dials_with_its_reservation_and_not_again_after_close(conn, 
                              tokens_in=10, tokens_out=10)
     sends = _Sends()
     monkeypatch.setattr(transport_mod, "_send", sends)
-    live = LiveTransport(activation=held, reservation=reserved)
-    assert live.post(PREPARED) == (200, '{"ok": true}')
+    # bound to the request's origin: an unbound transport for a network provider does not exist,
+    # and nothing here dials because _send is patched
+    live = LiveTransport(activation=held, reservation=reserved, endpoint=PREPARED.url)
+    assert live.post(PREPARED) == WireAnswer(200, '{"ok": true}')
     assert len(sends.sent) == 1
     live.close()
     with pytest.raises(DormantAdapter, match="settled and closed"):
@@ -184,8 +202,8 @@ def test_a_withdrawn_activation_stops_a_transport_that_already_exists(conn, monk
                              tokens_in=10, tokens_out=10)
     sends = _Sends()
     monkeypatch.setattr(transport_mod, "_send", sends)
-    live = LiveTransport(activation=held, reservation=reserved)
-    assert live.post(PREPARED)[0] == 200
+    live = LiveTransport(activation=held, reservation=reserved, endpoint=PREPARED.url)
+    assert live.post(PREPARED).status == 200
 
     _deactivate(root)
 
@@ -285,10 +303,15 @@ def test_a_provider_this_build_does_not_ship_can_be_driven_through_the_path_in_p
                "VALUES ('free-second', 'Second free provider', '{synthetic,public}', "
                "'https://example.invalid', 'active') ON CONFLICT (id) DO NOTHING")
     db.x(conn, "INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens, "
-               "supports_json_schema, capabilities, enabled, checked_on) VALUES "
+               "supports_json_schema, capabilities, enabled, checked_on, terms_reference, "
+               "terms_source, terms_checked_on) VALUES "
                "('free-second-v1', 'T1', 'free-second', 'free-second-v1', 'openai-shape', 32000, true, "
-               "'{json_schema}', true, '2026-12-08') ON CONFLICT (id) DO NOTHING")
-    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = 'free-second-v1', pinned_on = '2026-12-08' "
+               "'{json_schema}', true, '2026-12-08', 'the clause as this test read it', "
+               " 'https://example.invalid/model-terms', CURRENT_DATE) "
+               "ON CONFLICT (id) DO NOTHING")
+    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = 'free-second-v1', "
+               "pinned_on = '2026-12-08', record_path = 'docs/00-m0-decisions/02-provider-terms.md', "
+               " basis = 'this test moves the pin to free-second-v1 on the same provider, as a model change' "
                "WHERE stage_key = 'requirements' AND role = 'author'")
     monkeypatch.setattr(adapters, "IMPLEMENTED",
                         {**adapters.IMPLEMENTED, "free-second": adapters.GeminiAdapter})
@@ -315,6 +338,48 @@ def test_a_provider_this_build_does_not_ship_can_be_driven_through_the_path_in_p
     assert "free-second" not in source, "the execution path knows no provider by name"
 
 
+def test_the_reasoning_a_call_reported_is_stored_beside_the_headroom_it_assumed(
+        conn, project, monkeypatch) -> None:
+    """R9-11 end to end: the detail is read, stored on the attempt, and the headroom the call was
+    asked for is on the same row, so the assumption can be checked against the observation."""
+    db.x(conn, "INSERT INTO provider (id, name, allowed_data_classes, terms_url, status) "
+               "VALUES ('groq', 'Groq', '{synthetic,public}', 'https://example.invalid', 'active') "
+               "ON CONFLICT (id) DO NOTHING")
+    db.x(conn, "INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens, "
+               "supports_json_schema, capabilities, enabled, checked_on, terms_reference, "
+               "terms_source, terms_checked_on) VALUES "
+               "('groq-oss-v1', 'T1', 'groq', 'openai/gpt-oss-120b-headroom', 'openai-shape', 32000, true, "
+               "'{json_schema}', true, '2026-12-08', 'the clause as this test read it', "
+               " 'https://example.invalid/model-terms', CURRENT_DATE) "
+               "ON CONFLICT (id) DO NOTHING")
+    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = 'groq-oss-v1', "
+               "pinned_on = '2026-12-08', record_path = 'docs/00-m0-decisions/02-provider-terms.md', "
+               " basis = 'this test moves the pin to groq-oss-v1 on the same provider, as a model change' "
+               "WHERE stage_key = 'requirements' AND role = 'author'")
+    attempt = _attempt(conn, project)
+    answer = {"id": "chatcmpl-1",
+              "choices": [{"message": {"content": "{\"summary\": \"ok\"}"},
+                           "finish_reason": "stop"}],
+              "usage": {"prompt_tokens": 11, "completion_tokens": 900, "total_tokens": 911,
+                        "completion_tokens_details": {"reasoning_tokens": 300}}}
+    wire, _built = wire_harness.install(
+        monkeypatch,
+        answers={"https://api.groq.com/openai/v1/chat/completions": (200, json.dumps(answer))})
+    monkeypatch.setattr("pipe.routed_call.authorization_for", lambda provider_id: _activation("groq"))
+
+    outcome = execution.run(conn, attempt=attempt, stage_key="requirements", role="author",
+                            project=project, prompt_text=PROMPT, max_output_tokens=1024)
+    assert outcome["reasoning_tokens"] == 300
+    assert len(wire.calls) == 1
+    row = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt["id"],))
+    assert row["reasoning_tokens"] == 300, "what the provider reported is stored on the attempt"
+    assert row["reasoning_headroom"] >= row["reasoning_tokens"], (
+        "the headroom the call was asked for covers the reasoning it turned out to spend: a "
+        "headroom under the observed reasoning would have cut a 1024-token answer")
+    assert json.loads(wire.calls[0].body)["max_completion_tokens"] == 1024 + row["reasoning_headroom"], (
+        "and the request asked for the answer the stage wanted plus exactly that headroom")
+
+
 def test_the_runner_holds_no_route_of_its_own() -> None:
     """Mechanically: the runner names no transport, no adapter builder and no quota call."""
     source = (ROOT / "src" / "pipe" / "runner.py").read_text(encoding="utf-8")
@@ -326,3 +391,84 @@ def test_the_runner_holds_no_route_of_its_own() -> None:
               if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)}
     assert "run" in called, "the runner calls the execution path"
     assert "call_classified" not in called, "and classifies nothing of its own"
+
+
+BROWSER_WORKER_SCRIPT = '''import json, sys
+from pathlib import Path
+
+args = sys.argv[1:]
+out = Path(args[args.index("--out") + 1])
+answer = Path(SIDECAR).read_text()
+if MODE == "good":
+    out.write_text(json.dumps({"text": answer, "complete": True,
+                               "page_text": "ChatGPT said: here is the stage answer"}))
+else:
+    out.write_text(json.dumps({"text": "Sure, here is a poem about the sea.", "complete": True,
+                               "page_text": "ChatGPT said: Sure, here is a poem about the sea."}))
+'''
+
+
+def _install_browser_worker(monkeypatch, tmp_path, *, mode: str = "good"):
+    """A fake worker that answers in the requirements stage's shape, or refuses to answer in it."""
+    from pipe.stubs import StubAgents
+
+    sidecar = tmp_path / "browser-answer.json"
+    sidecar.write_text(json.dumps(StubAgents().author_output("requirements")), encoding="utf-8")
+    script = tmp_path / "fake-browser-worker"
+    script.write_text(BROWSER_WORKER_SCRIPT.replace("SIDECAR", repr(str(sidecar)))
+                      .replace("MODE", repr(mode)))
+    monkeypatch.setenv("PIPE_BROWSER_WORKER", str(script))
+    return script
+
+
+def test_a_stage_can_be_served_by_the_browser_worker(conn, store, project, tmp_path,
+                                                     monkeypatch) -> None:
+    """The stage path reaches the worker, and what it records is neither live nor a stub."""
+    _install_browser_worker(monkeypatch, tmp_path)
+
+    def refuse(*args, **kwargs):
+        raise AssertionError("the browser route constructed a live transport")
+
+    monkeypatch.setattr(execution, "LiveTransport", refuse)
+    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path),
+                              serve_with="browser")
+    assert result["state"] == "in_review", "the browser answer did not carry the stage forward"
+    assert db.q(conn, "SELECT * FROM quota_state") == [], (
+        "the browser route reserved provider capacity for a call that spends nothing")
+    row = db.q1(conn, "SELECT serving_transport, serving_model_id, serving_provider_id, status "
+                      "FROM attempt WHERE status = 'ok' ORDER BY started_at DESC LIMIT 1")
+    assert row["serving_transport"] == "browser", (
+        "a browser-served stage recorded as live would claim an activation and a reservation "
+        "that never existed, and as stub would claim the answer was a fixture")
+    assert row["serving_provider_id"] == "browser-chat"
+
+
+def test_the_browser_route_refuses_client_material(conn, store, project, tmp_path,
+                                                   monkeypatch) -> None:
+    """A confidential project never reaches the page, whatever the run asked for."""
+    _install_browser_worker(monkeypatch, tmp_path)
+    # project.data_class is immutable in the database, so the guard is exercised where it lives:
+    # the route refuses the class it is handed, and no run can hand it another one.
+    attempt = {"id": "attempt-not-written", "stage_id": "stage-not-written",
+               "provider_id": None, "model_id": None}
+    with pytest.raises(execution.routed_call.CallRefused, match="consumer chat page"):
+        execution.run_browser(conn, attempt=attempt, stage_key="requirements",
+                              project={**project, "data_class": "confidential"},
+                              prompt_text="ROLE: author", serve_with="browser")
+
+
+def test_a_page_that_does_not_answer_in_the_requested_shape_fails_the_stage(
+        conn, store, project, tmp_path, monkeypatch) -> None:
+    """Not the requested JSON is a failed stage, not a stub that passes and not a quiet retry."""
+    _install_browser_worker(monkeypatch, tmp_path, mode="not_json")
+    with pytest.raises(runner.RunRefused):
+        runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path),
+                         serve_with="browser")
+    logged = db.q(conn, "SELECT payload_json FROM event_log WHERE type = 'call.failed_detail' "
+                        "ORDER BY ts DESC LIMIT 3")
+    said = " ".join(json.dumps(row["payload_json"]) for row in logged)
+    assert "poem" in said or "not JSON" in said, (
+        "the failure has to carry what the page actually said, or there is nothing to read: "
+        f"{said[:400]}")
+    row = db.q1(conn, "SELECT status FROM attempt ORDER BY started_at DESC LIMIT 1")
+    assert row["status"] != "ok", "a page that did not answer the question completed the attempt"

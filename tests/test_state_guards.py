@@ -145,7 +145,7 @@ def test_approval_refused_when_the_bundle_has_stale_versions(conn, store, projec
     db.x(conn, "UPDATE artifact_version SET status = 'stale' WHERE id = ANY(%s)",
          (list(db.q1(conn, "SELECT version_ids FROM bundle LIMIT 1")["version_ids"]),))
     with pytest.raises(review.ApprovalRefused, match="stale versions"):
-        review.record_approval(conn, stage, approver="client", role="client", evidence_ref="paper")
+        review.record_approval(conn, stage, store, approver="client", role="client", evidence_ref="paper")
 
 
 def test_invalidation_of_a_stage_that_never_started_is_a_no_op(conn, store, project, tmp_path):

@@ -2,17 +2,20 @@
 from __future__ import annotations
 
 import json
-import os
 from dataclasses import dataclass
 from typing import Any
 
+from .. import secrets
 from .base import (
+    USER_AGENT,
     Adapter,
     MalformedResponse,
     PreparedRequest,
     Request,
     Response,
-    TransportError,
+    WireAnswer,
+    http_error,
+    require_complete,
     require_object,
     usage_from,
 )
@@ -23,6 +26,11 @@ BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 @dataclass
 class GeminiAdapter(Adapter):
     provider_key: str = "gemini"
+    # The destination this adapter is bound to, declared here rather than left to the request it
+    # builds: execution reads this attribute to bind the transport, so an adapter without it is a
+    # provider that can never dial. The per-request URL carries the model, and the transport
+    # compares origins, so BASE is the binding and prepare() is free to append the model.
+    endpoint: str = BASE
     credential_env: str = "GEMINI_API_KEY"
 
     def prepare(self, request: Request) -> PreparedRequest:
@@ -36,16 +44,17 @@ class GeminiAdapter(Adapter):
                 "temperature": request.temperature,
             },
         }
-        headers = {"content-type": "application/json"}
-        key = os.environ.get(self.credential_env)
+        headers = {"content-type": "application/json", "user-agent": USER_AGENT}
+        key = secrets.credential(self.credential_env)
         if key:
             headers["x-goog-api-key"] = key
         return PreparedRequest(f"{BASE}/{request.model_id}:generateContent", headers,
                                json.dumps(body, sort_keys=True, separators=(",", ":")).encode("utf-8"))
 
-    def parse(self, prepared: PreparedRequest, status: int, raw: str) -> Response:
-        if status >= 400:
-            raise TransportError(f"gemini: HTTP {status}: {raw[:400]}", status=status)
+    def parse(self, prepared: PreparedRequest, answer: WireAnswer) -> Response:
+        if answer.status >= 400:
+            raise http_error("gemini", answer)
+        raw = answer.raw
         data = require_object(raw, what="gemini response")
         candidates = data.get("candidates")
         if not isinstance(candidates, list) or not candidates:
@@ -58,9 +67,11 @@ class GeminiAdapter(Adapter):
         if not isinstance(parts, list) or not parts:
             raise MalformedResponse("gemini: the candidate carries no parts")
         text = "".join(part.get("text", "") for part in parts if isinstance(part, dict))
-        parsed = require_object(text, what="gemini answer") if text.strip() else None
         usage = usage_from(data.get("usageMetadata"), input_key="promptTokenCount",
                            output_key="candidatesTokenCount", total_key="totalTokenCount")
+        # parsed before the truncation check on purpose: a cut call still reports what it spent
+        require_complete(first.get("finishReason"), what="gemini answer", usage=usage)
+        parsed = require_object(text, what="gemini answer") if text.strip() else None
         request_id = data.get("responseId")
         return Response(text=text, parsed=parsed, usage=usage,
                         provider_request_id=request_id if isinstance(request_id, str) else None,

@@ -25,8 +25,10 @@ def stage(conn):
     # which provider may actually be routed to is the allowlist's job (test_activation.py).
     db.x(conn, "INSERT INTO provider (id, name, allowed_data_classes, terms_url, status) "
                "VALUES ('gemini', 'Gemini', '{synthetic}', 'https://example.invalid', 'active')")
-    db.x(conn, "INSERT INTO model_registry (id, tier, provider_id, model_id, family, enabled) "
-               "VALUES ('gemini-flash', 'T2', 'gemini', 'gemini-2.5-flash', 'gemini', true)")
+    db.x(conn, "INSERT INTO model_registry (id, tier, provider_id, model_id, family, enabled, "
+               "terms_reference, terms_source, terms_checked_on) "
+               "VALUES ('gemini-flash', 'T2', 'gemini', 'gemini-2.5-flash', 'gemini', true, "
+               "'the clause as this test read it', 'https://example.invalid/model-terms', CURRENT_DATE)")
     return projects.stage_row(conn, PROJECT, "requirements")
 
 

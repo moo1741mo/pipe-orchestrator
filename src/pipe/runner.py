@@ -7,6 +7,7 @@ leaves the stage ``in_review`` with a bundle written to disk.
 from __future__ import annotations
 
 import json
+from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any, cast
 
@@ -16,12 +17,14 @@ from . import (
     artifacts,
     attempts,
     bundles,
+    checklist,
     db,
     events,
     execution,
     failures,
     faults,
     gates,
+    headroom,
     invalidation,
     paths,
     projects,
@@ -29,13 +32,33 @@ from . import (
     protected,
     registry,
     routed_call,
+    selfbundle,
     state,
 )
-from .hashing import canonical_hash, sha256_text
+from . import (
+    budget as budget_mod,
+)
+from .hashing import sha256_text
 from .store import ArtifactStore
 from .stubs import StubAgents
 
-STUB_TOOL_VERSION = "stub-gate-replay/1 (M1 stub agents: no command ran)"
+# The replay marker lives with the gate rows that carry it, so a reader of gate_result
+# does not have to import the runner to find out what a replay looks like.
+STUB_TOOL_VERSION = gates.REPLAY_TOOL_VERSION
+
+_RUN_TREE: dict[str, str] = {}
+
+
+def _run_tree() -> str:
+    """The tree the gates run on, measured once per process.
+
+    Measured, not remembered: selfbundle.source_tree reads the files and hashes them. Once
+    per process is once per run for the CLI, and it keeps a test that runs a dozen stages
+    from hashing the tree a dozen times.
+    """
+    if "tree_sha256" not in _RUN_TREE:
+        _RUN_TREE["tree_sha256"] = selfbundle.source_tree(paths.ROOT)["tree_sha256"]
+    return _RUN_TREE["tree_sha256"]
 
 
 class RunRefused(RuntimeError):
@@ -56,8 +79,26 @@ def _catalog() -> dict[str, Any]:
                 json.loads((paths.fixtures_dir() / "catalog.json").read_text(encoding="utf-8")))
 
 
-def _input_bundle_hash(upstream: list[dict[str, Any]]) -> str:
-    return canonical_hash([[v["logical_name"], v["version_no"], v["content_hash"]] for v in upstream])
+def _input_bundle_hash(upstream: list[dict[str, Any]], brief: dict[str, Any] | None = None) -> str:
+    return projects.input_hash(upstream, brief)
+
+
+def _pinned_brief(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, Any],
+                  stage: dict[str, Any], upstream: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The revision of the brief the stage's latest author attempt was made against.
+
+    A repair must not read "the newest brief": a version registered after the author ran would
+    give the repair words the author never saw. The revision comes from the author attempt's own
+    input hash. If none reproduces it the repair refuses rather than guess.
+    """
+    if projects.BRIEF_FOR_STAGE.get(stage["stage_key"]) is None:
+        return None
+    brief = projects.brief_used(conn, store, project, stage, upstream)
+    if brief is None:
+        raise RunRefused(
+            f"no registered {projects.BRIEF_FOR_STAGE[stage['stage_key']]} brief reproduces the "
+            "author attempt's input hash; the repair will not guess which words the author was given")
+    return brief
 
 
 def _store_output(conn: psycopg.Connection, store: ArtifactStore, *, project: dict[str, Any],
@@ -110,7 +151,8 @@ def _link_edges(conn: psycopg.Connection, upstream: list[dict[str, Any]], versio
 
 
 def _record_gates(conn: psycopg.Connection, store: ArtifactStore, stage: dict[str, Any],
-                  attempt: dict[str, Any], stubs: StubAgents, scenario_index: int) -> list[dict[str, Any]]:
+                  attempt: dict[str, Any], stubs: StubAgents, scenario_index: int,
+                  *, source_tree_hash: str) -> list[dict[str, Any]]:
     scenario = stubs.gate_scenario(stage["stage_key"], scenario_index)
     failures = scenario.get("failures", {})
     scores = scenario.get("scores", {})
@@ -137,11 +179,14 @@ def _record_gates(conn: psycopg.Connection, store: ArtifactStore, stage: dict[st
             score=scores.get(gate["id"]),
             duration_ms=duration,
             # M1 runs stub agents: no command ran, and the evidence says so instead of
-            # borrowing a real exit code. The tree hash is the one this replay is for.
+            # borrowing a real exit code. The tree hash is the tree this replay was
+            # recorded for: a real digest, which is what makes a bundle built on another
+            # tree refusable, and the stub tool version above is what stops that digest
+            # being read as a live run.
             exit_code=0 if status == "pass" else (2 if status == "error" else 1),
             started_at=datetime.now(timezone.utc),
             tool_version=STUB_TOOL_VERSION,
-            source_tree_hash=sha256_text(f"{stage['project_id']}|{stage['stage_key']}|stub-replay"),
+            source_tree_hash=source_tree_hash,
         )
         results.append(result)
         _fault_point("gates-between-results")
@@ -162,26 +207,270 @@ def _context_budget(pin: dict[str, Any]) -> int | None:
     return max(int(window) - int(window) // 4, 1)
 
 
+def _answer_budget(conn: psycopg.Connection, stage: dict[str, Any]) -> int:
+    """How large an answer this stage asks the provider for.
+
+    A context window is a cap, not a target. The stage declares the answer its job needs in
+    ``stage_def.answer_tokens`` and the window only limits it; asking for the window-derived maximum
+    is what produced a 24000-token completion request for a stage that writes one document. A stage
+    that declares nothing gets the smallest sensible answer, never the window.
+
+    The column arrives with 0018, and some tests build a database at an older level on purpose, so
+    its absence is answered rather than raised: a schema without the column declares nothing.
+    """
+    present = db.q1(
+        conn,
+        "SELECT 1 AS present FROM information_schema.columns "
+        "WHERE table_name = 'stage_def' AND column_name = 'answer_tokens'",
+    )
+    if present is None:
+        return 1024
+    row = db.q1(conn, "SELECT answer_tokens FROM stage_def WHERE key = %s", (stage["stage_key"],))
+    declared = row["answer_tokens"] if row is not None else None
+    return int(declared) if declared else 1024
+
+
+@dataclass(frozen=True)
+class Shrink:
+    """What a provider's measured ceiling left for the prompt, and the terms it left it in."""
+
+    budget: int
+    ceiling: int
+    answer: int
+    headroom: int
+    # the completion the request will ask for, floor and headroom included, so the reason a shrunk
+    # prompt produces names the number that actually took the room
+    ask: int = 0
+
+
+def _overflow_caused_by_the_answer_budget(overflow: failures.ContextOverflow,
+                                          shrink: Shrink | None) -> failures.ContextOverflow:
+    """An overflow from a shrunk prompt is a budget problem, not a context-ladder problem.
+
+    Without a ceiling the ladder's refusal stands exactly as it is. With one, the reason names the
+    terms that produced the small prompt, so the next reader is sent to the answer budget rather
+    than to the context ladder, which has already done everything it can.
+    """
+    if shrink is None:
+        return overflow
+    return failures.ContextOverflow(
+        f"{overflow.reason}; the {shrink.budget}-token prompt budget is what the provider's "
+        f"{shrink.ceiling}-token request budget left after this stage's {shrink.ask}-token "
+        f"completion ask ({shrink.answer}-token answer plus {shrink.headroom} tokens of reasoning "
+        f"headroom, floored at {budget_mod.COMPLETION_FLOOR_TOKENS} for a model that reasons), so "
+        f"the answer budget is the number to bring down, not the context ladder",
+        reduced=True,
+        protected_keys=overflow.protected_keys,
+        protected_tokens=overflow.protected_tokens,
+        budget=overflow.budget)
+
+
+def _answer_effort(conn: psycopg.Connection, stage: dict[str, Any],
+                   model_id: str) -> tuple[str | None, str | None]:
+    """What the stage declared for this model, and what the call may send: (declared, applied).
+
+    The value is declared per stage, like the model and the answer budget, and it comes from
+    ``stage_def`` and from nowhere else. A family that accepts efforts refuses one it does not list,
+    here, because the provider answers that with a 400 and a 400 costs a call to learn what the
+    registry already knows. A model that takes no effort gets ``None`` as the applied value, and the
+    declared value is returned beside it so the attempt can record that the stage asked for depth
+    the model could not give rather than losing the fact.
+    """
+    present = db.q1(
+        conn,
+        "SELECT 1 AS present FROM information_schema.columns "
+        "WHERE table_name = 'stage_def' AND column_name = 'reasoning_effort'",
+    )
+    if present is None:
+        return None, None
+    row = db.q1(conn, "SELECT reasoning_effort FROM stage_def WHERE key = %s",
+                (stage["stage_key"],))
+    declared = row["reasoning_effort"] if row is not None else None
+    try:
+        return declared, budget_mod.validate_effort(model_id, declared)
+    except ValueError as refused:
+        raise RunRefused(str(refused)) from refused
+
+
+def _recorded_correction(conn: psycopg.Connection, stage: dict[str, Any],
+                         wanted: int) -> tuple[int, str, str, int] | None:
+    """The corrected ask a cut completion earned for this stage: (headroom, basis, attempt id).
+
+    Read from the latest attempt at the stage, and only while that attempt is the one that carries
+    the correction: once the retry has run, its own row is the latest and the correction is history.
+    """
+    row = db.q1(
+        conn,
+        "SELECT id, corrected_completion, retry_index FROM attempt WHERE stage_id = %s "
+        "ORDER BY finished_at DESC NULLS LAST, started_at DESC LIMIT 1",
+        (stage["id"],),
+    )
+    if row is None or row["corrected_completion"] is None:
+        return None
+    corrected = int(row["corrected_completion"])
+    # the index is read from the row the retry answers, never counted, so a re-run after a crash
+    # computes the same key and finds the retry it already made
+    index = int(row["retry_index"] or 1)
+    return (max(corrected - int(wanted), 0),
+            (f"the corrected ask recorded on the attempt that was cut at the budget: {corrected} "
+             f"completion tokens for a {wanted}-token answer"),
+            str(row["id"]), index)
+
+
+def _record_effort(conn: psycopg.Connection, attempt_id: str, *, declared: str | None,
+                   applied: str | None) -> None:
+    """Write what the stage declared and what the call sent, on a schema that has the columns."""
+    present = db.q1(
+        conn,
+        "SELECT 1 AS present FROM information_schema.columns "
+        "WHERE table_name = 'attempt' AND column_name = 'reasoning_effort_declared'",
+    )
+    if present is not None:
+        db.x(conn, "UPDATE attempt SET reasoning_effort_declared = %s, reasoning_effort_applied = %s "
+                   "WHERE id = %s", (declared, applied, attempt_id))
+
+
+def _reasoning_headroom(conn: psycopg.Connection, *, stage_id: str | None, model_id: str,
+                        reasoning_effort: str | None) -> tuple[int, str]:
+    """The headroom for this stage, from the one implementation in ``headroom``."""
+    return headroom.for_stage(conn, stage_id=stage_id, model_id=model_id,
+                              reasoning_effort=reasoning_effort)
+
+
+def _pin_model(pin: dict[str, Any]) -> str:
+    """The model a pin names, or the empty string when it names none.
+
+    Three places ask this question - the ceiling reader, the serve path and the repair path - and
+    they must answer it the same way: a pin without a model id reaches the effort and headroom
+    lookups as the empty string, which is a state the lookups answer for, rather than as the string
+    "None", which is a model nobody pinned.
+    """
+    return str(pin.get("model_id") or "")
+
+
+def _shrink_to_the_ceiling(conn: psycopg.Connection, stage: dict[str, Any],
+                           pin: dict[str, Any], budget: int | None,
+                           *, wanted: int, headroom: int) -> Shrink | None:
+    """Apply the ceiling the last 413 measured to this attempt's prompt budget.
+
+    A 413 measured the whole request, so the prompt may only take what the ceiling leaves after the
+    completion the call will ask for: the answer plus the reasoning headroom. Shrinking the prompt to
+    the ceiling itself re-sends a request that is still over it and earns a second 413. The reduced
+    pack is a materially different input, so its record is written on the attempt like any other
+    reduction (R4-3).
+
+    ``wanted`` is the answer budget the request asks for, and it is a separate number from
+    ``budget``, which is how large the prompt may be. They are not interchangeable: feeding the
+    prompt budget in as the answer computes a completion larger than the whole ceiling, which leaves
+    zero for the prompt and would build an empty pack. When the ceiling cannot cover the completion
+    the stage asks for at all, this refuses and names both numbers rather than packing nothing.
+    """
+    model_id = _pin_model(pin)
+    row = db.q1(
+        conn,
+        """
+        SELECT shrink_to, error_class FROM attempt
+         WHERE stage_id = %s AND error_class IN ('request_too_large', 'token_window_exhausted')
+           AND model_id = %s AND shrink_to IS NOT NULL
+         ORDER BY finished_at DESC NULLS LAST
+         LIMIT 1
+        """,
+        (stage["id"], model_id),
+    )
+    if row is None or row["shrink_to"] is None:
+        return None
+    ceiling = int(row["shrink_to"])
+    # A refusal about the minute's token window measures the request against the window's budget,
+    # not against a per-request ceiling, so the number is the same and its name is not.
+    basis = ("the provider's per-minute window of" if row["error_class"] == "token_window_exhausted"
+             else "the provider's ceiling of")
+    ask = budget_mod.output_budget(model_id, wanted, headroom=headroom)
+    allowance = budget_mod.prompt_allowance(ceiling, ask)
+    if allowance <= 0:
+        raise RunRefused(
+            f"{basis} {ceiling} tokens leaves nothing for the prompt once the "
+            f"{wanted}-token answer and {headroom} tokens of headroom are counted, so no retry is "
+            f"built: the answer budget is the number to bring down")
+    shrunk = allowance if budget is None else min(budget, allowance)
+    return Shrink(budget=shrunk, ceiling=ceiling, answer=int(wanted), headroom=headroom,
+                  ask=ask)
+
+
+def _serve(conn: psycopg.Connection, *, attempt: dict[str, Any], stage: dict[str, Any],
+           project: dict[str, Any], prompt_text: str | None, max_output_tokens: int,
+           stubs: StubAgents, reasoning_effort: str | None = None, headroom: int | None = None,
+           defects: list[str] | None = None, serve_with: str | None = None) -> dict[str, Any]:
+    """One stage answer: from the browser worker when that route is named, otherwise the pin's.
+
+    The route is chosen here and only here, so the stage path has one place that decides what
+    serves a stage, and the browser route cannot be entered by a pin or by a provider refusing.
+    """
+    if serve_with == "browser":
+        return execution.run_browser(conn, attempt=attempt, stage_key=stage["stage_key"],
+                                     project=project, prompt_text=prompt_text,
+                                     max_output_tokens=max_output_tokens, serve_with=serve_with)
+    call_kwargs: dict[str, Any] = {
+        "attempt": attempt, "stage_key": stage["stage_key"], "role": "author", "project": project,
+        "stubs": stubs, "prompt_text": prompt_text, "max_output_tokens": max_output_tokens,
+        "reasoning_effort": reasoning_effort, "headroom": headroom}
+    if defects is not None:
+        # only a repair carries defects: passing the key with None would make every author call
+        # look like a repair to anything that reads the call by its arguments
+        call_kwargs["defects"] = defects
+    return execution.run(conn, **call_kwargs)
+
+
 def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, Any],
-            stage: dict[str, Any], stubs: StubAgents, catalog: dict[str, Any]) -> dict[str, Any]:
+            stage: dict[str, Any], stubs: StubAgents, catalog: dict[str, Any],
+            serve_with: str | None = None) -> dict[str, Any]:
     upstream = prompt.upstream_versions(conn, project, stage)
     pin = registry.model_pin(conn, stage["stage_key"], "author")
     if pin is None:
         raise RunRefused(f"no author model pinned for {stage['stage_key']}")
+    brief = None
+    brief_name = projects.BRIEF_FOR_STAGE.get(stage["stage_key"])
+    if brief_name is not None:
+        brief = projects.latest_brief(conn, store, project["id"], brief_name)
+        if brief is None:
+            raise RunRefused(
+                f"{stage['stage_key']} needs a {brief_name} brief and the project has none; "
+                f"register one with `pipe project brief {project['name']} --name {brief_name} --file F`. "
+                "There is no fall back to the catalog title.")
     # The pack is built against the pinned model's context window when the registry knows it, and
     # the record of that pack is written on the attempt: a reduced prompt is a materially different
     # input, so it is never silent (R4-3).
-    budget = _context_budget(pin)
+    wanted = _answer_budget(conn, stage)
+    model_id = _pin_model(pin)
+    declared_effort, effort = _answer_effort(conn, stage, model_id)
+    headroom, headroom_basis = _reasoning_headroom(conn, stage_id=stage["id"], model_id=model_id,
+                                                   reasoning_effort=effort)
+    correction = _recorded_correction(conn, stage, wanted)
+    corrected_from: str | None = None
+    corrected_index: int | None = None
+    if correction is not None:
+        headroom, headroom_basis, corrected_from, corrected_index = correction
+    events.log_event(conn, "orchestrator", "budget.headroom",
+                     {"tokens": headroom, "basis": headroom_basis, "stage": stage["stage_key"],
+                      "model": model_id, "reasoning_effort": effort,
+                      "declared_reasoning_effort": declared_effort},
+                     project_id=project["id"], stage_id=stage["id"])
+    shrink = _shrink_to_the_ceiling(conn, stage, pin, _context_budget(pin), wanted=wanted,
+                                    headroom=headroom)
+    budget = shrink.budget if shrink is not None else _context_budget(pin)
     packed = None
     if budget is None:
         prompt_text = prompt.build_author_prompt(
-            conn, store, project=project, stage=stage, catalog=catalog, upstream_versions=upstream
+            conn, store, project=project, stage=stage, catalog=catalog, upstream_versions=upstream,
+            brief=brief,
         )
     else:
-        prompt_text, packed = prompt.packed_author_prompt(
-            conn, store, project=project, stage=stage, catalog=catalog,
-            upstream_versions=upstream, budget=budget
-        )
+        try:
+            prompt_text, packed = prompt.packed_author_prompt(
+                conn, store, project=project, stage=stage, catalog=catalog,
+                upstream_versions=upstream, budget=budget, brief=brief
+            )
+        except failures.ContextOverflow as overflow:
+            raise _overflow_caused_by_the_answer_budget(overflow, shrink) from overflow
     attempt, _created = attempts.get_or_create(
         conn,
         stage=stage,
@@ -189,9 +478,14 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
         inner_index=stage["inner_repairs_used"],
         pin=pin,
         prompt_hash=sha256_text(prompt_text),
-        input_bundle_hash=_input_bundle_hash(upstream),
+        input_bundle_hash=_input_bundle_hash(upstream, brief),
         input_version_ids=[v["id"] for v in upstream],
+        # a retry answers the attempt that was cut, and the key carries that, so the second attempt
+        # is a new row by construction rather than by a later update on the row it replaces
+        retry_of=corrected_from,
+        retry_index=corrected_index,
     )
+    _record_effort(conn, attempt["id"], declared=declared_effort, applied=effort)
     # The routing decision is written by the execution path, against this exact attempt, whether
     # the call may proceed or not. It is not written here: a second writer is a second route, and
     # this module no longer decides whether a provider may be dialled.
@@ -208,10 +502,12 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
         # applied exactly once. A caller that catches CallFailed reports it and does not apply it
         # again. This module constructs no transport and holds no route of its own.
         try:
-            served = execution.run(conn, attempt=attempt, stage_key=stage["stage_key"],
-                                   role="author", project=project, stubs=stubs,
-                                   prompt_text=prompt_text,
-                                   max_output_tokens=budget if budget is not None else 1024)
+            served = _serve(conn, attempt=attempt, stage=stage, project=project,
+                            prompt_text=prompt_text,
+                            # the reasoning headroom is applied once, inside
+                            # prompt.author_request, so this is the answer the stage wants
+                            max_output_tokens=wanted, stubs=stubs, reasoning_effort=effort,
+                            headroom=headroom, serve_with=serve_with)
         except routed_call.CallRefused as refused:
             # The call may not be made at all: no transport was constructed, and the stage stops
             # here with the reason the decision recorded.
@@ -257,7 +553,8 @@ def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
             tokens_out=served["tokens_out"] if served["tokens_out"] is not None else 400,
             serving_model_id=served["serving_model_id"],
             serving_provider_id=served["serving_provider_id"],
-            serving_transport=served["serving_transport"])
+            serving_transport=served["serving_transport"],
+            deviation_reason=served.get("deviation_reason"))
         events.log_event(conn, "author", "attempt.completed",
                          {"stage": stage["stage_key"], "kind": "author", "versions": len(version_ids),
                           "served_by": served["serving_transport"]},
@@ -281,15 +578,18 @@ def _change_log_entries(change_log: Any) -> list[dict[str, Any]]:
 
 
 def _repair(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, Any],
-            stage: dict[str, Any], stubs: StubAgents, catalog: dict[str, Any]) -> dict[str, Any]:
+            stage: dict[str, Any], stubs: StubAgents, catalog: dict[str, Any],
+            serve_with: str | None = None) -> dict[str, Any]:
     from . import repair as repair_mod
 
     upstream = prompt.upstream_versions(conn, project, stage)
     pin = registry.model_pin(conn, stage["stage_key"], "author")
     if pin is None:
         raise RunRefused(f"no author model pinned for {stage['stage_key']}")
-    brief = repair_mod.build_repair_brief(conn, store, stage)
-    prompt_text = prompt.build_repair_prompt(brief=brief["text"])
+    brief = repair_mod.build_repair_brief(
+        conn, store, stage, checklist_gaps=checklist.gaps(conn, store, stage, catalog))
+    pinned = _pinned_brief(conn, store, project, stage, upstream)
+    prompt_text = prompt.build_repair_prompt(brief=brief["text"], input_brief=pinned)
     attempt, _created = attempts.get_or_create(
         conn,
         stage=stage,
@@ -297,16 +597,22 @@ def _repair(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
         inner_index=stage["inner_repairs_used"],
         pin=pin,
         prompt_hash=sha256_text(prompt_text),
-        input_bundle_hash=_input_bundle_hash(upstream),
+        input_bundle_hash=_input_bundle_hash(upstream, pinned),
         input_version_ids=[v["id"] for v in upstream],
     )
+    repair_model = _pin_model(pin)
+    repair_declared, repair_effort = _answer_effort(conn, stage, repair_model)
+    repair_headroom, _repair_basis = _reasoning_headroom(conn, stage_id=stage["id"],
+                                                         model_id=repair_model,
+                                                         reasoning_effort=repair_effort)
+    _record_effort(conn, attempt["id"], declared=repair_declared, applied=repair_effort)
     if attempt["status"] != "ok":
         try:
-            served = execution.run(conn, attempt=attempt, stage_key=stage["stage_key"],
-                                   role="author", project=project, stubs=stubs,
-                                   prompt_text=prompt_text,
-                                   max_output_tokens=_context_budget(pin) or 1024,
-                                   defects=list(brief["defect_ids"]))
+            served = _serve(conn, attempt=attempt, stage=stage, project=project,
+                            prompt_text=prompt_text,
+                            max_output_tokens=_answer_budget(conn, stage), stubs=stubs,
+                            reasoning_effort=repair_effort, headroom=repair_headroom,
+                            defects=list(brief["defect_ids"]), serve_with=serve_with)
         except routed_call.CallRefused as refused:
             events.log_event(conn, "orchestrator", "attempt.refused",
                              {"stage": stage["stage_key"], "kind": "repair", "reason": str(refused)},
@@ -353,7 +659,8 @@ def _repair(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, A
             tokens_out=served["tokens_out"] if served["tokens_out"] is not None else 400,
             serving_model_id=served["serving_model_id"],
             serving_provider_id=served["serving_provider_id"],
-            serving_transport=served["serving_transport"])
+            serving_transport=served["serving_transport"],
+            deviation_reason=served.get("deviation_reason"))
         events.log_event(conn, "author", "attempt.completed",
                          {"stage": stage["stage_key"], "kind": "repair", "versions": len(version_ids),
                           "served_by": served["serving_transport"]},
@@ -387,17 +694,22 @@ def _capacity_park(conn: psycopg.Connection, project: dict[str, Any], stage: dic
 
 def run_stage(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
               stage_key: str, stubs: StubAgents | None = None,
-              outdir: str | None = None) -> dict[str, Any]:
-    """Run one stage. A refused transition is reported as a refused run."""
+              outdir: str | None = None, serve_with: str | None = None) -> dict[str, Any]:
+    """Run one stage. A refused transition is reported as a refused run.
+
+    ``serve_with="browser"`` serves the stage from the browser worker instead of the pinned
+    provider. It is opt-in by name and it is not a fallback: nothing selects it implicitly.
+    """
     try:
-        return _run_stage(conn, store, project_ref, stage_key, stubs=stubs, outdir=outdir)
+        return _run_stage(conn, store, project_ref, stage_key, stubs=stubs, outdir=outdir,
+                          serve_with=serve_with)
     except state.TransitionRefused as exc:
         raise RunRefused(str(exc)) from exc
 
 
 def _run_stage(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
                stage_key: str, stubs: StubAgents | None = None,
-               outdir: str | None = None) -> dict[str, Any]:
+               outdir: str | None = None, serve_with: str | None = None) -> dict[str, Any]:
     stubs = stubs or StubAgents()
     catalog = _catalog()
     project = projects.require_project(conn, project_ref)
@@ -428,10 +740,10 @@ def _run_stage(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
     if stage["state"] == "authoring":
         # Resumable: a killed run leaves the stage in authoring with its attempt row.
         # _author reuses that attempt and restores any artifact it had not stored.
-        _author(conn, store, project, stage, stubs, catalog)
+        _author(conn, store, project, stage, stubs, catalog, serve_with=serve_with)
         stage = state.transition(conn, stage, "gating", actor="orchestrator", reason="authoring finished")
     elif stage["state"] == "repairing":
-        _repair(conn, store, project, stage, stubs, catalog)
+        _repair(conn, store, project, stage, stubs, catalog, serve_with=serve_with)
         stage = state.transition(conn, stage, "gating", actor="orchestrator", reason="repair finished")
     elif stage["state"] != "gating":
         raise RunRefused(f"{stage_key} is {stage['state']} and cannot be run")
@@ -445,22 +757,30 @@ def _run_stage(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
         )
         if attempt is None:
             raise RunRefused(f"{stage_key}: no attempt to gate")
-        _record_gates(conn, store, stage, attempt, stubs, stage["inner_repairs_used"])
+        _record_gates(conn, store, stage, attempt, stubs, stage["inner_repairs_used"],
+                      source_tree_hash=_run_tree())
         failures = gates.blocking_failures(conn, attempt["id"])
-        if failures and stage["inner_repairs_used"] < stage["max_inner_repairs"]:
-            stage = state.transition(conn, stage, "repairing", actor="orchestrator",
-                                     reason=f"blocking gates failed: {', '.join(f['gate_def_id'] for f in failures)}")
+        checklist_gaps = checklist.gaps(conn, store, stage, catalog)
+        if (failures or checklist_gaps) and stage["inner_repairs_used"] < stage["max_inner_repairs"]:
+            if failures:
+                reason = f"blocking gates failed: {', '.join(f['gate_def_id'] for f in failures)}"
+            else:
+                reason = (f"{len(checklist_gaps)} checklist items left unfilled by the submission")
+                events.log_event(conn, "orchestrator", "checklist.incomplete",
+                                 {"stage": stage_key, "gaps": checklist_gaps},
+                                 project_id=project["id"], stage_id=stage["id"])
+            stage = state.transition(conn, stage, "repairing", actor="orchestrator", reason=reason)
             db.x(conn, "UPDATE stage SET inner_repairs_used = inner_repairs_used + 1 WHERE id = %s",
                  (stage["id"],))
             stage = projects.stage_row(conn, project["id"], stage_key)
-            _repair(conn, store, project, stage, stubs, catalog)
+            _repair(conn, store, project, stage, stubs, catalog, serve_with=serve_with)
             stage = state.transition(conn, stage, "gating", actor="orchestrator", reason="repair finished")
             continue
         # The stage moves to in_review only once its bundle exists on disk (D-31): a crash
         # between creating the bundle row and writing the text would otherwise leave a
         # stage that is in review with nothing for the reviewer to read, and the resume
         # path refuses to run a stage that is in review.
-        bundle = bundles.create_bundle(conn, stage, store)
+        bundle = bundles.create_bundle(conn, stage, store, expected_tree_hash=_run_tree())
         _fault_point("bundle-created")
         written = bundles.write_bundle(conn, store, bundle["id"], outdir=outdir)
         stage = state.transition(conn, stage, "in_review", actor="orchestrator",
@@ -472,7 +792,8 @@ def _run_stage(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
                 "bundle_hash": bundle["bundle_hash"], "bundle_path": written["path"],
                 "tokens": written["tokens"], "text_ref": written["text_ref"],
                 "inner_repairs_used": stage["inner_repairs_used"],
-                "blocking_failures": [f["gate_def_id"] for f in failures]}
+                "blocking_failures": [f["gate_def_id"] for f in failures],
+                "checklist_gaps": checklist_gaps}
     raise RunRefused(f"{stage_key}: ended in {stage['state']}")
 
 

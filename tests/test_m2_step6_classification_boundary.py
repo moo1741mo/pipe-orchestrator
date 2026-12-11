@@ -99,10 +99,15 @@ def test_the_execution_path_classifies_a_failing_adapter_after_the_decision_is_r
                "VALUES ('gemini', 'Gemini', '{synthetic,public}', 'https://example.invalid', 'proposed') "
                "ON CONFLICT (id) DO NOTHING")
     db.x(conn, "INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens, "
-               "supports_json_schema, capabilities, enabled, checked_on) VALUES "
+               "supports_json_schema, capabilities, enabled, checked_on, terms_reference, "
+               "terms_source, terms_checked_on) VALUES "
                "('gemini-test-v1', 'T1', 'gemini', 'gemini-test-v1', 'gemini', 32000, true, "
-               "'{json_schema}', true, '2026-12-07') ON CONFLICT (id) DO NOTHING")
-    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = 'gemini-test-v1', pinned_on = '2026-12-07' "
+               "'{json_schema}', true, '2026-12-07', 'the clause as this test read it', "
+               " 'https://example.invalid/model-terms', CURRENT_DATE) "
+               "ON CONFLICT (id) DO NOTHING")
+    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = 'gemini-test-v1', "
+               "pinned_on = '2026-12-07', record_path = 'docs/00-m0-decisions/02-provider-terms.md', "
+               " basis = 'this test moves the pin to gemini-test-v1 on the same provider, as a model change' "
                "WHERE stage_key = 'requirements' AND role = 'author'")
     synthetic = activation.Activation(provider="gemini", activated_on="2026-12-07",
                                       record_path="synthetic-test-record", record_sha256="0" * 64,
@@ -144,3 +149,21 @@ def test_the_author_path_reaches_the_boundary_and_applies_once(conn, store, proj
     assert after["state"] == "authoring", "a retry is available"
     assert "provider" in (after["waiting_reason"] or "")
     assert db.scalar(conn, "SELECT count(*) FROM artifact_version") == 0
+
+
+def test_a_refusal_that_names_the_ceilings_teaches_the_reservation(conn, project) -> None:
+    """The wiring, not the arithmetic: a 429 through this boundary records the provider's own
+    ceilings, so the next attempt is refused locally instead of spending a call to be told again."""
+    stage, attempt = _stage_and_attempt(conn, project)
+
+    def call():
+        raise TransportError("rate limited", status=429, retry_after=2.0,
+                             minute_limit=30, day_limit=1000)
+
+    with pytest.raises(routed_call.CallFailed):
+        routed_call.call_classified(conn, attempt=attempt, stage=stage, call=call)
+    limits = {row["window_kind"]: row["limit"] for row in db.q(
+        conn, "SELECT * FROM quota_state WHERE provider_id = %s AND model_id = %s",
+        (attempt["provider_id"], attempt["model_id"]))}
+    assert limits.get("minute_requests") == 30, limits
+    assert limits.get("day_requests") == 1000, limits

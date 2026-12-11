@@ -265,6 +265,32 @@
       "status": "active",
       "fixture": true,
       "fixture_note": "local author slot, not a provider API: no account, no key, no network call"
+    },
+    {
+      "id": "groq",
+      "name": "Groq free tier (inference-only ZDR, synthetic and public data only)",
+      "allowed_data_classes": [
+        "synthetic",
+        "public"
+      ],
+      "terms_url": "https://console.groq.com/docs/legal/services-agreement",
+      "terms_checked_on": "2026-12-09",
+      "status": "active",
+      "fixture": false,
+      "fixture_record": "docs/00-m0-decisions/12-provider-choice-2026-12-09.md"
+    },
+    {
+      "id": "openrouter",
+      "name": "OpenRouter free endpoints (synthetic and public data only)",
+      "allowed_data_classes": [
+        "synthetic",
+        "public"
+      ],
+      "terms_url": "https://openrouter.ai/terms",
+      "terms_checked_on": "2026-12-10",
+      "status": "active",
+      "fixture": false,
+      "fixture_record": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md"
     }
   ],
   "models": [
@@ -278,6 +304,9 @@
       "supports_json_schema": true,
       "enabled": true,
       "checked_on": "2026-12-05",
+      "terms_source": "local://stub/no-terms",
+      "terms_reference": "no terms to read: the local stub slot opens no network connection and handles synthetic and public data only",
+      "terms_checked_on": "2026-12-05",
       "fixture": true,
       "fixture_note": "fixture row: recorded so the pipeline can be built and tested with no accounts; no certification run has happened (certification is M6 work)",
       "capabilities": [
@@ -294,6 +323,9 @@
       "supports_json_schema": true,
       "enabled": true,
       "checked_on": "2026-12-05",
+      "terms_source": "local://stub/no-terms",
+      "terms_reference": "no terms to read: the local stub slot opens no network connection and handles synthetic and public data only",
+      "terms_checked_on": "2026-12-05",
       "fixture": true,
       "fixture_note": "fixture row: recorded so the pipeline can be built and tested with no accounts; no certification run has happened (certification is M6 work)",
       "capabilities": [
@@ -310,165 +342,350 @@
       "supports_json_schema": true,
       "enabled": true,
       "checked_on": "2026-12-06",
+      "terms_source": "local://escalation-author/no-terms",
+      "terms_reference": "no terms to read: the local escalation slot opens no network connection and handles synthetic data only",
+      "terms_checked_on": "2026-12-06",
       "fixture": true,
       "fixture_note": "the round-4 author is the escalation agent, not the stub author that wrote rounds 1 to 3. The family id is a slot name, because plan 4.4 requires a different family, not a vendor name; no vendor id is claimed here.",
       "capabilities": [
         "json_schema"
       ]
+    },
+    {
+      "id": "groq-gpt-oss-120b",
+      "tier": "T1",
+      "provider_id": "groq",
+      "model_id": "openai/gpt-oss-120b",
+      "family": "gpt-oss",
+      "context_tokens": null,
+      "supports_json_schema": true,
+      "enabled": true,
+      "checked_on": "2026-12-09",
+      "terms_source": "https://console.groq.com/docs/legal/services-agreement, read from the live page on 2026-12-09 (page header \"Last Modified: June 22, 2026\"), quoted in docs/00-m0-decisions/11-owner-decisions-2026-12-09.md",
+      "terms_reference": "Groq Services Agreement section 4.2 \"Inputs and Outputs\", read from the live page on 2026-12-09: \"For clarity, Groq is not permitted to use Inputs or Outputs for training or fine-tuning any AI Model Services or other models, unless explicitly granted permission or instructed by Customer.\" Section 4.1 defers to per-model AI Model Terms; the Model Terms page read the same day lists only two Canopy Labs audio models, so this model is not gated.",
+      "terms_checked_on": "2026-12-09",
+      "capabilities": [
+        "json_schema"
+      ],
+      "fixture_note": "no context window recorded: none was read from a live page for this model id, so the prompt is built whole rather than budgeted against a guessed window; the free tier's 8,000 tokens per minute is the real per-request ceiling (record 11 section 5)",
+      "fixture": false,
+      "fixture_record": "docs/00-m0-decisions/13-model-pin-2026-12-09.md"
+    },
+    {
+      "id": "groq-qwen3.8-27b",
+      "tier": "T1",
+      "provider_id": "groq",
+      "model_id": "qwen/qwen3.8-27b",
+      "family": "qwen",
+      "context_tokens": null,
+      "supports_json_schema": true,
+      "enabled": true,
+      "checked_on": "2026-12-09",
+      "terms_source": "https://console.groq.com/docs/legal/services-agreement, read from the live page on 2026-12-09 (page header \"Last Modified: June 22, 2026\"), quoted in docs/00-m0-decisions/11-owner-decisions-2026-12-09.md",
+      "terms_reference": "Groq Services Agreement section 4.2 \"Inputs and Outputs\", read from the live page on 2026-12-09: \"For clarity, Groq is not permitted to use Inputs or Outputs for training or fine-tuning any AI Model Services or other models, unless explicitly granted permission or instructed by Customer.\" Section 4.1 defers to per-model AI Model Terms; the Model Terms page read the same day lists only two Canopy Labs audio models, so this model is not gated.",
+      "terms_checked_on": "2026-12-09",
+      "capabilities": [
+        "json_schema"
+      ],
+      "fixture_note": "no context window recorded: none was read from a live page for this model id, so the prompt is built whole rather than budgeted against a guessed window; the free tier's 8,000 tokens per minute is the real per-request ceiling (record 11 section 5)",
+      "fixture": false,
+      "fixture_record": "docs/00-m0-decisions/13-model-pin-2026-12-09.md"
+    },
+    {
+      "id": "openrouter-muse-ember-1-1-free",
+      "tier": "T1",
+      "provider_id": "openrouter",
+      "model_id": "meta/muse-ember-1.1:free",
+      "family": "muse-ember-1.1",
+      "context_tokens": 1048576,
+      "supports_json_schema": true,
+      "enabled": true,
+      "checked_on": "2026-12-10",
+      "terms_source": "https://openrouter.ai/terms, read from the live page on 2026-12-10; the free-model list and this model's context and zero price come from https://openrouter.ai/api/v1/models, read from the live page on 2026-12-10",
+      "terms_reference": "OpenRouter's terms plus the model list: this row is a :free endpoint whose prompt and completion price are both 0, and the free tier's 50-requests-a-day and 20-a-minute ceilings are the account's own limits",
+      "terms_checked_on": "2026-12-10",
+      "fixture": false,
+      "fixture_record": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md"
+    },
+    {
+      "id": "openrouter-nemotron-3-5-super-vl-free",
+      "tier": "T1",
+      "provider_id": "openrouter",
+      "model_id": "nvidia/nemotron-3.5-super-vl:free",
+      "family": "nemotron-3.5-super-vl",
+      "context_tokens": 1000000,
+      "supports_json_schema": true,
+      "enabled": true,
+      "checked_on": "2026-12-10",
+      "terms_source": "https://openrouter.ai/terms, read from the live page on 2026-12-10; the free-model list and this model's context and zero price come from https://openrouter.ai/api/v1/models, read from the live page on 2026-12-10",
+      "terms_reference": "OpenRouter's terms plus the model list: this row is a :free endpoint whose prompt and completion price are both 0, and the free tier's 50-requests-a-day and 20-a-minute ceilings are the account's own limits",
+      "terms_checked_on": "2026-12-10",
+      "fixture": false,
+      "fixture_record": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md"
+    },
+    {
+      "id": "openrouter-gemma-4-31b-free",
+      "tier": "T1",
+      "provider_id": "openrouter",
+      "model_id": "google/gemma-4-31b-it:free",
+      "family": "gemma-4-31b-it",
+      "context_tokens": 262144,
+      "supports_json_schema": true,
+      "enabled": true,
+      "checked_on": "2026-12-10",
+      "terms_source": "https://openrouter.ai/terms, read from the live page on 2026-12-10; the free-model list and this model's context and zero price come from https://openrouter.ai/api/v1/models, read from the live page on 2026-12-10",
+      "terms_reference": "OpenRouter's terms plus the model list: this row is a :free endpoint whose prompt and completion price are both 0, and the free tier's 50-requests-a-day and 20-a-minute ceilings are the account's own limits",
+      "terms_checked_on": "2026-12-10",
+      "fixture": false,
+      "fixture_record": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md"
     }
   ],
   "stage_pins": {
     "requirements": {
       "author": {
         "tier": "T1",
-        "model_id": "stub-author-v1",
-        "pinned_on": "2026-12-05",
+        "model_id": "openrouter-muse-ember-1-1-free",
+        "pinned_on": "2026-12-10",
+        "record_path": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md",
+        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "openrouter-nemotron-3-5-super-vl-free",
+          "openrouter-gemma-4-31b-free"
         ]
       },
       "critic": {
         "tier": "T1",
-        "model_id": "stub-critic-v1",
-        "pinned_on": "2026-12-05",
+        "model_id": "openrouter-gemma-4-31b-free",
+        "pinned_on": "2026-12-10",
+        "record_path": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md",
+        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb. The critic runs on a different family from the author, because a critic on the author's own family is not a second opinion and the database refuses it (check_critic_family): google/gemma-4-31b-it:free, also a free endpoint, with nvidia/nemotron-3.5-super-vl:free as its free fallback.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "openrouter-nemotron-3-5-super-vl-free"
         ]
       }
     },
     "design": {
       "author": {
         "tier": "T2",
-        "model_id": "stub-author-v1",
-        "pinned_on": "2026-12-05",
+        "model_id": "openrouter-muse-ember-1-1-free",
+        "pinned_on": "2026-12-10",
+        "record_path": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md",
+        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "openrouter-nemotron-3-5-super-vl-free",
+          "openrouter-gemma-4-31b-free"
         ]
       },
       "critic": {
         "tier": "T2",
-        "model_id": "stub-critic-v1",
-        "pinned_on": "2026-12-05",
+        "model_id": "openrouter-gemma-4-31b-free",
+        "pinned_on": "2026-12-10",
+        "record_path": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md",
+        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb. The critic runs on a different family from the author, because a critic on the author's own family is not a second opinion and the database refuses it (check_critic_family): google/gemma-4-31b-it:free, also a free endpoint, with nvidia/nemotron-3.5-super-vl:free as its free fallback.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "openrouter-nemotron-3-5-super-vl-free"
         ]
       }
     },
     "contract_schema": {
       "author": {
         "tier": "T1",
-        "model_id": "stub-author-v1",
-        "pinned_on": "2026-12-05",
+        "model_id": "openrouter-muse-ember-1-1-free",
+        "pinned_on": "2026-12-10",
+        "record_path": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md",
+        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "openrouter-nemotron-3-5-super-vl-free",
+          "openrouter-gemma-4-31b-free"
         ]
       },
       "critic": {
         "tier": "T1",
-        "model_id": "stub-critic-v1",
-        "pinned_on": "2026-12-05",
+        "model_id": "openrouter-gemma-4-31b-free",
+        "pinned_on": "2026-12-10",
+        "record_path": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md",
+        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb. The critic runs on a different family from the author, because a critic on the author's own family is not a second opinion and the database refuses it (check_critic_family): google/gemma-4-31b-it:free, also a free endpoint, with nvidia/nemotron-3.5-super-vl:free as its free fallback.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "openrouter-nemotron-3-5-super-vl-free"
         ]
       }
     },
     "backend": {
       "author": {
         "tier": "T2",
-        "model_id": "stub-author-v1",
-        "pinned_on": "2026-12-05",
+        "model_id": "openrouter-muse-ember-1-1-free",
+        "pinned_on": "2026-12-10",
+        "record_path": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md",
+        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "openrouter-nemotron-3-5-super-vl-free",
+          "openrouter-gemma-4-31b-free"
         ]
       },
       "critic": {
         "tier": "T2",
-        "model_id": "stub-critic-v1",
-        "pinned_on": "2026-12-05",
+        "model_id": "openrouter-gemma-4-31b-free",
+        "pinned_on": "2026-12-10",
+        "record_path": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md",
+        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb. The critic runs on a different family from the author, because a critic on the author's own family is not a second opinion and the database refuses it (check_critic_family): google/gemma-4-31b-it:free, also a free endpoint, with nvidia/nemotron-3.5-super-vl:free as its free fallback.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "openrouter-nemotron-3-5-super-vl-free"
         ]
       }
     },
     "frontend": {
       "author": {
         "tier": "T2",
-        "model_id": "stub-author-v1",
-        "pinned_on": "2026-12-05",
+        "model_id": "openrouter-muse-ember-1-1-free",
+        "pinned_on": "2026-12-10",
+        "record_path": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md",
+        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "openrouter-nemotron-3-5-super-vl-free",
+          "openrouter-gemma-4-31b-free"
         ]
       },
       "critic": {
         "tier": "T2",
-        "model_id": "stub-critic-v1",
-        "pinned_on": "2026-12-05",
+        "model_id": "openrouter-gemma-4-31b-free",
+        "pinned_on": "2026-12-10",
+        "record_path": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md",
+        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb. The critic runs on a different family from the author, because a critic on the author's own family is not a second opinion and the database refuses it (check_critic_family): google/gemma-4-31b-it:free, also a free endpoint, with nvidia/nemotron-3.5-super-vl:free as its free fallback.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "openrouter-nemotron-3-5-super-vl-free"
         ]
       }
     },
     "integration": {
       "author": {
         "tier": "T2",
-        "model_id": "stub-author-v1",
-        "pinned_on": "2026-12-05",
+        "model_id": "openrouter-muse-ember-1-1-free",
+        "pinned_on": "2026-12-10",
+        "record_path": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md",
+        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "openrouter-nemotron-3-5-super-vl-free",
+          "openrouter-gemma-4-31b-free"
         ]
       },
       "critic": {
         "tier": "T2",
-        "model_id": "stub-critic-v1",
-        "pinned_on": "2026-12-05",
+        "model_id": "openrouter-gemma-4-31b-free",
+        "pinned_on": "2026-12-10",
+        "record_path": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md",
+        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb. The critic runs on a different family from the author, because a critic on the author's own family is not a second opinion and the database refuses it (check_critic_family): google/gemma-4-31b-it:free, also a free endpoint, with nvidia/nemotron-3.5-super-vl:free as its free fallback.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "openrouter-nemotron-3-5-super-vl-free"
         ]
       }
     },
     "qa_security": {
       "author": {
         "tier": "T3",
-        "model_id": "stub-author-v1",
-        "pinned_on": "2026-12-05",
+        "model_id": "openrouter-muse-ember-1-1-free",
+        "pinned_on": "2026-12-10",
+        "record_path": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md",
+        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "openrouter-nemotron-3-5-super-vl-free",
+          "openrouter-gemma-4-31b-free"
         ]
       },
       "critic": {
         "tier": "T1",
-        "model_id": "stub-critic-v1",
-        "pinned_on": "2026-12-05",
+        "model_id": "openrouter-gemma-4-31b-free",
+        "pinned_on": "2026-12-10",
+        "record_path": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md",
+        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb. The critic runs on a different family from the author, because a critic on the author's own family is not a second opinion and the database refuses it (check_critic_family): google/gemma-4-31b-it:free, also a free endpoint, with nvidia/nemotron-3.5-super-vl:free as its free fallback.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "openrouter-nemotron-3-5-super-vl-free"
         ]
       }
     },
     "staging_acceptance": {
       "author": {
         "tier": "T3",
-        "model_id": "stub-author-v1",
-        "pinned_on": "2026-12-05",
+        "model_id": "openrouter-muse-ember-1-1-free",
+        "pinned_on": "2026-12-10",
+        "record_path": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md",
+        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "openrouter-nemotron-3-5-super-vl-free",
+          "openrouter-gemma-4-31b-free"
         ]
       }
     },
     "handoff": {
       "author": {
         "tier": "T3",
-        "model_id": "stub-author-v1",
-        "pinned_on": "2026-12-05",
+        "model_id": "openrouter-muse-ember-1-1-free",
+        "pinned_on": "2026-12-10",
+        "record_path": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md",
+        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "openrouter-nemotron-3-5-super-vl-free",
+          "openrouter-gemma-4-31b-free"
         ]
       },
       "critic": {
         "tier": "T2",
-        "model_id": "stub-critic-v1",
-        "pinned_on": "2026-12-05",
+        "model_id": "openrouter-gemma-4-31b-free",
+        "pinned_on": "2026-12-10",
+        "record_path": "docs/00-m0-decisions/14-openrouter-free-2026-12-10.md",
+        "basis": "stage work pins to meta/muse-ember-1.1:free under decision record 14 (2026-12-10): he told the pipeline to run on OpenRouter's free models, and this is the free endpoint two live calls already answered on at zero cost. The fallbacks are free endpoints on the same provider: pre-validated re-pin targets, not automatic substitutions, and no call changes model on its own. A provider change, not a model change: it stays on the provider activated by record 14, whose entry is bound to record sha256 fe1b5c3fc4eb. The critic runs on a different family from the author, because a critic on the author's own family is not a second opinion and the database refuses it (check_critic_family): google/gemma-4-31b-it:free, also a free endpoint, with nvidia/nemotron-3.5-super-vl:free as its free fallback.",
         "capabilities": [
           "json_schema"
+        ],
+        "fallbacks": [
+          "openrouter-nemotron-3-5-super-vl-free"
         ]
       }
     }
@@ -528,6 +745,8 @@
         "primary_model_id": "escalation-author-r4",
         "fallback_model_ids": [],
         "pinned_on": "2026-12-06",
+        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
+        "basis": "the machine's own gate stage on the escalation slot, recorded against the round 4 verdict: no network connection, synthetic data only",
         "capabilities": [
           "json_schema"
         ]
@@ -538,6 +757,8 @@
         "primary_model_id": "stub-critic-v1",
         "fallback_model_ids": [],
         "pinned_on": "2026-12-06",
+        "record_path": "docs/00-m0-decisions/02-provider-terms.md",
+        "basis": "the machine's own gate stage on the escalation slot, recorded against the round 4 verdict: no network connection, synthetic data only",
         "capabilities": [
           "json_schema"
         ]

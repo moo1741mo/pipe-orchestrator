@@ -7,9 +7,11 @@ stage: handoff
 outer_round: 1 of 3
 bundle_hash: 867c744b8c142fc82c6acb619559bd4712e1c8f9c40301c90787b68d196b2032
 hash_rule: bundle_hash = sha256 over the candidate's sorted artifact versions (logical_name, version_no, content_hash), per plan 2.6/2.7; render_hash = sha256 of this rendered text and is stored on the bundle row, so timing text never moves bundle_hash
+input_brief: this stage takes none
 source_commit: <none recorded>
-source_tree: <none recorded>
+source_tree: 821cc006d4e8c4440d8a87eff031d87c12e2007cbb3fd32d5cafd47538d5cc92 (from the gate rows the bundle carries)
 working_tree: <not recorded> (no source tree artifact on this bundle)
+live_validation: none (replay-only evidence: every one of the 6 gate rows is a stub replay, so no command ran; the tree hash above is the tree the replay was recorded for, not a validated run)
 pack_pair: frontend-react@1.0.0 + backend-node@1.0.0 (certified 2026-12-05T00:00:00Z; FIXTURE cert_run_id=cert-golden-react-node-1: no certification run has happened, certification is M6 work)
 pipeline_version: 0.1.0
 inner_repairs_used: 0 of 3
@@ -19,8 +21,8 @@ attempts:
 --- context reduction ---
 - attempt=be86b36e-3e7c-51a0-b677-fffa614cef4c pack=38cd1e0090ac reduced=no tokens=6908 removed=- summarised=- kept_protected=p1-packs
 --- model deviations ---
-served calls in this round: 1 (live 0, stub 1)
-deviating served calls: 0 (live 0, stub 0)
+served calls in this round: 1 (live 0, stub 1, browser 0)
+deviating served calls: 0 (live 0, stub 0, browser 0)
 zero-deviation statement: no attempt in this round served a model other than the one it was pinned to, so there is no deviating served call to enumerate.
 - id=be86b36e-3e7c-51a0-b677-fffa614cef4c kind=author round=1 inner=0 tier=T3 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=38cd1e0090ac pinned=stub-author-v1@local-stub serving=stub-author-v1@local-stub transport=stub deviation=no prompt_hash=38cd1e0090ac input_bundle_hash=b2ba73b59c82
 --- routing decision ---

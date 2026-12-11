@@ -25,6 +25,7 @@ import psycopg
 import pytest
 
 from pipe import activation, db, paths, pins, projects, quota, routed_call, state
+from pipe.adapters import transport as transport_mod
 from pipe.adapters.base import DormantAdapter
 from pipe.adapters.transport import LiveTransport
 from pipe.ids import stable_id
@@ -48,8 +49,11 @@ def _install_canary_fixture(conn: psycopg.Connection) -> None:
     model = _fixture("model")["model"]
     db.x(conn, """
         INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens,
-                                    supports_json_schema, enabled, checked_on, capabilities)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                    supports_json_schema, enabled, checked_on, capabilities,
+                                    terms_reference, terms_source, terms_checked_on)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s,
+                'the clause as this test read it', 'https://example.invalid/model-terms',
+                CURRENT_DATE)
         """,
          (model["id"], model["tier"], model["provider_id"], model["model_id"], model["family"],
           model["context_tokens"], model["supports_json_schema"], model["enabled"],
@@ -58,11 +62,13 @@ def _install_canary_fixture(conn: psycopg.Connection) -> None:
         db.x(conn, """
             UPDATE stage_model_pin
                SET tier = %s, primary_model_id = %s, pinned_on = %s, pinned_by = %s,
-                   capabilities = %s
+                   capabilities = %s,
+                   record_path = 'docs/00-m0-decisions/02-provider-terms.md',
+                   basis = 'a canary run pins the stage to ' || %s
              WHERE stage_key = %s AND role = %s
             """,
              (pin["tier"], pin["primary_model_id"], pin["pinned_on"], pin["pinned_by"],
-              pin["capabilities"], pin["stage_key"], pin["role"]))
+              pin["capabilities"], pin["primary_model_id"], pin["stage_key"], pin["role"]))
 
 
 def _run_dial(conn: psycopg.Connection, run_dir: Path, *, label: str, project_kind: str,
@@ -117,7 +123,10 @@ def _run_dial(conn: psycopg.Connection, run_dir: Path, *, label: str, project_ki
     script = harness.script_for_worker(
         trace=trace, config=config_path, port=port, payload=payload, worker=WORKER,
         record=record, ready=ready, tools=harness.find_tools())
-    finished = harness.run_in_namespace(script, run_dir, env=harness.base_env())
+    # the canary is the one harness whose job is to dial, so its worker opts in and the
+    # substitution it was handed names the only provider it may reach
+    finished = harness.run_in_namespace(
+        script, run_dir, env=harness.base_env(PIPE_ALLOW_LIVE_PROVIDER="1"))
     return {
         "run_dir": run_dir,
         "trace": trace,
@@ -206,7 +215,10 @@ def test_scenario2_an_external_attempt_is_recorded_and_fails_the_canary(conn) ->
     result = run["result"]
     assert result["prepared_url"] == _fixture("endpoints")["external"]["url"], result
     assert result["ok"] is False, result
-    # the refusal is a transport failure, not a capacity park
+    # the refusal is a transport failure, not a capacity park. TEST-NET-1 does not refuse a
+    # connection, it never answers one, so R9-4 marks the phase read: the call may have been read
+    # by something out there, it is reconciled rather than retried, and the canary still fails on
+    # the destination it observed.
     assert result["error_class"] == "ambiguous_timeout", result
     assert result["stage_state"] == "waiting_reconciliation", result
 
@@ -214,6 +226,8 @@ def test_scenario2_an_external_attempt_is_recorded_and_fails_the_canary(conn) ->
                      (run["attempt_id"],))
     assert decision["decision"] == "allowed", decision["reason"]
     assert db.scalar(conn, "SELECT count(*) FROM event_log WHERE type = 'stage.capacity_park'") == 0
+    # R9-4: no answer came back in time, so the call may have been read out there: the stage parks
+    # in waiting_reconciliation and is never retried blind
     assert projects.stage_row(conn, run["project"]["id"], "requirements")["state"] == "waiting_reconciliation"
     assert projects.availability(conn, run["project"]).outcome == projects.ProviderAvailability.ELIGIBLE
     harness.assert_dead(run["worker_pid"], "the dial worker")
@@ -244,6 +258,9 @@ def test_scenario2_the_permitted_loopback_call_succeeds_and_registers(conn) -> N
     assert run["payload"] in result["response_text"], result["response_text"]
     assert result["parsed"] == {"summary": run["payload"]}, result["parsed"]
     assert result["prepared_url"] == run["url"], result
+    # the worker's own account of what it built: exactly one transport, bound, for the canary
+    # provider. A run that dialled twice, or built one for another provider, shows up here.
+    assert result["constructions"] == [[_fixture("provider")["provider"]["id"], True]], result
 
     harness.assert_dead(run["worker_pid"], "the dial worker")
     server_pid = int(run["ready"].read_text(encoding="utf-8"))
@@ -259,12 +276,33 @@ def test_the_canary_fixture_never_reaches_the_production_registry(conn) -> None:
         (harness.ROOT / "fixtures" / "provider_activation.json").read_text(encoding="utf-8"))
     assert provider_id not in json.dumps(registry), "the canary provider reached the registry"
     assert provider_id not in json.dumps(allowlist), "the canary provider reached the allowlist"
-    assert allowlist["entries"] == [], "the production allowlist is empty and the canary leaves it so"
-    production = {row["id"]: row for row in registry["providers"]}
-    assert set(production) == {"local-stub", "local-stub-critic", "local-escalation-author"}
+    assert allowlist["entries"] == activation.entries_at(paths.ROOT), \
+        "the allowlist on disk is the one the owner committed, and the canary leaves it so"
+    # The property is stated over the activation entries, not over provider.status: active and
+    # activated are different sets here. Every provider row is active, because the local slots are
+    # local and groq is the activated one, while the activation table names exactly the provider
+    # allowed to make calls. Written over status this test would be red today for the stubs and
+    # green tomorrow if groq were switched off by a status edit while the record still named it.
+    production = {row["id"] for row in registry["providers"]}
+    activated_providers = {entry["provider"] for entry in allowlist["entries"]}
+    assert "groq" in production, "the production registry names the activated provider explicitly"
+    assert "groq" in activated_providers, (
+        "the activation table still names groq; if groq leaves either list this goes red rather "
+        "than passing on an empty intersection. The exact set is checked below against the "
+        "network providers, so a second activated provider is matched, not silently allowed.")
+    assert provider_id not in production, "the canary provider reached the registry"
+    assert provider_id not in activated_providers, "the canary provider reached the allowlist"
+    network = {row["id"] for row in registry["providers"]
+               if not row["id"].startswith("local-")}
+    assert network == activated_providers, (
+        "every network provider the registry lists is one the owner activated, and every activated "
+        f"provider is listed: registry {sorted(network)}, activation {sorted(activated_providers)}")
+    shipped = {row["id"]: row["terms_checked_on"] for row in registry["providers"]}
     seeded = {row["id"]: row["terms_checked_on"] for row in
               db.q(conn, "SELECT id, terms_checked_on::text AS terms_checked_on FROM provider")}
-    assert seeded == {name: row["terms_checked_on"] for name, row in production.items()}, \
+    assert set(seeded) == set(shipped), (
+        f"every provider row in the registry was seeded: missing {sorted(set(shipped) - set(seeded))}")
+    assert seeded == shipped, \
         "the seeded providers keep the terms values the registry records; the canary edits none"
 
     _install_canary_fixture(conn)
@@ -273,6 +311,9 @@ def test_the_canary_fixture_never_reaches_the_production_registry(conn) -> None:
     assert row["terms_checked_on"] is None, "no terms review happened, so no date is recorded"
     assert not row["terms_url"].startswith(("http://", "https://")), row["terms_url"]
     assert row["status"] == "active"
+    assert json.loads((harness.ROOT / "fixtures" / "provider_activation.json")
+                      .read_text(encoding="utf-8"))["entries"] == activation.entries_at(paths.ROOT), \
+        "installing the canary fixture left the allowlist as the owner committed it"
 
 
 def test_the_canary_refuses_a_database_it_cannot_identify_as_a_test_database(conn, pg_uri) -> None:
@@ -379,7 +420,7 @@ def _attempt_for(conn, project, provider_id, label):
     return db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))
 
 
-def test_the_substituted_resolver_changes_only_the_activation_object(conn) -> None:
+def test_the_substituted_resolver_changes_only_the_activation_object(conn, monkeypatch) -> None:
     """The canary's substitution supplies an activation object and changes no other answer.
 
     It asks the production resolver first and returns its answer untouched, so every provider the
@@ -395,9 +436,15 @@ def test_the_substituted_resolver_changes_only_the_activation_object(conn) -> No
 
     # the production answer for the canary provider, and for the allowlist itself
     assert production(provider_id) is None, "the production resolver answers for the canary"
+    allowlist = paths.ROOT / activation.ALLOWLIST_PATH
+    before = activation.entries_at(paths.ROOT)
+    before_text = allowlist.read_text(encoding="utf-8")
     with pytest.raises(activation.ActivationRefused):
         activation.require_activated(paths.ROOT, provider_id)
-    assert activation.entries_at(paths.ROOT) == []
+    assert activation.entries_at(paths.ROOT) == before, \
+        "the canary substitution reaches no committed allowlist entry"
+    assert allowlist.read_text(encoding="utf-8") == before_text, \
+        "the canary substitution wrote to the allowlist in the working tree"
 
     substituted = canary_worker.substituted_resolver(production, provider_id, "2026-12-07")
     for other in ("local-stub", "local-stub-critic", "local-escalation-author", "gemini",
@@ -415,11 +462,18 @@ def test_the_substituted_resolver_changes_only_the_activation_object(conn) -> No
     assert granted.provider not in activation.activated(paths.ROOT)
     # the only thing it unlocks is transport construction, which is what it is for
     # a live transport needs the activation and a reservation, and this one has no reservation
+    monkeypatch.setenv("PIPE_ALLOW_LIVE_PROVIDER", "1")
     with pytest.raises(DormantAdapter, match="quota reservation"):
         LiveTransport(activation=granted)
     reserved = quota.reserve(conn, provider_id=provider_id, model_id="canary-model",
                              tokens_in=1, tokens_out=1)
-    assert LiveTransport(activation=granted, reservation=reserved).provider_key == provider_id
+    endpoint = _fixture("endpoints")["external"]["url"]
+    constructions_before = len(transport_mod.CONSTRUCTIONS)
+    assert LiveTransport(activation=granted, reservation=reserved,
+                         endpoint=endpoint).provider_key == provider_id
+    assert transport_mod.CONSTRUCTIONS[constructions_before:] == [(provider_id, True)], (
+        "the construction this test just made is recorded as the canary provider, bound: the "
+        "session counter is otherwise vacuous in a process that never builds one")
     with pytest.raises(DormantAdapter):
         LiveTransport(activation=None)
 
@@ -442,3 +496,40 @@ def test_the_substituted_resolver_changes_only_the_activation_object(conn) -> No
                                    role="author", activation=granted, project=open_project)
     assert allowed["decision"] == "allowed", allowed["reason"]
 
+    # nothing the substitution did reached the allowlist, in the working tree or in the commit
+    assert allowlist.read_text(encoding="utf-8") == before_text, \
+        "the substitution wrote to the allowlist in the working tree"
+    assert activation.entries_at(paths.ROOT) == before, \
+        "the substitution reached the committed allowlist"
+
+
+
+def test_no_other_test_module_opt_in_to_a_live_call() -> None:
+    """The variable is set in the canary module, and in one guard test that proves it is not enough.
+
+    There are two opt-in sites in this suite today. The canary is the first: it dials its own echo
+    server under strace in a network namespace, which is the test that proves the isolation every
+    other test relies on. The second is tests/test_m2_step10_execution_path.py, which is about the
+    live path and patches the transport's send, so no request leaves it either; it is named here
+    and in the construction counter rather than left implicit.
+
+    A test that opts in somewhere else is how a suite starts dialling a provider: the check is over
+    the files, so a new test that sets it shows up here rather than at the next battery.
+    """
+    import re
+
+    allowed = {
+        "test_m2_step7_canary.py": "this harness dials its own echo server",
+        "test_adapters.py": "proves the variable alone does not make a live transport",
+        "test_m2_step10_execution_path.py": (
+            "the execution-path tests are about the live path and patch the transport's send, so "
+            "no request leaves; it is the second opt-in site in the suite and the construction "
+            "counter below is what keeps it honest"),
+    }
+    pattern = re.compile("PIPE_ALLOW_LIVE_PROVIDER")
+    offenders = sorted(
+        path.name for path in Path(__file__).resolve().parent.glob("*.py")
+        if path.name not in allowed and pattern.search(path.read_text(encoding="utf-8")))
+    assert offenders == [], (
+        f"these test modules opt in to a live call: {offenders}; the canary is the only test that "
+        "may, and test_adapters only to prove the opt-in is not sufficient")

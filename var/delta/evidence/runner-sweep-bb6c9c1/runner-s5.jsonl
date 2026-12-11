@@ -1,0 +1,11 @@
+{"name": "runner.py:comparison:L214:C7", "file": "runner.py", "label": "comparison", "start": 8298, "end": 8312, "old": "shrink is None", "new": "shrink is not None", "status": "survived"}
+{"name": "runner.py:comparison:L376:C7", "file": "runner.py", "label": "comparison", "start": 17151, "end": 17165, "old": "budget is None", "new": "budget is not None", "status": "killed"}
+{"name": "runner.py:comparison:L626:C7", "file": "runner.py", "label": "comparison", "start": 31608, "end": 31636, "old": "stage[\"state\"] == \"approved\"", "new": "stage[\"state\"] != \"approved\"", "status": "killed"}
+{"name": "runner.py:comparison:L709:C7", "file": "runner.py", "label": "comparison", "start": 37037, "end": 37053, "old": "artifact is None", "new": "artifact is not None", "status": "killed"}
+{"name": "runner.py:constant:L193:C18", "file": "runner.py", "label": "constant", "start": 7381, "end": 7385, "old": "True", "new": "False", "status": "survived"}
+{"name": "runner.py:comparison:L334:C54", "file": "runner.py", "label": "comparison", "start": 14608, "end": 14654, "old": "row[\"error_class\"] == \"token_window_exhausted\"", "new": "row[\"error_class\"] != \"token_window_exhausted\"", "status": "survived"}
+{"name": "runner.py:comparison:L645:C11", "file": "runner.py", "label": "comparison", "start": 32963, "end": 32979, "old": "park is not None", "new": "park is None", "status": "killed"}
+{"name": "runner.py:integer:L274:C41", "file": "runner.py", "label": "integer", "start": 11424, "end": 11425, "old": "0", "new": "1", "status": "survived"}
+{"name": "runner.py:integer:L146:C22", "file": "runner.py", "label": "integer", "start": 5278, "end": 5279, "old": "0", "new": "1", "status": "killed"}
+{"name": "runner.py:comparison:L146:C55", "file": "runner.py", "label": "comparison", "start": 5311, "end": 5328, "old": "status == \"error\"", "new": "status != \"error\"", "status": "killed"}
+{"name": "runner.py:constant:L567:C99", "status": "equivalent", "reason": "the entry is inserted into a jsonb column, which normalises key order, so sort_keys=True and sort_keys=False store the same value", "duration_ms": 0, "label": "constant", "file": "runner.py", "start": 28374, "old": "True", "new": "False"}

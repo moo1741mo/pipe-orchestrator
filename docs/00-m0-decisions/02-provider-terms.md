@@ -107,7 +107,9 @@ OpenRouter, fees and credits:
 ## The slots in use today
 
 The pipeline runs on the local fixture slots `local-stub` and `local-stub-critic`, which open no
-network connection at all: every M2 test and every stage run so far uses them. The three rows
+network connection at all: every M2 test and every stage run so far uses them. The machine's own M1
+gate stage runs on a third local slot, `local-escalation-author`, the escalation author recorded
+against the round 4 verdict; it opens no network connection either. The three rows
 above are the vendor providers implemented behind the adapter interface in M2. None of them is
 activated, and the stage pins point at the local slots until the activation decision is made.
 
@@ -163,6 +165,17 @@ numbers must not be repeated as fact, here or in anything derived from this tabl
 said is that Groq publishes a base rate limit and that the authoritative figure for an account
 is on that account's limits page, so any quota statement about Groq is unmeasured until it is
 read from the account at step 10. The rest of that row stands.
+
+**What a free tier of that shape affords, in these terms.** If an account's limits are the
+published 8,000 tokens per minute and 200,000 tokens per day, and a call uses the whole
+per-request ceiling, then the day affords 200,000 / 8,000 = 25 such calls. A milestone is more
+than 25 calls: nine stages, repairs, gate reruns. So M2 is provable end to end on this tier and
+not buildable at pipeline scale on it. That conclusion does not depend on the exact figures,
+because any free tier whose day budget is a few dozen full-ceiling calls lands in the same place;
+the numbers are conditional here for the reason the paragraph above gives. A focused stage is what
+makes a stage affordable: a 1,024-token answer at low reasoning effort with 800 tokens of measured
+headroom leaves 8,000 - 1,024 - 800 = 6,176 tokens of prompt, which is a workable stage, where the
+same ceiling with a 4,096-token answer and 3,000 tokens of headroom leaves 904.
 
 **OpenRouter, quota and fees.** The row says OpenRouter has no free inference quota and that
 calls require purchased credits with a $5 minimum. Both are wrong. OpenRouter has free model

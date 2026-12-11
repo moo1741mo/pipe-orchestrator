@@ -16,7 +16,7 @@ from typing import Any, cast
 
 import psycopg
 
-from . import artifacts, db, gates, paths
+from . import artifacts, db, gates, paths, projects
 from .hashing import canonical_hash, sha256_text
 from .ids import stable_id
 from .store import ArtifactStore
@@ -285,6 +285,22 @@ def _agent_output(conn: psycopg.Connection, store: ArtifactStore, stage: dict[st
     return {}
 
 
+def _bundle_agent_output(conn: psycopg.Connection, store: ArtifactStore, stage: dict[str, Any],
+                         bundle: dict[str, Any]) -> dict[str, Any]:
+    """The submission's agent_output as the given bundle carries it."""
+    rows = db.q(
+        conn,
+        """
+        SELECT v.storage_ref FROM artifact_version v JOIN artifact a ON a.id = v.artifact_id
+         WHERE v.id = ANY(%s) AND a.logical_name = %s
+        """,
+        (list(bundle["version_ids"]), f"{stage['stage_key']}/agent_output.json"),
+    )
+    if not rows:
+        return {}
+    return cast(dict[str, Any], json.loads(store.get(rows[0]["storage_ref"])))
+
+
 def _source_tree(conn: psycopg.Connection, store: ArtifactStore, bundle: dict[str, Any],
                  stage: dict[str, Any]) -> dict[str, Any] | None:
     """The source-tree artifact, when the bundle carries one.
@@ -313,6 +329,72 @@ def _round_label(round_no: int, max_rounds: int) -> str:
     return f"{round_no} (escalation round beyond the {max_rounds}-round limit, plan 4.4 level 1)"
 
 
+def _gate_tree(conn: psycopg.Connection, bundle: dict[str, Any]) -> str:
+    """The tree the gate rows name, as the header line that says so.
+
+    Read from the gate rows, not from an artifact version: only the self-bundle writes a
+    source_tree.json, so the artifact-only reading printed "<none recorded>" for every
+    ordinary stage while its gate rows were naming a tree all along. The line says where
+    the value came from, because a digest without its source is a claim without evidence.
+    """
+    trees = sorted({row["source_tree_hash"] for row in gates.results_for_bundle(conn, bundle["id"])})
+    if not trees:
+        return "source_tree: <none recorded> (this bundle carries no gate rows)"
+    if len(trees) > 1:
+        return f"source_tree: <conflicting> ({', '.join(trees)} across the gate rows)"
+    return f"source_tree: {trees[0]} (from the gate rows the bundle carries)"
+
+
+def _live_validation(conn: psycopg.Connection, bundle: dict[str, Any]) -> str:
+    """What this bundle's evidence can and cannot be claimed for.
+
+    A tree hash that matches proves the rows were written for this tree. It does not prove
+    a command ran, so the line separates the two instead of letting a matching digest read
+    as a validation.
+    """
+    rows = gates.results_for_bundle(conn, bundle["id"])
+    replay = gates.replay_only(conn, bundle["id"])
+    if not rows:
+        return "live_validation: none (this bundle carries no gate rows)"
+    if len(replay) == len(rows):
+        return ("live_validation: none (replay-only evidence: every one of the "
+                f"{len(rows)} gate rows is a stub replay, so no command ran; the tree hash "
+                "above is the tree the replay was recorded for, not a validated run)")
+    if replay:
+        return (f"live_validation: partial ({len(replay)} of {len(rows)} gate rows are stub "
+                "replays and cannot be counted as validated)")
+    return f"live_validation: available ({len(rows)} gate rows, none of them a replay)"
+
+
+def _brief_lines(conn: psycopg.Connection, store: ArtifactStore, stage: dict[str, Any],
+                 project: dict[str, Any]) -> list[str]:
+    """The brief revision this stage's author actually ran on, as input and kept apart from output.
+
+    Only the revision the attempt recorded is printed, with the hash that names it. Other
+    registered versions are listed by number and hash and are not printed. If no registered
+    revision reproduces the attempt's input hash the section says so instead of showing a guess.
+    """
+    name = projects.BRIEF_FOR_STAGE.get(stage["stage_key"])
+    if name is None:
+        return ["input_brief: this stage takes none"]
+    versions = db.q(conn, "SELECT name, version_no, content_hash FROM project_brief "
+                          "WHERE project_id = %s AND name = %s ORDER BY version_no", (project["id"], name))
+    upstream = artifacts.latest_project_versions(conn, project["id"], stage_ord_max=stage["ord"])
+    used = projects.brief_used(conn, store, project, stage, upstream)
+    lines = [f"input_brief ({name}): registered versions "
+             + (", ".join(f"v{v['version_no']} sha256={v['content_hash']}" for v in versions) or "none")]
+    if used is None:
+        lines.append("input_brief_used: not recoverable from the author attempt's recorded input hash")
+        return lines
+    lines.append(f"input_brief_used: {name} v{used['version_no']} sha256={used['content_hash']} "
+                 "(everything between the markers is INPUT, the words the author was told; "
+                 "the generated output starts at the artifact sections)")
+    lines.append(f"--- input brief {name} v{used['version_no']} | sha256={used['content_hash']} ---")
+    lines.extend(used["text"].rstrip("\n").split("\n"))
+    lines.append("--- end input brief ---")
+    return lines
+
+
 def _header(conn: psycopg.Connection, store: ArtifactStore, bundle: dict[str, Any],
             stage: dict[str, Any], project: dict[str, Any]) -> list[str]:
     pack_pair = db.q1(
@@ -338,19 +420,24 @@ def _header(conn: psycopg.Connection, store: ArtifactStore, bundle: dict[str, An
         "(logical_name, version_no, content_hash), per plan 2.6/2.7; render_hash = sha256 of this "
         "rendered text and is stored on the bundle row, so timing text never moves bundle_hash",
     ]
+    lines.extend(_brief_lines(conn, store, stage, project))
     source = _source_tree(conn, store, bundle, stage)
+    gate_tree = _gate_tree(conn, bundle)
     if source is None:
         lines.append("source_commit: <none recorded>")
-        lines.append("source_tree: <none recorded>")
+        lines.append(gate_tree)
         lines.append("working_tree: <not recorded> (no source tree artifact on this bundle)")
     else:
         lines.append(f"source_commit: {source['commit']}")
         lines.append(f"source_tree: {source['tree_sha256']} files={len(source['files'])}")
+        if gate_tree.split(": ", 1)[1] != f"{source['tree_sha256']} (from the gate rows the bundle carries)":
+            lines.append(gate_tree)
         # D-26: the header says whether the tree the gates ran on was clean, so a bundle
         # built on top of uncommitted edits cannot pass for a bundle of the commit.
         clean = source.get("working_tree_clean")
         state_text = "clean" if clean is True else "dirty" if clean is False else "<not recorded>"
         lines.append(f"working_tree: {state_text} ({source.get('commit_kind', 'git')})")
+    lines.append(_live_validation(conn, bundle))
     if pack_pair:
         lines.append(
             f"pack_pair: {project['frontend_pack_id']}@{pack_pair['frontend_version']} + "
@@ -431,11 +518,13 @@ def _deviation_section(stage: dict[str, Any], attempts: list[dict[str, Any]]) ->
     lines.append(
         f"served calls in this round: {len(served)} "
         f"(live {sum(1 for a in served if a.get('serving_transport') == 'live')}, "
-        f"stub {sum(1 for a in served if a.get('serving_transport') == 'stub')})")
+        f"stub {sum(1 for a in served if a.get('serving_transport') == 'stub')}, "
+        f"browser {sum(1 for a in served if a.get('serving_transport') == 'browser')})")
     lines.append(
         f"deviating served calls: {len(deviating)} "
         f"(live {sum(1 for a in deviating if a.get('serving_transport') == 'live')}, "
-        f"stub {sum(1 for a in deviating if a.get('serving_transport') == 'stub')})")
+        f"stub {sum(1 for a in deviating if a.get('serving_transport') == 'stub')}, "
+        f"browser {sum(1 for a in deviating if a.get('serving_transport') == 'browser')})")
     for attempt in deviating:
         lines.append(
             f"- attempt={attempt['id']} stage={stage['stage_key']} "

@@ -1,5 +1,5 @@
 {
-  "source": "scripts/m1_gates.py gates_for(): the battery the M1 gate stage must run (round 4 plus the hand-fixed delta); D-43/ck43: M1-CHECKLIST added, so the set is 29 gates. The round-3 set of 13 gates stays in fixtures/m1_gate_set_r3.json.",
+  "source": "scripts/m1_gates.py gates_for(): the battery the M1 gate stage must run (round 4 plus the hand-fixed delta); D-43/ck43: M1-CHECKLIST added, so the set was 29 gates. The two inventory gates were then run in the same invocation, making 31, and M1-SECRETS makes 32. The round-3 set of 13 gates stays in fixtures/m1_gate_set_r3.json.",
   "stage_key": "m1_gate",
   "gates": [
     {
@@ -175,6 +175,12 @@
       "version": 1,
       "blocking": true,
       "name": "rendered gates match the catalog and the previous bundle"
+    },
+    {
+      "id": "M1-SECRETS",
+      "version": 1,
+      "blocking": true,
+      "name": "no credential-shaped string in the tracked tree, the bundles or the evidence"
     },
     {
       "id": "M1-SELFBUNDLE",

@@ -146,9 +146,7 @@ def test_a_dormant_provider_is_refused_at_the_attempt_boundary(conn, project):
 
 def test_an_activated_provider_passes_and_the_fixture_stays_off_the_allowlist(conn, project):
     """The isolated authorization fixture: proof the check is a check, not a wall."""
-    allowlist = json.loads((ROOT / "fixtures/provider_activation.json").read_text())
-    assert allowlist["entries"] == [], \
-        "production activation stays refused: this test must not add an entry to the real allowlist"
+    before = json.loads((ROOT / "fixtures/provider_activation.json").read_text())["entries"]
     stage = projects.stage_row(conn, project["id"], "requirements")
     row = _created(conn, stage)
     fixture = activation.Activation(provider=OTHER_PROVIDER, activated_on="2026-12-08",
@@ -159,7 +157,7 @@ def test_an_activated_provider_passes_and_the_fixture_stays_off_the_allowlist(co
                                serving_provider_id=OTHER_PROVIDER, serving_transport="live",
                                deviation_reason="authorization fixture", resolver=lambda _pid: fixture)
     assert finished["serving_transport"] == "live" and finished["is_deviation"] is True
-    assert json.loads((ROOT / "fixtures/provider_activation.json").read_text())["entries"] == [], \
+    assert json.loads((ROOT / "fixtures/provider_activation.json").read_text())["entries"] == before, \
         "the fixture is a function argument, never a change to the committed allowlist"
 
 
@@ -171,7 +169,9 @@ def test_the_pin_is_captured_at_call_time(conn, project):
     assert before["pinned_model_id"] == PINNED and before["pinned_provider_id"] == PINNED_PROVIDER
     assert before["pin_revision"], "the pin in force is recorded on the row, not only its model"
 
-    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = %s "
+    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = %s, "
+               "record_path = 'docs/00-m0-decisions/02-provider-terms.md', "
+               " basis = 'this test moves the pin to the other registry model on the same provider' "
                "WHERE stage_key = 'requirements' AND role = 'author'",
          (_registry_model_id(conn, OTHER),))
     after = _created(conn, stage, inner_index=1)
@@ -224,7 +224,7 @@ def test_the_bundle_states_zero_deviation_when_there_is_none(conn, store, projec
     _stage, text = _render(conn, store, project)
     section = _section(text)
     assert "zero-deviation statement: no attempt in this round served a model other than" in section
-    assert "deviating served calls: 0 (live 0, stub 0)" in section
+    assert "deviating served calls: 0 (live 0, stub 0, browser 0)" in section
     assert "transport=stub" in section.split("--- model deviations ---")[0], \
         "the attempt lines above carry the transport, so a stub is never read as a live call"
 
@@ -248,7 +248,7 @@ def test_the_bundle_enumerates_every_deviating_served_call(conn, store, project,
     assert any(deviating in line for line in enumerated)
     assert not any(plain in line for line in enumerated), \
         "a served attempt that did not deviate is not enumerated as one"
-    assert "deviating served calls: 1 (live 0, stub 1)" in section, \
+    assert "deviating served calls: 1 (live 0, stub 1, browser 0)" in section, \
         "a stub deviation is counted as a stub, never as a live served deviation"
 
 
@@ -274,7 +274,7 @@ def test_deviation_and_reduced_context_are_independent(conn, store, project, tmp
     reduction_block = text.split("--- context reduction ---", 1)[1].split("--- model deviations ---", 1)[0]
 
     enumerated = [line for line in section.splitlines() if line.startswith("- attempt=")]
-    assert "deviating served calls: 2 (live 0, stub 2)" in section
+    assert "deviating served calls: 2 (live 0, stub 2, browser 0)" in section
     assert any(dev_reduced in line for line in enumerated), "a deviation with reduced context"
     assert any(dev_plain in line for line in enumerated), "a deviation without reduced context"
     assert not any(plain_reduced in line for line in enumerated), \
@@ -319,9 +319,25 @@ def test_nothing_under_src_passes_a_resolver():
     assert offenders == [], (
         "the resolver exists for isolated test fixtures: no production call may pass one, because "
         "the committed allowlist and the owner's record are the only authority")
-    source = (ROOT / "src/pipe/eligibility.py").read_text(encoding="utf-8")
-    assert "resolver: Callable[[str], Any] | None = None" in source, \
-        "the default is no resolver at all, so a caller that says nothing gets the real check"
+    # structural, not a match on the annotation text: find the parameter and read its default, so a
+    # reformat or a typing change cannot make this assertion disappear or lie
+    tree = ast.parse((ROOT / "src/pipe/eligibility.py").read_text(encoding="utf-8"))
+    defaults = []
+    for node in ast.walk(tree):
+        if not isinstance(node, (ast.FunctionDef, ast.AsyncFunctionDef)):
+            continue
+        arguments = node.args
+        positional = list(zip(arguments.args[len(arguments.args) - len(arguments.defaults):],
+                              arguments.defaults, strict=False))
+        # resolver is keyword-only in require_eligible, so both lists have to be walked
+        for argument, default in positional + list(zip(arguments.kwonlyargs,
+                                                       arguments.kw_defaults, strict=False)):
+            if argument.arg == "resolver":
+                defaults.append(default)
+    assert defaults, "no function in eligibility.py takes a resolver parameter at all"
+    assert all(isinstance(default, ast.Constant) and default.value is None
+               for default in defaults), (
+        "the default must be no resolver at all, so a caller that says nothing gets the real check")
 
 
 def test_every_finish_call_that_completes_states_its_transport():

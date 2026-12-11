@@ -51,6 +51,7 @@ KNOWN_DIRS = {".github", "docs", "fixtures", "migrations", "scripts", "src", "te
 # file means adding its path here, which is a change to this script and so a change to the tooling
 # identity. A file under tests/ that is not listed fails the run.
 TEST_FILES: frozenset[str] = frozenset({
+    "tests/test_browser_worker.py",
     "tests/canary_harness.py",
     "tests/canary_worker.py",
     "tests/conftest.py",
@@ -59,11 +60,14 @@ TEST_FILES: frozenset[str] = frozenset({
     "tests/test_activation.py",
     "tests/test_adapters.py",
     "tests/test_ambiguous_attempt.py",
+    "tests/test_baseline_is_recorded.py",
     "tests/test_battery_resume_run.py",
     "tests/test_battery_run.py",
     "tests/test_battery_split_suite.py",
     "tests/test_bundles_and_review.py",
     "tests/test_catalog_extraction.py",
+    "tests/test_automated_reviewer.py",
+    "tests/test_checklist_coverage.py",
     "tests/test_checklist_evidence.py",
     "tests/test_claims_gate.py",
     "tests/test_conformance.py",
@@ -74,12 +78,19 @@ TEST_FILES: frozenset[str] = frozenset({
     "tests/test_db_and_invariants.py",
     "tests/test_digest_definition.py",
     "tests/test_evidence_immutability.py",
+    "tests/test_brief_is_an_input.py",
+    "tests/test_critic_is_recorded_without_a_call.py",
+    "tests/test_cli_fresh_database.py",
+    "tests/test_empty_content_usage.py",
     "tests/test_fixtures.py",
+    "tests/test_gate_cluster_provision.py",
     "tests/test_gate_set.py",
     "tests/test_golden_map.py",
     "tests/test_kill_matrix.py",
     "tests/test_m0_docs.py",
+    "tests/test_monkeypatch_targets_are_live.py",
     "tests/test_m2_step10_execution_path.py",
+    "tests/test_m2_step10_provider_config.py",
     "tests/test_m2_step10_provider_rows.py",
     "tests/test_inspection_fails_closed.py",
     "tests/test_m2_step10_signature_contract.py",
@@ -91,6 +102,7 @@ TEST_FILES: frozenset[str] = frozenset({
     "tests/test_m2_step6_classification_boundary.py",
     "tests/test_m2_step6_context_reduction.py",
     "tests/test_m2_step6_failure_answers.py",
+    "tests/test_m2_step6_real_provider_bodies.py",
     "tests/test_m2_step6_park_preservation.py",
     "tests/test_m2_step6_prompt_budget.py",
     "tests/test_m2_step6_prompt_reduction.py",
@@ -104,6 +116,7 @@ TEST_FILES: frozenset[str] = frozenset({
     "tests/test_migration_inventory.py",
     "tests/test_migrations_populated.py",
     "tests/test_mutation_harness.py",
+    "tests/test_openrouter_free_only.py",
     "tests/test_paper_run.py",
     "tests/test_pins.py",
     "tests/test_policy.py",
@@ -153,6 +166,11 @@ TOOLING: dict[str, str] = {
         _AUTHORING),
     "scripts/m1_checklist_evidence.py": (
         _AUTHORING),
+    "scripts/browser_worker.py": (
+        "the browser worker's development driver: it types one built prompt into a signed-in "
+        "chat session and reads the answer back, because no API key exists for this project and "
+        "the web UI is the only free route; it is not an adapter and not production, it reaches "
+        "no provider endpoint itself, and it is on no evidence path"),
     "scripts/m1_runner_sweep_summary.py": (
         "the runner-sweep summary producer: it reads the eight shard records the mutation harness "
         "wrote and composes the one summary the checklist writer quotes; it reads files and runs "
@@ -173,6 +191,11 @@ TOOLING: dict[str, str] = {
         _AUTHORING),
     "scripts/schema_roundtrip.py": (
         _AUTHORING),
+    "scripts/secret_scan.py": (
+        "the secret-scan gate: it reads every tracked file and the evidence artifacts and "
+        "prints a fingerprint for any credential-shaped string, never the string; it reaches "
+        "no network, writes nothing outside its own report, and is on the evidence path only "
+        "as the gate whose verdict M1-SECRETS records"),
     "scripts/step1_activation_proof.py": (
         _AUTHORING),
     "scripts/update_catalog_m1.py": (
@@ -226,6 +249,13 @@ ROUTER_CALLERS = {"src/pipe/execution.py", "src/pipe/router.py"}
 QUOTA_IMPORTERS = {"src/pipe/execution.py", "src/pipe/routed_call.py", "src/pipe/failures.py",
                    "src/pipe/quota.py"}
 GIT_CALLERS = {"src/pipe/activation.py", "src/pipe/selfbundle.py"}
+# The one non-git subprocess the pipeline reaches: the browser worker, which types a prompt into a
+# chat page because this project has no API key. It is allowed by name in one module, and its
+# shape is asserted below rather than trusted, because a subprocess that can be pointed anywhere
+# is exactly the hole the rest of this gate exists to find. Widening this set without the shape
+# clause would let the pipeline shell out to anything.
+BROWSER_WORKER_CALLERS = {"src/pipe/adapters/browser.py"}
+BROWSER_WORKER_ENV = "PIPE_BROWSER_WORKER"
 
 NETWORK_MODULES = {"socket", "ssl", "urllib", "urllib3", "http", "requests", "httpx", "aiohttp",
                    "ftplib", "telnetlib", "smtplib", "xmlrpc", "asyncio"}
@@ -503,6 +533,64 @@ def _settles_in_finally(text: str) -> bool:
     return False
 
 
+def browser_worker_shape(sources: dict[str, str]) -> tuple[bool, str]:
+    """The browser worker subprocess is one literal list argv, no shell, command from the env.
+
+    The point is not that spawning is fine; it is that this spawn cannot become a shell string, a
+    different program, or a second spawn site without this clause going false.
+    """
+    text = sources.get("src/pipe/adapters/browser.py", "")
+    if not text:
+        return True, "no browser adapter in the tree"
+    calls = [node for node in ast.walk(ast.parse(text))
+             if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute)
+             and node.func.attr in SUBPROCESS_CALLS]
+    if len(calls) != 1:
+        return False, f"{len(calls)} subprocess call sites, expected exactly one"
+    call = calls[0]
+    for keyword in call.keywords:
+        if keyword.arg == "shell" and not (isinstance(keyword.value, ast.Constant)
+                                           and keyword.value.value is False):
+            return False, "shell= is set, so the argv could become a command string"
+    first = call.args[0] if call.args else None
+    if not isinstance(first, ast.List) or not first.elts:
+        return False, "argv is not a literal list"
+    head = first.elts[0]
+    if not (isinstance(head, ast.Attribute) and head.attr == "executable"):
+        return False, "argv[0] is not sys.executable, so the interpreter is not fixed"
+    tree = ast.parse(text)
+    constants = {node.targets[0].id: node.value.value
+                 for node in tree.body if isinstance(node, ast.Assign)
+                 and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)
+                 and isinstance(node.value, ast.Constant) and isinstance(node.value.value, str)}
+
+    def resolve(node: ast.AST) -> str | None:
+        if isinstance(node, ast.Constant) and isinstance(node.value, str):
+            return node.value
+        if isinstance(node, ast.Name):
+            return constants.get(node.id)
+        return None
+
+    env_names = set()
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Subscript) and isinstance(node.value, ast.Attribute) \
+                and node.value.attr == "environ" and node.slice is not None:
+            name = resolve(node.slice)
+            if name:
+                env_names.add(name)
+        if isinstance(node, ast.Call) and isinstance(node.func, ast.Attribute) \
+                and node.func.attr == "get" and isinstance(node.func.value, ast.Attribute) \
+                and node.func.value.attr == "environ" and node.args:
+            name = resolve(node.args[0])
+            if name:
+                env_names.add(name)
+    if BROWSER_WORKER_ENV not in env_names:
+        return False, f"the worker command is not read from {BROWSER_WORKER_ENV}"
+    if not any(isinstance(element, ast.Name) for element in first.elts):
+        return False, "argv carries no name, so the command is a fixed string in the source"
+    return True, f"one list argv, no shell, command from {BROWSER_WORKER_ENV}"
+
+
 def boundary_clauses(found: dict[str, list[Site]], inventory: dict[str, str],
                      sources: dict[str, str]) -> list[tuple[str, bool, str]]:
     """The composite invariant, computed from the findings rather than described.
@@ -578,8 +666,12 @@ def boundary_clauses(found: dict[str, list[Site]], inventory: dict[str, str],
            not imported_tooling, f"{imported_tooling or 'nothing'}")
     subprocesses = {site.path for site in found["network_subprocess"]
                     if site.path.startswith("src/")}
-    clause("the only subprocess in src/ is local git",
-           subprocesses <= GIT_CALLERS, f"{sorted(subprocesses) or 'nothing'}")
+    clause("the only subprocesses in src/ are local git and the browser worker",
+           subprocesses <= GIT_CALLERS | BROWSER_WORKER_CALLERS,
+           f"{sorted(subprocesses) or 'nothing'}")
+    shape_holds, shape_detail = browser_worker_shape(sources)
+    clause("the browser worker subprocess is one list argv, no shell, command from the env",
+           shape_holds, shape_detail)
     entries = [site for site in found["execution_entry"]
                if class_of(site.path, inventory) != "test-only"]
     clause("a production caller reaches the execution path",
@@ -791,9 +883,14 @@ def main(argv: list[str]) -> int:
             f"{[f'{site.path}:{site.line}' for site in fetched] or 'nothing'}")
     pipeline_subprocesses = {site.path for site in found["network_subprocess"]
                              if site.path.startswith("src/")}
-    require(pipeline_subprocesses <= GIT_CALLERS,
-            f"the only subprocess the pipeline itself reaches is git reading local history, in "
-            f"{sorted(GIT_CALLERS)} (found {sorted(pipeline_subprocesses) or 'nothing'})")
+    require(pipeline_subprocesses <= GIT_CALLERS | BROWSER_WORKER_CALLERS,
+            f"the only subprocesses the pipeline itself reaches are git reading local history in "
+            f"{sorted(GIT_CALLERS)} and the browser worker in "
+            f"{sorted(BROWSER_WORKER_CALLERS)} "
+            f"(found {sorted(pipeline_subprocesses) or 'nothing'})")
+    shape_holds, shape_detail = browser_worker_shape(sources)
+    require(shape_holds,
+            f"the browser worker subprocess keeps its shape: {shape_detail}")
     reached = [site for site in found["indirect_attribute"]
                if site.path.startswith("src/") and "no sensitive name" not in site.detail]
     require(not reached,

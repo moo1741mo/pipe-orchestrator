@@ -80,6 +80,86 @@ def create_project(
     return project
 
 
+BRIEF_NAMES = ("intake", "design")
+BRIEF_FOR_STAGE = {"requirements": "intake", "design": "design"}
+
+
+def register_brief(conn: psycopg.Connection, store: Any, project_id: str, name: str, text: str,
+                   *, actor: str = "operator") -> dict[str, Any]:
+    """Record a new version of a project's brief. Earlier versions stay; nothing is overwritten."""
+    if name not in BRIEF_NAMES:
+        raise ProjectError(f"unknown brief {name!r}; the briefs are {', '.join(BRIEF_NAMES)}")
+    if not text.strip():
+        raise ProjectError(f"the {name} brief is empty")
+    last = db.q1(conn, "SELECT max(version_no) AS n FROM project_brief WHERE project_id = %s AND name = %s",
+                 (project_id, name))
+    version_no = ((last or {}).get("n") or 0) + 1
+    digest, ref = store.put(text)
+    db.x(conn,
+         """INSERT INTO project_brief (id, project_id, name, version_no, content_hash, storage_ref, created_by)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)""",
+         (stable_id("project_brief", project_id, name, version_no), project_id, name, version_no,
+          digest, ref, actor))
+    events.log_event(conn, actor, "project.brief_registered",
+                     {"name": name, "version_no": version_no, "content_hash": digest},
+                     project_id=project_id)
+    row = db.q1(conn, "SELECT * FROM project_brief WHERE project_id = %s AND name = %s AND version_no = %s",
+                (project_id, name, version_no))
+    assert row is not None
+    return row
+
+
+def input_hash(upstream: list[dict[str, Any]], brief: dict[str, Any] | None = None) -> str:
+    """The hash an attempt records for everything it was built from: upstream versions and the brief."""
+    from .hashing import canonical_hash
+
+    rows: list[list[Any]] = [[v["logical_name"], v["version_no"], v["content_hash"]] for v in upstream]
+    if brief is not None:
+        rows.append([f"brief/{brief['name']}", brief["version_no"], brief["content_hash"]])
+    return canonical_hash(rows)
+
+
+def brief_used(conn: psycopg.Connection, store: Any, project: dict[str, Any], stage: dict[str, Any],
+               upstream: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The brief revision the stage's latest author attempt was made against.
+
+    Recovered from the attempt's own recorded input hash, so nothing is trusted that the attempt
+    did not record. None when the stage takes no brief or no registered revision reproduces the
+    hash, which a caller must treat as "unknown", never as "the newest".
+    """
+    name = BRIEF_FOR_STAGE.get(stage["stage_key"])
+    if name is None:
+        return None
+    author = db.q1(conn, """SELECT input_bundle_hash FROM attempt
+                             WHERE stage_id = %s AND kind = 'author'
+                             ORDER BY started_at DESC LIMIT 1""", (stage["id"],))
+    if author is None:
+        return None
+    for row in db.q(conn, "SELECT version_no FROM project_brief WHERE project_id = %s AND name = %s "
+                          "ORDER BY version_no DESC", (project["id"], name)):
+        version = brief_version(conn, store, project["id"], name, row["version_no"])
+        if input_hash(upstream, version) == author["input_bundle_hash"]:
+            return version
+    return None
+
+
+def brief_version(conn: psycopg.Connection, store: Any, project_id: str, name: str,
+                  version_no: int) -> dict[str, Any]:
+    row = db.q1(conn, "SELECT * FROM project_brief WHERE project_id = %s AND name = %s AND version_no = %s",
+                (project_id, name, version_no))
+    if row is None:
+        raise ProjectError(f"no {name} brief v{version_no}")
+    return dict(row, text=store.get(row["storage_ref"]))
+
+
+def latest_brief(conn: psycopg.Connection, store: Any, project_id: str, name: str) -> dict[str, Any] | None:
+    row = db.q1(conn, """SELECT * FROM project_brief WHERE project_id = %s AND name = %s
+                          ORDER BY version_no DESC LIMIT 1""", (project_id, name))
+    if row is None:
+        return None
+    return dict(row, text=store.get(row["storage_ref"]))
+
+
 def get_project(conn: psycopg.Connection, ref: str) -> dict[str, Any] | None:
     return db.q1(conn, "SELECT * FROM project WHERE name = %s OR id::text = %s", (ref, ref))
 

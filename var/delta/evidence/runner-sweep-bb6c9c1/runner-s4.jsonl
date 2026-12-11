@@ -1,0 +1,11 @@
+{"name": "runner.py:integer:L203:C15", "file": "runner.py", "label": "integer", "start": 7745, "end": 7746, "old": "0", "new": "1", "status": "survived"}
+{"name": "runner.py:comparison:L365:C7", "file": "runner.py", "label": "comparison", "start": 16437, "end": 16459, "old": "correction is not None", "new": "correction is None", "status": "killed"}
+{"name": "runner.py:boolean:L621:C12", "file": "runner.py", "label": "boolean", "start": 31432, "end": 31453, "old": "stubs or StubAgents()", "new": "stubs and StubAgents()", "status": "killed"}
+{"name": "runner.py:comparison:L659:C10", "file": "runner.py", "label": "comparison", "start": 33813, "end": 33839, "old": "stage[\"state\"] == \"gating\"", "new": "stage[\"state\"] != \"gating\"", "status": "killed"}
+{"name": "runner.py:integer:L190:C42", "file": "runner.py", "label": "integer", "start": 7356, "end": 7360, "old": "1024", "new": "1025", "status": "survived"}
+{"name": "runner.py:comparison:L329:C22", "file": "runner.py", "label": "comparison", "start": 14286, "end": 14310, "old": "row[\"shrink_to\"] is None", "new": "row[\"shrink_to\"] is not None", "status": "survived"}
+{"name": "runner.py:comparison:L639:C11", "file": "runner.py", "label": "comparison", "start": 32600, "end": 32616, "old": "park is not None", "new": "park is None", "status": "killed"}
+{"name": "runner.py:integer:L273:C38", "file": "runner.py", "label": "integer", "start": 11380, "end": 11381, "old": "1", "new": "2", "status": "survived"}
+{"name": "runner.py:comparison:L146:C27", "file": "runner.py", "label": "comparison", "start": 5283, "end": 5299, "old": "status == \"pass\"", "new": "status != \"pass\"", "status": "killed"}
+{"name": "runner.py:negation:L687:C58", "file": "runner.py", "label": "negation", "start": 35678, "end": 35690, "old": "not failures", "new": "failures", "status": "killed"}
+{"name": "runner.py:constant:L451:C90", "file": "runner.py", "label": "constant", "start": 21795, "end": 21799, "old": "True", "new": "False", "status": "killed"}

@@ -1,0 +1,32 @@
+/usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+  return Path(self.user_runtime_dir)
+mutants generated: 86 over 1 modules (runner.py)
+shard 7/8: 10 of 86 mutants
+killed    runner.py:boolean:L268:C7
+killed    runner.py:comparison:L413:C7
+killed    runner.py:comparison:L630:C7
+killed    runner.py:comparison:L78:C11
+killed    runner.py:comparison:L268:C7
+survived  runner.py:comparison:L343:C26
+killed    runner.py:comparison:L666:C11
+killed    runner.py:negation:L556:C15
+killed    runner.py:comparison:L469:C47
+killed    runner.py:integer:L146:C78
+elapsed 45s
+mutants generated 10; statuses {"killed": 9, "survived": 1}; 0 equivalent excluded; score 90.0% of 10 live mutants
+  class boolean     1/1 killed
+  class comparison  6/7 killed
+  class integer     1/1 killed
+  class negation    1/1 killed
+  module runner.py          9/10 killed
+per-mutant results:
+  killed    runner.py:boolean:L268:C7                  offset  11060 'row is None or row["corrected_comple' -> 'row is None and row["corrected_compl'
+  killed    runner.py:comparison:L268:C7               offset  11060 'row is None' -> 'row is not None'
+  survived  runner.py:comparison:L343:C26              offset  15156 'budget is None' -> 'budget is not None'
+  killed    runner.py:comparison:L413:C7               offset  19071 'attempt["status"] != "ok"' -> 'attempt["status"] == "ok"'
+  killed    runner.py:comparison:L469:C47              offset  22925 'served["tokens_out"] is not None' -> 'served["tokens_out"] is None'
+  killed    runner.py:comparison:L630:C7               offset  31889 'stage["state"] == "invalidated"' -> 'stage["state"] != "invalidated"'
+  killed    runner.py:comparison:L666:C11              offset  34119 'attempt is None' -> 'attempt is not None'
+  killed    runner.py:comparison:L78:C11               offset   2397 'version is None' -> 'version is not None'
+  killed    runner.py:integer:L146:C78                 offset   5334 '1' -> '2'
+  killed    runner.py:negation:L556:C15                offset  27769 'not defect_id' -> 'defect_id'

@@ -6,14 +6,18 @@ approval no longer matches and the stage cannot advance.
 """
 from __future__ import annotations
 
+import re
 from typing import Any
 
 import psycopg
 
-from . import attempts, bundles, db, events, faults, projects, registry, state
-from .hashing import canonical_hash
+from . import attempts, bundles, checklist, db, events, faults, projects, registry, state
+from .hashing import canonical_hash, sha256_text
 from .ids import stable_id
 from .store import ArtifactStore
+
+AUTOMATED_REVIEWER = "automated_reviewer"
+_VERDICT_HASH = re.compile(r"^[0-9a-f]{64}$")
 
 
 class ReviewError(RuntimeError):
@@ -186,9 +190,83 @@ def _record_review(
     return {"review_id": review_id, "state": stage["state"], "bundle_hash": bundle["bundle_hash"]}
 
 
+def record_verdict(
+    conn: psycopg.Connection,
+    store: ArtifactStore,
+    stage: dict[str, Any],
+    *,
+    reviewer: str,
+    verdict: str,
+    content: str,
+    note: str = "",
+    actor: str = "operator",
+) -> dict[str, Any]:
+    """Store a reviewer's verdict artifact against the stage's current bundle.
+
+    The verdict is a document, kept by hash, so the approval that cites it can be re-read later.
+    Nothing here approves anything: a verdict is the input an automated approval must point at.
+    """
+    if verdict not in ("pass", "fail", "escalate"):
+        raise ReviewError(f"unknown verdict {verdict!r}")
+    if not reviewer.strip():
+        raise ReviewError("a verdict needs a named reviewer")
+    stage = projects.stage_row(conn, stage["project_id"], stage["stage_key"])
+    bundle = bundles.current_bundle(conn, stage["id"])
+    if bundle is None:
+        raise ReviewError(f"{stage['stage_key']} has no bundle")
+    artifact_hash = sha256_text(content)
+    _, storage_ref = store.put(content)
+    verdict_id = stable_id("verdict", stage["id"], bundle["id"], reviewer, verdict, artifact_hash)
+    db.x(
+        conn,
+        """
+        INSERT INTO reviewer_verdict (id, stage_id, bundle_id, reviewer, verdict, artifact_hash,
+                                      storage_ref, note)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+        ON CONFLICT (id) DO NOTHING
+        """,
+        (verdict_id, stage["id"], bundle["id"], reviewer, verdict, artifact_hash, storage_ref, note),
+    )
+    events.log_event(conn, actor, "reviewer.verdict",
+                     {"stage": stage["stage_key"], "reviewer": reviewer, "verdict": verdict,
+                      "artifact_hash": artifact_hash, "bundle_hash": bundle["bundle_hash"]},
+                     project_id=stage["project_id"], stage_id=stage["id"])
+    return {"verdict_id": verdict_id, "verdict": verdict, "artifact_hash": artifact_hash,
+            "bundle_hash": bundle["bundle_hash"]}
+
+
+def _require_verdict(conn: psycopg.Connection, stage: dict[str, Any], bundle: dict[str, Any], *,
+                     approver: str, evidence_ref: str) -> None:
+    """An automated approval cites a stored verdict by hash, for this bundle, from this reviewer.
+
+    A matching hash is not provenance on its own: it says which document is meant, and the row
+    says who recorded it and what it said. An approval in this role with no such row is refused,
+    so a stale or invented reference cannot stand in for a verdict.
+    """
+    reference = evidence_ref.strip()
+    if not _VERDICT_HASH.match(reference):
+        raise ApprovalRefused(
+            "an automated reviewer's approval must cite the sha256 of its verdict artifact as the "
+            "evidence reference, not a description of one")
+    row = db.q1(
+        conn,
+        "SELECT * FROM reviewer_verdict WHERE bundle_id = %s AND reviewer = %s AND artifact_hash = %s",
+        (bundle["id"], approver, reference),
+    )
+    if row is None:
+        raise ApprovalRefused(
+            f"no verdict artifact {reference[:12]} by {approver} is on record for bundle "
+            f"{bundle['bundle_hash'][:12]}")
+    if row["verdict"] != "pass":
+        raise ApprovalRefused(
+            f"{approver}'s verdict on bundle {bundle['bundle_hash'][:12]} is {row['verdict']}, "
+            "not pass")
+
+
 def record_approval(
     conn: psycopg.Connection,
     stage: dict[str, Any],
+    store: ArtifactStore | None = None,
     *,
     approver: str,
     role: str,
@@ -227,6 +305,19 @@ def record_approval(
             f"approval refused: bundle {bundle_hash[:12]} is not the current bundle "
             f"{bundle['bundle_hash'][:12]}"
         )
+    if store is None:
+        raise ApprovalRefused(
+            "approval needs the artifact store: the submission's checklist has to be read before "
+            "the bundle can be approved")
+    gaps = checklist.gaps(conn, store, stage, checklist.catalog(), bundle=bundle)
+    if gaps:
+        # A human may read an incomplete bundle; nobody may approve it. The bundle keeps printing
+        # the MISSING lines, and this is the path that stops it advancing.
+        raise ApprovalRefused(
+            f"approval refused: {len(gaps)} required checklist items are unanswered in this bundle "
+            f"({gaps[0]}{'...' if len(gaps) > 1 else ''})")
+    if role == AUTOMATED_REVIEWER:
+        _require_verdict(conn, stage, bundle, approver=approver, evidence_ref=evidence_ref)
     if stage["needs_approval"] and role != stage["approval_role"]:
         raise ApprovalRefused(
             f"{stage['stage_key']} needs a {stage['approval_role']} approval, not {role}"

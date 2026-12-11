@@ -1,0 +1,3 @@
+ALTER TABLE attempt DROP COLUMN IF EXISTS shrink_to;
+ALTER TABLE attempt DROP COLUMN IF EXISTS retry_policy;
+ALTER TABLE stage DROP COLUMN IF EXISTS retry_policy;

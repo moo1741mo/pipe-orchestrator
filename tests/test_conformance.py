@@ -152,8 +152,10 @@ def _model(conn, provider_id: str, model_id: str, *, enabled: bool = True) -> No
         conn,
         """
         INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens,
-                                    supports_json_schema, enabled, checked_on)
-        VALUES (%s, 'T1', %s, %s, 'test-family', 32000, true, %s, '2026-12-05')
+                                    supports_json_schema, enabled, checked_on,
+                                    terms_reference, terms_source, terms_checked_on)
+        VALUES (%s, 'T1', %s, %s, 'test-family', 32000, true, %s, '2026-12-05',
+                'no terms to read: this test row sits on a local slot', 'local://test/no-terms', '2026-12-05')
         """,
         (f"{provider_id}/{model_id}", provider_id, model_id, enabled),
     )

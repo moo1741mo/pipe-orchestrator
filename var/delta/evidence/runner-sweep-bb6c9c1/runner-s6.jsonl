@@ -1,0 +1,11 @@
+{"name": "runner.py:comparison:L244:C7", "file": "runner.py", "label": "comparison", "start": 9978, "end": 9993, "old": "present is None", "new": "present is not None", "status": "killed"}
+{"name": "runner.py:comparison:L406:C7", "file": "runner.py", "label": "comparison", "start": 18653, "end": 18671, "old": "packed is not None", "new": "packed is None", "status": "killed"}
+{"name": "runner.py:comparison:L628:C7", "file": "runner.py", "label": "comparison", "start": 31706, "end": 31768, "old": "stage[\"state\"] in (\"in_review\", \"passed\", \"awaiting_approval\")", "new": "stage[\"state\"] not in (\"in_review\", \"passed\", \"awaiting_approval\")", "status": "killed"}
+{"name": "runner.py:comparison:L712:C7", "file": "runner.py", "label": "comparison", "start": 37209, "end": 37223, "old": "latest is None", "new": "latest is not None", "status": "killed"}
+{"name": "runner.py:comparison:L248:C42", "file": "runner.py", "label": "comparison", "start": 10181, "end": 10196, "old": "row is not None", "new": "row is None", "status": "killed"}
+{"name": "runner.py:integer:L338:C20", "file": "runner.py", "label": "integer", "start": 14852, "end": 14853, "old": "0", "new": "1", "status": "survived"}
+{"name": "runner.py:comparison:L653:C9", "file": "runner.py", "label": "comparison", "start": 33490, "end": 33519, "old": "stage[\"state\"] == \"repairing\"", "new": "stage[\"state\"] != \"repairing\"", "status": "killed"}
+{"name": "runner.py:negation:L553:C15", "file": "runner.py", "label": "negation", "start": 27664, "end": 27690, "old": "not brief.get(\"review_id\")", "new": "brief.get(\"review_id\")", "status": "killed"}
+{"name": "runner.py:comparison:L468:C45", "file": "runner.py", "label": "comparison", "start": 22818, "end": 22849, "old": "served[\"tokens_in\"] is not None", "new": "served[\"tokens_in\"] is None", "status": "killed"}
+{"name": "runner.py:integer:L146:C50", "file": "runner.py", "label": "integer", "start": 5306, "end": 5307, "old": "2", "new": "3", "status": "killed"}
+{"name": "runner.py:comparison:L567:C75", "file": "runner.py", "label": "comparison", "start": 28350, "end": 28361, "old": "key != \"id\"", "new": "key == \"id\"", "status": "killed"}

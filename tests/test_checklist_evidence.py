@@ -168,6 +168,108 @@ def test_a_lost_baseline_test_fails_the_m1_02_check():
     assert "the M1 baseline is not intact" in messages[0]
 
 
+# The baseline's one declared substitution: a test that was deliberately replaced, recorded with
+# the old id, the new id, the commit that made the change and a reason. The check accepts it in
+# that exact shape and refuses it in every other, so an entry cannot quietly widen.
+SUB_BASELINE = {
+    "count": 2, "commit": "f29112d", "replaced_rule": "append-only",
+    "replaced": [{"old": "tests/test_a.py::test_two",
+                  "new": "tests/test_a.py::test_two_again",
+                  "commit": "abc1234",
+                  "reason": "the same property, asserted more strictly"}],
+    "tests": ["tests/test_a.py::test_one", "tests/test_a.py::test_two"],
+}
+SUB_RECORDED = "2 tests ran, 0 failed, 0 errored, from the JUnit report of the battery run"
+
+
+def _check_with(baseline, present, skipped=None, recorded=SUB_RECORDED):
+    return evidence.check_m1_02(recorded, {"tests": 2, "failures": 0, "errors": 0},
+                                present, baseline, skipped or set())
+
+
+def test_a_declared_substitution_passes_when_its_replacement_ran():
+    code, messages = _check_with(SUB_BASELINE,
+                                 {"tests/test_a.py::test_one", "tests/test_a.py::test_two_again"})
+    assert code == 0, messages
+    assert "1 declared baseline substitution, each one present and not skipped" in messages[0]
+
+
+def test_a_declared_substitution_whose_replacement_is_absent_fails():
+    code, messages = _check_with(SUB_BASELINE, {"tests/test_a.py::test_one"})
+    assert code == 1
+    assert "the M1 baseline is not intact" in messages[0]
+
+
+def test_a_declared_substitution_whose_replacement_was_skipped_fails():
+    present = {"tests/test_a.py::test_one", "tests/test_a.py::test_two_again"}
+    code, messages = _check_with(SUB_BASELINE, present, {"tests/test_a.py::test_two_again"})
+    assert code == 1
+    assert "was skipped in this run" in messages[0]
+
+
+def test_a_declared_substitution_whose_old_id_is_still_present_fails():
+    present = {"tests/test_a.py::test_one", "tests/test_a.py::test_two_again",
+               "tests/test_a.py::test_two"}
+    code, messages = _check_with(SUB_BASELINE, present)
+    assert code == 1
+    assert "is declared replaced and is still present" in messages[0]
+
+
+@pytest.mark.parametrize("key", ["old", "new", "commit", "reason"])
+def test_a_substitution_without_all_four_fields_is_refused(key):
+    broken = json.loads(json.dumps(SUB_BASELINE))
+    del broken["replaced"][0][key]
+    with pytest.raises(evidence.RunRefused) as caught:
+        _check_with(broken, {"tests/test_a.py::test_one"})
+    assert key in str(caught.value)
+
+
+def test_a_substitution_that_changes_the_required_count_without_moving_the_count_is_refused():
+    broken = json.loads(json.dumps(SUB_BASELINE))
+    broken["replaced"].append({"old": "tests/test_a.py::test_retired",
+                               "new": "tests/test_a.py::test_replacement",
+                               "commit": "abc1234", "reason": "a second substitution"})
+    with pytest.raises(evidence.RunRefused) as caught:
+        _check_with(broken, {"tests/test_a.py::test_one", "tests/test_a.py::test_two_again",
+                             "tests/test_a.py::test_replacement"})
+    assert "moves the count in the same commit" in str(caught.value)
+
+
+def test_the_substitution_clause_names_the_count_and_both_ids():
+    clause = evidence.substitution_text(SUB_BASELINE)
+    assert clause.startswith("; 1 declared baseline substitution: ")
+    for text in ("tests/test_a.py::test_two", "tests/test_a.py::test_two_again", "abc1234",
+                 "the same property, asserted more strictly"):
+        assert text in clause
+
+
+def test_the_shipped_baseline_puts_its_substitution_in_the_m1_02_line(tmp_path):
+    tree = evidence.source_tree(ROOT)["tree_sha256"]
+    run = make_run(tmp_path, tree)
+    record = evidence.load_run(run, tree)
+    written = evidence.evidence(record, evidence.junit_numbers(run),
+                                evidence.coverage_numbers(run), {}, [])
+    line = written["M1-02"]
+    assert "1 declared baseline substitution" in line
+    assert "test_every_equivalent_entry_names_a_mutant_the_module_actually_generates" in line
+    assert "test_every_equivalent_entry_resolves_to_a_mutant_the_module_actually_generates" in line
+    assert "7afe4a3" in line
+
+
+def test_the_skipped_set_is_read_from_the_junit_report(tmp_path):
+    tree = evidence.source_tree(ROOT)["tree_sha256"]
+    junit = """<?xml version="1.0" encoding="utf-8"?>
+<testsuites><testsuite name="pytest" tests="2" failures="0" errors="0" skipped="1">
+<testcase classname="tests.test_a" name="test_ran"/>
+<testcase classname="tests.test_a" name="test_skipped"><skipped message="not here"/></testcase>
+</testsuite></testsuites>
+"""
+    run = make_run(tmp_path, tree, junit_text=junit)
+    assert evidence.junit_test_ids(run) == {"tests/test_a.py::test_ran",
+                                            "tests/test_a.py::test_skipped"}
+    assert evidence.junit_skipped_ids(run) == {"tests/test_a.py::test_skipped"}
+
+
 def test_the_checklist_checker_is_a_blocking_gate_in_the_gate_battery(tmp_path):
     spec = importlib.util.spec_from_file_location("m1_gates", ROOT / "scripts" / "m1_gates.py")
     gates = importlib.util.module_from_spec(spec)

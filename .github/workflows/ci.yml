@@ -5,6 +5,15 @@ name: ci
 on:
   push:
   pull_request:
+  # The battery is 32 gates and took 48 minutes on a hosted runner, so it cannot run on every
+  # push without making every push wait most of an hour. Nightly is enough for the slow ones -
+  # mutation, coverage, the kill matrix and the two database roundtrips change when the code
+  # changes, not between two pushes - and it keeps all 32 gates observed instead of leaving 27
+  # of them inside a job that only runs when someone pushes a branch that needs the battery.
+  # Scheduled runs execute on the default branch only, which is the branch that matters here:
+  # a nightly battery on main is the standing check, and a branch's battery is on demand.
+  schedule:
+    - cron: "17 2 * * *"
 
 permissions:
   contents: read
@@ -28,6 +37,8 @@ jobs:
       CANARY_ARTIFACT_DIR: ci-artifacts/canary
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: record when this execution started
         run: |
           mkdir -p "$CANARY_ARTIFACT_DIR"
@@ -40,11 +51,44 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt -r requirements-dev.txt
           python -m pip install -e .
+      # The tree has a lint target, and a build that never runs it can be green while `make lint`
+      # fails. It runs here, before anything that needs the canary's capabilities, so a lint
+      # failure is reported as a lint failure rather than as a missing runner capability.
+      - name: lint
+        run: make lint
       # The project's own workflow check runs here, before the capability precheck and before the
       # canary. A workflow file that would not validate has to fail as a workflow problem, named by
       # this project's checker, rather than be reported as a missing runner capability.
       - name: workflow-lint
         run: make workflow-lint
+      # Ubuntu 24.04 ships an AppArmor restriction that denies unprivileged user namespaces, so
+      # `unshare -rn true` is denied even when the binary is present. The hosted runner has
+      # passwordless sudo, so the restriction can be lifted for this job. It is lifted and then
+      # proved here, before the precheck: if the capability is not real after this, the step fails
+      # and the precheck below still refuses to run the canary. The check is not softened; it is
+      # told the truth about the runner.
+      - name: prove unprivileged user namespaces on this runner
+        run: |
+          {
+            echo "### unprivileged user namespace capability"
+            echo '```'
+            . /etc/os-release && echo "os: ${PRETTY_NAME}"
+            echo "kernel: $(uname -r)"
+            echo "uid: $(id -u)"
+            echo "apparmor_restrict_unprivileged_userns: $(sysctl -n kernel.apparmor_restrict_unprivileged_userns 2>/dev/null || echo absent)"
+            for tool in unshare ip strace; do
+              printf '%s: %s\n' "$tool" "$(command -v "$tool" || echo missing)"
+            done
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || echo "no such sysctl on this kernel"
+          if unshare -rn true; then
+            echo "unshare -rn: ok" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::unshare -rn true is still denied after lifting the AppArmor restriction; this runner cannot host the canary"
+            echo "unshare -rn: still denied" >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
       - name: canary capabilities present (fails, never skips)
         id: precheck
         run: |
@@ -120,6 +164,8 @@ jobs:
 
   gates:
     name: gates (blocking)
+    # Every push, and nightly through the schedule above: this is the only job that runs the 27
+    # gates the fast-gates job leaves out, so the schedule is what keeps them observed.
     needs: canary
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
     timeout-minutes: 60
@@ -127,6 +173,8 @@ jobs:
       GATE_ARTIFACT_DIR: ci-artifacts/gates
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
       - name: record when this execution started
         run: |
           mkdir -p "$GATE_ARTIFACT_DIR"
@@ -139,7 +187,7 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt -r requirements-dev.txt
           python -m pip install -e .
-      - name: 29-gate battery
+      - name: the gate battery
         id: gates
         run: python scripts/m1_gates.py --out var/m1ev/evidence.json
       - name: write the execution-status record
@@ -187,3 +235,40 @@ jobs:
           path: ${{ env.GATE_ARTIFACT_DIR }}
           if-no-files-found: error
           retention-days: 30
+
+  fast-gates:
+    name: fast gates (blocking)
+    # The battery in the gates job is 29 gates and took 48 minutes on a hosted runner, so it
+    # cannot run on every push. This job runs the gates the battery runs that no other CI job
+    # runs, and it runs them cheaply: the typecheck, the tree inventory, the committed
+    # checklist's pointer, and the change log's claims against a JUnit report from this run.
+    # The mutation, coverage, resume and roundtrip gates stay in the battery because they are
+    # the time: 37 runner mutants across shards, two whole-suite coverage runs, a kill matrix
+    # and two database roundtrips. A gate that is red while this board is green is a gate
+    # nobody is running, which is how the tree spent a day failing M1-TYPECHECK unseen.
+    runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.10"
+      - name: install
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -r requirements.txt -r requirements-dev.txt
+          python -m pip install -e .
+      - name: typecheck - M1-TYPECHECK
+        run: python -m mypy src
+      - name: inventory - M1-INVENTORY
+        run: python scripts/m1_checklist_evidence.py --check-inventory
+      - name: the whole suite, with the JUnit report the claims gate reads
+        run: |
+          mkdir -p ci-artifacts/fast-gates
+          python -m pytest --junitxml=ci-artifacts/fast-gates/junit.xml
+      - name: claims - M1-CLAIMS
+        run: python scripts/verify_claims.py --changelog fixtures/m1_changelog.json --junit ci-artifacts/fast-gates/junit.xml
+      - name: checklist - M1-CHECKLIST
+        run: python scripts/m1_checklist_evidence.py --check

@@ -1,0 +1,11 @@
+{"name": "runner.py:comparison:L99:C7", "file": "runner.py", "label": "comparison", "start": 3286, "end": 3309, "old": "summary_version is None", "new": "summary_version is not None", "status": "killed"}
+{"name": "runner.py:boolean:L329:C7", "file": "runner.py", "label": "boolean", "start": 14271, "end": 14310, "old": "row is None or row[\"shrink_to\"] is None", "new": "row is None and row[\"shrink_to\"] is None", "status": "killed"}
+{"name": "runner.py:comparison:L501:C7", "file": "runner.py", "label": "comparison", "start": 24538, "end": 24549, "old": "pin is None", "new": "pin is not None", "status": "killed"}
+{"name": "runner.py:comparison:L634:C7", "file": "runner.py", "label": "comparison", "start": 32183, "end": 32219, "old": "stage[\"state\"] == \"waiting_capacity\"", "new": "stage[\"state\"] != \"waiting_capacity\"", "status": "killed"}
+{"name": "runner.py:integer:L167:C47", "file": "runner.py", "label": "integer", "start": 6209, "end": 6210, "old": "1", "new": "2", "status": "killed"}
+{"name": "runner.py:boolean:L273:C16", "file": "runner.py", "label": "boolean", "start": 11358, "end": 11381, "old": "row[\"retry_index\"] or 1", "new": "row[\"retry_index\"] and 1", "status": "survived"}
+{"name": "runner.py:comparison:L374:C30", "file": "runner.py", "label": "comparison", "start": 17081, "end": 17099, "old": "shrink is not None", "new": "shrink is None", "status": "killed"}
+{"name": "runner.py:integer:L87:C20", "file": "runner.py", "label": "integer", "start": 2735, "end": 2736, "old": "0", "new": "1", "status": "killed"}
+{"name": "runner.py:comparison:L670:C24", "file": "runner.py", "label": "comparison", "start": 34376, "end": 34432, "old": "stage[\"inner_repairs_used\"] < stage[\"max_inner_repairs\"]", "new": "stage[\"inner_repairs_used\"] >= stage[\"max_inner_repairs\"]", "status": "killed"}
+{"name": "runner.py:comparison:L572:C45", "file": "runner.py", "label": "comparison", "start": 28595, "end": 28626, "old": "served[\"tokens_in\"] is not None", "new": "served[\"tokens_in\"] is None", "status": "killed"}
+{"name": "runner.py:integer:L572:C102", "file": "runner.py", "label": "integer", "start": 28652, "end": 28653, "old": "4", "new": "5", "status": "killed"}

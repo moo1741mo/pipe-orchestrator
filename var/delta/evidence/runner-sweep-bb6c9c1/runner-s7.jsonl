@@ -1,0 +1,10 @@
+{"name": "runner.py:boolean:L268:C7", "file": "runner.py", "label": "boolean", "start": 11060, "end": 11110, "old": "row is None or row[\"corrected_completion\"] is None", "new": "row is None and row[\"corrected_completion\"] is None", "status": "killed"}
+{"name": "runner.py:comparison:L413:C7", "file": "runner.py", "label": "comparison", "start": 19071, "end": 19096, "old": "attempt[\"status\"] != \"ok\"", "new": "attempt[\"status\"] == \"ok\"", "status": "killed"}
+{"name": "runner.py:comparison:L630:C7", "file": "runner.py", "label": "comparison", "start": 31889, "end": 31920, "old": "stage[\"state\"] == \"invalidated\"", "new": "stage[\"state\"] != \"invalidated\"", "status": "killed"}
+{"name": "runner.py:comparison:L78:C11", "file": "runner.py", "label": "comparison", "start": 2397, "end": 2412, "old": "version is None", "new": "version is not None", "status": "killed"}
+{"name": "runner.py:comparison:L268:C7", "file": "runner.py", "label": "comparison", "start": 11060, "end": 11071, "old": "row is None", "new": "row is not None", "status": "killed"}
+{"name": "runner.py:comparison:L343:C26", "file": "runner.py", "label": "comparison", "start": 15156, "end": 15170, "old": "budget is None", "new": "budget is not None", "status": "survived"}
+{"name": "runner.py:comparison:L666:C11", "file": "runner.py", "label": "comparison", "start": 34119, "end": 34134, "old": "attempt is None", "new": "attempt is not None", "status": "killed"}
+{"name": "runner.py:negation:L556:C15", "file": "runner.py", "label": "negation", "start": 27769, "end": 27782, "old": "not defect_id", "new": "defect_id", "status": "killed"}
+{"name": "runner.py:comparison:L469:C47", "file": "runner.py", "label": "comparison", "start": 22925, "end": 22957, "old": "served[\"tokens_out\"] is not None", "new": "served[\"tokens_out\"] is None", "status": "killed"}
+{"name": "runner.py:integer:L146:C78", "file": "runner.py", "label": "integer", "start": 5334, "end": 5335, "old": "1", "new": "2", "status": "killed"}

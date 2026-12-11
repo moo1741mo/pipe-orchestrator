@@ -1,0 +1,34 @@
+/usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+  return Path(self.user_runtime_dir)
+mutants generated: 86 over 1 modules (runner.py)
+shard 3/8: 11 of 86 mutants
+killed    runner.py:comparison:L186:C7
+killed    runner.py:comparison:L352:C7
+killed    runner.py:negation:L594:C7
+killed    runner.py:comparison:L648:C7
+killed    runner.py:comparison:L189:C39
+killed    runner.py:comparison:L329:C7
+killed    runner.py:constant:L602:C77
+survived  runner.py:constant:L222:C16
+killed    runner.py:integer:L167:C44
+killed    runner.py:integer:L573:C85
+killed    runner.py:constant:L104:C60
+elapsed 118s
+mutants generated 11; statuses {"killed": 10, "survived": 1}; 0 equivalent excluded; score 90.9% of 11 live mutants
+  class comparison  5/5 killed
+  class constant    2/3 killed
+  class integer     2/2 killed
+  class negation    1/1 killed
+  module runner.py          10/11 killed
+per-mutant results:
+  killed    runner.py:comparison:L186:C7               offset   7113 'present is None' -> 'present is not None'
+  killed    runner.py:comparison:L189:C39              offset   7288 'row is not None' -> 'row is None'
+  killed    runner.py:comparison:L329:C7               offset  14271 'row is None' -> 'row is not None'
+  killed    runner.py:comparison:L352:C7               offset  15634 'pin is None' -> 'pin is not None'
+  killed    runner.py:comparison:L648:C7               offset  33113 'stage["state"] == "authoring"' -> 'stage["state"] != "authoring"'
+  killed    runner.py:constant:L104:C60                offset   3525 'True' -> 'False'
+  survived  runner.py:constant:L222:C16                offset   8860 'True' -> 'False'
+  killed    runner.py:constant:L602:C77                offset  30520 'True' -> 'False'
+  killed    runner.py:integer:L167:C44                 offset   6206 '4' -> '5'
+  killed    runner.py:integer:L573:C85                 offset  28740 '400' -> '401'
+  killed    runner.py:negation:L594:C7                 offset  29917 'not result.is_capacity' -> 'result.is_capacity'

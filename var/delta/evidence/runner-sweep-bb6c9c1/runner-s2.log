@@ -1,0 +1,34 @@
+/usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+  return Path(self.user_runtime_dir)
+mutants generated: 86 over 1 modules (runner.py)
+shard 2/8: 11 of 86 mutants
+killed    runner.py:negation:L165:C7
+survived  runner.py:comparison:L338:C7
+killed    runner.py:comparison:L521:C7
+killed    runner.py:comparison:L643:C7
+survived  runner.py:integer:L187:C15
+survived  runner.py:boolean:L317:C19
+survived  runner.py:boolean:L515:C23
+killed    runner.py:integer:L134:C23
+killed    runner.py:integer:L129:C47
+killed    runner.py:comparison:L573:C47
+killed    runner.py:integer:L104:C47
+elapsed 145s
+mutants generated 11; statuses {"killed": 7, "survived": 4}; 0 equivalent excluded; score 63.6% of 11 live mutants
+  class boolean     0/2 killed
+  class comparison  3/4 killed
+  class integer     3/4 killed
+  class negation    1/1 killed
+  module runner.py          7/11 killed
+per-mutant results:
+  survived  runner.py:boolean:L317:C19                 offset  13877 'pin.get("model_id") or ""' -> 'pin.get("model_id") and ""'
+  survived  runner.py:boolean:L515:C23                 offset  25114 'pin.get("model_id") or ""' -> 'pin.get("model_id") and ""'
+  survived  runner.py:comparison:L338:C7               offset  14839 'allowance <= 0' -> 'allowance > 0'
+  killed    runner.py:comparison:L521:C7               offset  25570 'attempt["status"] != "ok"' -> 'attempt["status"] == "ok"'
+  killed    runner.py:comparison:L573:C47              offset  28702 'served["tokens_out"] is not None' -> 'served["tokens_out"] is None'
+  killed    runner.py:comparison:L643:C7               offset  32825 'stage["state"] == "ready"' -> 'stage["state"] != "ready"'
+  killed    runner.py:integer:L104:C47                 offset   3512 '2' -> '3'
+  killed    runner.py:integer:L129:C47                 offset   4630 '55' -> '56'
+  killed    runner.py:integer:L134:C23                 offset   4784 '40' -> '41'
+  survived  runner.py:integer:L187:C15                 offset   7145 '1024' -> '1025'
+  killed    runner.py:negation:L165:C7                 offset   6130 'not window' -> 'window'

@@ -158,3 +158,140 @@ def test_the_roll_is_per_window_and_leaves_an_unexpired_one_alone(conn) -> None:
     minute = db.q1(conn, "SELECT * FROM quota_state WHERE provider_id = %s AND model_id = %s "
                          "AND window_kind = 'minute'", (PROVIDER, MODEL))
     assert minute["used"] == 5, "an unexpired window keeps its usage"
+
+
+# --- R9-6: the request windows the provider named, so the refusal happens locally ---------------
+#
+# A provider's 429 names two different resources: the per-minute request ceiling in its body, and
+# the day's request budget in x-ratelimit-limit-requests. Holding only the token window lets a
+# reservation succeed locally and be refused by the provider, which is the call this avoids.
+
+
+def test_a_learned_per_minute_ceiling_refuses_the_next_reservation_locally(conn) -> None:
+    learned = quota.learn_request_limits(conn, provider_id=PROVIDER, model_id=MODEL,
+                                         per_minute=30, per_day=1000, at=MOMENT)
+    assert {entry["window_kind"] for entry in learned} == {"minute_requests", "day_requests"}
+    for _ in range(30):
+        quota.reserve(conn, provider_id=PROVIDER, model_id=MODEL, tokens_in=1, tokens_out=1,
+                      at=MOMENT)
+    with pytest.raises(quota.QuotaExhausted) as refused:
+        quota.reserve(conn, provider_id=PROVIDER, model_id=MODEL, tokens_in=1, tokens_out=1,
+                      at=MOMENT)
+    assert refused.value.window_kind == "minute_requests", (
+        "the thirty-first request is refused here, not by the provider")
+    assert refused.value.resets_at == MOMENT.replace(second=0, microsecond=0) + timedelta(minutes=1)
+
+
+def test_a_learned_day_ceiling_refuses_on_its_own_window(conn) -> None:
+    quota.learn_request_limits(conn, provider_id=PROVIDER, model_id=MODEL, per_minute=1000,
+                               per_day=2, at=MOMENT)
+    for _ in range(2):
+        quota.reserve(conn, provider_id=PROVIDER, model_id=MODEL, tokens_in=1, tokens_out=1,
+                      at=MOMENT)
+    with pytest.raises(quota.QuotaExhausted) as refused:
+        quota.reserve(conn, provider_id=PROVIDER, model_id=MODEL, tokens_in=1, tokens_out=1,
+                      at=MOMENT)
+    assert refused.value.window_kind == "day_requests", "the day budget is its own window"
+
+
+def test_settling_counts_the_request_and_releasing_gives_the_hold_back(conn) -> None:
+    quota.learn_request_limits(conn, provider_id=PROVIDER, model_id=MODEL, per_minute=5, at=MOMENT)
+    held = quota.reserve(conn, provider_id=PROVIDER, model_id=MODEL, tokens_in=1, tokens_out=1,
+                         at=MOMENT)
+    quota.settle(conn, held, tokens_in=1, tokens_out=1, at=MOMENT)
+    counted = db.q1(conn, "SELECT * FROM quota_state WHERE provider_id = %s AND model_id = %s "
+                          "AND window_kind = 'minute_requests'", (PROVIDER, MODEL))
+    assert (counted["used"], counted["reserved"]) == (1, 0), "the request was made and counted"
+
+    abandoned = quota.reserve(conn, provider_id=PROVIDER, model_id=MODEL, tokens_in=1,
+                              tokens_out=1, at=MOMENT)
+    quota.release(conn, abandoned)
+    given_back = db.q1(conn, "SELECT * FROM quota_state WHERE provider_id = %s AND model_id = %s "
+                             "AND window_kind = 'minute_requests'", (PROVIDER, MODEL))
+    assert (given_back["used"], given_back["reserved"]) == (1, 0), (
+        "a released reservation credits nothing and hands the request hold back")
+
+
+def test_a_learned_ceiling_below_what_is_counted_leaves_the_window_at_its_limit(conn) -> None:
+    for _ in range(3):
+        quota.reserve(conn, provider_id=PROVIDER, model_id=MODEL, tokens_in=1, tokens_out=1,
+                      at=MOMENT)
+    quota.learn_request_limits(conn, provider_id=PROVIDER, model_id=MODEL, per_minute=2, at=MOMENT)
+    row = db.q1(conn, "SELECT * FROM quota_state WHERE provider_id = %s AND model_id = %s "
+                      "AND window_kind = 'minute_requests'", (PROVIDER, MODEL))
+    assert row["limit"] == 3, (
+        "stored as what has been counted, so used + reserved never exceeds the limit")
+    with pytest.raises(quota.QuotaExhausted):
+        quota.reserve(conn, provider_id=PROVIDER, model_id=MODEL, tokens_in=1, tokens_out=1,
+                      at=MOMENT)
+
+
+def _minute_window(conn, *, limit: int, used: int, resets_at: datetime) -> None:
+    db.x(
+        conn,
+        """
+        INSERT INTO quota_state (provider_id, model_id, window_kind, used, reserved, "limit", resets_at)
+        VALUES (%s, %s, 'minute', %s, 0, %s, %s)
+        ON CONFLICT (provider_id, model_id, window_kind)
+        DO UPDATE SET used = %s, reserved = 0, "limit" = %s, resets_at = %s
+        """,
+        (PROVIDER, MODEL, used, limit, resets_at, used, limit, resets_at),
+    )
+
+
+def test_a_short_report_hands_the_unused_hold_back_to_the_next_reservation(conn) -> None:
+    """The enabling half: a report under the estimate returns the difference as capacity.
+
+    Not the row reading zero: the next reservation can use the difference, and one token more is
+    refused, so what came back is exactly the difference and nothing else.
+    """
+    _minute_window(conn, limit=1000, used=0,
+                   resets_at=MOMENT.replace(second=0, microsecond=0) + timedelta(minutes=1))
+    held = quota.reserve(conn, provider_id=PROVIDER, model_id=MODEL, tokens_in=800, tokens_out=200,
+                         at=MOMENT)
+    with pytest.raises(quota.QuotaExhausted):
+        quota.reserve(conn, provider_id=PROVIDER, model_id=MODEL, tokens_in=1, tokens_out=0,
+                      at=MOMENT)
+    quota.settle(conn, held, tokens_in=300, tokens_out=100, at=MOMENT)
+    counted = db.q1(conn, "SELECT used, reserved FROM quota_state WHERE provider_id = %s "
+                          "AND model_id = %s AND window_kind = 'minute'", (PROVIDER, MODEL))
+    assert (counted["used"], counted["reserved"]) == (400, 0), (
+        "the counter moved by the report and the hold is gone")
+    quota.reserve(conn, provider_id=PROVIDER, model_id=MODEL, tokens_in=600, tokens_out=0,
+                  at=MOMENT)
+    with pytest.raises(quota.QuotaExhausted) as refused:
+        quota.reserve(conn, provider_id=PROVIDER, model_id=MODEL, tokens_in=1, tokens_out=0,
+                      at=MOMENT)
+    assert refused.value.window_kind == "minute", (
+        "600 fits beside the 400 reported and one token more does not: the difference came back "
+        "as capacity, not as a row that merely reads zero")
+
+
+def test_a_call_that_dies_keeps_its_hold_and_only_a_release_gives_it_back(conn) -> None:
+    """A reservation that never settles stays consumed, so the next reserve sees it.
+
+    The half that stops "released" from meaning "the row was tidied": a process that dies between
+    reserve and settle holds the capacity, and the refusal names the hold rather than usage the
+    window never had.
+    """
+    _minute_window(conn, limit=1000, used=0,
+                   resets_at=MOMENT.replace(second=0, microsecond=0) + timedelta(minutes=1))
+    held = quota.reserve(conn, provider_id=PROVIDER, model_id=MODEL, tokens_in=900, tokens_out=0,
+                         at=MOMENT)
+    # the call dies here: nothing settles, nothing releases
+    with pytest.raises(quota.QuotaExhausted) as refused:
+        quota.reserve(conn, provider_id=PROVIDER, model_id=MODEL, tokens_in=200, tokens_out=0,
+                      at=MOMENT)
+    assert "900 reserved" in str(refused.value), (
+        "the refusal names the hold, not usage the window never had")
+    still_held = db.q1(conn, "SELECT used, reserved FROM quota_state WHERE provider_id = %s "
+                             "AND model_id = %s AND window_kind = 'minute'", (PROVIDER, MODEL))
+    assert (still_held["used"], still_held["reserved"]) == (0, 900), (
+        "a refused reservation changes nothing and the dead call's hold is still there")
+    quota.release(conn, held)
+    given_back = db.q1(conn, "SELECT used, reserved FROM quota_state WHERE provider_id = %s "
+                             "AND model_id = %s AND window_kind = 'minute'", (PROVIDER, MODEL))
+    assert (given_back["used"], given_back["reserved"]) == (0, 0), (
+        "release credits nothing and hands the hold back")
+    quota.reserve(conn, provider_id=PROVIDER, model_id=MODEL, tokens_in=200, tokens_out=0,
+                  at=MOMENT)

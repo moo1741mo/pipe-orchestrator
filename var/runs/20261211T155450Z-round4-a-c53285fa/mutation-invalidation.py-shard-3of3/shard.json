@@ -1,0 +1,71 @@
+{
+  "module": "invalidation.py",
+  "targets": [
+    "tests/test_state_guards.py"
+  ],
+  "baseline_ok": true,
+  "baseline_checks": [
+    {
+      "tests": [
+        "tests/test_migration_inventory.py",
+        "tests/test_checklist_evidence.py"
+      ],
+      "exit_code": 0,
+      "classify": "survived"
+    },
+    {
+      "tests": [
+        "tests/test_state_and_artifacts.py",
+        "tests/test_rounds.py",
+        "tests/test_m2_step5_routing.py",
+        "tests/test_db_and_invariants.py",
+        "tests/test_m2_step6_prompt_budget.py",
+        "tests/test_m2_step6_reduced_run.py",
+        "tests/test_m2_step6_chaos_through_the_paths.py",
+        "tests/test_m2_step6_classification_boundary.py",
+        "tests/test_m2_step6_retry_persistence.py",
+        "tests/test_m2_step7_capacity.py"
+      ],
+      "exit_code": 0,
+      "classify": "survived"
+    },
+    {
+      "tests": [
+        "tests/test_state_guards.py"
+      ],
+      "exit_code": 0,
+      "classify": "survived"
+    },
+    {
+      "tests": [
+        "tests/test_state_guards.py",
+        "tests/test_rounds.py",
+        "tests/test_takeover.py"
+      ],
+      "exit_code": 0,
+      "classify": "survived"
+    }
+  ],
+  "shard": "3/3",
+  "run_dir": "var/runs/20261211T155450Z-round4-a-c53285fa/mutation-invalidation.py-shard-3of3",
+  "command": "/opt/hostedtoolcache/Python/3.10.22/x64/bin/python /home/runner/work/pipe-orchestrator/pipe-orchestrator/tests/mutation/run_mutations.py --module invalidation.py --fresh --results /home/runner/work/pipe-orchestrator/pipe-orchestrator/var/runs/20261211T155450Z-round4-a-c53285fa/mutation-invalidation.py-shard-3of3/invalidation.py.jsonl --shard 3/3",
+  "exit_code": 0,
+  "duration_s": 62.9,
+  "known": 8,
+  "covered": 2,
+  "complete": true,
+  "mutant_ids": [
+    "invalidation.py:boolean:L65:C11",
+    "invalidation.py:comparison:L65:C11"
+  ],
+  "status_counts": {
+    "killed": 2
+  },
+  "survivors": [],
+  "results": "invalidation.py.jsonl",
+  "results_sha256": "393db0700a041089ffc9c59a993318065560ec573a156c09d7f448c8fc2aeeaf",
+  "tree_sha256": "c53285fad1062b6ada3ba59bac6adfe6abe2cf51abce82b110270ba7b7ea7595",
+  "measured_in_this_run": true,
+  "reused_from": null,
+  "tail": "  killed    invalidation.py:comparison:L65:C11         offset   2372 'version is None' -> 'version is not None'"
+}

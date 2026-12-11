@@ -61,7 +61,7 @@ def test_happy_path_transitions_and_bundle(conn, store, project, tmp_path):
     review.record_review(conn, store, stage, verdict="pass", defects=[])
     stage = projects.stage_row(conn, project["id"], "requirements")
     assert stage["state"] == "awaiting_approval"
-    review.record_approval(conn, stage, approver="client", role="client", evidence_ref="paper:1")
+    review.record_approval(conn, stage, store, approver="client", role="client", evidence_ref="paper:1")
     assert projects.stage_row(conn, project["id"], "requirements")["state"] == "approved"
     assert projects.stage_row(conn, project["id"], "design")["state"] == "ready"
 
@@ -72,7 +72,7 @@ def test_approval_needs_the_right_role(conn, store, project, tmp_path):
     review.record_review(conn, store, stage, verdict="pass", defects=[])
     stage = projects.stage_row(conn, project["id"], "requirements")
     with pytest.raises(review.ApprovalRefused, match="needs a client approval"):
-        review.record_approval(conn, stage, approver="me", role="owner", evidence_ref="paper:1")
+        review.record_approval(conn, stage, store, approver="me", role="owner", evidence_ref="paper:1")
 
 
 def test_approval_against_an_old_bundle_is_refused(conn, store, project, tmp_path):
@@ -86,7 +86,7 @@ def test_approval_against_an_old_bundle_is_refused(conn, store, project, tmp_pat
                                    logical_name="requirements/prd.json", content="{\"changed\": true}\n")
     assert projects.stage_row(conn, project["id"], "requirements")["state"] == "invalidated"
     with pytest.raises(review.ApprovalRefused):
-        review.record_approval(conn, stage, approver="client", role="client",
+        review.record_approval(conn, stage, store, approver="client", role="client",
                                evidence_ref="paper:1", bundle_hash=old_hash)
 
 
@@ -225,7 +225,7 @@ def test_acknowledging_a_change_returns_the_stage_to_ready(conn, store, project,
     stage = projects.stage_row(conn, project["id"], "requirements")
     review.record_review(conn, store, stage, verdict="pass", defects=[])
     stage = projects.stage_row(conn, project["id"], "requirements")
-    review.record_approval(conn, stage, approver="client", role="client", evidence_ref="paper:2")
+    review.record_approval(conn, stage, store, approver="client", role="client", evidence_ref="paper:2")
 
     stage = projects.stage_row(conn, project["id"], "design")
     assert stage["state"] == "invalidated"
@@ -394,7 +394,7 @@ def test_the_author_attempt_counts_its_prompt_in_quarter_tokens(conn, store, pro
     upstream = prompt_mod.upstream_versions(conn, project, stage)
     text = prompt_mod.build_author_prompt(
         conn, store, project=project, stage=stage, catalog=runner._catalog(),
-        upstream_versions=upstream,
+        upstream_versions=upstream, brief=projects.latest_brief(conn, store, project["id"], "intake"),
     )
     assert sha256_text(text) == row["prompt_hash"], "the rebuilt prompt is not the one the attempt ran"
     assert row["tokens_in"] == len(text) // 4, (

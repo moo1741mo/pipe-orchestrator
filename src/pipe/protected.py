@@ -333,11 +333,16 @@ def is_code_file(path: str) -> bool:
     return Path(path).suffix.casefold() in CODE_SUFFIXES
 
 
-def marker_hit(path: str, content: str, skip_markers: list[str] | None = None) -> str | None:
+def marker_hit(path: str, content: str, *, skip_markers: list[str] | None = None) -> str | None:
     """The first marker ``content`` carries for ``path``, or ``None``.
 
     Skip markers count in test files only; suppression markers count in every code file,
     because that is where they do their damage (D-39).
+
+    A caller-supplied list goes through the same boundary-aware pattern as the default
+    list (D-27): the earlier branch searched ``marker in content``, so an explicit list
+    reported ``xit(`` inside ``exit(``. Nothing in the tree passes one today, and the
+    keyword-only form keeps it that way: no positional argument can land here.
     """
     if is_test_file(path):
         if skip_markers is None:
@@ -345,9 +350,9 @@ def marker_hit(path: str, content: str, skip_markers: list[str] | None = None) -
             if found is not None:
                 return found.pattern
         else:
-            hit = next((marker for marker in skip_markers if marker in content), None)
-            if hit is not None:
-                return hit
+            for marker in skip_markers:
+                if _marker_pattern(marker).search(content):
+                    return marker
     if is_code_file(path):
         found = next((item for item in SUPPRESSION_PATTERNS if item.search(content)), None)
         if found is not None:
@@ -366,8 +371,8 @@ def _symlinked(root: Path, normal: str) -> bool:
 
 
 def check_files(files: Iterable[dict[str, str]], patterns: list[str],
-                skip_markers: list[str] | None = None,
-                *, root: Path | None = None,
+                *, skip_markers: list[str] | None = None,
+                root: Path | None = None,
                 allow_patterns: Iterable[str] = ()) -> list[Violation]:
     """Check a diff. ``root`` enables the filesystem checks (a symlinked target)."""
     allow = [pattern for pattern in allow_patterns if pattern]
@@ -401,7 +406,7 @@ def check_files(files: Iterable[dict[str, str]], patterns: list[str],
                     violations.append(Violation(normal, "PROTECTED-PATH",
                                                 f"matches protected pattern {pattern!r}"))
                     break
-        hit = marker_hit(normal, content, skip_markers)
+        hit = marker_hit(normal, content, skip_markers=skip_markers)
         if hit is not None:
             violations.append(Violation(normal, "TEST-SKIP-MARKER",
                                         f"contains the skip or suppression marker {hit!r}"))

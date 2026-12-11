@@ -14,6 +14,7 @@ A composite that cannot be made false by a violation is not a check.
 """
 from __future__ import annotations
 
+import ast
 import importlib.util
 import subprocess
 import sys
@@ -158,7 +159,16 @@ def test_a_second_construction_without_a_reservation_fails_the_authorization_cla
     assert made.returncode == 0, made.stderr
     planted = clone / "src" / "pipe" / "execution.py"
     original = planted.read_text(encoding="utf-8")
-    assert 'LiveTransport(activation=authorization, reservation=held["reservation"])' in original
+    # structural, not a match on formatted source: exactly one construction, and it carries both
+    # keywords. The composite's own claim is asserted further down and by the inspection's output.
+    constructions = [node for node in ast.walk(ast.parse(original))
+                     if isinstance(node, ast.Call) and isinstance(node.func, ast.Name)
+                     and node.func.id == "LiveTransport"]
+    assert len(constructions) == 1, (
+        f"the production file constructs LiveTransport {len(constructions)} times, not once")
+    keywords = {keyword.arg for keyword in constructions[0].keywords}
+    assert {"activation", "reservation"} <= keywords, (
+        f"the one production construction does not carry both keywords: {sorted(keywords)}")
     planted.write_text(original + '''
 
 def _second_construction(activation=None):
@@ -182,3 +192,20 @@ def _second_construction(activation=None):
     assert clause_line.count(" in ") == 1, (
         f"the clause named more than one site: {clause_line}")
     assert "the transport is constructed on one production boundary only" in result.stdout
+
+
+# --- the enumeration itself: it has to equal the files on disk ---------------
+
+def test_the_enumeration_equals_the_test_files_on_disk() -> None:
+    """TEST_FILES is a gate, so it is only as strong as its completeness.
+
+    The inspection refuses a test file it meets that has no entry, and refuses an entry with no
+    file. That guard only fires for a file it scans, so the set is pinned here against the disk:
+    every .py under tests/ enumerated, every entry present, in both directions.
+    """
+    module = _module()
+    on_disk = {path.relative_to(ROOT).as_posix() for path in (ROOT / "tests").rglob("*.py")}
+    missing = sorted(on_disk - module.TEST_FILES)
+    stale = sorted(entry for entry in module.TEST_FILES if not (ROOT / entry).is_file())
+    assert not missing, f"test files on disk with no TEST_FILES entry: {missing}"
+    assert not stale, f"TEST_FILES entries that are not on disk: {stale}"

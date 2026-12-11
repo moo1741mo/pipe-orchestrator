@@ -118,12 +118,17 @@ def _provider_rows(conn, provider: str) -> None:
                "ON CONFLICT (id) DO UPDATE SET status = 'active'",
          (provider, provider))
     db.x(conn, "INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens, "
-               "supports_json_schema, capabilities, enabled, checked_on) VALUES "
-               "(%s, 'T1', %s, %s, %s, 32000, true, '{json_schema}', true, '2026-12-08') "
+               "supports_json_schema, capabilities, enabled, checked_on, terms_reference, "
+               "terms_source, terms_checked_on) VALUES "
+               "(%s, 'T1', %s, %s, %s, 32000, true, '{json_schema}', true, '2026-12-08', "
+               "'the clause as this test read it', 'https://example.invalid/model-terms', CURRENT_DATE) "
                "ON CONFLICT (id) DO NOTHING",
          (spec["model_row"], provider, spec["model_row"], spec["family"]))
-    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = %s, pinned_on = '2026-12-08' "
-               "WHERE stage_key = 'requirements' AND role = 'author'", (spec["model_row"],))
+    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = %s, pinned_on = '2026-12-08', "
+               "record_path = 'docs/00-m0-decisions/02-provider-terms.md', "
+               " basis = 'this test moves the pin to ' || %s || ' on the same provider, as a model change' "
+               "WHERE stage_key = 'requirements' AND role = 'author'",
+         (spec["model_row"], spec["model_row"]))
 
 
 def _attempt(conn, project, provider: str) -> dict:
@@ -146,7 +151,8 @@ def _run(conn, project, provider: str, root: Path, monkeypatch) -> dict:
     wire = FixtureTransport({spec["endpoint"]: (200, json.dumps(spec["answer"]))})
     seen: list[dict] = []
 
-    def transport(*, activation=None, reservation=None, timeout_seconds: float = 30.0):
+    def transport(*, activation=None, reservation=None, endpoint=None, credential_env=None,
+                  timeout_seconds: float = 30.0):
         seen.append({"activation": activation, "reservation": reservation})
         return wire
 

@@ -19,6 +19,7 @@ import json
 import os
 import subprocess
 import sys
+import tempfile
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -144,6 +145,12 @@ def gates_for(workdir: Path) -> list[dict[str, Any]]:
         _gate("M1-GATE-SET", "rendered gates match the catalog and the previous bundle",
               [PYTHON, "scripts/gate_set_diff.py"], 1,
               "new in round 4: gate gap 'gate-set diff against the previous approved bundle'"),
+        _gate("M1-SECRETS", "no credential-shaped string in the tracked tree, the bundles or the "
+              "evidence",
+              [PYTHON, "scripts/secret_scan.py"], 1,
+              "new with the provider activation: a key was carried by hand while the credential "
+              "path was being set up, so the check that no artifact can carry one is a gate in "
+              "this battery rather than a promise in a document"),
         _gate("M1-SELFBUNDLE", "the self-bundle module that renders this bundle",
               [PYTHON, "-m", "pytest", "tests/test_selfbundle.py", "-v"], 1),
         _gate("M1-ROUNDS", "round, reviewer and verdict derived from review rows",
@@ -198,6 +205,57 @@ def run_gate(gate: dict[str, Any], workdir: Path, tree_hash: str,
     }
 
 
+def _cluster_answers(uri: str) -> bool:
+    """Whether a cluster actually answers at this URI."""
+    import psycopg
+
+    try:
+        with psycopg.connect(uri, connect_timeout=3) as conn:
+            conn.execute("select 1")
+        return True
+    except Exception:
+        return False
+
+
+def provision_cluster(workdir: Path) -> str:
+    """The DSN the gates run against, proved live before any gate uses it.
+
+    A cluster directory left by an earlier run can still exist after its postmaster is
+    gone: pgserver hands back a URI for the directory and nothing answers on it, so every
+    database test fails at setup. That reads as 443 broken tests instead of one broken
+    provision, and it is the same defect class as a gate that reports green from a cache.
+    So the directory is proved live before it is used. An answering cluster is reused; a
+    dead one is moved aside with its bytes kept (nothing is deleted) and a fresh cluster
+    is started beside it; a fresh cluster that does not answer stops the run here rather
+    than handing a dead DSN to the suite.
+    """
+    import pgserver
+
+    directory = workdir / "pg"
+    if directory.exists():
+        uri = ""
+        try:
+            uri = pgserver.get_server(str(directory)).get_uri()
+        except Exception:
+            uri = ""
+        if uri and _cluster_answers(uri):
+            return uri
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        aside = workdir / f"pg.stale-{stamp}"
+        directory.rename(aside)
+        print(f"pg: a cluster directory here does not answer; moved it to {aside.name} "
+              f"(kept, not deleted) and starting a fresh one", flush=True)
+        # A fresh path, not the vacated one: pgserver memoises a server per data directory,
+        # so asking it again for the same path hands back the dead one it just failed on.
+        directory = workdir / f"pg-{stamp}"
+    uri = pgserver.get_server(str(directory)).get_uri()
+    if not _cluster_answers(uri):
+        raise SystemExit(
+            f"pg: the cluster started at {directory} does not answer; refusing to run the "
+            f"gates against a dead DSN")
+    return uri
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default=str(ROOT / "var" / "m1ev" / "evidence.json"))
@@ -208,10 +266,18 @@ def main() -> int:
     workdir = Path(options.workdir) if options.workdir else Path(options.out).parent
     workdir.mkdir(parents=True, exist_ok=True)
     dsn = os.environ.get("PIPE_DSN")
-    if not dsn:
-        import pgserver
-
-        dsn = pgserver.get_server(str(workdir / "pg")).get_uri()
+    if dsn:
+        if not _cluster_answers(dsn):
+            raise SystemExit(
+                "pg: PIPE_DSN is set and does not answer; refusing to run the gates against "
+                "a dead DSN")
+    else:
+        # The cluster is not an artifact of the gates: it is a live database whose files come and
+        # go while it runs, so it is started outside the tree, exactly as tests/conftest.py starts
+        # its throwaway cluster. Inside the tree the secret scan walks it, because var/m1ev/pg is
+        # not a path its store list names, and a tree walk then sees files that appear and vanish
+        # between two walks of the same tree.
+        dsn = provision_cluster(Path(tempfile.mkdtemp(prefix="pipe-gates-pg-")))
     extra_env = {"PIPE_DSN": dsn, "PIPE_TEST_DSN": dsn,
                  "PIPE_STORE": str(workdir / "store"), "PIPE_VAR": str(workdir / "var")}
 

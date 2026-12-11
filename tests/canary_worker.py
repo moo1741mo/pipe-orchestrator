@@ -112,6 +112,7 @@ def dial(config_path: Path) -> int:
     config = json.loads(Path(config_path).read_text(encoding="utf-8"))
     result_path = Path(config["result_path"])
     Path(config["pid_path"]).write_text(str(os.getpid()), encoding="utf-8")
+    constructions_before: int | None = None
     result: dict[str, Any] = {
         "pid": os.getpid(),
         "mode": "dial",
@@ -126,6 +127,7 @@ def dial(config_path: Path) -> int:
         from canary_harness import assert_test_database
 
         from pipe import activation, adapters, db, execution, projects, routed_call
+        from pipe.adapters import transport as transport_mod
         from pipe.adapters.base import PreparedRequest, Request
         from pipe.adapters.gemini import GeminiAdapter
 
@@ -167,6 +169,10 @@ def dial(config_path: Path) -> int:
                 def __init__(self, base_url: str) -> None:
                     super().__init__()
                     self.base_url = base_url
+                    # the destination the transport is bound to, and no credential: the echo
+                    # server asks for none, and the canary provider holds no real key
+                    self.endpoint = base_url
+                    self.credential_env = ""
                     self.prepared_url = ""
 
                 def prepare(self, request: Request) -> PreparedRequest:
@@ -202,6 +208,9 @@ def dial(config_path: Path) -> int:
 
             prompt_text = ("ROLE\nYou are a stage author for the canary.\n"
                            "INPUTS\n{\"prd\": \"a synthetic requirements document for the canary\"}\n")
+            # what the worker itself builds, so the canary asserts on the worker's account rather
+            # than on the test process, which never constructs this transport
+            constructions_before = len(transport_mod.CONSTRUCTIONS)
             try:
                 outcome = execution.run(
                     conn, attempt=attempt, stage_key=config["stage_key"], role="author",
@@ -233,6 +242,10 @@ def dial(config_path: Path) -> int:
                                "prepared_url": built[-1].prepared_url if built else None})
     except Exception as exc:
         result.update({"ok": False, "refused": True, "error": f"{type(exc).__name__}: {exc}"})
+    if constructions_before is not None:
+        from pipe.adapters import transport as transport_mod
+        result["constructions"] = [list(pair) for pair in
+                                   transport_mod.CONSTRUCTIONS[constructions_before:]]
     result_path.write_text(json.dumps(result, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return 0
 

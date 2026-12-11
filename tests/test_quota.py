@@ -47,13 +47,21 @@ def test_a_reservation_holds_both_windows_and_settling_releases_it(conn) -> None
                                tokens_in=800, tokens_out=200, at=moment)
     rows = db.q(conn, "SELECT * FROM quota_state WHERE provider_id = 'local-stub' "
                       "AND model_id = 'stub-author-v1' ORDER BY window_kind")
-    assert {row["window_kind"] for row in rows} == {"minute", "day"}
-    assert all(row["reserved"] == 1000 and row["used"] == 0 for row in rows)
+    assert {row["window_kind"] for row in rows} == {"minute", "day"} | set(quota.REQUEST_WINDOWS)
+    tokens = [row for row in rows if row["window_kind"] in quota.WINDOWS]
+    assert all(row["reserved"] == 1000 and row["used"] == 0 for row in tokens)
+    requests = [row for row in rows if row["window_kind"] in quota.REQUEST_WINDOWS]
+    assert all(row["reserved"] == 1 and row["used"] == 0 for row in requests), (
+        "a request is one request in a window of its own (R9-6), not a token count")
     quota.settle(conn, reservation, tokens_in=700, tokens_out=180, at=moment)
     rows = db.q(conn, "SELECT * FROM quota_state WHERE provider_id = 'local-stub' "
                       "AND model_id = 'stub-author-v1'")
     assert all(row["reserved"] == 0 for row in rows)
-    assert all(row["used"] == 880 for row in rows), "used moves by what was reported, not the estimate"
+    tokens = [row for row in rows if row["window_kind"] in quota.WINDOWS]
+    requests = [row for row in rows if row["window_kind"] in quota.REQUEST_WINDOWS]
+    assert all(row["used"] == 880 for row in tokens), (
+        "used moves by what was reported, not the estimate")
+    assert all(row["used"] == 1 for row in requests), "one request, counted once"
 
 
 def test_a_window_with_no_room_refuses_and_names_its_reset(conn) -> None:

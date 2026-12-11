@@ -1,0 +1,32 @@
+/usr/local/lib/python3.10/dist-packages/platformdirs/api.py:459: RuntimeDirWarning: XDG_RUNTIME_DIR is not set, falling back to /tmp/runtime-1000
+  return Path(self.user_runtime_dir)
+mutants generated: 86 over 1 modules (runner.py)
+shard 8/8: 10 of 86 mutants
+killed    runner.py:comparison:L288:C7
+killed    runner.py:negation:L487:C7
+killed    runner.py:comparison:L632:C7
+killed    runner.py:comparison:L87:C11
+killed    runner.py:comparison:L268:C22
+survived  runner.py:boolean:L358:C19
+killed    runner.py:boolean:L670:C11
+killed    runner.py:comparison:L656:C9
+killed    runner.py:integer:L469:C85
+killed    runner.py:integer:L468:C102
+elapsed 92s
+mutants generated 10; statuses {"killed": 9, "survived": 1}; 0 equivalent excluded; score 90.0% of 10 live mutants
+  class boolean     1/2 killed
+  class comparison  5/5 killed
+  class integer     2/2 killed
+  class negation    1/1 killed
+  module runner.py          9/10 killed
+per-mutant results:
+  survived  runner.py:boolean:L358:C19                 offset  16025 'pin.get("model_id") or ""' -> 'pin.get("model_id") and ""'
+  killed    runner.py:boolean:L670:C11                 offset  34363 'failures and stage["inner_repairs_us' -> 'failures or stage["inner_repairs_use'
+  killed    runner.py:comparison:L268:C22              offset  11075 'row["corrected_completion"] is None' -> 'row["corrected_completion"] is not N'
+  killed    runner.py:comparison:L288:C7               offset  12059 'present is not None' -> 'present is None'
+  killed    runner.py:comparison:L632:C7               offset  32038 'stage["state"] == "pending"' -> 'stage["state"] != "pending"'
+  killed    runner.py:comparison:L656:C9               offset  33695 'stage["state"] != "gating"' -> 'stage["state"] == "gating"'
+  killed    runner.py:comparison:L87:C11               offset   2726 'index == 0' -> 'index != 0'
+  killed    runner.py:integer:L468:C102                offset  22875 '4' -> '5'
+  killed    runner.py:integer:L469:C85                 offset  22963 '400' -> '401'
+  killed    runner.py:negation:L487:C7                 offset  23890 'not change_log' -> 'change_log'

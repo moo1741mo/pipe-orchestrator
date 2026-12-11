@@ -20,14 +20,24 @@ import psycopg
 from . import db, eligibility
 from .ids import stable_id
 
+# What a browser-served attempt names as what served it. It is not a provider row: there is no
+# allowlist entry, no activation and no reservation for it, which is the whole point of recording it
+# under its own transport value rather than borrowing 'live' or 'stub'.
+BROWSER_PROVIDER = "browser-chat"
+
 
 class AttemptInvalid(RuntimeError):
     """The attempt's provenance would be wrong, so the row is not written."""
 
 
 def idempotency_key(project_id: str, stage_key: str, outer_round: int, inner_index: int,
-                    kind: str, input_bundle_hash: str) -> str:
+                    kind: str, input_bundle_hash: str, retry_of: str | None = None,
+                    retry_index: int | None = None) -> str:
     raw = "|".join([project_id, stage_key, str(outer_round), str(inner_index), kind, input_bundle_hash])
+    if retry_of:
+        # A retry answers a specific attempt, so it is its own row: the key carries which attempt it
+        # answers, and a crash that re-runs the retry finds that row instead of making another.
+        raw = f"{raw}|retry:{retry_of}#{int(retry_index or 1)}"
     return hashlib.sha256(raw.encode("utf-8")).hexdigest()
 
 
@@ -60,9 +70,11 @@ def get_or_create(
     prompt_hash: str,
     input_bundle_hash: str,
     input_version_ids: list[str],
+    retry_of: str | None = None,
+    retry_index: int | None = None,
 ) -> tuple[dict[str, Any], bool]:
     key = idempotency_key(stage["project_id"], stage["stage_key"], stage["outer_round"], inner_index,
-                          kind, input_bundle_hash)
+                          kind, input_bundle_hash, retry_of, retry_index)
     existing = db.q1(conn, "SELECT * FROM attempt WHERE idempotency_key = %s", (key,))
     if existing is not None:
         return existing, False
@@ -72,12 +84,14 @@ def get_or_create(
         """
         INSERT INTO attempt (id, stage_id, outer_round, inner_index, kind, tier, provider_id, model_id,
                              pinned_model_id, pinned_provider_id, pin_revision,
-                             prompt_hash, input_bundle_hash, input_version_ids, idempotency_key, status)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'parked')
+                             prompt_hash, input_bundle_hash, input_version_ids, idempotency_key,
+                             retry_of, retry_index, status)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'parked')
         """,
         (attempt_id, stage["id"], stage["outer_round"], inner_index, kind, pin["tier"],
          pin["provider_id"], pin["model_id"], pin["model_id"], pin["provider_id"],
-         pin_revision(pin), prompt_hash, input_bundle_hash, input_version_ids, key),
+         pin_revision(pin), prompt_hash, input_bundle_hash, input_version_ids, key, retry_of,
+         retry_index),
     )
     row = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))
     assert row is not None
@@ -124,9 +138,14 @@ def finish(
         derived = False
         serving_transport = None
     else:
-        if serving_transport not in ("live", "stub"):
+        if serving_transport not in ("live", "stub", "browser"):
             raise AttemptInvalid(
-                "a served attempt must say which transport served it: 'live' or 'stub'")
+                "a served attempt must say which transport served it: 'live', 'stub' or "
+                "'browser'")
+        if serving_transport == "browser" and serving_provider_id != BROWSER_PROVIDER:
+            raise AttemptInvalid(
+                f"a browser-served attempt must name {BROWSER_PROVIDER!r} as what served it, and "
+                f"this one names {serving_provider_id!r}")
         derived = serving_model_id != row["pinned_model_id"]
         if is_deviation is not None and bool(is_deviation) != derived:
             raise AttemptInvalid(
@@ -137,6 +156,8 @@ def finish(
                 f"attempt {attempt_id} deviated from {row['pinned_model_id']!r} to "
                 f"{serving_model_id!r} and must say why")
         if serving_transport == "live":
+            # a browser-served attempt is not eligible or ineligible: there is no provider to be
+            # eligible, and checking one would demand an allowlist entry for a page, not an API
             eligibility.require_eligible(conn, serving_provider_id, resolver=resolver)
     db.x(
         conn,
@@ -148,15 +169,46 @@ def finish(
                serving_provider_id = COALESCE(serving_provider_id, %s),
                serving_transport = COALESCE(serving_transport, %s),
                deviation_reason = COALESCE(deviation_reason, %s),
-               is_deviation = %s
+               is_deviation = %s,
+               -- a call that succeeded after waiting out a window is what the wait bought, so the
+               -- outcome is written where the wait was recorded rather than left pending forever
+               wait_outcome = CASE WHEN %s = 'ok' AND waited_seconds IS NOT NULL
+                                   THEN 'accepted' ELSE wait_outcome END
          WHERE id = %s
         """,
         (status, output_version_ids, error_class, tokens_in, tokens_out, serving_model_id,
-         serving_provider_id, serving_transport, deviation_reason, derived, attempt_id),
+         serving_provider_id, serving_transport, deviation_reason, derived, status, attempt_id),
     )
+    if status == "ok":
+        _supersede_window(conn, finished_row=db.q1(conn, "SELECT * FROM attempt WHERE id = %s",
+                                                   (attempt_id,)))
     finished = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))
     assert finished is not None
     return finished
+
+
+def _supersede_window(conn: psycopg.Connection, *, finished_row: dict[str, Any] | None) -> None:
+    """A call that was accepted above the stored window budget proves the budget is at least that big.
+
+    The signal costs nothing: no probe and no extra call, because the provider accepting a request of
+    N tokens against a stored limit of M < N is a lower bound on the limit. Without this the row a
+    refusal wrote would stay newest for ever and the pipeline would wait for a window that is no
+    longer the constraint.
+    """
+    row = finished_row
+    if row is None or row.get("provider_id") is None or row.get("model_id") is None:
+        return
+    spent = int(row.get("tokens_in") or 0) + int(row.get("tokens_out") or 0)
+    if spent <= 0:
+        return
+    db.x(conn, """
+        UPDATE provider_window
+           SET limit_units = %s, basis = 'accepted_call', measured_at = now()
+         WHERE provider_id = %s AND model_id = %s AND window_kind = 'tokens_per_minute'
+           AND limit_units < %s
+           AND (%s::text IS NULL OR service_tier = %s)
+        """, (spent, row["provider_id"], row["model_id"], spent,
+              row.get("provider_service_tier"), row.get("provider_service_tier")))
 
 
 def attempts_for_round(conn: psycopg.Connection, stage_id: str, outer_round: int) -> list[dict[str, Any]]:

@@ -18,7 +18,8 @@ MAX_LOOPS_PER_STAGE = 12
 
 
 def run_paper(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
-              stubs: StubAgents | None = None, outdir: str | None = None) -> dict[str, Any]:
+              stubs: StubAgents | None = None, outdir: str | None = None,
+              serve_with: str | None = None) -> dict[str, Any]:
     stubs = stubs or StubAgents()
     project = projects.require_project(conn, project_ref)
     log: list[dict[str, Any]] = []
@@ -41,7 +42,8 @@ def run_paper(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
                 return {"project": project["name"], "completed": False, "log": log,
                         "bundles": bundles_written, "stopped_at": key}
             if stage["state"] in ("pending", "ready", "repairing", "gating", "invalidated"):
-                result = runner.run_stage(conn, store, project["name"], key, stubs=stubs, outdir=outdir)
+                result = runner.run_stage(conn, store, project["name"], key, stubs=stubs,
+                                          outdir=outdir, serve_with=serve_with)
                 log.append({"stage": key, "action": "run", "state": result["state"],
                             "bundle": result["bundle_path"], "inner_repairs_used": result["inner_repairs_used"]})
                 bundles_written.append({"stage": key, "path": result["bundle_path"],
@@ -57,7 +59,7 @@ def run_paper(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
                 continue
             if stage["state"] == "awaiting_approval":
                 outcome = review.record_approval(
-                    conn, stage,
+                    conn, stage, store,
                     approver=f"paper-run-{stage['approval_role']}",
                     role=stage["approval_role"],
                     evidence_ref=f"paper-run:synthetic-{key}-approval",
@@ -69,3 +71,11 @@ def run_paper(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
             raise RuntimeError(f"paper run does not know how to handle {key}={stage['state']}")
 
     return {"project": project["name"], "completed": True, "log": log, "bundles": bundles_written}
+
+
+# The briefs a paper or test project is given. They are labelled as test input in their own text, and
+# they live here so the golden bundles and the tests are made from the same words.
+GOLDEN_BRIEFS = {
+    "intake": "SYNTHETIC TEST BRIEF: a members-and-records sample app for tests only.",
+    "design": "SYNTHETIC TEST BRIEF: a sample design brief for tests only.",
+}
