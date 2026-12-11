@@ -10,11 +10,11 @@ passed into a production function.
 from __future__ import annotations
 
 import ast
-import inspect
-import threading
 import http.server
+import inspect
 import json
 import socket
+import threading
 import urllib.error
 import urllib.request
 from datetime import datetime
@@ -23,11 +23,9 @@ from pathlib import Path
 import pytest
 import wire_harness
 
-from pipe import (activation, adapters, db, execution, failures, paths, projects, quota,
-                  routed_call, runner)
+from pipe import activation, adapters, db, execution, failures, paths, projects, quota, routed_call, runner
 from pipe.adapters import transport as transport_mod
-from pipe.adapters.base import (PreparedRequest, RedirectRefused, Request,
-                               TransportError)
+from pipe.adapters.base import PreparedRequest, RedirectRefused, Request, TransportError
 from pipe.ids import stable_id
 
 ROOT = Path(__file__).resolve().parents[1]

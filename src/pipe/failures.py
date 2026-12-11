@@ -19,8 +19,7 @@ import psycopg
 
 from . import attempts, db, state
 from . import headroom as headroom_mod
-from .adapters.base import (MalformedResponse, RedirectRefused, TransportError,
-                           TruncatedCompletion)
+from .adapters.base import MalformedResponse, RedirectRefused, TransportError, TruncatedCompletion
 from .budget import COMPLETION_FLOOR_TOKENS, TRUNCATION_MARGIN_TOKENS, is_reasoning_model, output_budget
 from .quota import QuotaExhausted, record_usage
 

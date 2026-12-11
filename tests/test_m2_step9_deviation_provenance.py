@@ -328,10 +328,10 @@ def test_nothing_under_src_passes_a_resolver():
             continue
         arguments = node.args
         positional = list(zip(arguments.args[len(arguments.args) - len(arguments.defaults):],
-                              arguments.defaults))
+                              arguments.defaults, strict=False))
         # resolver is keyword-only in require_eligible, so both lists have to be walked
         for argument, default in positional + list(zip(arguments.kwonlyargs,
-                                                       arguments.kw_defaults)):
+                                                       arguments.kw_defaults, strict=False)):
             if argument.arg == "resolver":
                 defaults.append(default)
     assert defaults, "no function in eligibility.py takes a resolver parameter at all"
