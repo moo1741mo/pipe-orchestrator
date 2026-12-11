@@ -167,8 +167,9 @@ def test_every_row_superseded_and_nothing_replacing_it_is_refused(conn) -> None:
 
 
 def test_a_supersede_date_after_the_day_of_use_is_refused(conn) -> None:
-    _row(conn, reviewed_on="2026-12-07", owner_review_ref="telegram 72123069",
-         owner_reviewed_on="2026-12-07", superseded_on="2026-12-20")
+    # Dated after the seeded row so this is the newest row the refusal has to describe.
+    _row(conn, reviewed_on="2026-12-10", owner_review_ref="telegram 72123069",
+         owner_reviewed_on="2026-12-10", superseded_on="2026-12-20")
     with pytest.raises(terms.TermsRefused, match="superseded on 2026-12-20"):
         terms.assert_usable(conn, "groq", on=date(2026, 12, 11))
 
