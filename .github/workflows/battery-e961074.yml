@@ -1,10 +1,20 @@
 name: battery-e961074
 
-# Runs the full M1 gate battery exactly as scripts/m1_gates.py defines it, on the exact commit
-# this branch was cut from, and publishes the per-gate verdicts as check-run annotations so they
-# can be read without an authenticated token. The workflow file lives on the branch tip; the job
-# checks out e9610744dc1fd97e8984f50dcfca5f32272acd69 explicitly and proves that is the tree the
-# gates measured, so the workflow file itself is not part of the tested tree.
+# Runs the full M1 gate battery exactly as scripts/m1_gates.py defines it, on the exact commit this
+# branch was cut from, and publishes the per-gate verdicts as check-run annotations so they can be
+# read without an authenticated token.
+#
+# The workflow file lives on the branch tip; the job checks out
+# e9610744dc1fd97e8984f50dcfca5f32272acd69 explicitly, proves that is HEAD, records the tree hash
+# the gates measure, and compares that hash to the one the evidence file reports, so the workflow
+# file itself is never part of the tested tree.
+#
+# Two traps this file exists to avoid, both of them this project's own subject:
+#   - the repository carries a committed var/m1ev/evidence.json from an earlier run, so the battery
+#     step deletes it before running and the publish step refuses to read anything but this run's
+#     file (the tree hash must match the one recorded before the battery started);
+#   - a skipped battery step must not be reported as a pass, so a missing evidence file is an error
+#     annotation and a failed job, never silence.
 #
 # No secrets, no provider key, no live provider call: the gates are stub-only by their own
 # definitions and nothing here sets PIPE_ALLOW_LIVE_PROVIDER.
@@ -22,17 +32,13 @@ jobs:
     name: full battery on e961074
     runs-on: ubuntu-latest
     timeout-minutes: 120
+    env:
+      TESTED_COMMIT: e9610744dc1fd97e8984f50dcfca5f32272acd69
     steps:
       - uses: actions/checkout@v4
         with:
           ref: e9610744dc1fd97e8984f50dcfca5f32272acd69
           fetch-depth: 0
-
-      - name: prove this is the tested commit and tree
-        run: |
-          set -eu
-          test "$(git rev-parse HEAD)" = "e9610744dc1fd97e8984f50dcfca5f32272acd69"
-          python3 -c "import sys; sys.path.insert(0, 'src'); from pathlib import Path; from pipe import selfbundle; print('tested tree:', selfbundle.source_tree(Path('.'))['tree_sha256'])"
 
       - uses: actions/setup-python@v5
         with:
@@ -44,25 +50,46 @@ jobs:
           python -m pip install -r requirements.txt -r requirements-dev.txt
           python -m pip install -e .
 
+      - name: prove this is the tested commit and record the tree
+        run: |
+          set -eu
+          head=$(git rev-parse HEAD)
+          echo "HEAD=$head"
+          if [ "$head" != "$TESTED_COMMIT" ]; then
+            echo "::error title=checkout::HEAD is $head, not $TESTED_COMMIT; the battery would prove another tree"
+            exit 1
+          fi
+          python3 -c "import sys; sys.path.insert(0, 'src'); from pathlib import Path; from pipe import selfbundle; print(selfbundle.source_tree(Path('.'))['tree_sha256'])" > tree.txt
+          echo "measured tree: $(cat tree.txt)"
+          echo "::notice title=battery tree::$(cat tree.txt)"
+
       - name: the full battery
-        run: python scripts/m1_gates.py --out var/m1ev/evidence.json || true
+        id: battery
+        run: |
+          rm -f var/m1ev/evidence.json
+          python scripts/m1_gates.py --out var/m1ev/evidence.json || true
 
       - name: publish the verdicts
         if: always()
         run: |
           python3 - <<'PY'
-          import json, os, pathlib
+          import json, pathlib
 
+          measured = pathlib.Path("tree.txt")
           evidence = pathlib.Path("var/m1ev/evidence.json")
           if not evidence.is_file():
-              print("::error title=battery::no evidence file was written, so no gate verdict exists")
-              raise SystemExit(0)
-
+              print("::error title=battery::no evidence file was written by this run, so no gate verdict exists")
+              raise SystemExit(1)
           payload = json.loads(evidence.read_text(encoding="utf-8"))
           gates = payload.get("gates", [])
-          failed = [g for g in gates if g.get("status") != "pass"]
+          tree = payload.get("source_tree_hash")
+          if measured.is_file() and measured.read_text().strip() != tree:
+              print(f"::error title=battery::the evidence names tree {tree} but this run measured "
+                    f"{measured.read_text().strip()}; the file is not this run's")
+              raise SystemExit(1)
 
-          lines = [f"tree {payload.get('source_tree_hash')}",
+          failed = [g for g in gates if g.get("status") != "pass"]
+          lines = [f"tree {tree}",
                    f"tree_changed_during_run {payload.get('tree_changed_during_run')}",
                    f"gates {len(gates)}, failed {len(failed)}"]
           for g in gates:
@@ -72,15 +99,11 @@ jobs:
           print(table)
           for line in table.splitlines():
               print(f"::notice title=battery::{line}")
-
           for g in failed[:9]:
               raw = (g.get("raw_output") or "").strip()
-              tail = raw[-1200:] if len(raw) > 1200 else raw
-              print(f"::error title={g['id']} {g.get('status')}::exit {g.get('exit_code')}\n{tail}")
-
+              print(f"::error title={g['id']} {g.get('status')}::exit {g.get('exit_code')}\n{raw[-1200:]}")
           pathlib.Path("battery-table.txt").write_text(table + "\n", encoding="utf-8")
-          if failed:
-              raise SystemExit(1)
+          raise SystemExit(1 if failed else 0)
           PY
 
       - name: keep the table
