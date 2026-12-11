@@ -1,0 +1,19 @@
+{"baseline": {"tests": ["tests/test_migration_inventory.py", "tests/test_checklist_evidence.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_and_artifacts.py", "tests/test_rounds.py", "tests/test_m2_step5_routing.py", "tests/test_db_and_invariants.py", "tests/test_m2_step6_prompt_budget.py", "tests/test_m2_step6_reduced_run.py", "tests/test_m2_step6_chaos_through_the_paths.py", "tests/test_m2_step6_classification_boundary.py", "tests/test_m2_step6_retry_persistence.py", "tests/test_m2_step7_capacity.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_guards.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_guards.py", "tests/test_rounds.py", "tests/test_takeover.py"], "exit_code": 0, "classify": "survived"}}
+mutants generated: 8 over 1 modules (invalidation.py)
+{"targets": {"module": "invalidation.py", "tests": ["tests/test_state_guards.py"]}}
+shard 1/3: 3 of 8 mutants
+killed    invalidation.py:boolean:L117:C7
+killed    invalidation.py:comparison:L101:C11
+killed    invalidation.py:comparison:L65:C30
+elapsed 13s
+mutants generated 3; statuses {"killed": 3}; 0 equivalent excluded; score 100.0% of 3 live mutants
+  class boolean     1/1 killed
+  class comparison  2/2 killed
+  module invalidation.py    3/3 killed
+per-mutant results:
+  killed    invalidation.py:boolean:L117:C7            offset   4310 'marked or invalidated' -> 'marked and invalidated'
+  killed    invalidation.py:comparison:L101:C11        offset   3651 'owner["state"] not in AFFECTED_STATE' -> 'owner["state"] in AFFECTED_STATES'
+  killed    invalidation.py:comparison:L65:C30         offset   2391 'version["status"] == "stale"' -> 'version["status"] != "stale"'

@@ -10,7 +10,7 @@
     "id": "M1-02",
     "text": "every gate run through the project's configured command",
     "status": "done",
-    "evidence": "723 tests ran, 0 failed, 0 errored, from the JUnit report of the battery run",
+    "evidence": "933 tests ran, 0 failed, 0 errored, from the JUnit report of the battery run; 1 declared baseline substitution: tests/test_mutation_harness.py::test_every_equivalent_entry_names_a_mutant_the_module_actually_generates replaced by tests/test_mutation_harness.py::test_every_equivalent_entry_resolves_to_a_mutant_the_module_actually_generates at 7afe4a3: round 25 resolves an equivalence claim by the line it names, so the replacement asserts the same property with a uniqueness requirement and is stricter than the id it replaced",
     "reason": ""
   },
   {
@@ -59,7 +59,7 @@
     "id": "M1-09",
     "text": "automated mutation score over state, invalidation and runner",
     "status": "done",
-    "evidence": "state.py 39 of 39 mutants killed, invalidation.py 8 of 8, from the battery run's per-mutant records; runner.py 60 of 61 mutants killed in 8 shards, matched on runner.py's own blob (1dfa920cdce5), 1 documented equivalent, 0 survivors",
+    "evidence": "state.py 39 of 39 mutants killed, invalidation.py 8 of 8, from the battery run's per-mutant records; runner.py 91 of 92 mutants killed in 8 shards, matched on runner.py's own blob (49fd22b1281d), 1 documented equivalent, 0 survivors",
     "reason": ""
   },
   {

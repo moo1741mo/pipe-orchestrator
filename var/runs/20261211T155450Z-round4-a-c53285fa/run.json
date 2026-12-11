@@ -1,0 +1,729 @@
+{
+  "run_id": "20261211T155450Z-round4-a-c53285fa",
+  "label": "round4-a",
+  "tree_sha256": "c53285fad1062b6ada3ba59bac6adfe6abe2cf51abce82b110270ba7b7ea7595",
+  "tree_definition": "v2-workflows",
+  "commit": "f6fef87ebcd4fbb21ea6432dbbae6df0ac4cee32",
+  "commit_kind": "git",
+  "working_tree_clean": false,
+  "started_at": "2026-12-11T15:54:50+00:00",
+  "tools": {
+    "python": "3.10.22",
+    "pytest": "9.2.0",
+    "pytest-cov": "7.1.0",
+    "coverage": "7.16.2"
+  },
+  "files": {
+    "junit.xml": "b8b6a98ca13fff94909d7c025d9ab2f75489dfef4f35859a5bba9293c7513034",
+    "coverage.xml": "371e407b664410f8fb8e79c6cdee2fe412858ff58295feccbb6f9e057ba169e4",
+    "coverage.json": "d3797b1512b0cfeb5ba288160031000120711485a8c4a08f02b052ea96de9152"
+  },
+  "status": "complete",
+  "argv": [
+    "m1_battery_run.py",
+    "--label",
+    "round4-a",
+    "--mutations",
+    "state.py",
+    "invalidation.py",
+    "--mutation-shards",
+    "3"
+  ],
+  "invocations": [
+    {
+      "started_at": "2026-12-11T15:54:50+00:00",
+      "argv": [
+        "m1_battery_run.py",
+        "--label",
+        "round4-a",
+        "--mutations",
+        "state.py",
+        "invalidation.py",
+        "--mutation-shards",
+        "3"
+      ],
+      "commands": [
+        "/opt/hostedtoolcache/Python/3.10.22/x64/bin/python -m pytest -q -p no:cacheprovider --junitxml=/home/runner/work/pipe-orchestrator/pipe-orchestrator/var/runs/20261211T155450Z-round4-a-c53285fa/junit.xml -q -p no:cacheprovider --cov=pipe --cov-report=xml:/home/runner/work/pipe-orchestrator/pipe-orchestrator/var/runs/20261211T155450Z-round4-a-c53285fa/coverage.xml --cov-report=json:/home/runner/work/pipe-orchestrator/pipe-orchestrator/var/runs/20261211T155450Z-round4-a-c53285fa/coverage.json --cov-report=term-missing"
+      ],
+      "finished_at": "2026-12-11T16:06:15+00:00"
+    }
+  ],
+  "tests": {
+    "command": "/opt/hostedtoolcache/Python/3.10.22/x64/bin/python -m pytest -q -p no:cacheprovider --junitxml=/home/runner/work/pipe-orchestrator/pipe-orchestrator/var/runs/20261211T155450Z-round4-a-c53285fa/junit.xml -q -p no:cacheprovider --cov=pipe --cov-report=xml:/home/runner/work/pipe-orchestrator/pipe-orchestrator/var/runs/20261211T155450Z-round4-a-c53285fa/coverage.xml --cov-report=json:/home/runner/work/pipe-orchestrator/pipe-orchestrator/var/runs/20261211T155450Z-round4-a-c53285fa/coverage.json --cov-report=term-missing",
+    "exit_code": 0,
+    "duration_s": 243.8,
+    "stdout_tail": "XFAIL tests/test_critic_is_recorded_without_a_call.py::test_the_critic_attempt_is_finished_without_a_provider_call - open defect: the critic attempt is finished as a stub without any provider call"
+  },
+  "mutations": {
+    "state.py": {
+      "command": "3 shards: /opt/hostedtoolcache/Python/3.10.22/x64/bin/python /home/runner/work/pipe-orchestrator/pipe-orchestrator/tests/mutation/run_mutations.py --module state.py --fresh --results /home/runner/work/pipe-orchestrator/pipe-orchestrator/var/runs/20261211T155450Z-round4-a-c53285fa/mutation-state.py-shard-1of3/state.py.jsonl --shard 1/3 | /opt/hostedtoolcache/Python/3.10.22/x64/bin/python /home/runner/work/pipe-orchestrator/pipe-orchestrator/tests/mutation/run_mutations.py --module state.py --fresh --results /home/runner/work/pipe-orchestrator/pipe-orchestrator/var/runs/20261211T155450Z-round4-a-c53285fa/mutation-state.py-shard-2of3/state.py.jsonl --shard 2/3 | /opt/hostedtoolcache/Python/3.10.22/x64/bin/python /home/runner/work/pipe-orchestrator/pipe-orchestrator/tests/mutation/run_mutations.py --module state.py --fresh --results /home/runner/work/pipe-orchestrator/pipe-orchestrator/var/runs/20261211T155450Z-round4-a-c53285fa/mutation-state.py-shard-3of3/state.py.jsonl --shard 3/3",
+      "exit_code": 0,
+      "duration_s": 268.8,
+      "results": "state.py.jsonl",
+      "results_sha256": "93f6d70f6758c2edba76b185a656658a116f675069d1dbfcb270cd6c397080f7",
+      "commit": "f6fef87ebcd4fbb21ea6432dbbae6df0ac4cee32",
+      "tree_sha256": "c53285fad1062b6ada3ba59bac6adfe6abe2cf51abce82b110270ba7b7ea7595",
+      "module_path": "src/pipe/state.py",
+      "known": 39,
+      "covered": 39,
+      "complete": true,
+      "survivors": [],
+      "canonical": {
+        "count": 39,
+        "digest": "74223c1e74799a0275a684ec496b7ed633a9bcf96f16740b07a2cbb3ddc28e1e",
+        "mutant_ids": [
+          "state.py:comparison:L74:C11",
+          "state.py:comparison:L90:C11",
+          "state.py:negation:L92:C7",
+          "state.py:comparison:L100:C7",
+          "state.py:comparison:L113:C7",
+          "state.py:negation:L132:C7",
+          "state.py:comparison:L149:C7",
+          "state.py:comparison:L160:C7",
+          "state.py:comparison:L169:C7",
+          "state.py:comparison:L185:C7",
+          "state.py:negation:L188:C7",
+          "state.py:boolean:L210:C7",
+          "state.py:comparison:L252:C7",
+          "state.py:comparison:L267:C7",
+          "state.py:comparison:L305:C7",
+          "state.py:comparison:L309:C7",
+          "state.py:boolean:L312:C7",
+          "state.py:comparison:L335:C7",
+          "state.py:boolean:L353:C11",
+          "state.py:comparison:L369:C7",
+          "state.py:negation:L371:C7",
+          "state.py:boolean:L373:C12",
+          "state.py:comparison:L374:C7",
+          "state.py:boolean:L65:C11",
+          "state.py:negation:L210:C7",
+          "state.py:negation:L210:C41",
+          "state.py:integer:L254:C44",
+          "state.py:negation:L312:C7",
+          "state.py:negation:L312:C28",
+          "state.py:negation:L312:C56",
+          "state.py:comparison:L353:C11",
+          "state.py:comparison:L353:C43",
+          "state.py:boolean:L366:C15",
+          "state.py:comparison:L65:C11",
+          "state.py:comparison:L65:C43",
+          "state.py:integer:L254:C26",
+          "state.py:integer:L266:C29",
+          "state.py:integer:L266:C70",
+          "state.py:integer:L163:C38"
+        ]
+      },
+      "partition": [
+        {
+          "shard": "1/3",
+          "count": 13,
+          "mutant_ids": [
+            "state.py:comparison:L74:C11",
+            "state.py:comparison:L100:C7",
+            "state.py:comparison:L149:C7",
+            "state.py:comparison:L185:C7",
+            "state.py:comparison:L252:C7",
+            "state.py:comparison:L309:C7",
+            "state.py:boolean:L353:C11",
+            "state.py:boolean:L373:C12",
+            "state.py:negation:L210:C7",
+            "state.py:negation:L312:C7",
+            "state.py:comparison:L353:C11",
+            "state.py:comparison:L65:C11",
+            "state.py:integer:L266:C29"
+          ]
+        },
+        {
+          "shard": "2/3",
+          "count": 13,
+          "mutant_ids": [
+            "state.py:comparison:L90:C11",
+            "state.py:comparison:L113:C7",
+            "state.py:comparison:L160:C7",
+            "state.py:negation:L188:C7",
+            "state.py:comparison:L267:C7",
+            "state.py:boolean:L312:C7",
+            "state.py:comparison:L369:C7",
+            "state.py:comparison:L374:C7",
+            "state.py:negation:L210:C41",
+            "state.py:negation:L312:C28",
+            "state.py:comparison:L353:C43",
+            "state.py:comparison:L65:C43",
+            "state.py:integer:L266:C70"
+          ]
+        },
+        {
+          "shard": "3/3",
+          "count": 13,
+          "mutant_ids": [
+            "state.py:negation:L92:C7",
+            "state.py:negation:L132:C7",
+            "state.py:comparison:L169:C7",
+            "state.py:boolean:L210:C7",
+            "state.py:comparison:L305:C7",
+            "state.py:comparison:L335:C7",
+            "state.py:negation:L371:C7",
+            "state.py:boolean:L65:C11",
+            "state.py:integer:L254:C44",
+            "state.py:negation:L312:C56",
+            "state.py:boolean:L366:C15",
+            "state.py:integer:L254:C26",
+            "state.py:integer:L163:C38"
+          ]
+        }
+      ],
+      "problems": [],
+      "status_counts": {
+        "killed": 39
+      },
+      "shards": [
+        {
+          "module": "state.py",
+          "targets": [
+            "tests/test_state_guards.py",
+            "tests/test_rounds.py",
+            "tests/test_takeover.py"
+          ],
+          "baseline_ok": true,
+          "baseline_checks": [
+            {
+              "tests": [
+                "tests/test_migration_inventory.py",
+                "tests/test_checklist_evidence.py"
+              ],
+              "exit_code": 0,
+              "classify": "survived"
+            },
+            {
+              "tests": [
+                "tests/test_state_and_artifacts.py",
+                "tests/test_rounds.py",
+                "tests/test_m2_step5_routing.py",
+                "tests/test_db_and_invariants.py",
+                "tests/test_m2_step6_prompt_budget.py",
+                "tests/test_m2_step6_reduced_run.py",
+                "tests/test_m2_step6_chaos_through_the_paths.py",
+                "tests/test_m2_step6_classification_boundary.py",
+                "tests/test_m2_step6_retry_persistence.py",
+                "tests/test_m2_step7_capacity.py"
+              ],
+              "exit_code": 0,
+              "classify": "survived"
+            },
+            {
+              "tests": [
+                "tests/test_state_guards.py"
+              ],
+              "exit_code": 0,
+              "classify": "survived"
+            },
+            {
+              "tests": [
+                "tests/test_state_guards.py",
+                "tests/test_rounds.py",
+                "tests/test_takeover.py"
+              ],
+              "exit_code": 0,
+              "classify": "survived"
+            }
+          ],
+          "shard": "1/3",
+          "run_dir": "var/runs/20261211T155450Z-round4-a-c53285fa/mutation-state.py-shard-1of3",
+          "command": "/opt/hostedtoolcache/Python/3.10.22/x64/bin/python /home/runner/work/pipe-orchestrator/pipe-orchestrator/tests/mutation/run_mutations.py --module state.py --fresh --results /home/runner/work/pipe-orchestrator/pipe-orchestrator/var/runs/20261211T155450Z-round4-a-c53285fa/mutation-state.py-shard-1of3/state.py.jsonl --shard 1/3",
+          "exit_code": 0,
+          "duration_s": 87.4,
+          "known": 39,
+          "covered": 13,
+          "complete": true,
+          "mutant_ids": [
+            "state.py:comparison:L74:C11",
+            "state.py:comparison:L100:C7",
+            "state.py:comparison:L149:C7",
+            "state.py:comparison:L185:C7",
+            "state.py:comparison:L252:C7",
+            "state.py:comparison:L309:C7",
+            "state.py:boolean:L353:C11",
+            "state.py:boolean:L373:C12",
+            "state.py:negation:L210:C7",
+            "state.py:negation:L312:C7",
+            "state.py:comparison:L353:C11",
+            "state.py:comparison:L65:C11",
+            "state.py:integer:L266:C29"
+          ],
+          "status_counts": {
+            "killed": 13
+          },
+          "survivors": [],
+          "results": "state.py.jsonl",
+          "results_sha256": "19a37c599d08af133f89490acd520cf9a195ddd3e6c336ed4d4a260bf344be16",
+          "tree_sha256": "c53285fad1062b6ada3ba59bac6adfe6abe2cf51abce82b110270ba7b7ea7595",
+          "measured_in_this_run": true,
+          "reused_from": null,
+          "tail": "  killed    state.py:negation:L312:C7                  offset  14102 'not actor.strip()' -> 'actor.strip()'"
+        },
+        {
+          "module": "state.py",
+          "targets": [
+            "tests/test_state_guards.py",
+            "tests/test_rounds.py",
+            "tests/test_takeover.py"
+          ],
+          "baseline_ok": true,
+          "baseline_checks": [
+            {
+              "tests": [
+                "tests/test_migration_inventory.py",
+                "tests/test_checklist_evidence.py"
+              ],
+              "exit_code": 0,
+              "classify": "survived"
+            },
+            {
+              "tests": [
+                "tests/test_state_and_artifacts.py",
+                "tests/test_rounds.py",
+                "tests/test_m2_step5_routing.py",
+                "tests/test_db_and_invariants.py",
+                "tests/test_m2_step6_prompt_budget.py",
+                "tests/test_m2_step6_reduced_run.py",
+                "tests/test_m2_step6_chaos_through_the_paths.py",
+                "tests/test_m2_step6_classification_boundary.py",
+                "tests/test_m2_step6_retry_persistence.py",
+                "tests/test_m2_step7_capacity.py"
+              ],
+              "exit_code": 0,
+              "classify": "survived"
+            },
+            {
+              "tests": [
+                "tests/test_state_guards.py"
+              ],
+              "exit_code": 0,
+              "classify": "survived"
+            },
+            {
+              "tests": [
+                "tests/test_state_guards.py",
+                "tests/test_rounds.py",
+                "tests/test_takeover.py"
+              ],
+              "exit_code": 0,
+              "classify": "survived"
+            }
+          ],
+          "shard": "2/3",
+          "run_dir": "var/runs/20261211T155450Z-round4-a-c53285fa/mutation-state.py-shard-2of3",
+          "command": "/opt/hostedtoolcache/Python/3.10.22/x64/bin/python /home/runner/work/pipe-orchestrator/pipe-orchestrator/tests/mutation/run_mutations.py --module state.py --fresh --results /home/runner/work/pipe-orchestrator/pipe-orchestrator/var/runs/20261211T155450Z-round4-a-c53285fa/mutation-state.py-shard-2of3/state.py.jsonl --shard 2/3",
+          "exit_code": 0,
+          "duration_s": 82.0,
+          "known": 39,
+          "covered": 13,
+          "complete": true,
+          "mutant_ids": [
+            "state.py:comparison:L90:C11",
+            "state.py:comparison:L113:C7",
+            "state.py:comparison:L160:C7",
+            "state.py:negation:L188:C7",
+            "state.py:comparison:L267:C7",
+            "state.py:boolean:L312:C7",
+            "state.py:comparison:L369:C7",
+            "state.py:comparison:L374:C7",
+            "state.py:negation:L210:C41",
+            "state.py:negation:L312:C28",
+            "state.py:comparison:L353:C43",
+            "state.py:comparison:L65:C43",
+            "state.py:integer:L266:C70"
+          ],
+          "status_counts": {
+            "killed": 13
+          },
+          "survivors": [],
+          "results": "state.py.jsonl",
+          "results_sha256": "516dda2c2ee77822a7952f1f343300ae5fb028e9b5750ec409d224480600a874",
+          "tree_sha256": "c53285fad1062b6ada3ba59bac6adfe6abe2cf51abce82b110270ba7b7ea7595",
+          "measured_in_this_run": true,
+          "reused_from": null,
+          "tail": "  killed    state.py:negation:L312:C28                 offset  14123 'not evidence_ref.strip()' -> 'evidence_ref.strip()'"
+        },
+        {
+          "module": "state.py",
+          "targets": [
+            "tests/test_state_guards.py",
+            "tests/test_rounds.py",
+            "tests/test_takeover.py"
+          ],
+          "baseline_ok": true,
+          "baseline_checks": [
+            {
+              "tests": [
+                "tests/test_migration_inventory.py",
+                "tests/test_checklist_evidence.py"
+              ],
+              "exit_code": 0,
+              "classify": "survived"
+            },
+            {
+              "tests": [
+                "tests/test_state_and_artifacts.py",
+                "tests/test_rounds.py",
+                "tests/test_m2_step5_routing.py",
+                "tests/test_db_and_invariants.py",
+                "tests/test_m2_step6_prompt_budget.py",
+                "tests/test_m2_step6_reduced_run.py",
+                "tests/test_m2_step6_chaos_through_the_paths.py",
+                "tests/test_m2_step6_classification_boundary.py",
+                "tests/test_m2_step6_retry_persistence.py",
+                "tests/test_m2_step7_capacity.py"
+              ],
+              "exit_code": 0,
+              "classify": "survived"
+            },
+            {
+              "tests": [
+                "tests/test_state_guards.py"
+              ],
+              "exit_code": 0,
+              "classify": "survived"
+            },
+            {
+              "tests": [
+                "tests/test_state_guards.py",
+                "tests/test_rounds.py",
+                "tests/test_takeover.py"
+              ],
+              "exit_code": 0,
+              "classify": "survived"
+            }
+          ],
+          "shard": "3/3",
+          "run_dir": "var/runs/20261211T155450Z-round4-a-c53285fa/mutation-state.py-shard-3of3",
+          "command": "/opt/hostedtoolcache/Python/3.10.22/x64/bin/python /home/runner/work/pipe-orchestrator/pipe-orchestrator/tests/mutation/run_mutations.py --module state.py --fresh --results /home/runner/work/pipe-orchestrator/pipe-orchestrator/var/runs/20261211T155450Z-round4-a-c53285fa/mutation-state.py-shard-3of3/state.py.jsonl --shard 3/3",
+          "exit_code": 0,
+          "duration_s": 99.4,
+          "known": 39,
+          "covered": 13,
+          "complete": true,
+          "mutant_ids": [
+            "state.py:negation:L92:C7",
+            "state.py:negation:L132:C7",
+            "state.py:comparison:L169:C7",
+            "state.py:boolean:L210:C7",
+            "state.py:comparison:L305:C7",
+            "state.py:comparison:L335:C7",
+            "state.py:negation:L371:C7",
+            "state.py:boolean:L65:C11",
+            "state.py:integer:L254:C44",
+            "state.py:negation:L312:C56",
+            "state.py:boolean:L366:C15",
+            "state.py:integer:L254:C26",
+            "state.py:integer:L163:C38"
+          ],
+          "status_counts": {
+            "killed": 13
+          },
+          "survivors": [],
+          "results": "state.py.jsonl",
+          "results_sha256": "06d62f72e2d4fa8fd23bf7421c1b2267ba859b9ea3053fea4c90afb1f6809e27",
+          "tree_sha256": "c53285fad1062b6ada3ba59bac6adfe6abe2cf51abce82b110270ba7b7ea7595",
+          "measured_in_this_run": true,
+          "reused_from": null,
+          "tail": "  killed    state.py:negation:L92:C7                   offset   4295 'not result.is_capacity' -> 'result.is_capacity'"
+        }
+      ],
+      "measured_here": [
+        "1/3",
+        "2/3",
+        "3/3"
+      ],
+      "reused": [],
+      "shard_count": 3,
+      "tail": "39 mutants measured across 3 shards; 0 mutants reused; 39 killed; 0 survived; 0 incomplete"
+    },
+    "invalidation.py": {
+      "command": "3 shards: /opt/hostedtoolcache/Python/3.10.22/x64/bin/python /home/runner/work/pipe-orchestrator/pipe-orchestrator/tests/mutation/run_mutations.py --module invalidation.py --fresh --results /home/runner/work/pipe-orchestrator/pipe-orchestrator/var/runs/20261211T155450Z-round4-a-c53285fa/mutation-invalidation.py-shard-1of3/invalidation.py.jsonl --shard 1/3 | /opt/hostedtoolcache/Python/3.10.22/x64/bin/python /home/runner/work/pipe-orchestrator/pipe-orchestrator/tests/mutation/run_mutations.py --module invalidation.py --fresh --results /home/runner/work/pipe-orchestrator/pipe-orchestrator/var/runs/20261211T155450Z-round4-a-c53285fa/mutation-invalidation.py-shard-2of3/invalidation.py.jsonl --shard 2/3 | /opt/hostedtoolcache/Python/3.10.22/x64/bin/python /home/runner/work/pipe-orchestrator/pipe-orchestrator/tests/mutation/run_mutations.py --module invalidation.py --fresh --results /home/runner/work/pipe-orchestrator/pipe-orchestrator/var/runs/20261211T155450Z-round4-a-c53285fa/mutation-invalidation.py-shard-3of3/invalidation.py.jsonl --shard 3/3",
+      "exit_code": 0,
+      "duration_s": 171.7,
+      "results": "invalidation.py.jsonl",
+      "results_sha256": "5f20437ba7992021cac696fc2dde177934729cc9fc7409c14f2278889a3b95fc",
+      "commit": "f6fef87ebcd4fbb21ea6432dbbae6df0ac4cee32",
+      "tree_sha256": "c53285fad1062b6ada3ba59bac6adfe6abe2cf51abce82b110270ba7b7ea7595",
+      "module_path": "src/pipe/invalidation.py",
+      "known": 8,
+      "covered": 8,
+      "complete": true,
+      "survivors": [],
+      "canonical": {
+        "count": 8,
+        "digest": "63d2e0eef9c52dde2b07f098bc13698f2d3c58cc5400de3b3e905fba8379c961",
+        "mutant_ids": [
+          "invalidation.py:boolean:L117:C7",
+          "invalidation.py:comparison:L132:C7",
+          "invalidation.py:boolean:L65:C11",
+          "invalidation.py:comparison:L101:C11",
+          "invalidation.py:comparison:L104:C15",
+          "invalidation.py:comparison:L65:C11",
+          "invalidation.py:comparison:L65:C30",
+          "invalidation.py:comparison:L97:C32"
+        ]
+      },
+      "partition": [
+        {
+          "shard": "1/3",
+          "count": 3,
+          "mutant_ids": [
+            "invalidation.py:boolean:L117:C7",
+            "invalidation.py:comparison:L101:C11",
+            "invalidation.py:comparison:L65:C30"
+          ]
+        },
+        {
+          "shard": "2/3",
+          "count": 3,
+          "mutant_ids": [
+            "invalidation.py:comparison:L132:C7",
+            "invalidation.py:comparison:L104:C15",
+            "invalidation.py:comparison:L97:C32"
+          ]
+        },
+        {
+          "shard": "3/3",
+          "count": 2,
+          "mutant_ids": [
+            "invalidation.py:boolean:L65:C11",
+            "invalidation.py:comparison:L65:C11"
+          ]
+        }
+      ],
+      "problems": [],
+      "status_counts": {
+        "killed": 8
+      },
+      "shards": [
+        {
+          "module": "invalidation.py",
+          "targets": [
+            "tests/test_state_guards.py"
+          ],
+          "baseline_ok": true,
+          "baseline_checks": [
+            {
+              "tests": [
+                "tests/test_migration_inventory.py",
+                "tests/test_checklist_evidence.py"
+              ],
+              "exit_code": 0,
+              "classify": "survived"
+            },
+            {
+              "tests": [
+                "tests/test_state_and_artifacts.py",
+                "tests/test_rounds.py",
+                "tests/test_m2_step5_routing.py",
+                "tests/test_db_and_invariants.py",
+                "tests/test_m2_step6_prompt_budget.py",
+                "tests/test_m2_step6_reduced_run.py",
+                "tests/test_m2_step6_chaos_through_the_paths.py",
+                "tests/test_m2_step6_classification_boundary.py",
+                "tests/test_m2_step6_retry_persistence.py",
+                "tests/test_m2_step7_capacity.py"
+              ],
+              "exit_code": 0,
+              "classify": "survived"
+            },
+            {
+              "tests": [
+                "tests/test_state_guards.py"
+              ],
+              "exit_code": 0,
+              "classify": "survived"
+            },
+            {
+              "tests": [
+                "tests/test_state_guards.py",
+                "tests/test_rounds.py",
+                "tests/test_takeover.py"
+              ],
+              "exit_code": 0,
+              "classify": "survived"
+            }
+          ],
+          "shard": "1/3",
+          "run_dir": "var/runs/20261211T155450Z-round4-a-c53285fa/mutation-invalidation.py-shard-1of3",
+          "command": "/opt/hostedtoolcache/Python/3.10.22/x64/bin/python /home/runner/work/pipe-orchestrator/pipe-orchestrator/tests/mutation/run_mutations.py --module invalidation.py --fresh --results /home/runner/work/pipe-orchestrator/pipe-orchestrator/var/runs/20261211T155450Z-round4-a-c53285fa/mutation-invalidation.py-shard-1of3/invalidation.py.jsonl --shard 1/3",
+          "exit_code": 0,
+          "duration_s": 55.6,
+          "known": 8,
+          "covered": 3,
+          "complete": true,
+          "mutant_ids": [
+            "invalidation.py:boolean:L117:C7",
+            "invalidation.py:comparison:L101:C11",
+            "invalidation.py:comparison:L65:C30"
+          ],
+          "status_counts": {
+            "killed": 3
+          },
+          "survivors": [],
+          "results": "invalidation.py.jsonl",
+          "results_sha256": "bf3e51e045ba54acd4b9565a4acf96c8889f344c286faf2636eaca6485a21db2",
+          "tree_sha256": "c53285fad1062b6ada3ba59bac6adfe6abe2cf51abce82b110270ba7b7ea7595",
+          "measured_in_this_run": true,
+          "reused_from": null,
+          "tail": "  killed    invalidation.py:comparison:L65:C30         offset   2391 'version[\"status\"] == \"stale\"' -> 'version[\"status\"] != \"stale\"'"
+        },
+        {
+          "module": "invalidation.py",
+          "targets": [
+            "tests/test_state_guards.py"
+          ],
+          "baseline_ok": true,
+          "baseline_checks": [
+            {
+              "tests": [
+                "tests/test_migration_inventory.py",
+                "tests/test_checklist_evidence.py"
+              ],
+              "exit_code": 0,
+              "classify": "survived"
+            },
+            {
+              "tests": [
+                "tests/test_state_and_artifacts.py",
+                "tests/test_rounds.py",
+                "tests/test_m2_step5_routing.py",
+                "tests/test_db_and_invariants.py",
+                "tests/test_m2_step6_prompt_budget.py",
+                "tests/test_m2_step6_reduced_run.py",
+                "tests/test_m2_step6_chaos_through_the_paths.py",
+                "tests/test_m2_step6_classification_boundary.py",
+                "tests/test_m2_step6_retry_persistence.py",
+                "tests/test_m2_step7_capacity.py"
+              ],
+              "exit_code": 0,
+              "classify": "survived"
+            },
+            {
+              "tests": [
+                "tests/test_state_guards.py"
+              ],
+              "exit_code": 0,
+              "classify": "survived"
+            },
+            {
+              "tests": [
+                "tests/test_state_guards.py",
+                "tests/test_rounds.py",
+                "tests/test_takeover.py"
+              ],
+              "exit_code": 0,
+              "classify": "survived"
+            }
+          ],
+          "shard": "2/3",
+          "run_dir": "var/runs/20261211T155450Z-round4-a-c53285fa/mutation-invalidation.py-shard-2of3",
+          "command": "/opt/hostedtoolcache/Python/3.10.22/x64/bin/python /home/runner/work/pipe-orchestrator/pipe-orchestrator/tests/mutation/run_mutations.py --module invalidation.py --fresh --results /home/runner/work/pipe-orchestrator/pipe-orchestrator/var/runs/20261211T155450Z-round4-a-c53285fa/mutation-invalidation.py-shard-2of3/invalidation.py.jsonl --shard 2/3",
+          "exit_code": 0,
+          "duration_s": 53.2,
+          "known": 8,
+          "covered": 3,
+          "complete": true,
+          "mutant_ids": [
+            "invalidation.py:comparison:L132:C7",
+            "invalidation.py:comparison:L104:C15",
+            "invalidation.py:comparison:L97:C32"
+          ],
+          "status_counts": {
+            "killed": 3
+          },
+          "survivors": [],
+          "results": "invalidation.py.jsonl",
+          "results_sha256": "5c4309fd109351f4310ce446bcd9ac7d9ae5b2f1ff2f3d28e6792103cd1c92f3",
+          "tree_sha256": "c53285fad1062b6ada3ba59bac6adfe6abe2cf51abce82b110270ba7b7ea7595",
+          "measured_in_this_run": true,
+          "reused_from": null,
+          "tail": "  killed    invalidation.py:comparison:L97:C32         offset   3538 'row[\"id\"] not in {o[\"id\"] for o in o' -> 'row[\"id\"] in {o[\"id\"] for o in owner'"
+        },
+        {
+          "module": "invalidation.py",
+          "targets": [
+            "tests/test_state_guards.py"
+          ],
+          "baseline_ok": true,
+          "baseline_checks": [
+            {
+              "tests": [
+                "tests/test_migration_inventory.py",
+                "tests/test_checklist_evidence.py"
+              ],
+              "exit_code": 0,
+              "classify": "survived"
+            },
+            {
+              "tests": [
+                "tests/test_state_and_artifacts.py",
+                "tests/test_rounds.py",
+                "tests/test_m2_step5_routing.py",
+                "tests/test_db_and_invariants.py",
+                "tests/test_m2_step6_prompt_budget.py",
+                "tests/test_m2_step6_reduced_run.py",
+                "tests/test_m2_step6_chaos_through_the_paths.py",
+                "tests/test_m2_step6_classification_boundary.py",
+                "tests/test_m2_step6_retry_persistence.py",
+                "tests/test_m2_step7_capacity.py"
+              ],
+              "exit_code": 0,
+              "classify": "survived"
+            },
+            {
+              "tests": [
+                "tests/test_state_guards.py"
+              ],
+              "exit_code": 0,
+              "classify": "survived"
+            },
+            {
+              "tests": [
+                "tests/test_state_guards.py",
+                "tests/test_rounds.py",
+                "tests/test_takeover.py"
+              ],
+              "exit_code": 0,
+              "classify": "survived"
+            }
+          ],
+          "shard": "3/3",
+          "run_dir": "var/runs/20261211T155450Z-round4-a-c53285fa/mutation-invalidation.py-shard-3of3",
+          "command": "/opt/hostedtoolcache/Python/3.10.22/x64/bin/python /home/runner/work/pipe-orchestrator/pipe-orchestrator/tests/mutation/run_mutations.py --module invalidation.py --fresh --results /home/runner/work/pipe-orchestrator/pipe-orchestrator/var/runs/20261211T155450Z-round4-a-c53285fa/mutation-invalidation.py-shard-3of3/invalidation.py.jsonl --shard 3/3",
+          "exit_code": 0,
+          "duration_s": 62.9,
+          "known": 8,
+          "covered": 2,
+          "complete": true,
+          "mutant_ids": [
+            "invalidation.py:boolean:L65:C11",
+            "invalidation.py:comparison:L65:C11"
+          ],
+          "status_counts": {
+            "killed": 2
+          },
+          "survivors": [],
+          "results": "invalidation.py.jsonl",
+          "results_sha256": "393db0700a041089ffc9c59a993318065560ec573a156c09d7f448c8fc2aeeaf",
+          "tree_sha256": "c53285fad1062b6ada3ba59bac6adfe6abe2cf51abce82b110270ba7b7ea7595",
+          "measured_in_this_run": true,
+          "reused_from": null,
+          "tail": "  killed    invalidation.py:comparison:L65:C11         offset   2372 'version is None' -> 'version is not None'"
+        }
+      ],
+      "measured_here": [
+        "1/3",
+        "2/3",
+        "3/3"
+      ],
+      "reused": [],
+      "shard_count": 3,
+      "tail": "8 mutants measured across 3 shards; 0 mutants reused; 8 killed; 0 survived; 0 incomplete"
+    }
+  },
+  "finished_at": "2026-12-11T16:06:15+00:00"
+}

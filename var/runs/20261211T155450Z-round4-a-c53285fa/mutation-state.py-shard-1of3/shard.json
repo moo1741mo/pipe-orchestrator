@@ -1,0 +1,84 @@
+{
+  "module": "state.py",
+  "targets": [
+    "tests/test_state_guards.py",
+    "tests/test_rounds.py",
+    "tests/test_takeover.py"
+  ],
+  "baseline_ok": true,
+  "baseline_checks": [
+    {
+      "tests": [
+        "tests/test_migration_inventory.py",
+        "tests/test_checklist_evidence.py"
+      ],
+      "exit_code": 0,
+      "classify": "survived"
+    },
+    {
+      "tests": [
+        "tests/test_state_and_artifacts.py",
+        "tests/test_rounds.py",
+        "tests/test_m2_step5_routing.py",
+        "tests/test_db_and_invariants.py",
+        "tests/test_m2_step6_prompt_budget.py",
+        "tests/test_m2_step6_reduced_run.py",
+        "tests/test_m2_step6_chaos_through_the_paths.py",
+        "tests/test_m2_step6_classification_boundary.py",
+        "tests/test_m2_step6_retry_persistence.py",
+        "tests/test_m2_step7_capacity.py"
+      ],
+      "exit_code": 0,
+      "classify": "survived"
+    },
+    {
+      "tests": [
+        "tests/test_state_guards.py"
+      ],
+      "exit_code": 0,
+      "classify": "survived"
+    },
+    {
+      "tests": [
+        "tests/test_state_guards.py",
+        "tests/test_rounds.py",
+        "tests/test_takeover.py"
+      ],
+      "exit_code": 0,
+      "classify": "survived"
+    }
+  ],
+  "shard": "1/3",
+  "run_dir": "var/runs/20261211T155450Z-round4-a-c53285fa/mutation-state.py-shard-1of3",
+  "command": "/opt/hostedtoolcache/Python/3.10.22/x64/bin/python /home/runner/work/pipe-orchestrator/pipe-orchestrator/tests/mutation/run_mutations.py --module state.py --fresh --results /home/runner/work/pipe-orchestrator/pipe-orchestrator/var/runs/20261211T155450Z-round4-a-c53285fa/mutation-state.py-shard-1of3/state.py.jsonl --shard 1/3",
+  "exit_code": 0,
+  "duration_s": 87.4,
+  "known": 39,
+  "covered": 13,
+  "complete": true,
+  "mutant_ids": [
+    "state.py:comparison:L74:C11",
+    "state.py:comparison:L100:C7",
+    "state.py:comparison:L149:C7",
+    "state.py:comparison:L185:C7",
+    "state.py:comparison:L252:C7",
+    "state.py:comparison:L309:C7",
+    "state.py:boolean:L353:C11",
+    "state.py:boolean:L373:C12",
+    "state.py:negation:L210:C7",
+    "state.py:negation:L312:C7",
+    "state.py:comparison:L353:C11",
+    "state.py:comparison:L65:C11",
+    "state.py:integer:L266:C29"
+  ],
+  "status_counts": {
+    "killed": 13
+  },
+  "survivors": [],
+  "results": "state.py.jsonl",
+  "results_sha256": "19a37c599d08af133f89490acd520cf9a195ddd3e6c336ed4d4a260bf344be16",
+  "tree_sha256": "c53285fad1062b6ada3ba59bac6adfe6abe2cf51abce82b110270ba7b7ea7595",
+  "measured_in_this_run": true,
+  "reused_from": null,
+  "tail": "  killed    state.py:negation:L312:C7                  offset  14102 'not actor.strip()' -> 'actor.strip()'"
+}
