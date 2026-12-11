@@ -1,6 +1,8 @@
 """M2 step 4: the terms table is a record, and activation depends on it being a reviewed one."""
 from __future__ import annotations
 
+import hashlib
+import subprocess
 from datetime import date, timedelta
 from pathlib import Path
 
@@ -11,6 +13,20 @@ from pipe.ids import stable_id
 
 ROOT = Path(__file__).resolve().parents[1]
 DOC = ROOT / "docs" / "00-m0-decisions" / "02-provider-terms.md"
+RECORD = "docs/00-m0-decisions/02-provider-terms.md"
+
+
+def _git(*args: str) -> str:
+    return subprocess.run(["git", "-C", str(ROOT), *args],
+                          capture_output=True, text=True, check=True).stdout
+
+
+def _head() -> str:
+    return _git("rev-parse", "HEAD").strip()
+
+
+def _record_sha(commit: str, path: str = RECORD) -> str:
+    return hashlib.sha256(_git("show", f"{commit}:{path}").encode("utf-8")).hexdigest()
 
 
 @pytest.fixture(autouse=True)
@@ -22,7 +38,8 @@ def _providers(conn):
 
 
 def _row(conn, *, provider="groq", reviewed_on="2026-12-07", owner_review_ref=None,
-         owner_reviewed_on=None, superseded_on=None) -> str:
+         owner_reviewed_on=None, superseded_on=None, record_commit=None,
+         record_sha256=None) -> str:
     row_id = stable_id("terms", provider, reviewed_on, str(superseded_on))
     db.x(conn, """
         INSERT INTO provider_terms (id, provider_id, terms_url, reviewed_on, reviewed_by,
@@ -32,8 +49,10 @@ def _row(conn, *, provider="groq", reviewed_on="2026-12-07", owner_review_ref=No
         VALUES (%s, %s, 'https://console.groq.com/docs/legal/services-agreement', %s, 'build-side',
                 '{synthetic,public}', 'no training on inputs or outputs', 'not retained by default',
                 '30 RPM, 1K RPD, 8K TPM for gpt-oss-120b', %s, %s, %s, %s, %s, %s)
-        """, (row_id, provider, reviewed_on, "docs/00-m0-decisions/02-provider-terms.md",
-              "0" * 40, "f" * 64, owner_review_ref, owner_reviewed_on, superseded_on))
+        """, (row_id, provider, reviewed_on, RECORD,
+              record_commit if record_commit is not None else _head(),
+              record_sha256 if record_sha256 is not None else _record_sha(_head()),
+              owner_review_ref, owner_reviewed_on, superseded_on))
     return row_id
 
 
@@ -126,3 +145,57 @@ def test_the_document_records_three_providers_their_dates_and_an_honest_review_r
     # and the training position of the free tier is stated as the provider states it
     assert "Do not submit sensitive, confidential, or personal information" in text
     assert "not permitted to use Inputs or Outputs for training" in text
+
+
+def test_a_review_date_in_the_future_is_malformed_rather_than_fresh(conn) -> None:
+    """A date after the day of use is not a fresh read; it is a date that cannot be true yet."""
+    _row(conn, reviewed_on="2026-12-20", owner_review_ref="telegram 72123069",
+         owner_reviewed_on="2026-12-20")
+    with pytest.raises(terms.TermsRefused, match="after 2026-12-11"):
+        terms.assert_usable(conn, "groq", on=date(2026, 12, 11))
+
+
+def test_every_row_superseded_and_nothing_replacing_it_is_refused(conn) -> None:
+    _row(conn, reviewed_on="2026-12-07", owner_review_ref="telegram 72123069",
+         owner_reviewed_on="2026-12-07", superseded_on="2026-12-09")
+    with pytest.raises(terms.TermsRefused, match="nothing replaced it"):
+        terms.assert_usable(conn, "groq", on=date(2026, 12, 11))
+
+
+def test_a_supersede_date_after_the_day_of_use_is_refused(conn) -> None:
+    _row(conn, reviewed_on="2026-12-07", owner_review_ref="telegram 72123069",
+         owner_reviewed_on="2026-12-07", superseded_on="2026-12-20")
+    with pytest.raises(terms.TermsRefused, match="superseded on 2026-12-20"):
+        terms.assert_usable(conn, "groq", on=date(2026, 12, 11))
+
+
+def test_a_record_that_no_longer_hashes_to_the_row_is_refused_and_names_both(conn) -> None:
+    """The row was written against one reading of the record; the record now hashes differently."""
+    # The row is written against a hash the record does not have. The table is immutable by
+    # trigger, so this is how a wrong binding exists at all: written that way, not edited later.
+    _row(conn, reviewed_on="2026-12-09", owner_review_ref="telegram 72123069",
+         owner_reviewed_on="2026-12-09", record_sha256="0" * 64)
+    with pytest.raises(terms.TermsRefused) as refused:
+        terms.assert_usable(conn, "groq", on=date(2026, 12, 11))
+    message = str(refused.value)
+    assert "0" * 64 in message and _record_sha(_head()) in message, (
+        f"the refusal must name the hash it expected and the one it found: {message}")
+
+
+def test_a_row_that_names_a_record_its_commit_does_not_carry_is_refused(conn) -> None:
+    _row(conn, reviewed_on="2026-12-09", owner_review_ref="telegram 72123069",
+         owner_reviewed_on="2026-12-09", record_commit="f" * 40)
+    with pytest.raises(terms.TermsRefused, match="does not carry it"):
+        terms.assert_usable(conn, "groq", on=date(2026, 12, 11))
+
+
+def test_a_row_whose_classes_disagree_with_the_provider_row_is_refused(conn) -> None:
+    """The provider row is the boundary; a terms row that widens it is the one that matters."""
+    _row(conn, reviewed_on="2026-12-09", owner_review_ref="telegram 72123069",
+         owner_reviewed_on="2026-12-09")
+    db.x(conn, "UPDATE provider SET allowed_data_classes = '{synthetic}' WHERE id = 'groq'")
+    with pytest.raises(terms.TermsRefused) as refused:
+        terms.assert_usable(conn, "groq", on=date(2026, 12, 11))
+    message = str(refused.value)
+    assert "synthetic" in message and "public" in message, (
+        f"the refusal must name both sides of the disagreement: {message}")
