@@ -9,6 +9,7 @@ activation depends on is refused. Nothing here re-reads the terms; it reads the 
 from __future__ import annotations
 
 import hashlib
+import pathlib
 from datetime import date
 from typing import Any
 
@@ -70,22 +71,24 @@ def binding(path: str, root: Any = None) -> tuple[str, str]:
 
 
 def drift(row: dict[str, Any], root: Any = None) -> str | None:
-    """A reason when the record no longer matches the row's binding, or None when it does.
+    """A reason when the record on disk no longer hashes to the row's sha256, or None when it does.
 
-    Two questions, both answered from the committed tree rather than from the working copy: does the
-    record at the row's commit hash to the row's sha256, and is that the commit the row names. A
-    record edited after the row was written breaks this loudly instead of quietly widening it.
+    The record is hashed as it is now, not as the row's commit had it. Hashing the committed blob
+    would compare a fixed value to itself and could never fire: the edit that matters is the one
+    made after the row was written, in a later commit or in the working tree, and only the file on
+    disk can show it. A dirty tree therefore refuses, which is correct: the bytes being used are not
+    the bytes the terms were reviewed against.
     """
-    root = root or paths.ROOT
-    text = _record_at(root, row["record_commit"], row["record_path"])
-    if text is None:
-        return (f"the terms row for {row['provider_id']!r} names {row['record_path']} in commit "
-                f"{row['record_commit'][:12]}, and that commit does not carry it")
-    digest = hashlib.sha256(text.encode("utf-8")).hexdigest()
+    root = pathlib.Path(root or paths.ROOT)
+    path = root / str(row["record_path"])
+    if not path.is_file():
+        return (f"the terms row for {row['provider_id']!r} names {row['record_path']}, and that file "
+                "is not in the tree; a record that is not there cannot support the row")
+    digest = hashlib.sha256(path.read_bytes()).hexdigest()
     if digest != row["record_sha256"]:
         return (f"the terms row for {row['provider_id']!r} expects {row['record_path']} to hash to "
-                f"{row['record_sha256']}, and at commit {row['record_commit'][:12]} it hashes to "
-                f"{digest}; the record changed after the row was written")
+                f"{row['record_sha256']}, and the file in the tree hashes to {digest}; the record "
+                "changed after the row was written, so the review no longer describes it")
     return None
 
 

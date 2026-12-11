@@ -187,11 +187,35 @@ def test_a_record_that_no_longer_hashes_to_the_row_is_refused_and_names_both(con
         f"the refusal must name the hash it expected and the one it found: {message}")
 
 
-def test_a_row_that_names_a_record_its_commit_does_not_carry_is_refused(conn) -> None:
-    _row(conn, reviewed_on="2026-12-09", owner_review_ref="telegram 72123069",
-         owner_reviewed_on="2026-12-09", record_commit="f" * 40)
-    with pytest.raises(terms.TermsRefused, match="does not carry it"):
-        terms.assert_usable(conn, "groq", on=date(2026, 12, 11))
+def test_the_seed_refuses_to_bind_a_row_to_a_record_the_commit_does_not_carry() -> None:
+    """The historical fact: a seed cannot cite bytes that are not committed."""
+    with pytest.raises(terms.TermsRefused, match="cannot bind"):
+        terms.binding("docs/00-m0-decisions/does-not-exist.md")
+
+
+def test_drift_fires_on_an_edit_made_after_the_row_was_written(tmp_path) -> None:
+    """The check that could not fire before: the record on disk is not the record the row names.
+
+    A later commit and an uncommitted edit are the same question to this check, because it hashes
+    the file in the tree rather than the blob the row's commit holds. Hashing the committed blob
+    compared a fixed value to itself, so it reported no drift no matter what the record said.
+    """
+    record = tmp_path / "docs" / "terms.md"
+    record.parent.mkdir(parents=True)
+    record.write_text("the terms as read\n", encoding="utf-8")
+    digest = hashlib.sha256(record.read_bytes()).hexdigest()
+    row = {"provider_id": "groq", "record_path": "docs/terms.md", "record_sha256": digest}
+    assert terms.drift(row, root=tmp_path) is None
+    record.write_text("the terms, edited after the row was written\n", encoding="utf-8")
+    reason = terms.drift(row, root=tmp_path)
+    assert reason is not None and digest in reason, (
+        f"the refusal must name the hash the row expects: {reason}")
+
+
+def test_a_record_that_is_not_in_the_tree_refuses_as_drift_not_as_missing_terms(tmp_path) -> None:
+    row = {"provider_id": "groq", "record_path": "docs/absent.md", "record_sha256": "0" * 64}
+    reason = terms.drift(row, root=tmp_path)
+    assert reason is not None and "not in the tree" in reason
 
 
 def test_a_row_whose_classes_disagree_with_the_provider_row_is_refused(conn) -> None:

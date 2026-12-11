@@ -153,7 +153,7 @@ def _only_the_canary_builds_a_network_transport():
 #
 # A test that is about the gate's refusal asks for the "no_stand_in_terms" marker and gets the
 # production state instead.
-STAND_IN_REVIEW_REF = "test stand-in: no owner review has happened for this provider"
+STAND_IN_REVIEW_REF: str = "test stand-in: no owner review has happened for this provider"
 
 
 @pytest.fixture(autouse=True)

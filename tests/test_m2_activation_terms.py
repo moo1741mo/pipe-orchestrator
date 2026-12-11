@@ -57,3 +57,44 @@ def test_every_allowlist_entry_is_refused_as_a_draft_and_the_refusal_names_it(co
             f"{provider} is refused for a reason other than the missing review, and today the "
             f"review is the only thing missing: {message}")
         assert "a builder reading terms is not the owner reviewing them" in message
+
+
+def test_the_stand_in_cannot_be_reached_from_the_production_path() -> None:
+    """The stand-in is a test fixture or it is a defect. Three conditions, asserted here.
+
+    It lives under tests/, it is constructed nowhere but the conftest fixture, and the production
+    seed never writes a review. If any of these stops holding, a test is quietly pretending the
+    owner reviewed something.
+    """
+    stand_in = "no owner review has happened for this provider"
+    for path in sorted((ROOT / "src").rglob("*.py")):
+        assert stand_in not in path.read_text(encoding="utf-8"), (
+            f"{path} carries the stand-in review reference, and nothing in src/ may")
+    # Assembled rather than written out, so this file does not match its own search.
+    marker = "STAND_IN_REVIEW_REF" + ": str = "
+    writers = [path.name for path in sorted((ROOT / "tests").rglob("*.py"))
+               if marker in path.read_text(encoding="utf-8")]
+    assert writers == ["conftest.py"], (
+        f"the stand-in reference should be defined by conftest.py alone, and it is defined in "
+        f"{writers}")
+    seed = json.loads((ROOT / "fixtures" / "provider_terms.json").read_text(encoding="utf-8"))
+    review_keys = sorted({key for row in seed["rows"] for key in row
+                          if key.startswith("owner_review")})
+    assert review_keys == [], (
+        f"the seed fixture carries review fields {review_keys}, so a seed could write a review")
+
+
+@pytest.mark.no_stand_in_terms
+def test_the_production_path_refuses_the_row_the_stand_in_satisfies(conn) -> None:
+    """The same provider, the same gate, two states: draft refuses, a recorded review passes."""
+    from conftest import seed_stand_in_terms
+
+    provider = _entries()[0]["provider"]
+    with pytest.raises(terms.TermsRefused, match="is a draft"):
+        usability.require_usable(conn, provider, on=date.today())
+    # The stand-in writes the review the production seed leaves out, and then the gate passes.
+    db.x(conn, "UPDATE provider_terms SET superseded_on = %s "
+               "WHERE provider_id = %s AND superseded_on IS NULL", (date(2026, 12, 11), provider))
+    seed_stand_in_terms(conn, provider)
+    usable = usability.require_usable(conn, provider, on=date.today())
+    assert usable.provider_id == provider
