@@ -2,9 +2,10 @@
   "note": "The four M1 review verdicts the review rows name, committed as bytes so the hashes D-22-provenance.txt recorded can be checked by anyone. The hashes did not change; the location did. Round 4's file carries its own source header; for all four the primary source is the chat URL, message position and logged time below.",
   "copy_not_artifact": {
     "path": "docs/evidence/verdicts/m1-review-verdicts-recovered-2026-12-10.txt",
-    "bytes": 53262,
-    "sha256": "18b7ff6da609647d3a7231601e955a982d2124bb9fce85d4cdf965a8b41d7887",
-    "what_it_is": "page text copied out of the source conversation, message by message, recovered 2026-12-10. It is a copy of the reviewer's words, not the bytes of the four verdict-*.txt artifacts above: a browser copy hashes differently, so the artifact hashes stay the ones recorded, and nothing here replaces them."
+    "bytes": 53255,
+    "sha256": "3f6fddda71008c95b2e573153882993054f3b3a0bedb63f6cdb6fd0a706005db",
+    "what_it_is": "page text copied out of the source conversation, message by message, recovered 2026-12-10. It is a copy of the reviewer's words, not the bytes of the four verdict-*.txt artifacts above: a browser copy hashes differently, so the artifact hashes stay the ones recorded, and nothing here replaces them.",
+    "redaction": "11 December 2026: the owner's name in this file's recovery header was replaced with \"the owner\", the same redaction main carries (e1b4a81). The reviewer's words are untouched; bytes and sha256 above describe the redacted copy."
   },
   "two_assistants_ruled_on_the_same_identifiers": {
     "claude": "raised D-27 to D-38 in round 4 and disposed of some of them in a delta verdict on 6 December 2026 at 10:08 PM. Claude's verdicts stay as the record of what was raised, and fixtures/m1_review_history.json naming claude on all four rows is correct as history.",

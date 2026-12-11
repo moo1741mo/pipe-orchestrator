@@ -1,5 +1,5 @@
 M1 GATE REVIEW VERDICTS, RECOVERED FROM THE REVIEWER'S OWN CONVERSATION
-Recovered 10 December 2026 from the signed-in claude.ai account (Muhammed Mustafa).
+Recovered 10 December 2026 from the signed-in claude.ai account (the owner).
 
 SOURCE CONVERSATION (all four rounds, plus the delta review, are in this one chat):
   https://claude.ai/chat/4b22d3e0-fb61-4991-af9f-47aa77446c6a

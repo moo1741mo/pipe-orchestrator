@@ -97,7 +97,7 @@ def test_an_incomplete_bundle_cannot_be_approved(conn: psycopg.Connection, store
                      stubs=_NeverFillsChecklist(), outdir=str(tmp_path))
     stage = _to_awaiting_approval(conn, store, project)
     with pytest.raises(review.ApprovalRefused) as refused:
-        review.record_approval(conn, stage, store, approver="Muhammed Mustafa", role="client",
+        review.record_approval(conn, stage, store, approver="the owner", role="client",
                                evidence_ref="general instruction", bundle_hash=None)
     assert "checklist items are unanswered" in str(refused.value)
     assert projects.stage_row(conn, project["id"], "requirements")["state"] == "awaiting_approval"
@@ -110,7 +110,7 @@ def test_a_complete_bundle_can_still_be_approved(conn: psycopg.Connection, store
 
     runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
     stage = _to_awaiting_approval(conn, store, project)
-    outcome = review.record_approval(conn, stage, store, approver="Muhammed Mustafa", role="client",
+    outcome = review.record_approval(conn, stage, store, approver="the owner", role="client",
                                      evidence_ref="review of the bundle", bundle_hash=None)
     assert outcome["state"] == "approved"
     assert projects.stage_row(conn, project["id"], "requirements")["state"] == "approved"
