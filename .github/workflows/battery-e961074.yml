@@ -295,7 +295,7 @@ jobs:
               return (str(text).replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
 
           names = ("run-a-record.txt", "run-b-record.txt", "checklist-write.log", "check.log",
-                   "harness-a.log", "harness-b.log")
+                   "harness-a.log", "harness-b.log", "commit.log")
           parts = []
           for name in names:
               path = pathlib.Path(name)
@@ -370,17 +370,39 @@ jobs:
 
       - name: commit the run, the pointer and the checklist to the evidence branch
         if: steps.battery.outcome == 'success'
+        # Every command's own words go to commit.log, because a failure here used to leave only
+        # "exit code 1" in a log this machine cannot read.
         run: |
-          set -eu
-          if [ ! -f run-b.txt ] || [ ! -f var/m1ev/evidence.json ]; then
-            echo "::error title=commit::the run or the evidence is missing, so there is nothing to commit"
-            exit 1
+          set +e
+          land() {
+            echo "== head $(git rev-parse HEAD)"
+            echo "== branch $(git rev-parse --abbrev-ref HEAD)"
+            if [ ! -f run-b.txt ] || [ ! -f var/m1ev/evidence.json ]; then
+              echo "MISSING: run-b.txt or var/m1ev/evidence.json"
+              exit 1
+            fi
+            run_a=$(cat run-a.txt); run_b=$(cat run-b.txt)
+            echo "== run a $run_a"
+            echo "== run b $run_b"
+            git config user.email "battery@instinct.local"
+            git config user.name "battery evidence"
+            git add fixtures/m1_checklist.json var/delta/checklist-run.txt var/m1ev/evidence.json
+            rc=$?; echo "== add tracked exit $rc"
+            git add -f "var/runs/$run_a" "var/runs/$run_b" var/delta/evidence/runner-sweep-summary.json
+            rc=$?; echo "== add runs exit $rc"
+            git status --porcelain | head -20
+            git commit -m "checklist: written from run $run_a and checked against run $run_b, with the runner sweep this tree has"
+            rc=$?; echo "== commit exit $rc"
+            git push --porcelain origin "HEAD:refs/heads/$EVIDENCE_BRANCH"
+            rc=$?; echo "== push exit $rc"
+            echo "== tip $(git rev-parse --short HEAD)"
+          }
+          land > commit.log 2>&1
+          code=$?
+          tail -c 4000 commit.log
+          if [ $code -ne 0 ]; then
+            echo "::error title=commit::the evidence commit did not land; commit.log is in the steps annotation"
+          else
+            echo "::notice title=commit::pushed $(git rev-parse --short HEAD) to $EVIDENCE_BRANCH"
           fi
-          run_a=$(cat run-a.txt); run_b=$(cat run-b.txt)
-          git config user.email "battery@instinct.local"
-          git config user.name "battery evidence"
-          git add fixtures/m1_checklist.json var/delta/checklist-run.txt var/m1ev/evidence.json
-          git add -f "var/runs/$run_a" "var/runs/$run_b" var/delta/evidence/runner-sweep-summary.json
-          git commit -m "checklist: written from run $run_a and checked against run $run_b, with the runner sweep this tree has"
-          git push origin "HEAD:$EVIDENCE_BRANCH"
-          echo "::notice title=commit::pushed $(git rev-parse --short HEAD) to $EVIDENCE_BRANCH"
+          exit $code
