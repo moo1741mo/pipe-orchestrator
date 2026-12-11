@@ -157,10 +157,16 @@ STAND_IN_REVIEW_REF: str = "test stand-in: no owner review has happened for this
 
 
 @pytest.fixture(autouse=True)
-def stand_in_terms_review_for_the_suite(request, conn):
-    """Seeds a reviewed terms row so the live-path tests can exercise the path, not the gate."""
+def stand_in_terms_review_for_the_suite(request):
+    """Seeds a reviewed terms row so the live-path tests can exercise the path, not the gate.
+
+    The connection is resolved inside the body rather than declared, so a test marked
+    no_stand_in_terms never builds the seeded fixture at all. Declaring it would create the seeded
+    database before the marker was read, which is how the empty-registry test got a seeded one.
+    """
     if "no_stand_in_terms" in request.keywords:
         return
+    conn = request.getfixturevalue("conn")
     from datetime import date
     from pipe import terms
     from pipe.ids import stable_id

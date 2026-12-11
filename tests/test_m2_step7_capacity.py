@@ -55,10 +55,16 @@ def test_a_disabled_registry_is_a_configuration_refusal_not_capacity(conn, store
 
 
 def test_an_empty_registry_is_a_configuration_refusal_not_capacity(conn, store):
+    """No provider can serve this project: a configuration refusal, never capacity.
+
+    The registry is emptied of the rows that make a provider a candidate, models and pins. The
+    provider rows themselves stay, because a terms review is immutable history and its provider
+    cannot be deleted out from under it: a provider with no enabled model is not a candidate, which
+    is the state this property is about.
+    """
     secret = confidential_project(conn, store)
     db.x(conn, "DELETE FROM stage_model_pin")
     db.x(conn, "DELETE FROM model_registry")
-    db.x(conn, "DELETE FROM provider")
     result = projects.availability(conn, secret)
     assert result.outcome == projects.ProviderAvailability.NO_PROVIDER_CONFIGURED
     assert result.candidates == () and result.is_capacity is False
