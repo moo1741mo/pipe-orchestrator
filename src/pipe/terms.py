@@ -9,13 +9,12 @@ activation depends on is refused. Nothing here re-reads the terms; it reads the 
 from __future__ import annotations
 
 import hashlib
-import subprocess
 from datetime import date
 from typing import Any
 
 import psycopg
 
-from . import db, paths
+from . import activation, db, paths
 
 FRESHNESS_DAYS = 90
 
@@ -56,20 +55,14 @@ def latest(conn: psycopg.Connection, provider_id: str) -> dict[str, Any] | None:
 
 
 def _record_at(root: Any, commit: str, path: str) -> str | None:
-    """The record's bytes as committed, or None when that commit does not carry the path."""
-    result = subprocess.run(
-        ["git", "-C", str(root), "show", f"{commit}:{path}"],
-        capture_output=True, text=True)
-    if result.returncode != 0:
-        return None
-    return result.stdout
+    """The record's bytes as committed, read through the one module allowed to run git."""
+    return activation.record_text(root, commit, path)
 
 
 def binding(path: str, root: Any = None) -> tuple[str, str]:
     """(commit, sha256) for a committed record, so a seeded row is bound to what it cites."""
     root = root or paths.ROOT
-    commit = subprocess.run(["git", "-C", str(root), "rev-parse", "HEAD"],
-                            capture_output=True, text=True, check=True).stdout.strip()
+    commit = activation.head_commit(root)
     text = _record_at(root, commit, path)
     if text is None:
         raise TermsRefused(f"the seed cannot bind {path!r}: commit {commit[:12]} does not carry it")

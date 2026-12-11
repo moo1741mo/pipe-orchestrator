@@ -50,6 +50,24 @@ class Activation:
         )
 
 
+def head_commit(root: Path) -> str:
+    """The commit at the tip of the checkout the caller is working in."""
+    return _git(root, "rev-parse", "HEAD").strip()
+
+
+def record_text(root: Path, commit: str, path: str) -> str | None:
+    """A committed file's bytes as that commit has them, or None when the commit lacks the path.
+
+    The one reader the terms gate uses, kept here because this is the module the call-path
+    inspection allows to run git: a second module reading history would be a second place to audit.
+    """
+    result = subprocess.run(["git", "-C", str(root), "show", f"{commit}:{path}"],
+                            capture_output=True, text=True)
+    if result.returncode != 0:
+        return None
+    return result.stdout
+
+
 def _git(root: Path, *args: str) -> str:
     result = subprocess.run(["git", "-C", str(root), *args], capture_output=True, text=True)
     if result.returncode != 0:
