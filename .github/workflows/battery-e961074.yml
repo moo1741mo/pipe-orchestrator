@@ -110,6 +110,7 @@ jobs:
             --measured-tree "$(cat tree.txt)" \
             --measured-commit "$TESTED_COMMIT" \
             --measured-blob "$(git hash-object src/pipe/runner.py)"
+          python3 -c "import sys; sys.path.insert(0, 'src'); from pathlib import Path; from pipe import selfbundle; print('tree after the sweep:', selfbundle.source_tree(Path('.'))['tree_sha256'])"
 
       - name: the run the checklist will be written from
         id: runa
@@ -126,11 +127,35 @@ jobs:
           fi
           echo "run_a=$run_a"
           echo "$run_a" > run-a.txt
+          python3 - "$run_a" run-a-record.txt <<'PY'
+          import json, pathlib, sys
+          sys.path.insert(0, "src")
+          from pipe import selfbundle
+          run_id = sys.argv[1]
+          record = json.loads((pathlib.Path("var/runs") / run_id / "run.json").read_text())
+          now = selfbundle.source_tree(pathlib.Path("."))["tree_sha256"]
+          lines = [f"run {run_id}",
+                   f"recorded status {record.get('status')}",
+                   f"recorded tree {record.get('tree_sha256')}",
+                   f"recorded definition {record.get('tree_definition')}",
+                   f"tree measured now {now}",
+                   f"same tree {record.get('tree_sha256') == now}",
+                   f"tests exit {record.get('tests', {}).get('exit_code')}",
+                   f"tests tail {record.get('tests', {}).get('stdout_tail')}",
+                   f"files {json.dumps(record.get('files'))}",
+                   "mutations " + json.dumps({k: v.get('exit_code') for k, v in (record.get('mutations') or {}).items()})]
+          pathlib.Path(sys.argv[2]).write_text("\n".join(lines) + "\n", encoding="utf-8")
+          print("\n".join(lines))
+          PY
 
       - name: write the checklist from that run
         run: |
-          set -eu
-          python scripts/m1_checklist_evidence.py --run "var/runs/$(cat run-a.txt)"
+          set +e
+          python scripts/m1_checklist_evidence.py --run "var/runs/$(cat run-a.txt)" \
+            > checklist-write.log 2>&1
+          code=$?
+          tail -c 2000 checklist-write.log
+          exit $code
 
       - name: measure the tree the checklist write produced
         run: |
@@ -157,15 +182,22 @@ jobs:
 
       - name: point the checklist at that run and check it
         run: |
-          set -eu
+          set +e
           printf '%s\n' "$(cat run-b.txt)" > var/delta/checklist-run.txt
-          python scripts/m1_checklist_evidence.py --check
+          python scripts/m1_checklist_evidence.py --check > check.log 2>&1
+          code=$?
+          tail -c 2000 check.log
+          exit $code
 
       - name: the full battery
         id: battery
+        # var/m1ev/evidence.json is tracked, and deleting it breaks the tooling inspection two
+        # suite tests run ("tracked at HEAD but missing from the working tree"). It is not
+        # deleted: the file's own timestamp, recorded here, proves the battery wrote it, and the
+        # publish step refuses any evidence whose tree is not the tree this run measured.
         run: |
           set -eu
-          rm -f var/m1ev/evidence.json
+          date +%s > battery-start.txt
           python scripts/m1_gates.py --out var/m1ev/evidence.json
 
       - name: recompose the sweep summary from the battery's own shard records
@@ -183,6 +215,23 @@ jobs:
             --measured-commit "$TESTED_COMMIT" \
             --measured-blob "$(git hash-object src/pipe/runner.py)"
           python scripts/m1_checklist_evidence.py --check
+
+      - name: publish what the steps said
+        if: always()
+        run: |
+          python3 - <<'PY'
+          import pathlib
+
+          def esc(text):
+              return (str(text).replace("%", "%25").replace("\r", "").replace("\n", "%0A"))
+
+          parts = []
+          for name in ("run-a-record.txt", "run-b-record.txt", "checklist-write.log", "check.log"):
+              path = pathlib.Path(name)
+              parts.append(f"== {name}")
+              parts.append(path.read_text(errors="replace")[-2500:] if path.is_file() else "(absent)")
+          print(f"::notice title=steps::{esc(chr(10).join(parts))}")
+          PY
 
       - name: publish the verdicts
         if: always()
@@ -212,6 +261,11 @@ jobs:
           if tree != measured:
               print(f"::error title=battery::the evidence names tree {tree} but this run measured "
                     f"{measured}; the file is not this run's")
+              raise SystemExit(1)
+          started = pathlib.Path("battery-start.txt")
+          if not started.is_file() or evidence.stat().st_mtime < int(started.read_text().strip()):
+              print("::error title=battery::the evidence file was not written by this run's battery; "
+                    "it predates the step that ran it")
               raise SystemExit(1)
 
           failed = [g for g in gates if g.get("status") != "pass"]
