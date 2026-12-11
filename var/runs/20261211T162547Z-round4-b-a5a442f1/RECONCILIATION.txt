@@ -1,0 +1,20 @@
+Reconciliation of run.json with the commit this bundle is committed at
+=====================================================================
+
+run.json in this directory records commit f6fef87 with working_tree_clean false, and this bundle
+is committed at 98e2ecc. Both are true and they describe the same tree.
+
+- The run measured tree a5a442f1 (v2-workflows) on a working tree at f6fef87 that already held the
+  checklist the run itself wrote. The checklist was written from the first run and committed
+  afterwards, which is why git saw the checkout as dirty at the moment of this second run.
+- 98e2ecc commits that same tree, together with the checklist, the pointer and both runs. A fresh
+  clone of 98e2ecc measures a5a442f1 with working_tree_clean true.
+
+So working_tree_clean false describes the runner's checkout at f6fef87 while the run was happening;
+the tree the run measured and the tree the commit carries are both a5a442f1.
+
+The two mutation copies in var/m1ev (mutations-state.jsonl and mutations-invalidation.jsonl) are
+also from 4a88a8c, but they agree with this run: the same 39 state.py mutant names and the same 8
+invalidation.py names as state.py.jsonl and invalidation.py.jsonl in this directory, in a different
+order. Neither module changed, so those copies are duplicates that agree. The eight runner shard
+copies do not agree and are labelled in var/m1ev/LABELS-mutation-records.txt.
