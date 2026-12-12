@@ -1,8 +1,8 @@
 {
-  "commit": "5083346bcf51b23dfd2bae44f547a4be01ce3607",
+  "commit": "f9c02f780e5cb18465015d2a26d20510bccb952b",
   "file": "m2-row-state.sql",
   "rows": 45,
-  "run_id": "48989370317",
+  "run_id": "48994427809",
   "schema_version": 1,
   "tables": [
     "provider",
@@ -13,5 +13,5 @@
     "routing_decision",
     "event_log"
   ],
-  "tree_sha256": "a1d8c821fe5456ba598245613e3e3987af72319f9014e8130c2d56a2804ae131"
+  "tree_sha256": "c9e060eae1da0cbe5f4cc2b1b2389ad2115db01f1e4abc7a6bee05c4507eeb2f"
 }
