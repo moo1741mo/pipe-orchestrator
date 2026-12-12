@@ -126,6 +126,37 @@ def _refuse_one_confidential_call(conn: Any, project: dict[str, Any]) -> str:
     raise SystemExit("the confidential call to a host off the allowlist was not refused")
 
 
+def _pin_to_stub_slots(conn: Any, stages: tuple[str, ...]) -> None:
+    """Pin each stage's author and critic to the stub slots, copying the shape from the registry."""
+    from pipe import db, paths, registry
+
+    catalog = registry.load_json(paths.fixtures_dir() / "registry.json")
+    slots = {"author": "stub-author-v1", "critic": "stub-critic-v1"}
+    for stage_key in stages:
+        pins = (catalog.get("stage_pins") or {}).get(stage_key) or {}
+        for role, model_id in slots.items():
+            pin = pins.get(role)
+            if not pin:
+                raise SystemExit(f"the registry has no {role} pin for {stage_key} to copy")
+            db.x(
+                conn,
+                """
+                INSERT INTO stage_model_pin (stage_key, role, tier, primary_model_id,
+                                             fallback_model_ids, pinned_on, capabilities,
+                                             record_path, basis)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (stage_key, role) DO UPDATE
+                   SET primary_model_id = EXCLUDED.primary_model_id,
+                       fallback_model_ids = EXCLUDED.fallback_model_ids,
+                       basis = EXCLUDED.basis
+                """,
+                (stage_key, role, pin["tier"], model_id, [], pin["pinned_on"],
+                 pin.get("capabilities") or [], pin["record_path"],
+                 "pinned to the local stub slot by the row-state builder: a synthetic project must "
+                 "never resolve a live transport"),
+            )
+
+
 def build(*, dsn: str, root: Path | None = None,
           stages: tuple[str, ...] = ("requirements",)) -> dict[str, Any]:
     """Drive the M2 flows through the production path so the six database rows have state.
@@ -154,6 +185,11 @@ def build(*, dsn: str, root: Path | None = None,
         project = projects.create_project(conn, name="m2-row-state", data_class="synthetic",
                                           frontend_pack_id="frontend-react",
                                           backend_pack_id="backend-node")
+        # The stages are pinned to the stub slots, as rows, before they run. The shipped registry
+        # pins the real providers, and a synthetic project must never resolve a live transport; the
+        # pins travel in the dump, so a reviewer can see what the stages actually ran on. The row
+        # state proves the flows, not the providers.
+        _pin_to_stub_slots(conn, stages)
         # The briefs the stages take as input. They are the shipped golden briefs rather than text
         # written here, so the state is built from the same input the suite's projects use.
         for name, text in paperrun.GOLDEN_BRIEFS.items():
