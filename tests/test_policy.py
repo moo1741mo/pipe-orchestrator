@@ -210,3 +210,28 @@ def test_a_fixture_that_reparents_a_model_is_refused(conn, tmp_path):
     fixture.write_text(json.dumps(registry_data, indent=2))
     with pytest.raises(RuntimeError, match="model_registry"):
         registry.seed(conn, registry_path=fixture)
+
+
+def test_a_scalar_column_is_compared_as_itself_not_as_an_array(conn):
+    """A matching timestamp is not a policy difference.
+
+    Every column of an owner-only row used to go through the array parser. That turned the
+    timestamp the database returned into a string in a different format from the fixture's, so a
+    row that matched was reported as differing and the seed refused to run. Only an array is
+    normalised now; a scalar is compared as itself.
+    """
+    from datetime import timedelta
+
+    from pipe import db, registry
+
+    row = db.q1(conn, "SELECT * FROM pack WHERE id = 'frontend-react'")
+    assert row is not None and row["certified_at"] is not None
+    registry._verify_policy(conn, table="pack", key={"id": "frontend-react"},
+                            expected={"status": row["status"],
+                                      "certified_at": row["certified_at"]},
+                            command="pipe policy set-pack-certification")
+    with pytest.raises(RuntimeError, match="certified_at"):
+        registry._verify_policy(
+            conn, table="pack", key={"id": "frontend-react"},
+            expected={"certified_at": row["certified_at"] + timedelta(days=1)},
+            command="pipe policy set-pack-certification")

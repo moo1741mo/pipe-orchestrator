@@ -19,6 +19,7 @@ import psycopg
 from . import activation, artifacts, budget, db, gates, paths, projects, terms
 from .hashing import canonical_hash, sha256_text
 from .ids import stable_id
+from .pgvalues import as_list as _as_list
 from .store import ArtifactStore
 
 M1_GATE_STAGE = "m1_gate"
@@ -1278,20 +1279,6 @@ def _asks(conn: psycopg.Connection, store: ArtifactStore, stage: dict[str, Any])
     lines.append("the evidence behind these asks is in section 9 (the provider facts: activation, "
                  "dormancy, terms, quota walls) and section 10 (the token reconciliation)")
     return lines
-
-
-def _as_list(value: Any) -> list[Any]:
-    """A column that may arrive as a Python list or as a Postgres array literal."""
-    if value is None:
-        return []
-    if isinstance(value, (list, tuple)):
-        return list(value)
-    if isinstance(value, str):
-        inner = value.strip()
-        if inner.startswith("{") and inner.endswith("}"):
-            return [item.strip().strip('"') for item in inner[1:-1].split(",") if item.strip()]
-        return [inner] if inner else []
-    return [value]
 
 
 def _routing_section(conn: psycopg.Connection, bundle: dict[str, Any],

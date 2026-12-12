@@ -16,6 +16,7 @@ from typing import Any
 import psycopg
 
 from . import activation, db, paths
+from .pgvalues import data_classes as _classes
 
 FRESHNESS_DAYS = 90
 
@@ -90,13 +91,6 @@ def drift(row: dict[str, Any], root: Any = None) -> str | None:
                 f"{row['record_sha256']}, and the file in the tree hashes to {digest}; the record "
                 "changed after the row was written, so the review no longer describes it")
     return None
-
-
-def _classes(value: Any) -> list[str]:
-    """A data-class list, whether psycopg handed back a list or a Postgres array literal."""
-    if isinstance(value, str):
-        return sorted(part for part in value.strip("{}").split(",") if part)
-    return sorted(value)
 
 
 def class_mismatch(conn: psycopg.Connection, provider_id: str,

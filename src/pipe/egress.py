@@ -25,6 +25,7 @@ from pathlib import Path
 from typing import Any
 
 from . import db, paths
+from .pgvalues import data_classes
 
 
 class EgressRefused(RuntimeError):
@@ -39,21 +40,6 @@ class EgressRefused(RuntimeError):
         self.host = host
         self.reason = reason
         self.allowlist_sha256 = allowlist_sha256
-
-
-def data_classes(value: Any) -> list[str]:
-    """A provider's allowed data classes as a list, however the driver hands them over.
-
-    The enum array arrives as its text form (``{synthetic,public}``) in this build, and comparing a
-    data class against that string is a substring test rather than a membership test: it would
-    answer yes for a name that is merely part of an allowed one. The list is parsed here so the
-    check below is membership and not text.
-    """
-    if value is None:
-        return []
-    if isinstance(value, str):
-        return [part for part in value.strip("{}").split(",") if part]
-    return [str(part) for part in value]
 
 
 def allowlist_path(root: Path | None = None) -> Path:

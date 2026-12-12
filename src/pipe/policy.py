@@ -44,9 +44,9 @@ def class_allowed(allowed: Any, data_class: str) -> bool:
     correctly by accident; the check is membership so that adding a class later cannot widen the
     boundary without anyone noticing.
     """
-    from .pins import data_classes
+    from .pgvalues import allows
 
-    return data_class in data_classes(allowed)
+    return allows(allowed, data_class)
 
 
 def provider_availability(conn: psycopg.Connection, data_class: str) -> dict[str, list[str]]:

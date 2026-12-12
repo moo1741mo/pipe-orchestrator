@@ -22,6 +22,7 @@ import psycopg
 from . import db
 from .failures import WINDOW_MEASURED_MAX_AGE_DAYS
 from .ids import stable_id
+from .pgvalues import data_classes
 
 
 class PinRefused(RuntimeError):
@@ -125,22 +126,6 @@ def _fallback_refusals(conn: psycopg.Connection, row: dict[str, Any], today: dat
         if terms is not None:
             reasons.append(f"{where}: {terms}")
     return reasons
-
-
-def data_classes(value: Any) -> list[str]:
-    """A provider's allowed data classes as a list, however the driver hands them over.
-
-    The enum array arrives from the driver as its text form, ``{synthetic,public}``, and testing
-    ``project["data_class"] in that_string`` is a substring test rather than a membership test: a
-    class whose name is a prefix or substring of an allowed one would pass. The registry happens to
-    use names where that does not bite today, which is exactly why it would not have been noticed.
-    Parsing the list makes the check membership.
-    """
-    if value is None:
-        return []
-    if isinstance(value, str):
-        return [part for part in value.strip("{}").split(",") if part]
-    return [str(part) for part in value]
 
 
 def reasons(conn: psycopg.Connection, row: dict[str, Any], *, activation: Any,

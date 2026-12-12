@@ -15,6 +15,7 @@ import psycopg
 from . import db, paths
 from . import terms as terms_mod
 from .hashing import canonical_hash
+from .pgvalues import as_list
 
 
 def _as_date(value: Any) -> Any:
@@ -35,12 +36,20 @@ def _as_datetime(value: Any) -> Any:
     return datetime.fromisoformat(value)
 
 
-def _as_list(value: Any) -> Any:
-    """An array column as a list of strings, whichever way the driver hands it back."""
-    if isinstance(value, str):
-        return [part for part in value.strip("{}").split(",") if part]
+def _comparable(value: Any) -> Any:
+    """A column value in the form the fixture writes it, for an equality check.
+
+    Only an array is normalised, and only an array column is ever compared as a list: a scalar
+    column keeps its own type. An array arrives as its text form ``{synthetic,public}`` while the
+    fixture holds a list, so the two are made comparable. A timestamp arrives as a datetime and the
+    fixture holds a date string, and those are compared as themselves; running every column through
+    the array parser turned the datetime into a string in a different format and made a matching
+    row look like a policy change.
+    """
     if isinstance(value, (list, tuple, set)):
-        return list(value)
+        return as_list(value)
+    if isinstance(value, str) and value.startswith("{"):
+        return as_list(value)
     return value
 
 
@@ -58,7 +67,7 @@ def _verify_policy(conn: psycopg.Connection, *, table: str, key: dict[str, Any],
     row = db.q1(conn, f"SELECT * FROM {table} WHERE {where}", tuple(key.values()))
     assert row is not None
     differing = sorted(column for column, value in expected.items()
-                       if _as_list(row[column]) != _as_list(value))
+                       if _comparable(row[column]) != _comparable(value))
     if differing:
         raise RuntimeError(
             f"{table} {key} differs from the fixture in {differing}; these columns are owner-only. "
