@@ -200,6 +200,16 @@ class LiveTransport:
                     f"this transport is bound to {self.endpoint!r} and the request is for "
                     f"{getattr(prepared, 'url', '')!r}; a transport does not dial another "
                     "destination")
+        # A port in the URL did not come from our code: every adapter endpoint names none. Refusing
+        # it here rather than stripping it keeps the destination we check the same string we dial,
+        # and the refusal names the port so the record says what was attempted.
+        named_port = egress.port_in_url(str(getattr(prepared, "url", "")))
+        if named_port is not None:
+            raise egress.EgressRefused(
+                egress.host_of_url(str(getattr(prepared, "url", ""))),
+                f"the request URL names port {named_port} explicitly, and no endpoint this pipeline "
+                "builds carries a port: a destination with one did not come from our code, so it is "
+                "refused rather than normalised into the host we expected")
         if self.data_class == "confidential":
             # The confidential allowlist is checked here, before a socket exists, so a refusal is a
             # refusal and not a connection that failed. The refusal names the host and the reason and

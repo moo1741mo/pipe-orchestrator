@@ -222,19 +222,56 @@ def test_a_lookalike_host_is_refused_before_a_socket_exists(monkeypatch, tmp_pat
     assert shape in str(refusal.value), refusal.value
 
 
-def test_a_host_with_a_port_is_refused_at_the_check(monkeypatch, tmp_path) -> None:
-    """A port is not expressible through the transport, which strips it before the check.
+@pytest.mark.parametrize("port", ["443", "8443", "80"])
+def test_the_transport_refuses_a_url_that_names_a_port(monkeypatch, tmp_path, port) -> None:
+    """A port did not come from our code, so the transport refuses it rather than normalising it.
 
-    ``host_of_url`` removes the port, so a confidential call to ``https://api.groq.com:443`` reaches
-    the check as the allowed host. That is a property of the URL parse and not of the allowlist, so
-    the port shape is proved on the check itself, and the load refuses an entry that carries one.
+    Every adapter endpoint names no port. Stripping one would make ``https://api.groq.com:8443``
+    reach the check as the allowed host, which is the permissive reading of a URL we did not build.
+    The refusal names the port, and the socket counter proves nothing dialled.
     """
+    import socket
+
     from pipe import paths
+    from pipe.adapters import transport as transport_mod
 
     monkeypatch.setattr(paths, "ROOT", tmp_path)
     _plant(tmp_path, ["api.groq.com"], {"groq": "api.groq.com"})
-    with pytest.raises(egress.EgressRefused, match="with a port"):
-        egress.check("api.groq.com:443", data_class="confidential", root=tmp_path)
+    monkeypatch.setenv("PIPE_ALLOW_LIVE_PROVIDER", "1")
+    sockets: list[object] = []
+    real_socket = socket.socket
+    monkeypatch.setattr(socket, "socket",
+                        lambda *args, **kwargs: sockets.append(args) or real_socket(*args, **kwargs))
+    dialled: list[object] = []
+    monkeypatch.setattr(transport_mod, "_send", lambda prepared, timeout: dialled.append(prepared))
+
+    url = f"https://api.groq.com:{port}/v1/chat"
+    transport = LiveTransport(activation=_activation("groq"), reservation=_reservation("groq"),
+                              endpoint=url, data_class="synthetic")
+    with pytest.raises(egress.EgressRefused) as refusal:
+        transport.post(PreparedRequest(url, {}, b'{"model": "m"}'))
+    assert f"port {port}" in str(refusal.value), refusal.value
+    assert refusal.value.host == "api.groq.com", refusal.value
+    assert sockets == [] and dialled == [], "nothing dialled for a URL carrying a port"
+
+
+def test_a_url_without_a_port_is_not_refused_for_one(monkeypatch, tmp_path) -> None:
+    """The rule is about an explicit port, not about the scheme's default."""
+    from pipe import activation as activation_mod
+    from pipe import paths
+    from pipe.adapters import transport as transport_mod
+
+    monkeypatch.setattr(paths, "ROOT", tmp_path)
+    monkeypatch.setattr(activation_mod, "still_active", lambda activation: None)
+    _plant(tmp_path, ["api.groq.com"], {"groq": "api.groq.com"})
+    monkeypatch.setenv("PIPE_ALLOW_LIVE_PROVIDER", "1")
+    dialled: list[object] = []
+    monkeypatch.setattr(transport_mod, "_send", lambda prepared, timeout: dialled.append(prepared))
+    url = "https://api.groq.com/v1/chat"
+    transport = LiveTransport(activation=_activation("groq"), reservation=_reservation("groq"),
+                              endpoint=url, data_class="confidential")
+    transport.post(PreparedRequest(url, {}, b'{"model": "m"}'))
+    assert len(dialled) == 1
 
 
 @pytest.mark.parametrize("entry, problem", [

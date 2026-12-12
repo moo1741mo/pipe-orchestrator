@@ -101,6 +101,28 @@ def host_of_url(url: str) -> str:
     return authority.rsplit("@", 1)[-1].split(":", 1)[0]
 
 
+def port_in_url(url: str) -> str | None:
+    """The port an authority names explicitly, or None when it names none.
+
+    Every URL this pipeline builds comes from an adapter's endpoint and names no port. A URL that
+    does name one did not come from our code, and normalising it into the host we expected is the
+    permissive reading of that: ``https://api.groq.com:8443`` would become the allowed host and the
+    port would vanish. The caller refuses instead, and this function exists so the refusal can say
+    which port it saw.
+    """
+    rest = url.split("://", 1)[-1]
+    authority = rest.split("/", 1)[0].rsplit("@", 1)[-1]
+    if authority.startswith("["):
+        closing = authority.find("]")
+        if closing == -1:
+            return None
+        remainder = authority[closing + 1:]
+        return remainder[1:] if remainder.startswith(":") else None
+    if ":" not in authority:
+        return None
+    return authority.rsplit(":", 1)[1] or None
+
+
 def _citation(conn: Any, provider_id: str) -> dict[str, Any]:
     """The row and the record that cleared this provider for confidential material."""
     row = db.q1(
