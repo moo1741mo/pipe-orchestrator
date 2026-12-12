@@ -1,0 +1,7 @@
+{
+  "note": "policy floors, not measurements: set before the first table so it can label something, reviewed once a real distribution exists (docs/00-m0-decisions/16-bakeoff-tiers-2026-12-12.md)",
+  "recorded_on": "2026-12-12",
+  "record_path": "docs/00-m0-decisions/16-bakeoff-tiers-2026-12-12.md",
+  "minimum_tasks": 20,
+  "floors": [["T1", 0.95], ["T2", 0.85], ["T3", 0.60]]
+}

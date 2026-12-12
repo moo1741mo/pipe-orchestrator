@@ -39,6 +39,7 @@ class Thresholds:
     floors: tuple[tuple[str, float], ...]
     recorded_on: str
     record_path: str
+    minimum_tasks: int = 20
 
 
 def thresholds_path(root: Path | None = None) -> Path:
@@ -63,20 +64,66 @@ def load_thresholds(root: Path | None = None) -> Thresholds:
             f"{path} names no record for the thresholds, or names {record!r} which is not in the "
             "tree: a floor with no decision behind it is a number somebody typed")
     return Thresholds(floors=tuple((str(tier), float(rate)) for tier, rate in floors),
-                      recorded_on=str(data.get("recorded_on") or ""), record_path=record)
+                      recorded_on=str(data.get("recorded_on") or ""), record_path=record,
+                      minimum_tasks=int(data.get("minimum_tasks") or 20))
 
 
-def label(pass_rate: float, thresholds: Thresholds) -> str:
-    """The tier a measured pass rate earns, or a refusal when it earns none of them."""
+def label(pass_rate: float, thresholds: Thresholds, *, blockers: int = 0,
+          repair_rounds: int = 0, scored_tasks: int | None = None) -> str:
+    """The tier a measured pass rate earns, after the severity and sample-size caps.
+
+    A rate alone cannot award a tier: it averages a Blocker away. Any Blocker caps the label at the
+    lowest recorded tier, any task that needed a repair round caps it one tier above that, and a run
+    over fewer scored tasks than the recorded minimum cannot earn the top tier because one failure
+    inside that sample is larger than the gap between the floors.
+    """
+    return str(assess(pass_rate, thresholds, blockers=blockers, repair_rounds=repair_rounds,
+                      scored_tasks=scored_tasks)["tier"])
+
+
+def assess(pass_rate: float, thresholds: Thresholds, *, blockers: int = 0,
+           repair_rounds: int = 0, scored_tasks: int | None = None) -> dict[str, Any]:
+    """The tier and why it is that tier: what capped it, and whether the sample is provisional."""
     if not 0.0 <= pass_rate <= 1.0:
         raise BakeoffRefused(f"{pass_rate!r} is not a pass rate: it is between 0 and 1")
+    order = [tier for tier, _floor in thresholds.floors]
+    earned = None
     for tier, floor in thresholds.floors:
         if pass_rate >= floor:
-            return tier
-    raise BakeoffRefused(
-        f"a pass rate of {pass_rate:.3f} clears none of the recorded floors "
-        f"({', '.join(f'{tier}>={floor:.2f}' for tier, floor in thresholds.floors)}), so this "
-        "model earns no tier rather than the lowest one by default")
+            earned = tier
+            break
+    if earned is None:
+        raise BakeoffRefused(
+            f"a pass rate of {pass_rate:.3f} clears none of the recorded floors "
+            f"({', '.join(f'{tier}>={floor:.2f}' for tier, floor in thresholds.floors)}), so this "
+            "model earns no tier rather than the lowest one by default")
+    capped_by: list[str] = []
+    tier = earned
+    floor_index = order.index(earned)
+    if blockers:
+        lowest = order[-1]
+        if order.index(lowest) > floor_index:
+            tier = lowest
+            capped_by.append(f"{blockers} blocker(s) cap the label at {lowest}")
+            floor_index = order.index(lowest)
+    if repair_rounds:
+        cap_index = max(floor_index, len(order) - 2)
+        if cap_index > floor_index:
+            tier = order[cap_index]
+            capped_by.append(
+                f"{repair_rounds} task(s) needed a repair round, which caps the label at {tier}")
+            floor_index = cap_index
+    provisional = False
+    if scored_tasks is not None and scored_tasks < thresholds.minimum_tasks:
+        provisional = True
+        if floor_index == 0 and len(order) > 1:
+            tier = order[1]
+            capped_by.append(
+                f"{scored_tasks} scored task(s) is under the recorded minimum of "
+                f"{thresholds.minimum_tasks}, so the run is provisional and cannot earn {order[0]}")
+    return {"tier": tier, "earned": earned, "capped_by": capped_by, "provisional": provisional,
+            "pass_rate": pass_rate, "blockers": blockers, "repair_rounds": repair_rounds,
+            "scored_tasks": scored_tasks}
 
 
 def score(output: Any, validator: Callable[[Any], bool]) -> bool:
@@ -100,3 +147,83 @@ def summarise(results: list[tuple[str, bool]]) -> dict[str, Any]:
     failed = [task for task, ok in results if not ok]
     return {"tasks": len(results), "passed": len(passed), "failed": failed,
             "pass_rate": len(passed) / len(results)}
+
+
+def record(conn: Any, *, provider_id: str, model_id: str, task: str, passed: bool,
+           tokens_in: int, tokens_out: int, attempt_id: str | None = None,
+           measured_on: str | None = None) -> dict[str, Any]:
+    """Write one measurement. The row is what the gate cites, so it carries the attempt it came from."""
+    from . import db
+    from .ids import stable_id
+
+    row_id = stable_id("bakeoff", model_id, task, measured_on or "")
+    db.x(
+        conn,
+        """
+        INSERT INTO bakeoff_result (id, provider_id, model_id, task, passed, tokens_in, tokens_out,
+                                    attempt_id, measured_on)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, COALESCE(%s::date, CURRENT_DATE))
+        ON CONFLICT (model_id, task, measured_on) DO UPDATE
+           SET passed = EXCLUDED.passed, tokens_in = EXCLUDED.tokens_in,
+               tokens_out = EXCLUDED.tokens_out, attempt_id = EXCLUDED.attempt_id
+        """,
+        (row_id, provider_id, model_id, task, bool(passed), int(tokens_in), int(tokens_out),
+         attempt_id, measured_on),
+    )
+    written = db.q1(conn, "SELECT * FROM bakeoff_result WHERE model_id = %s AND task = %s "
+                          "AND measured_on = COALESCE(%s::date, CURRENT_DATE)",
+                    (model_id, task, measured_on))
+    if written is None:
+        raise BakeoffRefused(
+            f"the measurement for {model_id!r} on {task!r} was written and cannot be read back, so "
+            "the table would cite a row that is not there")
+    return written
+
+
+def table(conn: Any, *, measured_on: str | None = None, root: Path | None = None,
+          blockers: dict[str, int] | None = None,
+          repairs: dict[str, int] | None = None) -> list[dict[str, Any]]:
+    """The bake-off table: one row per model, with its pass rate, its tokens and its label.
+
+    The label comes from the recorded floors and nowhere else, so a table built on a tree with no
+    recorded thresholds refuses to exist rather than printing rates with no tiers beside them.
+    """
+    from . import db
+
+    thresholds = load_thresholds(root)
+    blockers = blockers or {}
+    repairs = repairs or {}
+    rows = db.q(
+        conn,
+        """
+        SELECT model_id, task, passed, tokens_in, tokens_out FROM bakeoff_result
+         WHERE measured_on = COALESCE(%s::date, CURRENT_DATE)
+         ORDER BY model_id, task
+        """,
+        (measured_on,),
+    )
+    by_model: dict[str, list[dict[str, Any]]] = {}
+    for row in rows:
+        by_model.setdefault(str(row["model_id"]), []).append(row)
+    if not by_model:
+        raise BakeoffRefused(
+            "no measurement is recorded for that day, so there is no bake-off table to print")
+    out: list[dict[str, Any]] = []
+    for model_id in sorted(by_model):
+        measured = by_model[model_id]
+        summary = summarise([(str(row["task"]), bool(row["passed"])) for row in measured])
+        judged = assess(summary["pass_rate"], thresholds, blockers=blockers.get(model_id, 0),
+                        repair_rounds=repairs.get(model_id, 0),
+                        scored_tasks=summary["tasks"])
+        out.append({
+            "model_id": model_id,
+            "tasks": summary["tasks"],
+            "pass_rate": summary["pass_rate"],
+            "failed": summary["failed"],
+            "tier": judged["tier"],
+            "capped_by": judged["capped_by"],
+            "provisional": judged["provisional"],
+            "tokens_in": sum(int(row["tokens_in"]) for row in measured),
+            "tokens_out": sum(int(row["tokens_out"]) for row in measured),
+        })
+    return out

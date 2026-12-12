@@ -86,3 +86,64 @@ def test_the_summary_names_the_tasks_that_failed() -> None:
     assert summary["failed"] == ["design"]
     with pytest.raises(bakeoff.BakeoffRefused, match="no pass rate"):
         bakeoff.summarise([])
+
+
+def test_a_measurement_round_trips_and_the_table_labels_it(conn, project, tmp_path) -> None:
+    """The table is derived from measurements, and it refuses to exist without recorded floors."""
+    from pipe import db
+
+    model = db.q1(conn, "SELECT id, provider_id FROM model_registry ORDER BY id LIMIT 1")
+    with pytest.raises(bakeoff.BakeoffRefused, match="no recorded tier thresholds"):
+        bakeoff.table(conn, root=tmp_path)
+    bakeoff.record(conn, provider_id=model["provider_id"], model_id=model["id"],
+                   task="requirements", passed=True, tokens_in=100, tokens_out=40,
+                   measured_on="2026-12-12")
+    bakeoff.record(conn, provider_id=model["provider_id"], model_id=model["id"],
+                   task="design", passed=False, tokens_in=80, tokens_out=20,
+                   measured_on="2026-12-12")
+    # Writing the same task again corrects the row rather than duplicating the measurement.
+    bakeoff.record(conn, provider_id=model["provider_id"], model_id=model["id"],
+                   task="design", passed=True, tokens_in=80, tokens_out=25,
+                   measured_on="2026-12-12")
+    rows = db.q(conn, "SELECT * FROM bakeoff_result WHERE model_id = %s", (model["id"],))
+    assert len(rows) == 2, "a second measurement of the same task on the same day duplicated the row"
+
+    root = tmp_path
+    (root / "docs").mkdir(parents=True, exist_ok=True)
+    (root / "docs" / "thresholds.md").write_text("# floors\n", encoding="utf-8")
+    (root / "fixtures").mkdir(parents=True, exist_ok=True)
+    (root / "fixtures" / "bakeoff_thresholds.json").write_text(
+        json.dumps({"floors": [["T1", 0.95], ["T2", 0.8], ["T3", 0.5]], "recorded_on": "2026-12-12",
+                    "record_path": "docs/thresholds.md"}), encoding="utf-8")
+    table = bakeoff.table(conn, measured_on="2026-12-12", root=root)
+    assert len(table) == 1, table
+    row = table[0]
+    assert row["model_id"] == model["id"]
+    assert row["tasks"] == 2 and row["pass_rate"] == 1.0, row
+    assert row["tier"] == "T2" and row["provisional"] is True, (
+        "two scored tasks is under the recorded minimum of 20, so a perfect rate cannot earn T1")
+    assert "cannot earn T1" in " ".join(row["capped_by"]), row
+    assert row["tokens_in"] == 180 and row["tokens_out"] == 65, row
+
+
+def test_a_blocker_caps_the_label_and_the_reason_is_printed(tmp_path) -> None:
+    """A rate cannot average a Blocker away, which is the whole point of the second input."""
+    root = _thresholds(tmp_path, [["T1", 0.95], ["T2", 0.85], ["T3", 0.60]])
+    loaded = bakeoff.load_thresholds(root)
+    perfect = bakeoff.assess(1.0, loaded, scored_tasks=40)
+    assert perfect["tier"] == "T1" and perfect["capped_by"] == [] and not perfect["provisional"]
+    blocked = bakeoff.assess(1.0, loaded, blockers=1, scored_tasks=40)
+    assert blocked["tier"] == "T3", blocked
+    assert blocked["earned"] == "T1"
+    assert "blocker" in blocked["capped_by"][0]
+    repaired = bakeoff.assess(1.0, loaded, repair_rounds=1, scored_tasks=40)
+    assert repaired["tier"] == "T2", repaired
+    assert "repair round" in repaired["capped_by"][0]
+    assert bakeoff.assess(0.61, loaded, blockers=1, scored_tasks=40)["tier"] == "T3"
+
+
+def test_a_rate_is_never_rounded_up_to_a_floor(tmp_path) -> None:
+    root = _thresholds(tmp_path, [["T1", 0.95], ["T2", 0.85], ["T3", 0.60]])
+    loaded = bakeoff.load_thresholds(root)
+    assert bakeoff.label(0.949, loaded, scored_tasks=40) == "T2"
+    assert bakeoff.label(0.95, loaded, scored_tasks=40) == "T1"
