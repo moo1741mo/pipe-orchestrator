@@ -1,0 +1,11 @@
+Traceback (most recent call last):
+  File "/home/runner/work/pipe-orchestrator/pipe-orchestrator/scripts/m2_row_state.py", line 349, in <module>
+    raise SystemExit(main())
+  File "/home/runner/work/pipe-orchestrator/pipe-orchestrator/scripts/m2_row_state.py", line 333, in main
+    print(json.dumps(build(dsn=dsn), indent=2, sort_keys=True))
+  File "/home/runner/work/pipe-orchestrator/pipe-orchestrator/scripts/m2_row_state.py", line 190, in build
+    with psycopg.connect(dsn, row_factory=dict_row, autocommit=True) as conn:
+  File "/opt/hostedtoolcache/Python/3.10.22/x64/lib/python3.10/site-packages/psycopg/connection.py", line 126, in connect
+    raise last_ex.with_traceback(None)
+psycopg.OperationalError: connection is bad: connection to server on socket "/home/runner/work/_temp/m2-row-state/.s.PGSQL.5432" failed: No such file or directory
+	Is the server running locally and accepting connections on that socket?
