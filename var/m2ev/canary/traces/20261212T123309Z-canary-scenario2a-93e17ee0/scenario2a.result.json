@@ -1,0 +1,18 @@
+{
+  "attempt_status": "ambiguous",
+  "authorization": "production resolver first; the canary activation is supplied only where production yields nothing",
+  "constructions": [
+    [
+      "canary-free-synthetic",
+      true
+    ]
+  ],
+  "endpoint_url": "http://192.0.2.1/v1/canary",
+  "error": "the call was sent and the answer did not arrive, so it may have run: reconciled, never retried blind",
+  "error_class": "ambiguous_timeout",
+  "mode": "dial",
+  "ok": false,
+  "pid": 2535,
+  "prepared_url": "http://192.0.2.1/v1/canary",
+  "stage_state": "waiting_reconciliation"
+}

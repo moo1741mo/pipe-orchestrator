@@ -1,0 +1,13 @@
+{
+  "activated_on": "2026-12-07",
+  "attempt_id": "082ec626-cb05-577f-9aca-ed9c47c1dafc",
+  "dsn": "user=postgres dbname=pipe_t_96b93b20ba host=/tmp/pipe-pg-s7flb76i sslcertmode=allow",
+  "endpoint_url": "http://127.0.0.1:33127/v1/canary",
+  "model_id": "canary-synthetic-v1",
+  "nonce": "4803c59f40da4c128e47fe29e113e2f0",
+  "pid_path": "/home/runner/work/pipe-orchestrator/pipe-orchestrator/var/runs/20261212T123310Z-canary-scenario2b-ac7fdaec/scenario2b.pid",
+  "project": "canary-synthetic",
+  "provider_id": "canary-free-synthetic",
+  "result_path": "/home/runner/work/pipe-orchestrator/pipe-orchestrator/var/runs/20261212T123310Z-canary-scenario2b-ac7fdaec/scenario2b.result.json",
+  "stage_key": "requirements"
+}

@@ -1,0 +1,22 @@
+{
+  "authorization": "production resolver first; the canary activation is supplied only where production yields nothing",
+  "constructions": [
+    [
+      "canary-free-synthetic",
+      true
+    ]
+  ],
+  "decision": "allowed",
+  "decision_reason": "the pin serves this stage",
+  "endpoint_url": "http://127.0.0.1:33127/v1/canary",
+  "mode": "dial",
+  "ok": true,
+  "parsed": {
+    "summary": "canary-echo-573546c9"
+  },
+  "pid": 2593,
+  "prepared_url": "http://127.0.0.1:33127/v1/canary",
+  "provider_request_id": "canary-echo",
+  "response_text": "{\"summary\": \"canary-echo-573546c9\"}",
+  "usage": "valid"
+}
