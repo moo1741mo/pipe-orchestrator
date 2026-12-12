@@ -680,3 +680,153 @@ def breakers_row(conn: psycopg.Connection) -> dict[str, Any]:
                     "counted as a model failure",
             "status": status, "raw_output": "\n".join(lines), "findings": findings,
             "circuits": len(rows), "parked": len(parked)}
+
+
+CHAOS_GATE_ID = "M2-CHAOS"
+CHAOS_VERSION = 1
+CHAOS_NAME = ("seven provider faults, each answered as the plan says, with no task lost or "
+              "duplicated and no artifact published from a failed call")
+
+# The seven faults, named as the plan names them. One row each: an aggregate chaos row would prove
+# that something survived something, which is not the property M2 exists for.
+CHAOS_FAULTS = (
+    "rate_limit_mid_task",
+    "daily_quota_exhausted_mid_stage",
+    "five_hundred_burst",
+    "timeout",
+    "malformed_json",
+    "context_overflow",
+    "full_outage_mid_stage",
+)
+
+
+def _chaos_attempt(conn: psycopg.Connection, project_id: str, fault: str,
+                   inner_index: int) -> tuple[dict[str, Any], dict[str, Any]]:
+    """A stage and an attempt of its own per fault, created the way the execution path creates them."""
+    from . import projects
+    from .ids import stable_id
+
+    stage = projects.stage_row(conn, project_id, "requirements")
+    db.x(conn, "UPDATE stage SET state = 'authoring' WHERE id = %s", (stage["id"],))
+    stage = projects.stage_row(conn, project_id, "requirements")
+    attempt_id = stable_id("attempt", project_id, "chaos", fault)
+    db.x(conn, """
+        INSERT INTO attempt (id, stage_id, outer_round, inner_index, kind, tier, provider_id,
+                             model_id, prompt_hash, input_bundle_hash, idempotency_key, status)
+        VALUES (%s, %s, 1, %s, 'author', 'T1', 'local-stub', 'stub-author-v1', 'chaos', 'chaos',
+                %s, 'parked')
+        ON CONFLICT (id) DO NOTHING
+        """, (attempt_id, stage["id"], inner_index, attempt_id))
+    row = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))
+    assert row is not None
+    return stage, row
+
+
+def chaos_row(conn: psycopg.Connection, *, project_id: str) -> dict[str, Any]:
+    """The M2-CHAOS row: the seven faults, each answered as the plan says, and no task lost.
+
+    The property this row exists for is not "the pipeline survived". It is that a provider can fail
+    in each of the seven ways the plan names and the work is neither lost nor done twice: every fault
+    gets the answer its own kind requires, the artifacts a failed call would have written are not
+    there, and the attempt table holds one row per task rather than two.
+    """
+    from datetime import datetime, timedelta, timezone
+
+    from . import failures, projects
+    from .adapters.base import MalformedResponse, TransportError
+    from .quota import QuotaExhausted
+
+    moment = datetime.now(timezone.utc)
+    lines = [f"{CHAOS_GATE_ID} v{CHAOS_VERSION}: {CHAOS_NAME}", ""]
+    findings: list[dict[str, Any]] = []
+    seen: dict[str, dict[str, Any]] = {}
+
+    def record(fault: str, **facts: Any) -> None:
+        seen[fault] = facts
+        lines.append(f"  {fault}: " + ", ".join(f"{key}={value}" for key, value in facts.items()))
+
+    for index, fault in enumerate(CHAOS_FAULTS):
+        # One task per fault, so the duplicate check below is about the faults rather than about
+        # seven attempts written onto one task key.
+        stage, attempt = _chaos_attempt(conn, project_id, fault, index)
+        if fault == "rate_limit_mid_task":
+            answer = failures.classify(TransportError("429 too many requests", status=429),
+                                       resets_at=moment + timedelta(minutes=90), now=moment)
+        elif fault == "daily_quota_exhausted_mid_stage":
+            answer = failures.classify(
+                QuotaExhausted("daily window empty", window_kind="day",
+                               resets_at=moment + timedelta(hours=9)), now=moment)
+        elif fault == "five_hundred_burst":
+            answer = failures.classify(TransportError("503", status=503), now=moment,
+                                       retries_used=0, rng=lambda: 0.0)
+        elif fault == "timeout":
+            answer = failures.classify(TransportError("read timed out"), now=moment)
+        elif fault == "malformed_json":
+            # Malformed output is a repair, and a repair happens while the stage is gating: the
+            # stage has to be where the fault can occur for the answer to be the answer to it.
+            db.x(conn, "UPDATE stage SET state = 'gating' WHERE id = %s", (stage["id"],))
+            stage = projects.stage_row(conn, project_id, "requirements")
+            answer = failures.classify(MalformedResponse("not json"), now=moment)
+        elif fault == "context_overflow":
+            answer = failures.classify(failures.ContextOverflow("did not fit"), now=moment)
+        else:
+            answer = failures.classify(TransportError("503", status=503), now=moment)
+
+        if fault == "full_outage_mid_stage":
+            calls = 0
+            while True:
+                outcome = failures.apply(conn, stage=stage, attempt=attempt, answer=answer, now=moment)
+                stage, attempt = outcome["stage"], outcome["attempt"]
+                calls += 1
+                if stage["state"] == "waiting_provider" or calls > 10:
+                    break
+            record(fault, answer=answer.kind, stage=stage["state"], calls=calls,
+                   retries=attempt["retry_count"])
+        else:
+            outcome = failures.apply(conn, stage=stage, attempt=attempt, answer=answer, now=moment)
+            stage, attempt = outcome["stage"], outcome["attempt"]
+            record(fault, answer=answer.kind, stage=stage["state"], attempt=attempt["status"],
+                   error_class=attempt["error_class"],
+                   park_until=(stage["next_attempt_at"].isoformat()
+                               if stage["next_attempt_at"] else "none"))
+
+        published = db.scalar(
+            conn, "SELECT count(*) FROM artifact_version WHERE produced_by_attempt_id = %s",
+            (attempt["id"],))
+        if published:
+            findings.append({"kind": "artifact_from_a_failed_call", "fault": fault,
+                             "detail": f"{fault} published {published} artifact version(s)"})
+
+    # No task lost or duplicated: one attempt per (stage, round, inner index), across the whole
+    # project, which is the invariant the seven faults could each have broken.
+    duplicates = db.q(
+        conn,
+        """
+        SELECT stage_id, outer_round, inner_index, count(*) AS rows
+          FROM attempt WHERE stage_id IN (SELECT id FROM stage WHERE project_id = %s)
+         GROUP BY 1, 2, 3 HAVING count(*) > 1
+        """, (project_id,))
+    if duplicates:
+        findings.append({"kind": "duplicated_task",
+                         "detail": f"{len(duplicates)} (stage, round, inner) key(s) carry more than "
+                                   "one attempt"})
+    record("no_lost_or_duplicated_task",
+           keys_with_duplicates=len(duplicates),
+           attempts=db.scalar(conn, "SELECT count(*) FROM attempt WHERE stage_id IN "
+                                    "(SELECT id FROM stage WHERE project_id = %s)", (project_id,)))
+
+    # The stage is recoverable after every fault: none of the seven leaves it terminal.
+    terminal = [fault for fault, facts in seen.items()
+                if str(facts.get("stage")) in ("failed", "abandoned")]
+    if terminal:
+        findings.append({"kind": "terminal_stage", "detail": f"{', '.join(terminal)} left the "
+                                                             "stage terminal"})
+
+    status = "fail" if findings else "pass"
+    lines.append("")
+    lines.append(f"verdict: {status}" + ("" if not findings
+                                         else " - " + "; ".join(f["detail"] for f in findings)))
+    return {"gate": CHAOS_GATE_ID, "version": CHAOS_VERSION, "name": CHAOS_NAME,
+            "status": status, "raw_output": "\n".join(lines), "findings": findings,
+            "faults": {**{fault: seen.get(fault, {}) for fault in CHAOS_FAULTS},
+                       "no_lost_or_duplicated_task": seen.get("no_lost_or_duplicated_task", {})}}

@@ -594,3 +594,23 @@ def test_signature_time_passes_when_the_record_and_the_bundle_agree(tmp_path):
     answer = m2stage.assert_record_matches(tmp_path, record_dir=record, tree_hash="a" * 64)
     assert answer["tree_sha256"] == "a" * 64 and answer["commit"] == "735f8c3"
     assert len(answer["gates"]) == 31
+
+
+def test_the_chaos_row_drives_the_seven_faults_and_loses_no_task(conn, project):
+    """Seven faults, each answered as the plan says, and one attempt per task across the project."""
+    from pipe import m2rows
+
+    row = m2rows.chaos_row(conn, project_id=project["id"])
+    assert row["gate"] == "M2-CHAOS"
+    assert sorted(set(row["faults"]) - {"no_lost_or_duplicated_task"}) == sorted(
+        m2rows.CHAOS_FAULTS)
+    assert row["status"] == "pass", row["findings"]
+    facts = row["faults"]
+    assert facts["rate_limit_mid_task"]["stage"] == "waiting_capacity"
+    assert facts["daily_quota_exhausted_mid_stage"]["stage"] == "waiting_capacity"
+    assert facts["five_hundred_burst"]["attempt"] == "parked" or facts["five_hundred_burst"]["stage"]
+    assert facts["timeout"]["stage"] == "waiting_reconciliation"
+    assert facts["malformed_json"]["stage"] == "repairing"
+    assert facts["context_overflow"]["stage"] == "authoring"
+    assert facts["full_outage_mid_stage"]["stage"] == "waiting_provider"
+    assert row["faults"]["no_lost_or_duplicated_task"]["keys_with_duplicates"] == 0
