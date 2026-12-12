@@ -666,3 +666,24 @@ def test_every_row_builder_declares_a_source_the_bundle_accepts():
     assert not unknown, (
         f"row builders naming a source the bundle does not accept: {unknown}; "
         f"accepted kinds are {sorted(m2rows.SOURCE_MEANING)}")
+
+
+def test_the_chaos_row_goes_red_when_a_retry_duplicates_the_task(conn, project, monkeypatch):
+    """The new check has to be able to fail, which the check it replaced could not.
+
+    The old duplicate check grouped on (stage, round, inner) with a different inner index per fault,
+    so it was true by construction. This plants the fact the new check reads - three rows for one
+    task after its retry - and the row must report it rather than pass.
+    """
+    from pipe import m2rows
+
+    def duplicated(conn_, project_id, original_id):
+        return {"duplicated": True, "refused_the_second_ask": False, "rows_for_the_task": 3,
+                "retry_id": "00000000-0000-0000-0000-000000000001",
+                "retry_of": original_id}
+
+    monkeypatch.setattr(m2rows, "_the_retry_is_its_own_row", duplicated)
+    row = m2rows.chaos_row(conn, project_id=project["id"])
+    assert row["status"] == "fail", row["raw_output"]
+    assert any(finding["kind"] == "retry_duplicated_the_task" for finding in row["findings"]), (
+        row["findings"])

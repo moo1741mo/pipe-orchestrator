@@ -724,6 +724,68 @@ def _chaos_attempt(conn: psycopg.Connection, project_id: str, fault: str,
     return stage, row
 
 
+def _the_retry_is_its_own_row(conn: psycopg.Connection, project_id: str,
+                              original_id: str | None) -> dict[str, Any]:
+    """Drive one task through its retry and report whether the retry stayed one row.
+
+    The retry is written the way the execution path writes one: ``attempts.idempotency_key`` with
+    ``retry_of`` naming the attempt it answers, so it is a row of its own for the same task rather
+    than a second row under the task's key. The same retry is then asked for again, and the database
+    must refuse it: if the unique key were gone, that insert would land and this check would report
+    a duplicate rather than passing.
+    """
+    from . import attempts as attempts_mod
+    from .ids import stable_id
+
+    if original_id is None:
+        return {"duplicated": True, "refused_the_second_ask": False, "rows_for_the_task": 0,
+                "retry_id": "", "retry_of": None}
+    original = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (original_id,))
+    assert original is not None
+    stage = db.q1(conn, "SELECT * FROM stage WHERE id = %s", (original["stage_id"],))
+    assert stage is not None
+    key = attempts_mod.idempotency_key(project_id, str(stage["stage_key"]),
+                                       int(original["outer_round"]), int(original["inner_index"]),
+                                       str(original["kind"]), str(original["input_bundle_hash"]),
+                                       retry_of=original_id, retry_index=1)
+    retry_id = stable_id("attempt", key)
+    columns = """
+        INSERT INTO attempt (id, stage_id, outer_round, inner_index, kind, tier, provider_id,
+                             model_id, prompt_hash, input_bundle_hash, idempotency_key, retry_of,
+                             retry_index, status)
+        VALUES (%s, %s, %s, %s, %s, 'T1', 'local-stub', 'stub-author-v1', %s, %s, %s, %s, 1,
+                'parked')
+    """
+    db.x(conn, columns, (retry_id, original["stage_id"], original["outer_round"],
+                         original["inner_index"], original["kind"], original["prompt_hash"],
+                         original["input_bundle_hash"], key, original_id))
+    written = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (retry_id,))
+    duplicated = written is None or db.scalar(
+        conn, "SELECT count(*) FROM attempt WHERE idempotency_key = %s", (key,)) != 1
+    refused = False
+    try:
+        # A second valid id, because the column is a uuid: the point of this insert is the key it
+        # repeats, not the id.
+        db.x(conn, columns, (stable_id("attempt", key + "|again"), original["stage_id"],
+                             original["outer_round"],
+                             original["inner_index"], original["kind"],
+                             original["prompt_hash"], original["input_bundle_hash"], key,
+                             original_id))
+    except Exception as error:  # the message is what is asserted, so the class is not named
+        refused = "unique" in str(error).lower() or "duplicate" in str(error).lower()
+    rows_for_the_task = db.scalar(
+        conn,
+        """
+        SELECT count(*) FROM attempt
+         WHERE stage_id = %s AND outer_round = %s AND inner_index = %s AND kind = %s
+        """,
+        (original["stage_id"], original["outer_round"], original["inner_index"],
+         original["kind"]))
+    return {"duplicated": duplicated, "refused_the_second_ask": refused,
+            "rows_for_the_task": int(rows_for_the_task or 0), "retry_id": retry_id,
+            "retry_of": original_id}
+
+
 @_with_source("drive")
 def chaos_row(conn: psycopg.Connection, *, project_id: str) -> dict[str, Any]:
     """The M2-CHAOS row: the seven faults, each answered as the plan says, and no task lost.
@@ -743,12 +805,12 @@ def chaos_row(conn: psycopg.Connection, *, project_id: str) -> dict[str, Any]:
     lines = [f"{CHAOS_GATE_ID} v{CHAOS_VERSION}: {CHAOS_NAME}", ""]
     findings: list[dict[str, Any]] = []
     seen: dict[str, dict[str, Any]] = {}
+    attempts_by_fault: dict[str, str] = {}
 
     def record(fault: str, **facts: Any) -> None:
         # The deviation flag can only be read where a fault forced a fallback. None of these seven
         # does: they drive the failure classifiers directly, with no fallback pin in play, so the row
         # says so per fault rather than leaving a reader to guess whether it was checked or skipped.
-        facts.setdefault("fallback", "none (classifier only, no fallback pin in play)")
         seen[fault] = facts
         lines.append(f"  {fault}: " + ", ".join(f"{key}={value}" for key, value in facts.items()))
 
@@ -797,6 +859,7 @@ def chaos_row(conn: psycopg.Connection, *, project_id: str) -> dict[str, Any]:
                    park_until=(stage["next_attempt_at"].isoformat()
                                if stage["next_attempt_at"] else "none"))
 
+        attempts_by_fault[fault] = attempt["id"]
         published = db.scalar(
             conn, "SELECT count(*) FROM artifact_version WHERE produced_by_attempt_id = %s",
             (attempt["id"],))
@@ -804,23 +867,44 @@ def chaos_row(conn: psycopg.Connection, *, project_id: str) -> dict[str, Any]:
             findings.append({"kind": "artifact_from_a_failed_call", "fault": fault,
                              "detail": f"{fault} published {published} artifact version(s)"})
 
-    # No task lost or duplicated: one attempt per (stage, round, inner index), across the whole
-    # project, which is the invariant the seven faults could each have broken.
-    duplicates = db.q(
+    # No task lost or duplicated. The check that was here grouped attempts on
+    # (stage, round, inner index) alone. Every fault had been given its own inner index, so no two
+    # rows could share that key and the check could not fail for the reason the property cares
+    # about; worse, a legitimate retry is a second row for the same (stage, round, inner), so the
+    # old check would have called a correct retry a duplicate. It is replaced by the two claims the
+    # property is actually made of, both of which can fail:
+    #   1. the idempotency key - what the execution path asks for a task by - is unique across the
+    #      project, so nothing was dispatched twice under one key;
+    #   2. one task, driven through a transient fault and then through its retry: the retry is its
+    #      own row answering the original, asking for that retry again is refused by the database
+    #      rather than inserted a second time, and the task itself still counts as one.
+    shared_keys = db.q(
         conn,
         """
-        SELECT stage_id, outer_round, inner_index, count(*) AS rows
+        SELECT idempotency_key, count(*) AS rows
           FROM attempt WHERE stage_id IN (SELECT id FROM stage WHERE project_id = %s)
-         GROUP BY 1, 2, 3 HAVING count(*) > 1
+         GROUP BY 1 HAVING count(*) > 1
         """, (project_id,))
-    if duplicates:
+    if shared_keys:
         findings.append({"kind": "duplicated_task",
-                         "detail": f"{len(duplicates)} (stage, round, inner) key(s) carry more than "
-                                   "one attempt"})
+                         "detail": f"{len(shared_keys)} idempotency key(s) carry more than one "
+                                   f"attempt"})
+    retry = _the_retry_is_its_own_row(conn, project_id, attempts_by_fault.get("timeout"))
+    if retry["duplicated"] or not retry["refused_the_second_ask"] or retry["rows_for_the_task"] != 2:
+        findings.append({"kind": "retry_duplicated_the_task",
+                         "detail": f"driving the timeout attempt through its retry gave "
+                                   f"{retry['rows_for_the_task']} row(s) for the task, and the "
+                                   f"second ask was "
+                                   f"{'refused' if retry['refused_the_second_ask'] else 'accepted'}"})
     record("no_lost_or_duplicated_task",
-           keys_with_duplicates=len(duplicates),
+           keys_with_duplicates=len(shared_keys),
            attempts=db.scalar(conn, "SELECT count(*) FROM attempt WHERE stage_id IN "
-                                    "(SELECT id FROM stage WHERE project_id = %s)", (project_id,)))
+                                    "(SELECT id FROM stage WHERE project_id = %s)", (project_id,)),
+           retry_row=retry["retry_id"][:12],
+           retry_of=str(retry["retry_of"] or "")[:12],
+           rows_for_the_task=retry["rows_for_the_task"],
+           second_ask=("refused by the unique key" if retry["refused_the_second_ask"]
+                       else "accepted, which is a duplicate"))
 
     # The stage is recoverable after every fault: none of the seven leaves it terminal.
     terminal = [fault for fault, facts in seen.items()
