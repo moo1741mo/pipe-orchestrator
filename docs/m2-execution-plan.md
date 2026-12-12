@@ -32,7 +32,7 @@ resulting code: each step's code is reviewed on its own evidence.
 | 2. All three adapters kept; tests that the router depends only on the interface, that disabling one adapter does not break unrelated routing, that dormant adapters cannot open network calls, that no provider code leaks into orchestration, and that malformed or usage-less responses are handled safely | Section 3, and step 2 |
 | 3. A stage cannot run unless its pinned model belongs to the activated provider and meets the capability and data-class restrictions; no automatic provider selection | Step 3 |
 | 4. Terms table per provider with URL, date actually reviewed, allowed data classes, training and retention conditions, and quota and usage restrictions; only the selected provider may proceed to activation | Step 4 |
-| 5. The 15 percent tolerance is an initial proposal only; estimated and reported tokens kept separate; missing usage recorded as unavailable and never counted as a successful reconciliation; tests for under-reporting, over-reporting and missing usage | Step 5 |
+| 5. The token reconciliation tolerance is 5 percent on output tokens and 10 percent on input estimates, judged separately, with a hard failure for any call where the provider reports no usage at all. Both numbers are recorded in quota_tolerance with source proposal and the date the choice was made (2026-12-11), and each is replaced only by a measured value that names the run it came from. Estimated and reported tokens are kept separate; tests for under-reporting, over-reporting, an unjudged direction and missing usage | Step 5 |
 | 6. Quota exhaustion across a day boundary preserves attempt identity, completed tasks, artifact integrity, retry state and the original tier and data class, and resumption duplicates no completed work | Step 6 |
 | 7. Zero outbound connection attempts proven at the network layer; logs are not sufficient | Step 7 |
 | 8. Explicit P0/P1 preservation tests when the total context exceeds budget; fail safely rather than truncate protected content | Step 8 |
@@ -246,8 +246,10 @@ No check is accepted until it has been seen to fail before the fix and pass afte
    columns and never merged; counters per provider and model per minute and per day; the T1
    reservation for synthetic and public work. Reconciliation is a comparison of the two stored
    numbers. Missing usage is recorded as unavailable and is never counted as a successful
-   reconciliation, and a stage whose usage is unavailable is reported as such. The tolerance is a
-   proposal until the first measurement sets it: 15 percent to start, and the measured figure
+   reconciliation, and a stage whose usage is unavailable is reported as such. The tolerance is two
+   numbers with two provenances, one row per direction: 10 percent on input estimates and 5 percent
+   on output tokens, both proposals until a measurement replaces them, and each replaced only by a
+   measured value naming its run. A call that reports no usage is a hard failure, not a soft note.
    Step 5 also wires the routing decision into the path that actually routes a call (revision 5).
    ``assert_runnable`` and ``record_decision`` are called from the routed-call path, not from tests
    that call them directly; the decision row is persisted against the exact attempt it decided; and

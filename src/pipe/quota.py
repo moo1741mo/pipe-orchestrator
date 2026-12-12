@@ -64,30 +64,43 @@ class Reservation:
         return self.tokens_in + self.tokens_out
 
 
-def tolerance(conn: psycopg.Connection) -> dict[str, Any]:
-    """The tolerance in force, with its source and, when it is measured, the run it came from."""
-    row = db.q1(conn, "SELECT * FROM quota_tolerance ORDER BY set_on DESC, id DESC LIMIT 1")
-    if row is None:
+def tolerance(conn: psycopg.Connection) -> dict[str, dict[str, Any]]:
+    """The tolerance in force for each direction, with its source and, when measured, its run.
+
+    One row per direction: the input estimate and the output estimate are measured at different
+    times and each carries its own provenance, so a single row holding both would misreport one of
+    them. Newest per direction wins.
+    """
+    rows = db.q(
+        conn,
+        """
+        SELECT DISTINCT ON (direction) * FROM quota_tolerance
+         ORDER BY direction, set_on DESC, id DESC
+        """,
+    )
+    if not rows:
         raise QuotaRefused("no quota tolerance is recorded, so nothing can be reconciled")
-    return row
+    return {str(row["direction"]): row for row in rows}
 
 
-def set_tolerance(conn: psycopg.Connection, *, tolerance_pct: float, source: str,
+def set_tolerance(conn: psycopg.Connection, *, direction: str, tolerance_pct: float, source: str,
                   measured_from_run: str | None = None, set_on: str | None = None) -> dict[str, Any]:
-    """Record a tolerance. A measured one must name the run that measured it."""
+    """Record a tolerance for one direction. A measured one must name the run that measured it."""
+    if direction not in ("input", "output"):
+        raise QuotaRefused(f"a tolerance is for input or output, not {direction!r}")
     if source not in ("proposal", "measured"):
         raise QuotaRefused(f"a tolerance is a proposal or measured, not {source!r}")
     if source == "measured" and not measured_from_run:
         raise QuotaRefused("a measured tolerance must name the run it came from")
-    row_id = f"{source}-{str(tolerance_pct).replace('.', '-')}"
+    row_id = f"{source}-{direction}-{str(tolerance_pct).replace('.', '-')}"
     db.x(
         conn,
         """
-        INSERT INTO quota_tolerance (id, tolerance_pct, source, measured_from_run, set_on)
-        VALUES (%s, %s, %s, %s, COALESCE(%s::date, CURRENT_DATE))
+        INSERT INTO quota_tolerance (id, tolerance_pct, source, measured_from_run, set_on, direction)
+        VALUES (%s, %s, %s, %s, COALESCE(%s::date, CURRENT_DATE), %s)
         ON CONFLICT (id) DO NOTHING
         """,
-        (row_id, tolerance_pct, source, measured_from_run, set_on),
+        (row_id, tolerance_pct, source, measured_from_run, set_on, direction),
     )
     return tolerance(conn)
 
@@ -331,9 +344,10 @@ def reconcile(conn: psycopg.Connection, attempt: dict[str, Any]) -> dict[str, An
     The arithmetic is budget.reconciliation_verdict's, and this module applies it: one rule, one
     implementation, so what a call is judged by and what the review bundle prints cannot drift.
     """
-    tol = float(tolerance(conn)["tolerance_pct"])
+    in_force = tolerance(conn)
     return budget.reconciliation_verdict(
-        tol,
+        float(in_force["input"]["tolerance_pct"]),
+        float(in_force["output"]["tolerance_pct"]),
         estimated_in=attempt["tokens_estimated_in"],
         estimated_out=attempt["tokens_estimated_out"],
         reported_in=attempt["tokens_in"],

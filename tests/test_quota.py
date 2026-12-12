@@ -26,19 +26,31 @@ def _attempt(conn, project, *, tier="T1", provider="local-stub", model="stub-aut
 
 
 def test_the_tolerance_starts_as_a_proposal_with_no_run_behind_it(conn) -> None:
-    row = quota.tolerance(conn)
-    assert float(row["tolerance_pct"]) == 15.0
-    assert row["source"] == "proposal"
-    assert row["measured_from_run"] is None
+    """The settled decision, not the earlier proposal: 10 percent on input estimates and 5 percent
+    on output tokens, recorded in docs/m2-reconciliation.md section 4, as one row per direction."""
+    in_force = quota.tolerance(conn)
+    assert float(in_force["input"]["tolerance_pct"]) == 10.0
+    assert float(in_force["output"]["tolerance_pct"]) == 5.0
+    assert in_force["input"]["id"] == "initial-input"
+    assert in_force["output"]["id"] == "initial-output"
+    for row in in_force.values():
+        assert row["source"] == "proposal"
+        assert row["measured_from_run"] is None
+        assert str(row["set_on"]) == "2026-12-11", "the date the choice was made"
+    history = db.q(conn, "SELECT * FROM quota_tolerance WHERE tolerance_pct = 15.00")
+    assert history, "the 15 percent row stays as history rather than being deleted"
 
 
 def test_a_measured_tolerance_must_name_the_run_it_came_from(conn) -> None:
     with pytest.raises(quota.QuotaRefused, match="must name the run"):
-        quota.set_tolerance(conn, tolerance_pct=11.0, source="measured")
-    row = quota.set_tolerance(conn, tolerance_pct=11.0, source="measured",
-                              measured_from_run="20261207T110954Z-battery-m2-step4b-014322a4")
-    assert row["measured_from_run"].endswith("014322a4")
-    assert float(quota.tolerance(conn)["tolerance_pct"]) == 11.0
+        quota.set_tolerance(conn, direction="input", tolerance_pct=11.0, source="measured")
+    in_force = quota.set_tolerance(
+        conn, direction="input", tolerance_pct=11.0, source="measured",
+        measured_from_run="20261207T110954Z-battery-m2-step4b-014322a4")
+    assert in_force["input"]["measured_from_run"].endswith("014322a4")
+    assert float(in_force["input"]["tolerance_pct"]) == 11.0
+    assert float(in_force["output"]["tolerance_pct"]) == 5.0, (
+        "measuring one direction does not move the other")
 
 
 def test_a_reservation_holds_both_windows_and_settling_releases_it(conn) -> None:
@@ -97,27 +109,46 @@ def test_a_call_with_no_estimate_is_unestimated_and_never_counted_as_reconciled(
     outcome = quota.reconcile(conn, attempt)
     assert outcome["status"] == "unestimated", outcome
     assert outcome["counted_as_reconciled"] is False
-    assert outcome["delta"] is None and outcome["delta_pct"] is None
-    assert "the estimate was not recorded" in outcome["reason"]
+    for name in ("input", "output"):
+        assert outcome["directions"][name]["status"] == "unestimated"
+        assert outcome["directions"][name]["delta"] is None
+    assert "not fully reconciled" in outcome["reason"]
 
 
-def test_six_percent_against_a_five_percent_tolerance_is_outside_it(conn, project) -> None:
-    quota.set_tolerance(conn, tolerance_pct=5.0, source="proposal")
+def test_six_percent_against_a_five_percent_output_tolerance_is_outside_it(conn, project) -> None:
+    """Six percent is inside the ten percent input tolerance and outside the five percent output
+    one, so the same delta gets two different verdicts. That is why there are two numbers."""
     attempt_id = _attempt(conn, project)
-    quota.record_estimate(conn, attempt_id, tokens_in=0, tokens_out=1000)
-    quota.record_usage(conn, attempt_id, tokens_in=0, tokens_out=1060)
+    quota.record_estimate(conn, attempt_id, tokens_in=1000, tokens_out=1000)
+    quota.record_usage(conn, attempt_id, tokens_in=1060, tokens_out=1060)
     attempt = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))
     outcome = quota.reconcile(conn, attempt)
     assert outcome["status"] == "outside_tolerance", outcome
-    assert outcome["delta_pct"] == 6.0
-    assert outcome["counted_as_reconciled"] is True
+    assert outcome["failing"] == ["output"], outcome
+    assert outcome["directions"]["output"]["delta_pct"] == 6.0
+    assert outcome["directions"]["output"]["status"] == "outside_tolerance"
+    assert outcome["directions"]["input"]["delta_pct"] == 6.0
+    assert outcome["directions"]["input"]["status"] == "within_tolerance"
+    assert outcome["counted_as_reconciled"] is False
+
+
+def test_eleven_percent_against_the_ten_percent_input_tolerance_is_outside_it(conn, project) -> None:
+    attempt_id = _attempt(conn, project)
+    quota.record_estimate(conn, attempt_id, tokens_in=1000, tokens_out=1000)
+    quota.record_usage(conn, attempt_id, tokens_in=1110, tokens_out=1000)
+    attempt = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))
+    outcome = quota.reconcile(conn, attempt)
+    assert outcome["status"] == "outside_tolerance", outcome
+    assert outcome["failing"] == ["input"], outcome
+    assert outcome["directions"]["input"]["status"] == "outside_tolerance"
+    assert outcome["directions"]["output"]["status"] == "exact"
 
 
 def test_exact_under_and_over_reported_usage_each_get_their_own_answer(conn, project) -> None:
-    for estimated, reported, expected, direction in (
-        ((500, 500), (500, 500), "exact", "none"),
-        ((500, 500), (450, 480), "within_tolerance", "under_reported"),
-        ((500, 500), (900, 900), "outside_tolerance", "over_reported"),
+    for estimated, reported, expected, sides in (
+        ((500, 500), (500, 500), "exact", ("exact", "exact")),
+        ((500, 500), (450, 480), "within_tolerance", ("within_tolerance", "within_tolerance")),
+        ((500, 500), (900, 900), "outside_tolerance", ("outside_tolerance", "outside_tolerance")),
     ):
         attempt_id = _attempt(conn, project)
         quota.record_estimate(conn, attempt_id, tokens_in=estimated[0], tokens_out=estimated[1])
@@ -125,8 +156,9 @@ def test_exact_under_and_over_reported_usage_each_get_their_own_answer(conn, pro
         attempt = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))
         outcome = quota.reconcile(conn, attempt)
         assert outcome["status"] == expected, outcome
-        assert outcome["direction"] == direction, outcome
-        assert outcome["counted_as_reconciled"] is True
+        assert (outcome["directions"]["input"]["status"],
+                outcome["directions"]["output"]["status"]) == sides, outcome
+        assert outcome["counted_as_reconciled"] is (expected != "outside_tolerance")
 
 
 def test_missing_usage_is_unavailable_and_never_a_successful_reconciliation(conn, project) -> None:
@@ -137,7 +169,9 @@ def test_missing_usage_is_unavailable_and_never_a_successful_reconciliation(conn
     outcome = quota.reconcile(conn, attempt)
     assert outcome["status"] == "unavailable"
     assert outcome["counted_as_reconciled"] is False
-    assert outcome["reported"] is None
+    for name in ("input", "output"):
+        assert outcome["directions"][name]["status"] == "unavailable"
+        assert outcome["directions"][name]["reported"] is None
     assert "nothing to reconcile" in outcome["reason"]
 
 

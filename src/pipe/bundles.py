@@ -1122,31 +1122,46 @@ def _provider_evidence(conn: psycopg.Connection, store: ArtifactStore, bundle: d
 
 
 def _reconciliation_section(conn: psycopg.Connection, project: dict[str, Any]) -> list[str]:
-    """Per stage, the estimate against what the provider reported, judged by the newest recorded
-    tolerance, which is applied to every stage in the table.
+    """Per stage, the estimate against what the provider reported, judged per direction by the
+    newest recorded tolerance for that direction.
 
     The comparison is budget.reconciliation_verdict's, not a second copy of it: the bundle prints
     the verdict the accounting boundary applies, so a stage cannot be inside the tolerance there and
-    outside it here. A call that reported no usage is named with its id and never counted as
-    reconciled, because a zero that means unknown would read as a pass.
+    outside it here. Each direction is judged by its own number, and a call that reported no usage,
+    or that could not be judged in a direction, is named by id with its reason and never counted as
+    reconciled: a zero that means unknown would read as a pass.
     """
     lines = ["10. RECONCILIATION"]
-    tolerance = db.q1(conn, "SELECT * FROM quota_tolerance ORDER BY set_on DESC, id DESC LIMIT 1")
-    if tolerance is None:
+    rows = db.q(
+        conn,
+        """
+        SELECT DISTINCT ON (direction) * FROM quota_tolerance
+         ORDER BY direction, set_on DESC, id DESC
+        """,
+    )
+    in_force = {str(row["direction"]): row for row in rows}
+    if not in_force:
         lines.append("no quota tolerance is recorded, so nothing here is judged: the numbers below "
                      "are printed without a verdict and no stage is called reconciled")
-    else:
-        source = f"{tolerance['source']}"
-        if tolerance.get("measured_from_run"):
-            source += f", measured from run {tolerance['measured_from_run']}"
-        # The wording says exactly what the query does: the newest recorded row, applied to every
-        # stage in the table. Stamping a tolerance id on each attempt at call time is the proper
-        # fix and is recorded as a follow-up; this sentence must not claim more than that until it
-        # lands.
-        lines.append("newest recorded tolerance, applied to every stage below: "
-                     f"{tolerance['tolerance_pct']}% from {source}, set on {tolerance['set_on']}")
-    lines.append("stage | calls measured | estimated in | reported in | estimated out | "
-                 "reported out | delta tokens | delta % | verdict")
+    for direction in ("input", "output"):
+        row = in_force.get(direction)
+        if row is None:
+            lines.append(f"tolerance on {direction}: none recorded, so nothing is judged in that "
+                         "direction")
+            continue
+        source = f"{row['source']}"
+        if row.get("measured_from_run"):
+            source += f", measured from run {row['measured_from_run']}"
+        # The wording says exactly what the query does: the newest recorded row for each direction,
+        # applied to every stage in the table. Stamping a tolerance id on each attempt at call time
+        # is the proper fix and is recorded as a follow-up; this sentence must not claim more than
+        # that until it lands.
+        lines.append(f"tolerance on {direction}: {row['tolerance_pct']}% from tolerance row "
+                     f"{row['id']} (source {source}, set on {row['set_on']}), applied to every "
+                     "stage below")
+    lines.append("stage | calls measured | estimated in | reported in | delta in | delta in % | "
+                 "verdict in | estimated out | reported out | delta out | delta out % | "
+                 "verdict out | call verdict")
     attempts = db.q(
         conn,
         """
@@ -1159,49 +1174,78 @@ def _reconciliation_section(conn: psycopg.Connection, project: dict[str, Any]) -
     if not attempts:
         lines.append("<no completed attempt in this project: there is nothing to reconcile>")
         return lines
+
+    def judge(rows_in: list[dict[str, Any]], usage_available: bool) -> dict[str, Any] | None:
+        if not in_force:
+            return None
+        return budget.reconciliation_verdict(
+            float(in_force["input"]["tolerance_pct"]) if "input" in in_force else 0.0,
+            float(in_force["output"]["tolerance_pct"]) if "output" in in_force else 0.0,
+            estimated_in=sum(int(row["tokens_estimated_in"] or 0) for row in rows_in),
+            estimated_out=sum(int(row["tokens_estimated_out"] or 0) for row in rows_in),
+            reported_in=sum(int(row["tokens_in"] or 0) for row in rows_in),
+            reported_out=sum(int(row["tokens_out"] or 0) for row in rows_in),
+            usage_available=usage_available,
+        )
+
+    def cell(value: Any, suffix: str = "") -> str:
+        return "-" if value is None else f"{value}{suffix}"
+
     by_stage: dict[str, list[dict[str, Any]]] = {}
     for attempt in attempts:
         by_stage.setdefault(str(attempt["stage_key"]), []).append(attempt)
+
+    unjudged: list[str] = []
     for stage_key in sorted(by_stage):
         measured = [row for row in by_stage[stage_key] if row["usage_available"]]
         if not measured:
-            lines.append(f"{stage_key} | 0 | - | - | - | - | - | - | "
+            lines.append(f"{stage_key} | 0 | - | - | - | - | - | - | - | - | - | - | "
                          "unreconciled: no call in this stage reported usage")
             continue
-        totals = {
-            "estimated_in": sum(int(row["tokens_estimated_in"] or 0) for row in measured),
-            "estimated_out": sum(int(row["tokens_estimated_out"] or 0) for row in measured),
-            "reported_in": sum(int(row["tokens_in"] or 0) for row in measured),
-            "reported_out": sum(int(row["tokens_out"] or 0) for row in measured),
-        }
-        if tolerance is None:
-            lines.append(f"{stage_key} | {len(measured)} | {totals['estimated_in']} | "
-                         f"{totals['reported_in']} | {totals['estimated_out']} | "
-                         f"{totals['reported_out']} | - | - | no tolerance recorded, not judged")
+        verdict = judge(measured, True)
+        if verdict is None:
+            totals_in = sum(int(row["tokens_estimated_in"] or 0) for row in measured)
+            totals_out = sum(int(row["tokens_estimated_out"] or 0) for row in measured)
+            rep_in = sum(int(row["tokens_in"] or 0) for row in measured)
+            rep_out = sum(int(row["tokens_out"] or 0) for row in measured)
+            lines.append(f"{stage_key} | {len(measured)} | {totals_in} | {rep_in} | - | - | - | "
+                         f"{totals_out} | {rep_out} | - | - | - | no tolerance recorded, "
+                         "not judged")
             continue
-        verdict = budget.reconciliation_verdict(
-            float(tolerance["tolerance_pct"]),
-            estimated_in=totals["estimated_in"], estimated_out=totals["estimated_out"],
-            reported_in=totals["reported_in"], reported_out=totals["reported_out"],
-            usage_available=True,
-        )
-        if verdict["status"] == "unestimated":
-            # A zero estimate is not an estimate of zero: on a stub run nothing is priced, and a
-            # percentage against nothing would read as a 100% miss by the provider.
-            lines.append(f"{stage_key} | {len(measured)} | {totals['estimated_in']} | "
-                         f"{totals['reported_in']} | {totals['estimated_out']} | "
-                         f"{totals['reported_out']} | - | - | not judged (unestimated), estimate "
-                         "not recorded for these calls")
-            continue
-        lines.append(f"{stage_key} | {len(measured)} | {totals['estimated_in']} | "
-                     f"{totals['reported_in']} | {totals['estimated_out']} | "
-                     f"{totals['reported_out']} | {verdict['delta']} | "
-                     f"{verdict['delta_pct']:.1f}% | {verdict['status']} ({verdict['direction']})")
+        directions = verdict["directions"]
+        d_in, d_out = directions["input"], directions["output"]
+        lines.append(
+            f"{stage_key} | {len(measured)} | {d_in['estimate']} | "
+            f"{cell(d_in['reported'])} | {cell(d_in['delta'])} | "
+            f"{cell(None if d_in['delta_pct'] is None else round(d_in['delta_pct'], 1), '%')} | "
+            f"{d_in['status']} | {d_out['estimate']} | {cell(d_out['reported'])} | "
+            f"{cell(d_out['delta'])} | "
+            f"{cell(None if d_out['delta_pct'] is None else round(d_out['delta_pct'], 1), '%')} | "
+            f"{d_out['status']} | {verdict['status']}")
+
     for attempt in attempts:
-        if attempt["usage_available"]:
+        per_call = judge([attempt], bool(attempt["usage_available"]))
+        if per_call is None:
             continue
-        lines.append(f"unreconciled attempt {attempt['id']} ({attempt['stage_key']}): the provider "
-                     "reported no usage, so it is named here and not counted as reconciled")
+        reasons: list[str] = []
+        if per_call["status"] == "unavailable":
+            reasons.append(per_call["reason"])
+        for name in ("input", "output"):
+            entry = per_call["directions"][name]
+            if entry["status"] not in ("unavailable", "unestimated", "outside_tolerance"):
+                continue
+            if entry["status"] == "outside_tolerance":
+                detail = (f"{round(entry['delta_pct'], 1)}% against a "
+                          f"{entry['tolerance_pct']}% tolerance")
+            else:
+                detail = str(entry.get("reason") or entry["status"])
+            reasons.append(f"{name}: {entry['status']} ({detail})")
+        if reasons:
+            unjudged.append(f"call {attempt['id']} ({attempt['stage_key']}): "
+                            + "; ".join(reasons))
+    if unjudged:
+        lines.append("calls not counted as reconciled:")
+        lines.extend(f"- {line}" for line in unjudged)
     lines.append("")
     return lines
 

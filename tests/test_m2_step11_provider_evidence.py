@@ -67,19 +67,22 @@ def test_the_reconciliation_table_prints_every_column_the_review_asked_for(
         conn, store, project, tmp_path) -> None:
     text = _bundle_text(conn, store, project, tmp_path)
     block = text.split("10. RECONCILIATION")[1]
-    assert ("stage | calls measured | estimated in | reported in | estimated out | reported out | "
-            "delta tokens | delta % | verdict") in block
-    assert "newest recorded tolerance, applied to every stage below:" in block, (
-        "the line says what the query does: the newest row, applied to every stage")
-    assert "set on" in block, "and when it was recorded"
+    assert ("stage | calls measured | estimated in | reported in | delta in | delta in % | "
+            "verdict in | estimated out | reported out | delta out | delta out % | "
+            "verdict out | call verdict") in block, block
+    assert "tolerance on input: 10.00% from tolerance row initial-input" in block, (
+        "the line says what the query does: the newest row per direction, applied to every stage")
+    assert "tolerance on output: 5.00% from tolerance row initial-output" in block
+    assert "source proposal" in block and "set on" in block, "and when it was recorded"
 
 
 def test_a_stage_at_six_percent_output_delta_fails_the_table_under_a_five_percent_tolerance(
         conn, store, project) -> None:
     """The tolerance is applied, not printed: the planted call is 6% over and must be outside."""
-    from pipe import db, quota
+    from pipe import db
 
-    quota.set_tolerance(conn, tolerance_pct=5.0, source="proposal")
+    # No plant needed: 5 percent on output tokens is the tolerance the migration records, and this
+    # test judges the table by that number rather than by one it set itself.
     stage = db.q1(conn, "SELECT * FROM stage WHERE project_id = %s AND stage_key = 'requirements'",
                   (project["id"],))
     # The row has to name a model the registry puts on that provider, because the data-class
@@ -95,8 +98,9 @@ def test_a_stage_at_six_percent_output_delta_fails_the_table_under_a_five_percen
         """, (stage["id"], model["provider_id"], model["id"]))
     block = "\n".join(bundles._reconciliation_section(conn, project))
     assert "6.0%" in block, block
-    assert "outside_tolerance (over_reported)" in block, block
-    assert "5.00% from proposal" in block
+    assert "5.00% from tolerance row initial-output" in block
+    assert "output: outside_tolerance (6.0% against a 5.0% tolerance)" in block, (
+        "the failing call is named with its id and its reason")
 
 
 def test_a_call_with_no_reported_usage_is_named_and_not_counted_as_reconciled(
@@ -114,8 +118,9 @@ def test_a_call_with_no_reported_usage_is_named_and_not_counted_as_reconciled(
                 %s, 'p', 'i', 'reconciliation-unmeasured', 'ok', 10, 10, false)
         """, (stage["id"], model["provider_id"], model["id"]))
     block = "\n".join(bundles._reconciliation_section(conn, project))
-    assert "unreconciled attempt 00000000-0000-0000-0000-00000000b1a6" in block
-    assert "not counted as reconciled" in block
+    assert "call 00000000-0000-0000-0000-00000000b1a6 (requirements)" in block
+    assert "the provider reported no usage" in block
+    assert "calls not counted as reconciled:" in block
 
 
 @pytest.mark.no_stand_in_terms

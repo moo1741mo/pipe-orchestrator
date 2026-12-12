@@ -176,62 +176,79 @@ def prompt_allowance(ceiling: int, completion_ask: int) -> int:
     return max(int(ceiling) - int(completion_ask), 0)
 
 
-def reconciliation_verdict(tolerance_pct: float, *, estimated_in: int | None,
-                           estimated_out: int | None, reported_in: int | None,
-                           reported_out: int | None, usage_available: bool) -> dict[str, Any]:
-    """Compare an estimate with what the provider reported, and say whether it is inside the
-    tolerance. Pure arithmetic: no connection, no reservation, no writes.
+def reconciliation_verdict(tolerance_in_pct: float, tolerance_out_pct: float, *,
+                           estimated_in: int | None, estimated_out: int | None,
+                           reported_in: int | None, reported_out: int | None,
+                           usage_available: bool) -> dict[str, Any]:
+    """Compare an estimate with what the provider reported, direction by direction.
 
-    The rule lives here rather than in the module that reserves because two callers need it and a
-    second implementation of "within tolerance" would drift from the first: the accounting boundary
-    applies it to decide what a call cost, and the review bundle prints it per stage. A module that
-    cannot write cannot mint a reservation, so the invariant that one module reserves stays true.
+    Pure arithmetic: no connection, no reservation, no writes. Each direction is judged by its own
+    tolerance and carries its own status, because the two estimates miss differently: the prompt is
+    counted before the call and the completion is not. An estimate of zero in one direction is
+    unestimated for that direction, never a hundred percent miss, and the other direction is still
+    judged and printed.
+
+    A call with one unjudged direction is not fully reconciled, and a call whose provider reported
+    no usage is not reconciled at all.
     """
-    estimate = int(estimated_in or 0) + int(estimated_out or 0)
-    if not usage_available:
-        return {
-            "status": "unavailable",
-            "counted_as_reconciled": False,
+    tolerances = {"input": float(tolerance_in_pct), "output": float(tolerance_out_pct)}
+    estimates = {"input": int(estimated_in or 0), "output": int(estimated_out or 0)}
+    reported = {"input": int(reported_in or 0), "output": int(reported_out or 0)}
+
+    directions: dict[str, dict[str, Any]] = {}
+    for name in ("input", "output"):
+        estimate = estimates[name]
+        entry: dict[str, Any] = {
             "estimate": estimate,
-            "reported": None,
+            "reported": reported[name] if usage_available else None,
             "delta": None,
             "delta_pct": None,
-            "tolerance_pct": float(tolerance_pct),
-            "direction": None,
-            "reason": "the provider reported no usage, so there is nothing to reconcile against",
+            "tolerance_pct": tolerances[name],
         }
-    reported = int(reported_in or 0) + int(reported_out or 0)
-    if not estimate:
-        # An estimate of zero is not an estimate: nothing was recorded, so the provider's report has
-        # nothing to be compared against. Calling that a 100% overspend would blame the provider for
-        # a number this side never produced, and would count it as reconciled.
-        return {
-            "status": "unestimated",
-            "counted_as_reconciled": False,
-            "estimate": 0,
-            "reported": reported,
-            "delta": None,
-            "delta_pct": None,
-            "tolerance_pct": float(tolerance_pct),
-            "direction": None,
-            "reason": "the estimate was not recorded, so there is nothing to compare the report "
-                      "against",
-        }
-    delta = reported - estimate
-    if delta == 0:
+        if not usage_available:
+            entry.update(status="unavailable",
+                         reason="the provider reported no usage for this call")
+        elif estimate == 0:
+            entry.update(status="unestimated",
+                         reason="the estimate was not recorded for this direction")
+        else:
+            delta = reported[name] - estimate
+            delta_pct = abs(delta) / estimate * 100
+            entry.update(delta=delta, delta_pct=delta_pct)
+            if delta == 0:
+                entry["status"] = "exact"
+            elif delta_pct <= tolerances[name]:
+                entry["status"] = "within_tolerance"
+            else:
+                entry["status"] = "outside_tolerance"
+        directions[name] = entry
+
+    failing = [name for name, entry in directions.items()
+               if entry["status"] == "outside_tolerance"]
+    unjudged = [name for name, entry in directions.items()
+                if entry["status"] in ("unavailable", "unestimated")]
+
+    if not usage_available:
+        status = "unavailable"
+        reason = "the provider reported no usage, so there is nothing to reconcile against"
+    elif failing:
+        status = "outside_tolerance"
+        reason = "outside the recorded tolerance on " + " and ".join(failing) + " tokens"
+    elif unjudged:
+        status = "unestimated"
+        reason = ("not judged on " + " and ".join(unjudged)
+                  + " tokens: a call with one unjudged direction is not fully reconciled")
+    elif all(entry["status"] == "exact" for entry in directions.values()):
         status = "exact"
-        percent = 0.0
+        reason = "both directions matched the report exactly"
     else:
-        percent = (abs(delta) / estimate * 100) if estimate else 100.0
-        status = "within_tolerance" if percent <= float(tolerance_pct) else "outside_tolerance"
+        status = "within_tolerance"
+        reason = "both directions are inside the recorded tolerance"
+
     return {
         "status": status,
-        "counted_as_reconciled": True,
-        "estimate": estimate,
-        "reported": reported,
-        "delta": delta,
-        "delta_pct": percent,
-        "tolerance_pct": float(tolerance_pct),
-        "direction": "under_reported" if delta < 0 else "over_reported" if delta > 0 else "none",
-        "reason": "a comparison of the two stored numbers",
+        "counted_as_reconciled": bool(not failing and not unjudged),
+        "directions": directions,
+        "failing": failing,
+        "reason": reason,
     }
