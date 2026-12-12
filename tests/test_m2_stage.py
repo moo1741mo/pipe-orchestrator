@@ -201,3 +201,66 @@ def test_a_capture_with_no_run_or_no_trace_hash_cannot_earn_the_row():
     row = m2rows.canary_row(unhashed)
     assert row["status"] == "fail"
     assert any(finding["kind"] == "unhashed_trace" for finding in row["findings"])
+
+
+# --- M2-EGRESS and M2-PINS: the negative is the failure the row exists to catch ----------------
+
+
+def test_the_egress_row_is_green_on_this_registry_and_names_the_hash(conn, monkeypatch, tmp_path):
+    from pipe import egress, m2rows, paths
+
+    monkeypatch.setattr(paths, "ROOT", tmp_path)
+    egress.write(conn, tmp_path)
+    row = m2rows.egress_row(conn, tmp_path)
+    assert row["status"] == "pass", row["raw_output"]
+    assert row["allowlist_sha256"] == egress.sha256(tmp_path)
+    assert row["hosts"] == []
+
+
+def test_the_egress_row_goes_red_when_the_allowlist_grants_a_host_nobody_cleared(
+        conn, monkeypatch, tmp_path):
+    """The failure this row exists to catch: a hand-edited allowlist granting an uncleared host."""
+    from pipe import egress, m2rows, paths
+
+    monkeypatch.setattr(paths, "ROOT", tmp_path)
+    egress.write(conn, tmp_path)
+    target = tmp_path / "fixtures" / "egress_allowlist.json"
+    payload = json.loads(target.read_text(encoding="utf-8"))
+    payload["hosts"] = ["evil.example"]
+    target.write_text(json.dumps(payload), encoding="utf-8")
+    row = m2rows.egress_row(conn, tmp_path)
+    assert row["status"] == "fail", row["raw_output"]
+    assert any(finding["kind"] == "grant_without_a_cleared_provider"
+               and finding["host"] == "evil.example" for finding in row["findings"]), row["findings"]
+
+
+def test_the_pins_row_is_green_and_goes_red_on_an_attempt_with_no_decision(conn, project):
+    from pipe import m2rows, projects
+
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    db.x(conn, """
+        INSERT INTO attempt (id, stage_id, outer_round, inner_index, kind, tier, provider_id,
+                             model_id, prompt_hash, input_bundle_hash, idempotency_key, status)
+        VALUES ('00000000-0000-0000-0000-00000000dead', %s, 1, 0, 'author', 'T1', 'local-stub',
+                'stub-author-v1', 'p', 'i', 'unrouted-probe', 'parked')
+        ON CONFLICT (id) DO NOTHING
+        """, (stage["id"],))
+    row = m2rows.pins_row(conn)
+    assert row["status"] == "fail", row["raw_output"]
+    assert "00000000-0000-0000-0000-00000000dead" in row["unrouted"]
+    db.x(conn, "DELETE FROM attempt WHERE id = '00000000-0000-0000-0000-00000000dead'")
+    assert m2rows.pins_row(conn)["status"] == "pass", "with every attempt routed the row is green"
+
+
+def test_the_pins_row_goes_red_when_a_pin_has_no_provenance(conn):
+    from pipe import m2rows
+
+    db.x(conn, "UPDATE stage_model_pin SET basis = '' WHERE stage_key = 'requirements' "
+               "AND role = 'author'")
+    try:
+        row = m2rows.pins_row(conn)
+    finally:
+        db.x(conn, "UPDATE stage_model_pin SET basis = 'restored by the test' "
+                   "WHERE stage_key = 'requirements' AND role = 'author'")
+    assert row["status"] == "fail"
+    assert any(finding["kind"] == "pin_without_provenance" for finding in row["findings"])

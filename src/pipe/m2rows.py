@@ -227,3 +227,132 @@ def canary_row(capture: dict[str, Any]) -> dict[str, Any]:
         "scenario_ids": sorted(seen), "attempts": {sid: int(item.get("attempt_count") or 0)
                                                    for sid, item in seen.items()},
     }
+
+
+EGRESS_GATE_ID = "M2-EGRESS"
+PINS_GATE_ID = "M2-PINS"
+ROUTER_VERSION = 1
+
+
+def egress_row(conn: psycopg.Connection, root: Any = None) -> dict[str, Any]:
+    """The M2-EGRESS row: what the allowlist grants, where each grant comes from, and the refusals.
+
+    The failure this row exists to catch is an allowlist that grants a host the registry never
+    cleared, which is why it re-renders from the registry and compares rather than reading the file
+    and describing it. A file that disagrees with the registry in either direction is red: a host
+    the registry does not clear is a grant nobody made, and a cleared provider missing from the file
+    is a boundary the file understates.
+    """
+    from . import egress
+
+    findings: list[dict[str, Any]] = []
+    rendered = egress.render(conn)
+    committed = egress.load(root)
+    digest = egress.sha256(root)
+    granted = [str(host) for host in committed.get("hosts") or []]
+    expected = [str(host) for host in rendered["hosts"]]
+    for host in sorted(set(granted) - set(expected)):
+        findings.append({"kind": "grant_without_a_cleared_provider", "host": host,
+                         "detail": (f"the allowlist grants {host!r} and no provider cleared for "
+                                    "confidential data names it")})
+    for host in sorted(set(expected) - set(granted)):
+        findings.append({"kind": "cleared_provider_missing", "host": host,
+                         "detail": (f"{host!r} belongs to a provider cleared for confidential data "
+                                    "and the allowlist does not carry it")})
+    for entry in rendered["entries"]:
+        cited = entry.get("cleared_by") or {}
+        if not cited.get("terms_row") or not cited.get("record_path"):
+            findings.append({"kind": "uncited_entry", "host": entry.get("host"),
+                             "detail": (f"the entry for {entry.get('provider')!r} cites no terms "
+                                        "row or no record, so its grant cannot be checked")})
+    refusals = db.q(
+        conn,
+        """
+        SELECT e.id, e.payload_json FROM event_log e
+         WHERE e.type = 'call.failed_detail'
+           AND e.payload_json->>'error_class' = 'egress_refused'
+         ORDER BY e.id
+        """,
+    )
+    lines = [f"{EGRESS_GATE_ID} v{ROUTER_VERSION}: the confidential pool and its allowlist", "",
+             f"allowlist sha256: {digest}",
+             f"hosts granted: {granted or 'none'}",
+             f"providers cleared for confidential data: "
+             f"{', '.join(rendered['providers']) or 'none'}",
+             ""]
+    for entry in rendered["entries"]:
+        cited = entry.get("cleared_by") or {}
+        lines.append(f"  {entry['provider']} -> {entry['host']} via {entry['adapter']}; cited by "
+                     f"terms row {cited.get('terms_row')} ({cited.get('record_path')})")
+    lines.append("")
+    lines.append(f"confidential refusals recorded: {len(refusals)}")
+    status = "fail" if findings else "pass"
+    lines.append(f"verdict: {status}"
+                 + ("" if not findings else " - " + "; ".join(f["detail"] for f in findings)))
+    return {
+        "gate": EGRESS_GATE_ID, "version": ROUTER_VERSION,
+        "name": "the confidential pool: an allowlist generated from the registry, default-deny at "
+                "load, lookalikes refused before a socket",
+        "status": status, "raw_output": "\n".join(lines), "findings": findings,
+        "allowlist_sha256": digest, "hosts": granted, "refusals": len(refusals),
+    }
+
+
+def pins_row(conn: psycopg.Connection) -> dict[str, Any]:
+    """The M2-PINS row: every pin is a row with its provenance, and every attempt names its route.
+
+    The failure this row exists to catch is a call that went out without a recorded routing
+    decision: the pin is the row that says which model a stage was allowed to use, and a decision is
+    the row that says which model it did use. A pin with no provenance is a pin nobody can check,
+    and an attempt with no decision is a call whose route exists only in the log of the run.
+    """
+    pins = db.q(
+        conn,
+        """
+        SELECT p.stage_key, p.role, p.primary_model_id, p.fallback_model_ids, p.pinned_on,
+               p.record_path, p.basis, m.provider_id
+          FROM stage_model_pin p LEFT JOIN model_registry m ON m.id = p.primary_model_id
+         ORDER BY p.stage_key, p.role
+        """,
+    )
+    findings: list[dict[str, Any]] = []
+    for pin in pins:
+        if pin["provider_id"] is None:
+            findings.append({"kind": "pin_names_no_registered_model",
+                             "detail": (f"{pin['stage_key']}/{pin['role']} names "
+                                        f"{pin['primary_model_id']!r}, which the registry does not "
+                                        "hold")})
+        if not str(pin["basis"] or "").strip() or not str(pin["record_path"] or "").strip():
+            findings.append({"kind": "pin_without_provenance",
+                             "detail": (f"{pin['stage_key']}/{pin['role']} carries no basis or no "
+                                        "record path, so nobody can check why it is pinned there")})
+    attempts = db.q(
+        conn,
+        """
+        SELECT a.id, a.provider_id, a.model_id, d.id AS decision_id, d.provider_id AS decided_by
+          FROM attempt a LEFT JOIN routing_decision d ON d.attempt_id = a.id
+         ORDER BY a.id
+        """,
+    )
+    unrouted = [str(row["id"]) for row in attempts if row["decision_id"] is None]
+    for attempt_id in unrouted:
+        findings.append({"kind": "attempt_without_a_decision", "attempt_id": attempt_id,
+                         "detail": (f"attempt {attempt_id} has no routing decision, so which model "
+                                    "it used exists only in the run's log")})
+    lines = [f"{PINS_GATE_ID} v{ROUTER_VERSION}: registry and stage pins as rows with provenance",
+             "", f"pins: {len(pins)}, attempts: {len(attempts)}, "
+             f"attempts without a decision: {len(unrouted)}"]
+    for pin in pins:
+        lines.append(f"  {pin['stage_key']}/{pin['role']}: {pin['primary_model_id']} "
+                     f"({pin['provider_id'] or 'not in the registry'}), pinned {pin['pinned_on']}, "
+                     f"record {pin['record_path']}")
+    status = "fail" if findings else "pass"
+    lines.append("")
+    lines.append(f"verdict: {status}"
+                 + ("" if not findings else " - " + "; ".join(f["detail"] for f in findings)))
+    return {
+        "gate": PINS_GATE_ID, "version": ROUTER_VERSION,
+        "name": "registry and stage pins are rows, and a pin change carries its provenance",
+        "status": status, "raw_output": "\n".join(lines), "findings": findings,
+        "pins": len(pins), "attempts": len(attempts), "unrouted": unrouted,
+    }
