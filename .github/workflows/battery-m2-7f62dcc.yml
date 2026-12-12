@@ -1,13 +1,11 @@
-name: battery-m2-9556d52
+name: battery-m2-7f62dcc
 
 # The full M1 battery on the shipped candidate, plus the one thing the gate battery cannot do by
 # itself: produce the run that M1-CHECKLIST reads.
 #
-# This file lives on the carrier branch battery-m2, which carries nothing but this workflow, and
-# measures the M2 branch. The job
-# checks out m2-router-and-adapters at 96ffd9b, which carries the M2 work and no CI harness of its
-# own, so the digest the gates measure is the shipped tree's and never a tree with this workflow in
-# it. M2's own tree measures 5b1a4363916c220bc653215ec017209f78abfd44e57f6814fe64504d054a33cd, and
+# This file lives on the carrier branch battery-m2 and measures the M2 branch. The job checks out
+# m2-router-and-adapters at 7f62dcc, which carries the M2 work and no CI harness of its own, so the
+# digest the gates measure is the shipped tree's and never a tree with this workflow in it. M2's own tree measures 6fb4ac6709df5c83eceb48f0cf777c3c6a830357dd4d116015cf3622566aa3fc, and
 # the first step refuses to go on unless HEAD and that digest both hold.
 #
 # Run 48686056482 proved the tested tree 35a1da213da86a5d589f1b7b38bbc360d7803200982b1f3a4b2502a7c123838e
@@ -47,13 +45,13 @@ jobs:
     permissions:
       contents: write
     env:
-      TESTED_COMMIT: 9556d527477abe6615dc8e03f905eb3805a15ccd
-      TESTED_TREE: 5b1a4363916c220bc653215ec017209f78abfd44e57f6814fe64504d054a33cd
+      TESTED_COMMIT: 7f62dcc15c612e70a9d5a0babad55233a29b0eef
+      TESTED_TREE: 6fb4ac6709df5c83eceb48f0cf777c3c6a830357dd4d116015cf3622566aa3fc
       EVIDENCE_BRANCH: m2-router-and-adapters
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 9556d527477abe6615dc8e03f905eb3805a15ccd
+          ref: 7f62dcc15c612e70a9d5a0babad55233a29b0eef
           fetch-depth: 0
 
       - uses: actions/setup-python@v5
@@ -65,6 +63,38 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt -r requirements-dev.txt
           python -m pip install -e .
+
+      - name: the labels name this commit
+        # A label that can drift is a record asserting something it does not have: this file once
+        # carried 96ffd9b in its header and in the job name while it measured 9556d52, so the
+        # artifact a signature cites was titled with the previous candidate's commit. This reads
+        # this workflow's own file and refuses when either label does not carry the first seven
+        # characters of the commit the run measures.
+        run: |
+          set -eu
+          ref="$GITHUB_WORKFLOW_REF"
+          file="${ref%@*}"
+          name="${file##*/}"
+          path="$GITHUB_WORKSPACE/carrier/.github/workflows/$name"
+          short=$(printf '%s' "$TESTED_COMMIT" | cut -c1-7)
+          echo "workflow file $name; TESTED_COMMIT $TESTED_COMMIT; the labels must carry $short"
+          if [ ! -f "$path" ]; then
+            echo "::error title=labels::this workflow's own file was not found at $path, so its labels cannot be checked"
+            exit 1
+          fi
+          job_label=$(grep -m1 -E '^    name: checklist run' "$path" || true)
+          header_label=$(grep -m1 -E '^# m2-router-and-adapters at ' "$path" || true)
+          echo "job label: ${job_label:-<missing>}"
+          echo "header label: ${header_label:-<missing>}"
+          case "$job_label" in
+            *"$short"*) ;;
+            *) echo "::error title=labels::the job name does not carry $short; it says: ${job_label:-<missing>}"; exit 1 ;;
+          esac
+          case "$header_label" in
+            *"$short"*) ;;
+            *) echo "::error title=labels::the header does not carry $short; it says: ${header_label:-<missing>}"; exit 1 ;;
+          esac
+          echo "::notice title=labels::both labels carry $short, which is the commit this run measures"
 
       - name: prove this is the tested commit and record the tree
         run: |
