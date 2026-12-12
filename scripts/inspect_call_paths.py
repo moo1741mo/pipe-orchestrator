@@ -150,6 +150,10 @@ _AUTHORING = ("authoring, analysis or one-off proof script: on no evidence path,
               "the same production invariants below")
 
 TOOLING: dict[str, str] = {
+    "scripts/run_bakeoff.py": (
+        "the bake-off driver: it makes live provider calls through the production execution path to "
+        "measure pass rates and tokens per stage, and writes the measurements the gate cites. It is "
+        "tooling because a reviewer runs it and nothing in src/ imports it"),
     "scripts/build_egress_allowlist.py": (
         "the egress allowlist generator: it reads the registry and writes fixtures/"
         "egress_allowlist.json, which the transport reads before a confidential call. It is "
