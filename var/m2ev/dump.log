@@ -1,1 +1,17 @@
-refused: the database 'user=postgres dbname=pipe_gates host=/home/runner/work/_temp/m2-row-state' does not answer, so there is no row state to dump: the build and the dump have to read the same cluster, and this one is gone
+{
+  "commit": "86f39e6c7a36ec71c8d3f8f225f0a11764aa3c26",
+  "file": "m2-row-state.sql",
+  "rows": 45,
+  "run_id": "48974630443",
+  "schema_version": 1,
+  "tables": [
+    "provider",
+    "stage_model_pin",
+    "quota_tolerance",
+    "quota_state",
+    "attempt",
+    "routing_decision",
+    "event_log"
+  ],
+  "tree_sha256": "e8c2593ceda082912e50abdf9c4977fa1259d4cc6b622bf2d4d781968ffc4310"
+}
