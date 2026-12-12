@@ -21,6 +21,13 @@ import psycopg
 from . import attempts, db, paths, projects, registry
 from .selfbundle import BundleError
 
+# The stage this module builds, and why it is here rather than in fixtures/catalog.json.
+#
+# The catalog seeds the stages a client project runs - requirements through handoff, with the G1
+# gate list - and every client project inherits every row in it. This stage is the machine's own
+# milestone gate: it exists for the gate project alone and no client ever sees it, so a catalog entry
+# would give every client project a stage that is not theirs. It is created in code, for that project
+# only, by ensure_stage_def below.
 STAGE_KEY = "m2_gate"
 PROJECT_NAME = "pipe-orchestrator-m2"
 STAGE_TITLE = "M2 gate: the router and the routed call"

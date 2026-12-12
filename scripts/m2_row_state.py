@@ -163,8 +163,9 @@ def _pin_to_stub_slots(conn: Any, stages: tuple[str, ...]) -> None:
                 """,
                 (stage_key, role, pin["tier"], model_id, [], pin["pinned_on"],
                  pin.get("capabilities") or [], pin["record_path"],
-                 "pinned to the local stub slot by the row-state builder: a synthetic project must "
-                 "never resolve a live transport"),
+                 "pinned to the local stub slot by the row-state builder: the row state is built "
+                 "where the process has not opted into live transports and holds no provider "
+                 "credentials, so a real provider pin would refuse rather than measure"),
             )
 
 
@@ -197,7 +198,8 @@ def build(*, dsn: str, root: Path | None = None,
                                           frontend_pack_id="frontend-react",
                                           backend_pack_id="backend-node")
         # The stages are pinned to the stub slots, as rows, before they run. The shipped registry
-        # pins the real providers, and a synthetic project must never resolve a live transport; the
+        # pins the real providers, and this process has not opted into live transports and holds no
+        # provider credentials, so a real pin would refuse rather than measure; the
         # pins travel in the dump, so a reviewer can see what the stages actually ran on. The row
         # state proves the flows, not the providers.
         _pin_to_stub_slots(conn, stages)
