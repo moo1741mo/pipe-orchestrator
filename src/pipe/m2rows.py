@@ -18,6 +18,7 @@ negative: an unmeasured call turns the row red for the reason the gate exists.
 """
 from __future__ import annotations
 
+from collections.abc import Callable
 from typing import Any
 
 import psycopg
@@ -70,14 +71,15 @@ SOURCE_MEANING = {
 }
 
 
-def _with_source(kind: str) -> Any:
+def _with_source(kind: str) -> Callable[[Callable[..., dict[str, Any]]],
+                                        Callable[..., dict[str, Any]]]:
     """Mark a row with where its numbers came from, in the row's own output.
 
     A reader who cannot tell a constructed scenario from a live capture will read one as the other,
     and the bundle is the artifact that gets signed, so the fact belongs in the row rather than in
     the command that printed it.
     """
-    def decorate(builder: Any) -> Any:
+    def decorate(builder: Callable[..., dict[str, Any]]) -> Callable[..., dict[str, Any]]:
         def wrapped(*args: Any, **kwargs: Any) -> dict[str, Any]:
             row = builder(*args, **kwargs)
             line = f"source: {kind} - {SOURCE_MEANING[kind]}"
