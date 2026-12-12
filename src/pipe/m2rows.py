@@ -561,9 +561,11 @@ def adapters_row(*, parser: Any = None) -> dict[str, Any]:
     lines.append("")
     lines.append(f"verdict: {status}"
                  + ("" if not findings else " - " + "; ".join(f["detail"] for f in findings)))
+    # The names come from the adapter package rather than from this module: orchestration code
+    # that spells a provider is how a name and the thing it names drift apart.
+    replayed = ", ".join(sorted(adapters_mod.implemented()))
     return {"gate": ADAPTERS_GATE_ID, "version": ROUTER_VERSION,
-            "name": "groq, openrouter and gemini replayed from recorded fixtures, one request "
-                    "contract",
+            "name": f"{replayed} replayed from recorded fixtures, one request contract",
             "status": status, "raw_output": "\n".join(lines), "findings": findings,
             "cases": total}
 

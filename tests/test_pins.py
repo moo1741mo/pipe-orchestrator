@@ -451,8 +451,13 @@ def test_the_allowed_classes_are_parsed_rather_than_matched_as_text() -> None:
     names do not happen to collide today, which is why nothing failed; the parse is what makes the
     check a membership test rather than a coincidence.
     """
-    assert pins.data_classes("{synthetic,public}") == ["synthetic", "public"]
-    assert pins.data_classes(["synthetic", "public"]) == ["synthetic", "public"]
+    # data_classes returns the documented sorted list, so the two shapes are compared as the
+    # classes they are rather than as the order the driver happened to hand them over in.
+    assert set(pins.data_classes("{synthetic,public}")) == {"synthetic", "public"}
+    assert pins.data_classes("{synthetic,public}") == ["public", "synthetic"], (
+        "the parser returns one entry per class in the sorted order it documents")
+    assert len(pins.data_classes("{synthetic,public}")) == 2
+    assert pins.data_classes(["synthetic", "public"]) == ["public", "synthetic"]
     assert pins.data_classes(None) == []
     allowed_text = "{synthetic,public}"
     assert "synt" in allowed_text, "this is the defect shape: a prefix answers yes against the text"

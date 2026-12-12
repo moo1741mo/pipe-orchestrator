@@ -106,7 +106,7 @@ def port_in_url(url: str) -> str | None:
 
     Every URL this pipeline builds comes from an adapter's endpoint and names no port. A URL that
     does name one did not come from our code, and normalising it into the host we expected is the
-    permissive reading of that: ``https://api.groq.com:8443`` would become the allowed host and the
+    permissive reading of that: ``https://api.example.invalid:8443`` would become the allowed host and the
     port would vanish. The caller refuses instead, and this function exists so the refusal can say
     which port it saw.
     """
