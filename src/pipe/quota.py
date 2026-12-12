@@ -156,16 +156,30 @@ def roll_window(conn: psycopg.Connection, *, provider_id: str, model_id: str,
 
 def _learn_window(conn: psycopg.Connection, *, provider_id: str, model_id: str, window: str,
                   wanted: int, moment: datetime) -> dict[str, Any]:
-    """Store one window's ceiling, never below what this process has already counted.
+    """Record the provider's ceiling for one window, keeping the tighter number.
 
-    A ceiling below what has been counted is stored as what has been counted, so the window sits at
-    its limit and the next reservation is refused locally. The stored number is then the smaller of
-    the two facts, which is the safe direction: a local ceiling that is too high lets the provider
-    do the refusing, and that is the 429 this exists to avoid.
+    The stored ceiling is min(what the provider said, what the window already records), so a
+    provider that lowers its limit lowers the row and a later, looser number never raises it.
+
+    Usage already counted never raises the ceiling either. The table will not hold a window whose
+    used + reserved exceeds its limit (``quota_state_never_over_limit``), so when this window has
+    already spent more than the provider now says it allows, the counted usage is clamped to the
+    ceiling and the clamp is written to the event log with both numbers. That is the honest
+    direction: the ceiling stays the provider's, which is what the window after the reset is paced
+    against, and the amount this window overran by is recorded rather than folded into the ceiling.
+
+    Found by a live run, not by reading: a 429 said "on tokens per minute (TPM): Limit 8000" and the
+    row recorded 11437, because the writer stored max(stated, counted) while its docstring claimed
+    it stored "the smaller of the two facts, which is the safe direction". The code took the unsafe
+    direction and the comment said otherwise, which is worse than no comment: it is the thing a
+    reviewer reads instead of the code.
     """
+    from . import events
+
     row = _state_row(conn, provider_id, model_id, window)
-    counted = (int(row["used"]) + int(row["reserved"])) if row else 0
-    ceiling = max(int(wanted), counted)
+    stated = int(wanted)
+    recorded = int(row["limit"]) if row is not None and row["limit"] is not None else None
+    ceiling = stated if recorded is None else min(stated, recorded)
     if row is None:
         db.x(conn,
              """
@@ -174,10 +188,20 @@ def _learn_window(conn: psycopg.Connection, *, provider_id: str, model_id: str, 
              VALUES (%s, %s, %s, 0, 0, %s, %s)
              """,
              (provider_id, model_id, window, ceiling, _next_reset(window, moment)))
-    else:
-        db.x(conn, 'UPDATE quota_state SET "limit" = %s WHERE provider_id = %s AND model_id = %s '
-                   "AND window_kind = %s", (ceiling, provider_id, model_id, window))
-    return {"window_kind": window, "limit": ceiling, "provider_said": int(wanted)}
+        return {"window_kind": window, "limit": ceiling, "provider_said": stated, "clamped": 0}
+    counted = int(row["used"]) + int(row["reserved"])
+    if counted > ceiling:
+        db.x(conn, 'UPDATE quota_state SET "limit" = %s, used = %s, reserved = 0 '
+                   "WHERE provider_id = %s AND model_id = %s AND window_kind = %s",
+             (ceiling, ceiling, provider_id, model_id, window))
+        events.log_event(conn, "orchestrator", "quota.window_clamped",
+                         {"provider_id": provider_id, "model_id": model_id, "window_kind": window,
+                          "provider_said": stated, "counted": counted, "stored_ceiling": ceiling})
+        return {"window_kind": window, "limit": ceiling, "provider_said": stated,
+                "clamped": counted - ceiling}
+    db.x(conn, 'UPDATE quota_state SET "limit" = %s WHERE provider_id = %s AND model_id = %s '
+               "AND window_kind = %s", (ceiling, provider_id, model_id, window))
+    return {"window_kind": window, "limit": ceiling, "provider_said": stated, "clamped": 0}
 
 
 def learn_request_limits(conn: psycopg.Connection, *, provider_id: str, model_id: str,

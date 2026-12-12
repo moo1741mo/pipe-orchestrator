@@ -212,18 +212,53 @@ def test_settling_counts_the_request_and_releasing_gives_the_hold_back(conn) -> 
         "a released reservation credits nothing and hands the request hold back")
 
 
-def test_a_learned_ceiling_below_what_is_counted_leaves_the_window_at_its_limit(conn) -> None:
+def test_a_learned_ceiling_keeps_the_tighter_number_and_the_window_still_refuses(conn) -> None:
+    """The ceiling is the provider's, even when this window has already spent more than it.
+
+    A live run recorded 11437 where the provider said 8000, because the writer stored the larger of
+    the stated ceiling and the counted usage. That leaves a ceiling looser than the provider's for
+    every window after the reset, and a local ceiling that is too high is what lets the provider do
+    the refusing with a 429. The refusal below needs no rewriting: used + reserved + the new
+    estimate is already over the stated limit.
+    """
     for _ in range(3):
         quota.reserve(conn, provider_id=PROVIDER, model_id=MODEL, tokens_in=1, tokens_out=1,
                       at=MOMENT)
-    quota.learn_request_limits(conn, provider_id=PROVIDER, model_id=MODEL, per_minute=2, at=MOMENT)
+    learned = quota.learn_request_limits(conn, provider_id=PROVIDER, model_id=MODEL, per_minute=2,
+                                         at=MOMENT)
+    assert learned[0]["clamped"] == 1, (
+        "the overrun is recorded as an overrun, not folded into the ceiling")
+    event = db.q1(conn, "SELECT * FROM event_log WHERE type = 'quota.window_clamped' "
+                        "ORDER BY id DESC LIMIT 1")
+    assert event is not None and event["payload_json"]["counted"] == 3, (
+        "the clamp leaves a trace with both numbers")
     row = db.q1(conn, "SELECT * FROM quota_state WHERE provider_id = %s AND model_id = %s "
                       "AND window_kind = 'minute_requests'", (PROVIDER, MODEL))
-    assert row["limit"] == 3, (
-        "stored as what has been counted, so used + reserved never exceeds the limit")
+    assert (row["limit"], row["used"]) == (2, 2), (
+        "the ceiling is what the provider said, and the window sits at it")
     with pytest.raises(quota.QuotaExhausted):
         quota.reserve(conn, provider_id=PROVIDER, model_id=MODEL, tokens_in=1, tokens_out=1,
                       at=MOMENT)
+    quota.roll_window(conn, provider_id=PROVIDER, model_id=MODEL, at=MOMENT + timedelta(minutes=1))
+    rolled = db.q1(conn, "SELECT * FROM quota_state WHERE provider_id = %s AND model_id = %s "
+                         "AND window_kind = 'minute_requests'", (PROVIDER, MODEL))
+    assert (rolled["limit"], rolled["used"]) == (2, 0), (
+        "after the reset the window is paced against the provider's ceiling, not a looser one")
+
+
+def test_a_ceiling_the_provider_lowers_lowers_the_stored_one(conn) -> None:
+    quota.learn_request_limits(conn, provider_id=PROVIDER, model_id=MODEL, per_minute=30,
+                               at=MOMENT)
+    quota.learn_request_limits(conn, provider_id=PROVIDER, model_id=MODEL, per_minute=10,
+                               at=MOMENT)
+    row = db.q1(conn, "SELECT * FROM quota_state WHERE provider_id = %s AND model_id = %s "
+                      "AND window_kind = 'minute_requests'", (PROVIDER, MODEL))
+    assert row["limit"] == 10, "the tighter number wins"
+    quota.learn_request_limits(conn, provider_id=PROVIDER, model_id=MODEL, per_minute=30,
+                               at=MOMENT)
+    row = db.q1(conn, "SELECT * FROM quota_state WHERE provider_id = %s AND model_id = %s "
+                      "AND window_kind = 'minute_requests'", (PROVIDER, MODEL))
+    assert row["limit"] == 10, "a later, looser number does not raise a ceiling already recorded"
 
 
 def _minute_window(conn, *, limit: int, used: int, resets_at: datetime) -> None:
