@@ -22,8 +22,8 @@ RUNNER = "var/followup/tooling_identity.py"
 # Supplied to the check from outside the runner it identifies. A runner that rewrote its own manifest
 # could report a valid identity; it cannot rewrite these three values without changing its own bytes,
 # which the first of them covers.
-RUNNER_SHA256 = "311c2bb438fed34f83b1a32fa6bb2a61f2d02fba497567b59e9dadff8e356d1d"
-RUNNER_COMMIT = "1385d2ed61badfafea22dda0524ca0acd941efc2"
+RUNNER_SHA256 = "0e4e13a3ce03b4db7a07fb095372054420c9f392d338b7d3e091c0761f92ce47"
+RUNNER_COMMIT = "b0971fb4b62e2b9687464050dccc2b9450f99e13"
 RUNNER_DEFINITION = "tooling-v1"
 
 
