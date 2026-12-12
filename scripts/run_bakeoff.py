@@ -33,6 +33,8 @@ def main() -> int:
     parser.add_argument("--project", default=None, help="project id; the only project if omitted")
     parser.add_argument("--measured-on", default=None, help="YYYY-MM-DD, default today")
     parser.add_argument("--max-output-tokens", type=int, default=1024)
+    parser.add_argument("--runs", type=int, default=2,
+                        help="runs per task; the record needs two consecutive runs for T1")
     parser.add_argument("--prompt-file", default=None,
                         help="the prompt to send; a short synthetic prompt is used when omitted")
     args = parser.parse_args()
@@ -53,7 +55,8 @@ def main() -> int:
             results = bakeoff.drive(conn, project=project, provider_id=args.provider,
                                     models=models, tasks=tasks, prompt_text=prompt_text,
                                     measured_on=args.measured_on,
-                                    max_output_tokens=args.max_output_tokens)
+                                    max_output_tokens=args.max_output_tokens,
+                                    runs=args.runs, pace=bakeoff.pace)
         except bakeoff.BakeoffRefused as stopped:
             # A run that stopped early still has measurements worth printing: the tasks it did
             # measure are real, and hiding them behind a traceback helps nobody.
@@ -69,10 +72,14 @@ def main() -> int:
         except bakeoff.BakeoffRefused as refused:
             print(f"no table: {refused}")
             return 0
-        print("\nmodel | tasks | pass rate | tier | provisional | tokens in | tokens out")
+        print("\nmodel | tasks | runs | pass rate | tier | provisional | disagreements | "
+              "tokens in | tokens out")
         for row in table:
-            print(f"{row['model_id']} | {row['tasks']} | {row['pass_rate']:.3f} | {row['tier']} | "
-                  f"{row['provisional']} | {row['tokens_in']} | {row['tokens_out']}")
+            print(f"{row['model_id']} | {row['tasks']} | {row['runs']} | {row['pass_rate']:.3f} | "
+                  f"{row['tier']} | {row['provisional']} | {len(row['disagreements'])} | "
+                  f"{row['tokens_in']} | {row['tokens_out']}")
+            for task, outcomes in row["outcomes"].items():
+                print(f"    {task}: {' / '.join(outcomes)}")
             for reason in row["capped_by"]:
                 print(f"    capped: {reason}")
     return 0

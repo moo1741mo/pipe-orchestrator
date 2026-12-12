@@ -83,7 +83,8 @@ def label(pass_rate: float, thresholds: Thresholds, *, blockers: int = 0,
 
 
 def assess(pass_rate: float, thresholds: Thresholds, *, blockers: int = 0,
-           repair_rounds: int = 0, scored_tasks: int | None = None) -> dict[str, Any]:
+           repair_rounds: int = 0, scored_tasks: int | None = None,
+           disagreements: int = 0) -> dict[str, Any]:
     """The tier and why it is that tier: what capped it, and whether the sample is provisional."""
     if not 0.0 <= pass_rate <= 1.0:
         raise BakeoffRefused(f"{pass_rate!r} is not a pass rate: it is between 0 and 1")
@@ -114,6 +115,12 @@ def assess(pass_rate: float, thresholds: Thresholds, *, blockers: int = 0,
             capped_by.append(
                 f"{repair_rounds} task(s) needed a repair round, which caps the label at {tier}")
             floor_index = cap_index
+    if disagreements and floor_index == 0 and len(order) > 1:
+        tier = order[1]
+        capped_by.append(
+            f"{disagreements} task(s) gave a different result on a second run, and the record "
+            f"requires the same result on two consecutive runs for {order[0]}")
+        floor_index = 1
     provisional = False
     if scored_tasks is not None and scored_tasks < thresholds.minimum_tasks:
         provisional = True
@@ -152,7 +159,7 @@ def summarise(results: list[tuple[str, bool]]) -> dict[str, Any]:
 
 def record(conn: Any, *, provider_id: str, model_id: str, task: str, passed: bool,
            tokens_in: int, tokens_out: int, attempt_id: str | None = None,
-           measured_on: str | None = None) -> dict[str, Any]:
+           measured_on: str | None = None, run_index: int = 1) -> dict[str, Any]:
     """Write one measurement. The row is what the gate cites, so it carries the attempt it came from."""
     from . import db
     from .ids import stable_id
@@ -164,23 +171,23 @@ def record(conn: Any, *, provider_id: str, model_id: str, task: str, passed: boo
                 f"a measurement cannot be dated {measured_on}, which is in the future: the table "
                 "records when the call was made, and a date ahead of today reads as a fabricated "
                 "record to the first person who checks it")
-    row_id = stable_id("bakeoff", model_id, task, measured_on or "")
+    row_id = stable_id("bakeoff", model_id, task, measured_on or "", str(run_index))
     db.x(
         conn,
         """
         INSERT INTO bakeoff_result (id, provider_id, model_id, task, passed, tokens_in, tokens_out,
-                                    attempt_id, measured_on)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, COALESCE(%s::date, CURRENT_DATE))
-        ON CONFLICT (model_id, task, measured_on) DO UPDATE
+                                    attempt_id, measured_on, run_index)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, COALESCE(%s::date, CURRENT_DATE), %s)
+        ON CONFLICT (model_id, task, measured_on, run_index) DO UPDATE
            SET passed = EXCLUDED.passed, tokens_in = EXCLUDED.tokens_in,
                tokens_out = EXCLUDED.tokens_out, attempt_id = EXCLUDED.attempt_id
         """,
         (row_id, provider_id, model_id, task, bool(passed), int(tokens_in), int(tokens_out),
-         attempt_id, measured_on),
+         attempt_id, measured_on, int(run_index)),
     )
     written = db.q1(conn, "SELECT * FROM bakeoff_result WHERE model_id = %s AND task = %s "
-                          "AND measured_on = COALESCE(%s::date, CURRENT_DATE)",
-                    (model_id, task, measured_on))
+                          "AND measured_on = COALESCE(%s::date, CURRENT_DATE) AND run_index = %s",
+                    (model_id, task, measured_on, int(run_index)))
     if written is None:
         raise BakeoffRefused(
             f"the measurement for {model_id!r} on {task!r} was written and cannot be read back, so "
@@ -204,40 +211,51 @@ def table(conn: Any, *, measured_on: str | None = None, root: Path | None = None
     rows = db.q(
         conn,
         """
-        SELECT model_id, task, passed, tokens_in, tokens_out FROM bakeoff_result
+        SELECT model_id, task, run_index, passed, tokens_in, tokens_out FROM bakeoff_result
          WHERE measured_on = COALESCE(%s::date, CURRENT_DATE)
-         ORDER BY model_id, task
+         ORDER BY model_id, task, run_index
         """,
         (measured_on,),
     )
-    by_model: dict[str, list[dict[str, Any]]] = {}
+    by_model: dict[str, dict[str, list[bool]]] = {}
     for row in rows:
-        by_model.setdefault(str(row["model_id"]), []).append(row)
+        by_model.setdefault(str(row["model_id"]), {}).setdefault(str(row["task"]), []).append(
+            bool(row["passed"]))
     if not by_model:
         raise BakeoffRefused(
             "no measurement is recorded for that day, so there is no bake-off table to print")
     out: list[dict[str, Any]] = []
     for model_id in sorted(by_model):
-        measured = by_model[model_id]
-        summary = summarise([(str(row["task"]), bool(row["passed"])) for row in measured])
+        per_task = by_model[model_id]
+        # A task whose runs disagree is printed as disagreeing, not averaged into a rate: the
+        # disagreement is what says whether the model is stable enough to pin.
+        disagreements = sorted(task for task, outcomes in per_task.items()
+                               if len(set(outcomes)) > 1)
+        measurements = [ok for outcomes in per_task.values() for ok in outcomes]
+        summary = summarise([(task, ok) for task, outcomes in per_task.items()
+                             for ok in outcomes])
         try:
             judged = assess(summary["pass_rate"], thresholds, blockers=blockers.get(model_id, 0),
                             repair_rounds=repairs.get(model_id, 0),
-                            scored_tasks=summary["tasks"])
+                            scored_tasks=len(measurements),
+                            disagreements=len(disagreements))
         except BakeoffRefused as refused:
-            # A model under every floor is measured and unusable, which the record says explicitly.
-            # It must not take the other models' measurements off the table with it.
             judged = {"tier": "no tier", "capped_by": [str(refused)], "provisional": True}
         out.append({
             "model_id": model_id,
-            "tasks": summary["tasks"],
+            "tasks": len(per_task),
+            "runs": max(len(outcomes) for outcomes in per_task.values()),
+            "outcomes": {task: ["pass" if ok else "fail" for ok in outcomes]
+                         for task, outcomes in sorted(per_task.items())},
+            "disagreements": disagreements,
             "pass_rate": summary["pass_rate"],
-            "failed": summary["failed"],
             "tier": judged["tier"],
             "capped_by": judged["capped_by"],
             "provisional": judged["provisional"],
-            "tokens_in": sum(int(row["tokens_in"]) for row in measured),
-            "tokens_out": sum(int(row["tokens_out"]) for row in measured),
+            "tokens_in": sum(int(row["tokens_in"]) for row in rows
+                             if str(row["model_id"]) == model_id),
+            "tokens_out": sum(int(row["tokens_out"]) for row in rows
+                              if str(row["model_id"]) == model_id),
         })
     return out
 
@@ -284,10 +302,46 @@ def _move_pin(conn: Any, stage_key: str, role: str, model_id: str, *, why: str) 
     )
 
 
+def pace(conn: Any, provider_id: str, model_id: str, *, now: Any = None,
+         sleep: Any = None) -> float:
+    """Wait out the provider's minute window when it has no room for another call.
+
+    The ceiling is a fact in quota_state, so the driver reads it and waits rather than discovering it
+    by a refusal that would then have to be told apart from a model failure. The room a call needs is
+    the estimate the last call on this provider reserved, so the wait is decided by the same number
+    the reservation will use, not by a guess about token counts.
+    """
+    import time as _time
+    from datetime import datetime as _dt
+    from datetime import timezone as _tz
+
+    from . import db
+
+    clock = now or (lambda: _dt.now(_tz.utc))
+    pause = sleep or _time.sleep
+    window = db.q1(conn, 'SELECT used, reserved, "limit", resets_at FROM quota_state '
+                         "WHERE provider_id = %s AND model_id = %s AND window_kind = 'minute'",
+                   (provider_id, model_id))
+    if window is None or window["resets_at"] is None:
+        return 0.0
+    ask = db.q1(conn, "SELECT COALESCE(MAX(tokens_estimated_in + tokens_estimated_out), 1) AS ask "
+                      "FROM attempt WHERE provider_id = %s AND model_id = %s "
+                      "AND tokens_estimated_in IS NOT NULL", (provider_id, model_id))
+    headroom = int(window["limit"]) - int(window["used"]) - int(window["reserved"])
+    if headroom >= int((ask or {}).get("ask") or 1):
+        return 0.0
+    wait = (window["resets_at"] - clock()).total_seconds()
+    if wait <= 0:
+        return 0.0
+    pause(min(wait + 0.5, 65.0))
+    return float(wait)
+
+
 def drive(conn: Any, *, project: dict[str, Any], provider_id: str, models: list[str],
           tasks: list[str], prompt_text: str, measured_on: str | None = None,
           max_output_tokens: int = 1024, validator: Callable[[Any], bool] | None = None,
-          run_stage: Callable[..., dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+          run_stage: Callable[..., dict[str, Any]] | None = None, runs: int = 1,
+          pace: Callable[[Any, str, str], Any] | None = None) -> list[dict[str, Any]]:
     """Run each task once per model through the production path and record what was measured.
 
     The call is ``execution.run``, the same entry point the pipeline uses, so the activation, the
@@ -300,62 +354,73 @@ def drive(conn: Any, *, project: dict[str, Any], provider_id: str, models: list[
     judge = validator or author_output_is_well_formed
     caller = run_stage or execution.run
     results: list[dict[str, Any]] = []
-    for model_id in models:
-        for task in tasks:
-            registry_row = db.q1(conn, "SELECT id, model_id FROM model_registry WHERE id = %s",
-                                 (model_id,))
-            if registry_row is None:
-                raise BakeoffRefused(
-                    f"{model_id!r} is not in the registry, so it cannot be measured: a bake-off row "
-                    "names a model the registry knows")
-            stage = projects.stage_row(conn, project["id"], task)
-            # The call dials the model named in the stage pin, so the pin has to name the candidate
-            # for the duration of this measurement and be put back afterwards. Without this the row
-            # would name the candidate while another model answered, which is a false record.
-            pin_row = pins.pin(conn, task, "author")
-            if pin_row["primary_model_id"] != model_id:
-                _move_pin(conn, task, "author", model_id, why=f"the bake-off measures {model_id}")
-            db.x(conn, "UPDATE stage SET state = 'authoring' WHERE id = %s", (stage["id"],))
-            attempt_key = stable_id("bakeoff-key", model_id, task, measured_on or "")
-            db.x(conn, """
-                INSERT INTO attempt (id, stage_id, outer_round, inner_index, kind, tier, provider_id,
-                                     model_id, prompt_hash, input_bundle_hash, idempotency_key,
-                                     status)
-                VALUES (%s, %s, 1, 0, 'author', 'T1', %s, %s, 'p', 'i', %s, 'parked')
-                ON CONFLICT (id) DO NOTHING
-                """, (stable_id("bakeoff-attempt", model_id, task, measured_on or ""),
-                      stage["id"], provider_id, registry_row["model_id"], attempt_key))
-            attempt = db.q1(conn, "SELECT * FROM attempt WHERE idempotency_key = %s",
-                            (attempt_key,))
-            if attempt is None:
-                raise BakeoffRefused(
-                    f"the attempt for {model_id!r} on {task!r} was written and cannot be read back")
-            passed = False
-            tokens_in = tokens_out = 0
-            error = None
-            try:
-                outcome = caller(conn, attempt=attempt, stage_key=task, role="author",
-                                 project=project, prompt_text=prompt_text,
-                                 max_output_tokens=max_output_tokens)
-                passed = judge(outcome.get("output"))
-                tokens_in = int(outcome.get("tokens_in") or 0)
-                tokens_out = int(outcome.get("tokens_out") or 0)
-            except Exception as refusal:
-                # A call that never produced an answer is not a model failure. Recording it as one
-                # would put the provider's rate ceiling or a pin refusal into the model's pass rate,
-                # and a table that blames a model for our quota is worse than a short table. The run
-                # stops and says which task it stopped at.
-                error = f"{type(refusal).__name__}: {refusal}"[:400]
-                raise BakeoffRefused(
-                    f"the run stopped at {model_id!r} on {task!r} without an answer: {error}. That "
-                    "task is not recorded, because a call that never happened is not a failed task"
-                ) from refusal
-            if pin_row["primary_model_id"] != model_id:
-                _move_pin(conn, task, "author", str(pin_row["primary_model_id"]),
-                          why=f"restore the pin after measuring {model_id}")
-            record(conn, provider_id=provider_id, model_id=model_id, task=task, passed=passed,
-                   tokens_in=tokens_in, tokens_out=tokens_out,
-                   attempt_id=str(attempt["id"]) if attempt else None, measured_on=measured_on)
-            results.append({"model_id": model_id, "task": task, "passed": passed,
-                            "tokens_in": tokens_in, "tokens_out": tokens_out, "error": error})
+    for run_index in range(1, max(int(runs), 1) + 1):
+        for model_id in models:
+            for task in tasks:
+                registry_row = db.q1(conn, "SELECT id, model_id FROM model_registry WHERE id = %s",
+                                     (model_id,))
+                if registry_row is None:
+                    raise BakeoffRefused(
+                        f"{model_id!r} is not in the registry, so it cannot be measured: a bake-off "
+                        "row names a model the registry knows")
+                stage = projects.stage_row(conn, project["id"], task)
+                # The call dials the model named in the stage pin, so the pin has to name the
+                # candidate for the duration of this measurement and be put back afterwards. Without
+                # this the row would name the candidate while another model answered.
+                pin_row = pins.pin(conn, task, "author")
+                if pin_row["primary_model_id"] != model_id:
+                    _move_pin(conn, task, "author", model_id,
+                              why=f"the bake-off measures {model_id}")
+                db.x(conn, "UPDATE stage SET state = 'authoring' WHERE id = %s", (stage["id"],))
+                attempt_key = stable_id("bakeoff-key", model_id, task, measured_on or "",
+                                        str(run_index))
+                db.x(conn, """
+                    INSERT INTO attempt (id, stage_id, outer_round, inner_index, kind, tier,
+                                         provider_id, model_id, prompt_hash, input_bundle_hash,
+                                         idempotency_key, status)
+                    VALUES (%s, %s, 1, 0, 'author', 'T1', %s, %s, 'p', 'i', %s, 'parked')
+                    ON CONFLICT (id) DO NOTHING
+                    """, (stable_id("bakeoff-attempt", model_id, task, measured_on or "",
+                                    str(run_index)),
+                          stage["id"], provider_id, registry_row["model_id"], attempt_key))
+                attempt = db.q1(conn, "SELECT * FROM attempt WHERE idempotency_key = %s",
+                                (attempt_key,))
+                if attempt is None:
+                    raise BakeoffRefused(
+                        f"the attempt for {model_id!r} on {task!r} was written and cannot be read "
+                        "back")
+                if pace is not None:
+                    # Wait for the provider's window before asking, rather than discovering the
+                    # ceiling by being refused. A refusal discovered that way eventually gets
+                    # recorded as a task outcome, which is how a model gets blamed for our quota.
+                    pace(conn, provider_id, str(registry_row["model_id"]))
+                passed = False
+                tokens_in = tokens_out = 0
+                error = None
+                try:
+                    outcome = caller(conn, attempt=attempt, stage_key=task, role="author",
+                                     project=project, prompt_text=prompt_text,
+                                     max_output_tokens=max_output_tokens)
+                    passed = judge(outcome.get("output"))
+                    tokens_in = int(outcome.get("tokens_in") or 0)
+                    tokens_out = int(outcome.get("tokens_out") or 0)
+                except Exception as refusal:
+                    # A call that never produced an answer is not a model failure: recording it as
+                    # one would put the provider's rate ceiling or a pin refusal into the model's
+                    # pass rate. The run stops and says which task it stopped at.
+                    error = f"{type(refusal).__name__}: {refusal}"[:400]
+                    raise BakeoffRefused(
+                        f"the run stopped at {model_id!r} on {task!r} without an answer: {error}. "
+                        "That task is not recorded, because a call that never happened is not a "
+                        "failed task") from refusal
+                if pin_row["primary_model_id"] != model_id:
+                    _move_pin(conn, task, "author", str(pin_row["primary_model_id"]),
+                              why=f"restore the pin after measuring {model_id}")
+                record(conn, provider_id=provider_id, model_id=model_id, task=task, passed=passed,
+                       tokens_in=tokens_in, tokens_out=tokens_out,
+                       attempt_id=str(attempt["id"]) if attempt else None,
+                       measured_on=measured_on, run_index=run_index)
+                results.append({"model_id": model_id, "task": task, "run": run_index,
+                                "passed": passed, "tokens_in": tokens_in,
+                                "tokens_out": tokens_out, "error": error})
     return results

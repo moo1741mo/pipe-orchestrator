@@ -206,3 +206,92 @@ def test_a_measurement_dated_in_the_future_is_refused(conn, project) -> None:
                        task="requirements", passed=True, tokens_in=1, tokens_out=1,
                        measured_on="2999-01-01")
     assert db.q(conn, "SELECT * FROM bakeoff_result WHERE model_id = %s", (model["id"],)) == []
+
+
+def test_two_runs_that_disagree_are_printed_as_disagreeing_not_averaged(conn, project, tmp_path):
+    """A rate that averages one pass and one fail hides the disagreement that decides the pin."""
+    from pipe import db
+
+    model = db.q1(conn, "SELECT id, provider_id FROM model_registry "
+                        "WHERE provider_id = 'local-stub' ORDER BY id LIMIT 1")
+    for task, outcomes in (("design", [True, False]), ("backend", [True, True])):
+        for index, passed in enumerate(outcomes, start=1):
+            bakeoff.record(conn, provider_id=model["provider_id"], model_id=model["id"],
+                           task=task, passed=passed, tokens_in=10, tokens_out=5,
+                           measured_on="2026-12-01", run_index=index)
+    row = bakeoff.table(conn, measured_on="2026-12-01", root=_thresholds_root(tmp_path))[0]
+    assert row["tasks"] == 2 and row["runs"] == 2, row
+    assert row["outcomes"] == {"backend": ["pass", "pass"], "design": ["pass", "fail"]}, row
+    assert row["disagreements"] == ["design"], row
+    assert row["pass_rate"] == 0.75
+
+
+def test_a_disagreement_stops_a_model_earning_the_top_tier_on_its_rate_alone(conn, project,
+                                                                            tmp_path):
+    """39 of 40 clears the T1 floor of 0.95, but a task that answered differently on the second
+    run is not a stable model, so the label stops at T2 and says which task it was."""
+    from pipe import db
+
+    model = db.q1(conn, "SELECT id, provider_id FROM model_registry "
+                        "WHERE provider_id = 'local-stub' ORDER BY id LIMIT 1")
+    tasks = [f"task-{index:02d}" for index in range(20)]
+    for task in tasks:
+        for index in (1, 2):
+            bakeoff.record(conn, provider_id=model["provider_id"], model_id=model["id"],
+                           task=task, passed=not (task == "task-07" and index == 2),
+                           tokens_in=10, tokens_out=5, measured_on="2026-12-01",
+                           run_index=index)
+    row = bakeoff.table(conn, measured_on="2026-12-01", root=_thresholds_root(tmp_path))[0]
+    assert row["pass_rate"] == 0.975 and row["disagreements"] == ["task-07"], row
+    assert row["tier"] == "T2", row
+    assert any("different result on a second run" in reason for reason in row["capped_by"]), row
+
+
+def _thresholds_root(root):
+    (root / "docs").mkdir(parents=True, exist_ok=True)
+    (root / "docs" / "thresholds.md").write_text("# floors\n", encoding="utf-8")
+    (root / "fixtures").mkdir(parents=True, exist_ok=True)
+    (root / "fixtures" / "bakeoff_thresholds.json").write_text(
+        json.dumps({"floors": [["T1", 0.95], ["T2", 0.85], ["T3", 0.60]],
+                    "recorded_on": "2026-12-01", "record_path": "docs/thresholds.md",
+                    "minimum_tasks": 1}), encoding="utf-8")
+    return root
+
+
+def test_the_driver_waits_for_the_minute_window_instead_of_being_refused(conn, project):
+    """The window is full, so the driver waits until the reset rather than asking and being refused:
+    a refusal discovered that way ends up recorded as the model's failure."""
+    from datetime import datetime, timedelta, timezone
+
+    from pipe import db
+
+    model = db.q1(conn, "SELECT id, provider_id FROM model_registry "
+                        "WHERE provider_id = 'local-stub' ORDER BY id LIMIT 1")
+    reset = datetime(2026, 12, 1, 12, 0, 30, tzinfo=timezone.utc)
+    db.x(conn, """INSERT INTO quota_state (provider_id, model_id, window_kind, used, reserved,
+                                           "limit", resets_at)
+                  VALUES (%s, %s, 'minute', 8000, 0, 8000, %s)""",
+         (model["provider_id"], model["id"], reset))
+    waits: list[float] = []
+    waited = bakeoff.pace(conn, model["provider_id"], model["id"],
+                          now=lambda: reset - timedelta(seconds=30), sleep=waits.append)
+    assert waited == 30.0 and len(waits) == 1, (waited, waits)
+    assert waits[0] == 30.5, waits
+
+
+def test_the_driver_does_not_wait_when_the_window_has_room(conn, project):
+    from datetime import datetime, timedelta, timezone
+
+    from pipe import db
+
+    model = db.q1(conn, "SELECT id, provider_id FROM model_registry "
+                        "WHERE provider_id = 'local-stub' ORDER BY id LIMIT 1")
+    reset = datetime(2026, 12, 1, 12, 0, 30, tzinfo=timezone.utc)
+    db.x(conn, """INSERT INTO quota_state (provider_id, model_id, window_kind, used, reserved,
+                                           "limit", resets_at)
+                  VALUES (%s, %s, 'minute', 100, 0, 8000, %s)""",
+         (model["provider_id"], model["id"], reset))
+    waits: list[float] = []
+    waited = bakeoff.pace(conn, model["provider_id"], model["id"],
+                          now=lambda: reset - timedelta(seconds=30), sleep=waits.append)
+    assert waited == 0.0 and waits == [], (waited, waits)
