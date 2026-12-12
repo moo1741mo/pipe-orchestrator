@@ -229,10 +229,17 @@ def _planted_reservation(conn, **kwargs):
     assert clause_line, "the composite did not fail at the quota clause"
     assert "src/pipe/m2rows.py" in clause_line, (
         f"the clause did not name the file that reserved: {clause_line}")
-    assert "quota.QuotaExhausted" not in clause_line.split("faults only:")[-1], (
-        "the planted reservation was reported as a fault input rather than as a reservation")
+    reserving_part = clause_line.split("faults only:")[0]
+    assert "src/pipe/m2rows.py" in reserving_part, (
+        f"the reservation was listed as a fault input instead of a reservation: {clause_line}")
+    assert "quota.reserve" not in clause_line, (
+        "the clause printed the call it refused rather than the name it took from the module")
+    # The script prints the same claim twice, as a composite clause and as a strict requirement, so
+    # the assertion here is that every failure is that claim rather than that there is one line.
     failing = [line for line in result.stdout.splitlines() if line.startswith("  [FAIL] ")]
-    assert len(failing) == 1, f"the composite failed somewhere else as well: {failing}"
+    assert failing, "the composite did not fail at all"
+    unexpected = [line for line in failing if "quota module" not in line]
+    assert not unexpected, f"the composite failed somewhere else as well: {unexpected}"
 
 
 # --- the enumeration itself: it has to equal the files on disk ---------------
