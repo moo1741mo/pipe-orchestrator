@@ -147,3 +147,48 @@ def test_a_rate_is_never_rounded_up_to_a_floor(tmp_path) -> None:
     loaded = bakeoff.load_thresholds(root)
     assert bakeoff.label(0.949, loaded, scored_tasks=40) == "T2"
     assert bakeoff.label(0.95, loaded, scored_tasks=40) == "T1"
+
+
+def test_the_driver_runs_the_production_path_and_records_what_it_measured(conn, project) -> None:
+    """The driver goes through the stage call, and a task that failed is recorded, not left out."""
+    from pipe import db
+
+    model = db.q1(conn, "SELECT id, provider_id FROM model_registry "
+                        "WHERE provider_id = 'local-stub' ORDER BY id LIMIT 1")
+    assert model is not None, "no stub model to drive"
+    db.x(conn, "UPDATE stage_model_pin SET primary_model_id = %s "
+               "WHERE stage_key = 'requirements' AND role = 'author'", (model["id"],))
+    calls: list[dict] = []
+
+    def fake_run(conn, *, attempt, stage_key, role, project, prompt_text, max_output_tokens=1024):
+        calls.append({"stage": stage_key, "model": attempt["model_id"]})
+        return {"output": {"files": [{"path": "a.md", "content": "x"}], "checklist": []},
+                "tokens_in": 120, "tokens_out": 40}
+
+    results = bakeoff.drive(conn, project=project, provider_id=model["provider_id"],
+                            models=[model["id"]], tasks=["requirements"], prompt_text="ROLE\n",
+                            measured_on="2026-12-12", run_stage=fake_run)
+    assert [call["stage"] for call in calls] == ["requirements"], calls
+    assert results[0]["passed"] is True and results[0]["tokens_in"] == 120
+    row = db.q1(conn, "SELECT * FROM bakeoff_result WHERE model_id = %s "
+                      "AND measured_on = '2026-12-12'", (model["id"],))
+    assert row["passed"] is True and row["tokens_in"] == 120 and row["tokens_out"] == 40
+    assert row["attempt_id"] is not None, "the measurement names the attempt that produced it"
+
+    bakeoff.drive(conn, project=project, provider_id=model["provider_id"], models=[model["id"]],
+                  tasks=["requirements"], prompt_text="ROLE\n", measured_on="2026-12-13",
+                  validator=lambda output: False, run_stage=fake_run)
+    failed = db.q1(conn, "SELECT * FROM bakeoff_result WHERE model_id = %s "
+                         "AND measured_on = '2026-12-13'", (model["id"],))
+    assert failed["passed"] is False
+
+    def refusing(conn, **kwargs):
+        raise RuntimeError("no capacity")
+
+    results = bakeoff.drive(conn, project=project, provider_id=model["provider_id"],
+                            models=[model["id"]], tasks=["requirements"], prompt_text="ROLE\n",
+                            measured_on="2026-12-14", run_stage=refusing)
+    assert results[0]["passed"] is False and "no capacity" in str(results[0]["error"])
+    refused = db.q1(conn, "SELECT * FROM bakeoff_result WHERE model_id = %s "
+                          "AND measured_on = '2026-12-14'", (model["id"],))
+    assert refused["passed"] is False, "a refused call is a failed task, not a missing row"

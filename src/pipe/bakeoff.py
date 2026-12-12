@@ -24,6 +24,7 @@ from pathlib import Path
 from typing import Any
 
 from . import paths
+from .ids import stable_id
 
 THRESHOLDS_PATH = "fixtures/bakeoff_thresholds.json"
 
@@ -227,3 +228,77 @@ def table(conn: Any, *, measured_on: str | None = None, root: Path | None = None
             "tokens_out": sum(int(row["tokens_out"]) for row in measured),
         })
     return out
+
+
+def author_output_is_well_formed(output: Any) -> bool:
+    """The author schema's required shape: files with a path and content, and a checklist.
+
+    This is the shape every stage's author call is asked to answer in, so a model that cannot hold
+    it has failed the task whatever its prose says. It is deliberately structural rather than a
+    second opinion about quality: quality is the stage's gate, and a bake-off that scored style
+    would be measuring the scorer.
+    """
+    if not isinstance(output, dict):
+        return False
+    files = output.get("files")
+    if not isinstance(files, list) or not files:
+        return False
+    for entry in files:
+        if not isinstance(entry, dict) or not entry.get("path") or not entry.get("content"):
+            return False
+    return isinstance(output.get("checklist"), list)
+
+
+def drive(conn: Any, *, project: dict[str, Any], provider_id: str, models: list[str],
+          tasks: list[str], prompt_text: str, measured_on: str | None = None,
+          max_output_tokens: int = 1024, validator: Callable[[Any], bool] | None = None,
+          run_stage: Callable[..., dict[str, Any]] | None = None) -> list[dict[str, Any]]:
+    """Run each task once per model through the production path and record what was measured.
+
+    The call is ``execution.run``, the same entry point the pipeline uses, so the activation, the
+    reservation, the transport and the accounting are the ones we ship. Nothing here re-implements a
+    call, and a refusal from the path is recorded as a failed task with the refusal's class rather
+    than being swallowed: a model that could not be called is a measurement too.
+    """
+    from . import db, execution, projects
+
+    judge = validator or author_output_is_well_formed
+    caller = run_stage or execution.run
+    results: list[dict[str, Any]] = []
+    for model_id in models:
+        for task in tasks:
+            stage = projects.stage_row(conn, project["id"], task)
+            db.x(conn, "UPDATE stage SET state = 'authoring' WHERE id = %s", (stage["id"],))
+            attempt_key = stable_id("bakeoff-key", model_id, task, measured_on or "")
+            db.x(conn, """
+                INSERT INTO attempt (id, stage_id, outer_round, inner_index, kind, tier, provider_id,
+                                     model_id, prompt_hash, input_bundle_hash, idempotency_key,
+                                     status)
+                VALUES (%s, %s, 1, 0, 'author', 'T1', %s, %s, 'p', 'i', %s, 'parked')
+                """, (stable_id("bakeoff-attempt", model_id, task, measured_on or ""),
+                      stage["id"], provider_id, model_id, attempt_key))
+            attempt = db.q1(conn, "SELECT * FROM attempt WHERE idempotency_key = %s",
+                            (attempt_key,))
+            if attempt is None:
+                raise BakeoffRefused(
+                    f"the attempt for {model_id!r} on {task!r} was written and cannot be read back")
+            passed = False
+            tokens_in = tokens_out = 0
+            error = None
+            try:
+                outcome = caller(conn, attempt=attempt, stage_key=task, role="author",
+                                 project=project, prompt_text=prompt_text,
+                                 max_output_tokens=max_output_tokens)
+                passed = judge(outcome.get("output"))
+                tokens_in = int(outcome.get("tokens_in") or 0)
+                tokens_out = int(outcome.get("tokens_out") or 0)
+            except Exception as refusal:
+                # A call that could not be made is a failed task, not a missing one: the table has
+                # to show that the model was asked and did not answer.
+                error = f"{type(refusal).__name__}: {refusal}"[:400]
+            record(conn, provider_id=provider_id, model_id=model_id, task=task, passed=passed,
+                   tokens_in=tokens_in, tokens_out=tokens_out,
+                   attempt_id=str(attempt["id"]) if attempt else None, measured_on=measured_on)
+            results.append({"model_id": model_id, "task": task, "passed": passed,
+                            "tokens_in": tokens_in, "tokens_out": tokens_out, "error": error})
+    return results
