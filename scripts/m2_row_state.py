@@ -26,6 +26,7 @@ from typing import Any
 SCHEMA_VERSION = 1
 STATE_FILE = "m2-row-state.sql"
 MANIFEST_FILE = "m2-row-state.json"
+DATABASE = "pipe_gates"
 TABLES = (
     "provider",
     "stage_model_pin",
@@ -68,7 +69,17 @@ def provision(*, directory: Path, github_env: Path | None = None) -> str:
     import pgserver
 
     directory.mkdir(parents=True, exist_ok=True)
-    dsn = pgserver.get_server(str(directory)).get_uri()
+    base = pgserver.get_server(str(directory)).get_uri()
+    # A database of its own rather than the cluster's default one: the battery expects to migrate
+    # and populate a database nobody else is using, and pointing it at "postgres" would have it
+    # sharing a database with whatever the cluster ships with.
+    import psycopg
+    from psycopg.conninfo import make_conninfo
+
+    with psycopg.connect(base, autocommit=True) as conn:
+        conn.execute(f'DROP DATABASE IF EXISTS "{DATABASE}" WITH (FORCE)')
+        conn.execute(f'CREATE DATABASE "{DATABASE}"')
+    dsn = make_conninfo(base, dbname=DATABASE)
     if github_env is not None:
         with github_env.open("a", encoding="utf-8") as handle:
             handle.write(f"PIPE_DSN={dsn}\n")

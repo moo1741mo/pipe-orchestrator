@@ -228,12 +228,12 @@ jobs:
           # The suite's databases are per-test and dropped, so the row state is produced here by
           # driving the M2 flows through the production path in the shared cluster. The bundle says
           # so in its own line rather than implying the tests left a database behind.
-          python scripts/m2_row_state.py build
+          python scripts/m2_row_state.py build 2>&1 | tee "$GATE_ARTIFACT_DIR/build.log"
       - name: dump the row state the eight rows are read from
         if: always()
         run: |
           python scripts/m2_row_state.py dump --out "$GATE_ARTIFACT_DIR" \
-            --run-id "$GITHUB_RUN_ID" --commit "$GITHUB_SHA"
+            --run-id "$GITHUB_RUN_ID" --commit "$GITHUB_SHA" 2>&1 | tee "$GATE_ARTIFACT_DIR/dump.log"
       - name: write the execution-status record
         if: always()
         env:
@@ -290,6 +290,8 @@ jobs:
           cp -a "$GATE_ARTIFACT_DIR"/m2-row-state.sql var/m2ev/ 2>/dev/null || true
           cp -a "$GATE_ARTIFACT_DIR"/m2-row-state.json var/m2ev/ 2>/dev/null || true
           cp -a var/m2ev/canary/capture.json var/m2ev/ 2>/dev/null || true
+          cp -a "$GATE_ARTIFACT_DIR"/build.log var/m2ev/ 2>/dev/null || true
+          cp -a "$GATE_ARTIFACT_DIR"/dump.log var/m2ev/ 2>/dev/null || true
           git config user.name "instinct-ci"
           git config user.email "ci@instinct.invalid"
           git add -f var/m2ev
@@ -365,5 +367,7 @@ jobs:
           python -m pytest --junitxml=ci-artifacts/fast-gates/junit.xml
       - name: claims - M1-CLAIMS
         run: python scripts/verify_claims.py --changelog fixtures/m1_changelog.json --junit ci-artifacts/fast-gates/junit.xml
-      - name: checklist - M1-CHECKLIST
-        run: python scripts/m1_checklist_evidence.py --check
+      # M1-CHECKLIST moved to signature time: inside the battery it required the committed run
+      # record's tree to equal the tree carrying it, which no first run on a new tree can satisfy.
+      # The signature path refuses a bundle whose tree is not the record's, and a record whose gate
+      # set is not the set the fixture claims, each with its own planted bundle.
