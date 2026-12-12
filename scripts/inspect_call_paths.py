@@ -53,6 +53,7 @@ KNOWN_DIRS = {".github", "docs", "fixtures", "migrations", "scripts", "src", "te
 TEST_FILES: frozenset[str] = frozenset({
     "tests/test_browser_worker.py",
     "tests/canary_harness.py",
+    "tests/test_m2_egress_allowlist.py",
     "tests/canary_worker.py",
     "tests/conftest.py",
     "tests/mutation/run_mutations.py",
@@ -148,6 +149,11 @@ _AUTHORING = ("authoring, analysis or one-off proof script: on no evidence path,
               "the same production invariants below")
 
 TOOLING: dict[str, str] = {
+    "scripts/build_egress_allowlist.py": (
+        "the egress allowlist generator: it reads the registry and writes fixtures/"
+        "egress_allowlist.json, which the transport reads before a confidential call. It is "
+        "tooling rather than production because it is run to produce an artifact a reviewer reads, "
+        "and nothing in src/ imports it"),
     "scripts/inspect_call_paths.py": (
         "this inspection: a reviewer's instrument run by hand against a tree; it reads git and "
         "prints text, and it is in the tooling identity's manifest so a change to its searches is "

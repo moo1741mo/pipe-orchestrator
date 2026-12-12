@@ -21,6 +21,7 @@ from . import attempts, db, state
 from . import headroom as headroom_mod
 from .adapters.base import MalformedResponse, RedirectRefused, TransportError, TruncatedCompletion
 from .budget import COMPLETION_FLOOR_TOKENS, TRUNCATION_MARGIN_TOKENS, is_reasoning_model, output_budget
+from .egress import EgressRefused
 from .quota import QuotaExhausted, record_usage
 
 CAPACITY = "capacity"
@@ -42,9 +43,13 @@ TOKEN_WINDOW_EXHAUSTED = "token_window_exhausted"
 # note: an unmeasured call cannot be reconciled, and carrying it as "unavailable" is how a stage gets
 # signed with tokens nobody counted.
 RECONCILIATION_UNMEASURED = "reconciliation_unmeasured"
+# A destination the confidential worker is not allowed to reach. Nothing left the process, so
+# it is a refusal rather than a failure of the call, and it is held rather than retried: the
+# same request would name the same host.
+EGRESS_REFUSED = "egress_refused"
 KINDS = (CAPACITY, CAPACITY_UNKNOWN, TRANSIENT, AMBIGUOUS, INVALID_OUTPUT, CONTEXT_OVERFLOW,
          CLIENT_ERROR, REQUEST_TOO_LARGE, CLIENT_IDENTITY, OUTPUT_TRUNCATED,
-         RECONCILIATION_UNMEASURED)
+         RECONCILIATION_UNMEASURED, EGRESS_REFUSED)
 
 # The provider's own code for a constrained decode that failed validation. It arrives as a 400 whose
 # body is not a completion at all: no usage, no choices, no id, and the model's raw text in
@@ -252,6 +257,12 @@ def classify(error: BaseException, *, resets_at: datetime | None = None,
                           retry_at=moment + timedelta(seconds=backoff(retries_used + 1, rng)),
                           retry_counted=True, retry_number=retries_used + 1,
                           reason=f"the provider answered {status}; a bounded retry, then waiting_provider")
+    if isinstance(error, EgressRefused):
+        return Answer(kind=EGRESS_REFUSED, stage_state="waiting_provider",
+                      attempt_status="provider_error", error_class="egress_refused",
+                      retry_policy="held",
+                      reason=(f"the destination {error.host!r} is not on the confidential egress "
+                              f"allowlist: {error.reason}"))
     if isinstance(error, ReconciliationUnmeasured):
         return Answer(kind=RECONCILIATION_UNMEASURED, stage_state="waiting_reconciliation",
                       attempt_status="ambiguous", error_class="reconciliation_unmeasured",

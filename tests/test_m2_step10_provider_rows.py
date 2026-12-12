@@ -159,7 +159,7 @@ def _run(conn, project, provider: str, root: Path, monkeypatch) -> dict:
     seen: list[dict] = []
 
     def transport(*, activation=None, reservation=None, endpoint=None, credential_env=None,
-                  timeout_seconds: float = 30.0):
+                  data_class="", timeout_seconds: float = 30.0):
         seen.append({"activation": activation, "reservation": reservation})
         return wire
 

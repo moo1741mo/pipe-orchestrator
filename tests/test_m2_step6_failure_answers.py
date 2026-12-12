@@ -151,15 +151,18 @@ def test_every_kind_has_its_own_answer() -> None:
         failures.OUTPUT_TRUNCATED: failures.classify(TruncatedCompletion("length")),
         failures.RECONCILIATION_UNMEASURED: failures.classify(
             failures.ReconciliationUnmeasured("the provider reported no usage")),
+        failures.EGRESS_REFUSED: failures.classify(
+            failures.EgressRefused("evil.example", "not on the confidential allowlist")),
     }
     assert set(answers) == set(failures.KINDS)
-    assert len(failures.KINDS) == 11, ("five plan rows, the capacity_unknown kind R6-1 added, the "
+    assert len(failures.KINDS) == 12, ("five plan rows, the capacity_unknown kind R6-1 added, the "
                                        "three classes R9-3 named: a request too large, a client "
                                        "identity failure and a client error with no policy, the "
-                                       "truncation R9-8 separated from a malformed answer, and the "
-                                       "hard failure on a call that reported no usage")
+                                       "truncation R9-8 separated from a malformed answer, the hard "
+                                       "failure on a call that reported no usage, and a destination "
+                                       "refused by the confidential egress allowlist")
     pairs = {(a.stage_state, a.attempt_status, a.error_class) for a in answers.values()}
-    assert len(pairs) == 11, ("no two kinds share an answer: capacity is not capacity_unknown, a "
+    assert len(pairs) == 12, ("no two kinds share an answer: capacity is not capacity_unknown, a "
                              "refused request is not an ambiguous timeout, and a 413 that shrinks is "
                              "not a 403 that never will")
 

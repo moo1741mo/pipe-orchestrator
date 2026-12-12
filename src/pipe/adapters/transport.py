@@ -26,7 +26,7 @@ from typing import Any
 from urllib.parse import urlsplit
 
 from .. import activation as activation_mod
-from .. import secrets
+from .. import egress, secrets
 from .base import DormantAdapter, PreparedRequest, RedirectRefused, TransportError, WireAnswer
 
 # Every provider key a live transport was constructed for, in this process. The suite asserts over
@@ -141,6 +141,9 @@ class LiveTransport:
     reservation: Any = None
     endpoint: str | None = None
     credential_env: str | None = None
+    # What this call is allowed to carry. Only confidential material is restricted by the egress
+    # allowlist; every call is restricted by the single destination above.
+    data_class: str = ""
     timeout_seconds: float = 30.0
     _closed: bool = field(default=False, init=False, repr=False)
 
@@ -197,6 +200,12 @@ class LiveTransport:
                     f"this transport is bound to {self.endpoint!r} and the request is for "
                     f"{getattr(prepared, 'url', '')!r}; a transport does not dial another "
                     "destination")
+        if self.data_class == "confidential":
+            # The confidential allowlist is checked here, before a socket exists, so a refusal is a
+            # refusal and not a connection that failed. The refusal names the host and the reason and
+            # is classified like any other, which is what puts it in the record.
+            egress.check(urlsplit(str(getattr(prepared, "url", ""))).hostname or "",
+                         data_class=self.data_class)
         if self._closed:
             raise DormantAdapter(
                 f"this {self.provider_key!r} transport was settled and closed; one reservation "

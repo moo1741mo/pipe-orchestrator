@@ -128,7 +128,8 @@ def run(conn: psycopg.Connection, *, attempt: dict[str, Any], stage_key: str, ro
         transport = LiveTransport(
             activation=authorization, reservation=held["reservation"],
             endpoint=getattr(adapter, "endpoint", None) or None,
-            credential_env=getattr(adapter, "credential_env", None) or None)
+            credential_env=getattr(adapter, "credential_env", None) or None,
+            data_class=str(project["data_class"]))
         held["transport"] = transport
         held["adapter"] = adapter
         adapter.transport = transport
