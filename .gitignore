@@ -3,7 +3,13 @@ __pycache__/
 .pytest_cache/
 .coverage
 coverage.xml
+# var/ holds runs, stores and throwaway state that a run rewrites, so it is ignored. The bundle a
+# review signs is not throwaway state: it is the record, and it must be carried by the repository
+# rather than force-added by whoever remembers. Every bundle this project wrote before 2026-12-12
+# landed in an ignored directory and only reached the repository because somebody force-added it.
 var/
+!var/bundles/
+!var/bundles/**
 docs/m1_gate-r*.txt
 .cache/
 
