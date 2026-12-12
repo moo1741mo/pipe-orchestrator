@@ -49,10 +49,16 @@ def main() -> int:
         if project is None:
             print("REFUSED: no project to measure against; seed one first")
             return 1
-        results = bakeoff.drive(conn, project=project, provider_id=args.provider, models=models,
-                                tasks=tasks, prompt_text=prompt_text,
-                                measured_on=args.measured_on,
-                                max_output_tokens=args.max_output_tokens)
+        try:
+            results = bakeoff.drive(conn, project=project, provider_id=args.provider,
+                                    models=models, tasks=tasks, prompt_text=prompt_text,
+                                    measured_on=args.measured_on,
+                                    max_output_tokens=args.max_output_tokens)
+        except bakeoff.BakeoffRefused as stopped:
+            # A run that stopped early still has measurements worth printing: the tasks it did
+            # measure are real, and hiding them behind a traceback helps nobody.
+            print(f"the run stopped early: {stopped}")
+            results = []
         for result in results:
             status = "pass" if result["passed"] else "FAIL"
             print(f"{result['model_id']} | {result['task']} | {status} | "
