@@ -62,3 +62,74 @@ def test_the_asks_name_who_has_to_answer_them() -> None:
     assert isinstance(asks, list) and asks
     for ask in asks:
         assert ask.startswith("ASK ") and ("(reviewer)" in ask or "(owner)" in ask), ask
+
+
+# --- M2-QUOTA: the row, and the negative that turns it red for the reason it exists ------------
+
+
+def _attempt(conn, project, *, key: str, estimated_in: int, estimated_out: int,
+             reported_in: int | None, reported_out: int | None, usage: bool = True) -> str:
+    from pipe import projects
+    from pipe.ids import stable_id
+
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    attempt_id = stable_id("attempt", project["id"], key)
+    db.x(conn, """
+        INSERT INTO attempt (id, stage_id, outer_round, inner_index, kind, tier, provider_id,
+                             model_id, prompt_hash, input_bundle_hash, idempotency_key, status,
+                             tokens_estimated_in, tokens_estimated_out, tokens_in, tokens_out,
+                             usage_available)
+        VALUES (%s, %s, 1, 0, 'author', 'T1', 'local-stub', 'stub-author-v1', 'p', 'i', %s, 'ok',
+                %s, %s, %s, %s, %s)
+        ON CONFLICT (id) DO NOTHING
+        """, (attempt_id, stage["id"], key, estimated_in, estimated_out,
+              reported_in or 0, reported_out or 0, usage))
+    return attempt_id
+
+
+def test_the_quota_row_is_green_when_every_call_is_counted_and_inside_tolerance(conn, project):
+    from pipe import m2rows
+
+    _attempt(conn, project, key="quota-green", estimated_in=100, estimated_out=100,
+             reported_in=100, reported_out=103)
+    row = m2rows.quota_row(conn)
+    assert row["gate"] == "M2-QUOTA" and row["status"] == "pass", row["raw_output"]
+    assert row["uncounted"] == [] and row["outside_tolerance"] == []
+    assert "could not be counted: none" in row["raw_output"]
+    assert set(row["tolerance_ids"]) == {"input", "output"}, row["tolerance_ids"]
+
+
+def test_the_quota_row_goes_red_when_a_call_reports_no_usage(conn, project):
+    """The planted negative: the row fails for the reason the gate exists, not for a missing file."""
+    from pipe import m2rows
+
+    _attempt(conn, project, key="quota-green", estimated_in=100, estimated_out=100,
+             reported_in=100, reported_out=100)
+    uncounted = _attempt(conn, project, key="quota-uncounted", estimated_in=100, estimated_out=100,
+                         reported_in=None, reported_out=None, usage=False)
+    row = m2rows.quota_row(conn)
+    assert row["status"] == "fail", row["raw_output"]
+    assert row["uncounted"] == [uncounted], row["uncounted"]
+    assert any(finding["kind"] == "uncounted_call" and finding["attempt_id"] == uncounted
+               for finding in row["findings"]), row["findings"]
+    assert f"could not be counted (1): {uncounted}" in row["raw_output"], row["raw_output"]
+
+
+def test_the_quota_row_goes_red_when_a_call_falls_outside_its_tolerance(conn, project):
+    from pipe import m2rows
+
+    outside = _attempt(conn, project, key="quota-outside", estimated_in=100, estimated_out=100,
+                       reported_in=100, reported_out=400)
+    row = m2rows.quota_row(conn)
+    assert row["status"] == "fail", row["raw_output"]
+    assert row["outside_tolerance"] == [f"{outside} (output)"], row["outside_tolerance"]
+    assert row["uncounted"] == [], "an outside-tolerance call is counted, and judged outside"
+
+
+def test_the_quota_row_cannot_be_earned_by_an_empty_table(conn):
+    from pipe import m2rows
+
+    db.x(conn, "DELETE FROM attempt WHERE tokens_estimated_in IS NOT NULL "
+               "OR tokens_estimated_out IS NOT NULL")
+    row = m2rows.quota_row(conn)
+    assert row["status"] == "fail" and "nothing to reconcile" in row["raw_output"], row["raw_output"]
