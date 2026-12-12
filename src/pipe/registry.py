@@ -258,19 +258,36 @@ def seed(conn: psycopg.Connection, catalog_path: str | Path | None = None,
     if terms_fixture.exists() and _has_column(conn, "provider_terms", "owner_review_ref"):
         for row in load_json(terms_fixture)["rows"]:
             commit, sha = terms_mod.binding(row["record_path"])
+            # A row may carry a recorded review, and the seed writes it only when the fixture names
+            # the record it came from. That is the difference between a seed applying a review
+            # somebody gave and a seed inventing one: a reference to a document that is not in the
+            # tree is refused here rather than written, and a row with no reference stays the draft
+            # it is.
+            review_ref = row.get("owner_review_ref")
+            review_on = row.get("owner_reviewed_on")
+            if review_ref and not (paths.ROOT / str(review_ref)).is_file():
+                raise RuntimeError(
+                    f"the terms row for {row['provider']!r} cites the review record {review_ref!r}, "
+                    "which is not in this tree: a review nobody can read is not a review")
+            if review_ref and not review_on:
+                raise RuntimeError(
+                    f"the terms row for {row['provider']!r} cites {review_ref!r} with no review "
+                    "date, so nobody can tell when the review it names was made")
             db.x(
                 conn,
                 """
                 INSERT INTO provider_terms (id, provider_id, terms_url, reviewed_on, reviewed_by,
                                             allowed_data_classes, training_terms, retention_terms,
-                                            quota_terms, record_path, record_commit, record_sha256)
-                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                            quota_terms, record_path, record_commit, record_sha256,
+                                            owner_review_ref, owner_reviewed_on)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                 ON CONFLICT (provider_id) WHERE superseded_on IS NULL DO NOTHING
                 """,
                 (_terms_row_id(row), row["provider"],
                  row["terms_url"], row["reviewed_on"], row["reviewed_by"],
                  row["allowed_data_classes"], row["training_terms"], row["retention_terms"],
-                 row["quota_terms"], row["record_path"], commit, sha),
+                 row["quota_terms"], row["record_path"], commit, sha,
+                 review_ref, review_on),
             )
 
     for model in registry["models"]:
