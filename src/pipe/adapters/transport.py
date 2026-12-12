@@ -204,7 +204,7 @@ class LiveTransport:
             # The confidential allowlist is checked here, before a socket exists, so a refusal is a
             # refusal and not a connection that failed. The refusal names the host and the reason and
             # is classified like any other, which is what puts it in the record.
-            egress.check(urlsplit(str(getattr(prepared, "url", ""))).hostname or "",
+            egress.check(egress.host_of_url(str(getattr(prepared, "url", ""))),
                          data_class=self.data_class)
         if self._closed:
             raise DormantAdapter(

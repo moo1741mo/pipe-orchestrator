@@ -23,7 +23,7 @@ RUNNER = "var/followup/tooling_identity.py"
 # could report a valid identity; it cannot rewrite these three values without changing its own bytes,
 # which the first of them covers.
 RUNNER_SHA256 = "a42653c27bc8d24d7b93c48f9d3c9d348190b6e52a5d2499d21d277057b60451"
-RUNNER_COMMIT = "b88fd054b11a6956a028926590caaee2d6f0e15e"
+RUNNER_COMMIT = "b00480be7ce99dfae668ce3fde41c7138c9e8d3d"
 RUNNER_DEFINITION = "tooling-v1"
 
 
