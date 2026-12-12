@@ -35,6 +35,7 @@ from __future__ import annotations
 
 import argparse
 import ast
+import builtins
 import hashlib
 import subprocess
 import sys
@@ -278,6 +279,33 @@ ADAPTER_BUILD_CALLERS = {"src/pipe/router.py"}
 ROUTER_CALLERS = {"src/pipe/execution.py", "src/pipe/router.py"}
 QUOTA_IMPORTERS = {"src/pipe/execution.py", "src/pipe/routed_call.py", "src/pipe/failures.py",
                    "src/pipe/quota.py"}
+def quota_exception_names(sources: dict[str, str]) -> set[str]:
+    """The exception classes src/pipe/quota.py defines, read from its own syntax tree.
+
+    Constructing one of these is a fault input, not a reservation: a row builder or a test has to be
+    able to hand the classifier the failure a provider would produce, and it can only do that by
+    naming the exception. A use of any other name from the module is a use of the quota accounting
+    itself, and the clause below is about those. The distinction is by name and not by path, so a
+    module cannot buy the exception allowance by sitting in a directory this script trusts.
+    """
+    text = sources.get("src/pipe/quota.py")
+    if not text:
+        return set()
+    bases = {node.name: {base.id for base in node.bases if isinstance(base, ast.Name)}
+             for node in ast.parse(text).body if isinstance(node, ast.ClassDef)}
+    exceptions = {name for name in dir(builtins)
+                  if isinstance(getattr(builtins, name), type)
+                  and issubclass(getattr(builtins, name), BaseException)}
+    grew = True
+    while grew:
+        grew = False
+        for name, parents in bases.items():
+            if name not in exceptions and parents & exceptions:
+                exceptions.add(name)
+                grew = True
+    return {name for name in bases if name in exceptions}
+
+
 GIT_CALLERS = {"src/pipe/activation.py", "src/pipe/selfbundle.py"}
 # The one non-git subprocess the pipeline reaches: the browser worker, which types a prompt into a
 # chat page because this project has no API key. It is allowed by name in one module, and its
@@ -670,10 +698,18 @@ def boundary_clauses(found: dict[str, list[Site]], inventory: dict[str, str],
     clause("the adapter is built only on the routing boundary",
            builders <= ADAPTER_BUILD_CALLERS and bool(builders),
            f"{sorted(builders) or 'nothing'} vs allowed {sorted(ADAPTER_BUILD_CALLERS)}")
-    quota_files = production("quota_use")
+    quota_exceptions = quota_exception_names(sources)
+    quota_sites = [site for site in found["quota_use"]
+                   if class_of(site.path, inventory) != "test-only"]
+    quota_reserving = {site.path for site in quota_sites
+                       if site.detail.rsplit(".", 1)[-1] not in quota_exceptions}
+    quota_faults = sorted({(site.path, site.detail) for site in quota_sites
+                           if site.detail.rsplit(".", 1)[-1] in quota_exceptions})
     clause("the execution path uses the quota module and nobody else reserves",
-           quota_files <= QUOTA_IMPORTERS and "src/pipe/execution.py" in quota_files,
-           f"{sorted(quota_files) or 'nothing'} vs allowed {sorted(QUOTA_IMPORTERS)}")
+           quota_reserving <= QUOTA_IMPORTERS and "src/pipe/execution.py" in quota_reserving,
+           f"reserving: {sorted(quota_reserving) or 'nothing'} vs allowed "
+           f"{sorted(QUOTA_IMPORTERS)}; faults only: "
+           f"{[f'{path} {detail}' for path, detail in quota_faults] or 'none'}")
     execution_source = sources.get("src/pipe/execution.py", "")
     clause("settlement is called from a finally on the execution path",
            bool(execution_source) and _settles_in_finally(execution_source),
@@ -871,11 +907,19 @@ def main(argv: list[str]) -> int:
     require(senders <= ONE_SOCKET_MODULE,
             f"the socket function is referenced outside tests only inside "
             f"{sorted(ONE_SOCKET_MODULE)} (found {sorted(senders) or 'nothing'})")
-    quota_files = production("quota_use")
-    require(quota_files <= QUOTA_IMPORTERS,
-            f"the quota module is used outside tests only by {sorted(QUOTA_IMPORTERS)} "
-            f"(found {sorted(quota_files) or 'nothing'})")
-    require("src/pipe/execution.py" in quota_files, "the execution path uses the quota module")
+    quota_exceptions = quota_exception_names(sources)
+    quota_sites = [site for site in found["quota_use"] if classify(site.path)[0] != "test-only"]
+    quota_reserving = {site.path for site in quota_sites
+                       if site.detail.rsplit(".", 1)[-1] not in quota_exceptions}
+    quota_faults = sorted({(site.path, site.detail) for site in quota_sites
+                           if site.detail.rsplit(".", 1)[-1] in quota_exceptions})
+    require(quota_reserving <= QUOTA_IMPORTERS,
+            f"the quota module is reserved outside tests only by {sorted(QUOTA_IMPORTERS)} "
+            f"(found {sorted(quota_reserving) or 'nothing'})")
+    require("src/pipe/execution.py" in quota_reserving,
+            "the execution path uses the quota module")
+    print(f"  [note] quota exceptions constructed outside the reserving set (fault inputs, not "
+          f"reservations): {[f'{path} {detail}' for path, detail in quota_faults] or 'none'}")
     dynamic = {site.path for site in found["dynamic_construction"]
                if site.path.startswith("src/")}
     require(not dynamic,

@@ -194,6 +194,47 @@ def _second_construction(activation=None):
     assert "the transport is constructed on one production boundary only" in result.stdout
 
 
+def test_a_reservation_outside_the_execution_path_fails_the_quota_clause(tmp_path) -> None:
+    """The exception allowance is by name, not by file, and this is the test that says so.
+
+    The row builder in this tree constructs ``QuotaExhausted`` to hand the classifier the fault a
+    provider would produce, and the composite holds with that exception named. A call to the
+    module's reserving function from the same file is a different claim: it would put a reservation
+    outside the execution path. The planted file keeps the exception construction and gains the
+    reservation, so a clause that let the file through because of the first would pass here, and
+    the clause must instead fail, name the file, and say the use was not an exception.
+    """
+    clone = tmp_path / "planted-reservation"
+    made = subprocess.run(["git", "clone", "-q", "--no-hardlinks", str(ROOT), str(clone)],
+                          capture_output=True, text=True)
+    assert made.returncode == 0, made.stderr
+    planted = clone / "src" / "pipe" / "m2rows.py"
+    original = planted.read_text(encoding="utf-8")
+    assert "QuotaExhausted" in original, (
+        "the file no longer constructs the quota exception, so this test no longer plants the "
+        "case it is about: an exception allowance that is mistaken for a file allowance")
+    planted.write_text(original + '''
+
+def _planted_reservation(conn, **kwargs):
+    """A reservation outside the execution path, in a file the exception allowance covers."""
+    from . import quota
+
+    return quota.reserve(conn, **kwargs)
+''', encoding="utf-8")
+    result = _run(clone)
+    assert result.returncode == 1, "a reservation outside the execution path passed"
+    assert "the composite: false" in result.stdout
+    clause_line = next((line for line in result.stdout.splitlines()
+                        if line.startswith("  [FAIL] the execution path uses the quota module")), "")
+    assert clause_line, "the composite did not fail at the quota clause"
+    assert "src/pipe/m2rows.py" in clause_line, (
+        f"the clause did not name the file that reserved: {clause_line}")
+    assert "quota.QuotaExhausted" not in clause_line.split("faults only:")[-1], (
+        "the planted reservation was reported as a fault input rather than as a reservation")
+    failing = [line for line in result.stdout.splitlines() if line.startswith("  [FAIL] ")]
+    assert len(failing) == 1, f"the composite failed somewhere else as well: {failing}"
+
+
 # --- the enumeration itself: it has to equal the files on disk ---------------
 
 def test_the_enumeration_equals_the_test_files_on_disk() -> None:
