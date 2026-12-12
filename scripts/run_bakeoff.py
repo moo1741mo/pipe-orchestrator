@@ -42,7 +42,7 @@ def main() -> int:
                    else Path(args.prompt_file).read_text(encoding="utf-8"))
     models = [part.strip() for part in args.models.split(",") if part.strip()]
     tasks = [part.strip() for part in args.tasks.split(",") if part.strip()]
-    with db.connect() as conn:
+    with db.Database.from_env().autocommit() as conn:
         project = (db.q1(conn, "SELECT * FROM project WHERE id = %s", (args.project,))
                    if args.project
                    else db.q1(conn, "SELECT * FROM project ORDER BY created_at LIMIT 1"))

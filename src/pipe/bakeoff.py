@@ -267,6 +267,12 @@ def drive(conn: Any, *, project: dict[str, Any], provider_id: str, models: list[
     results: list[dict[str, Any]] = []
     for model_id in models:
         for task in tasks:
+            registry_row = db.q1(conn, "SELECT id, model_id FROM model_registry WHERE id = %s",
+                                 (model_id,))
+            if registry_row is None:
+                raise BakeoffRefused(
+                    f"{model_id!r} is not in the registry, so it cannot be measured: a bake-off row "
+                    "names a model the registry knows")
             stage = projects.stage_row(conn, project["id"], task)
             db.x(conn, "UPDATE stage SET state = 'authoring' WHERE id = %s", (stage["id"],))
             attempt_key = stable_id("bakeoff-key", model_id, task, measured_on or "")
@@ -275,8 +281,9 @@ def drive(conn: Any, *, project: dict[str, Any], provider_id: str, models: list[
                                      model_id, prompt_hash, input_bundle_hash, idempotency_key,
                                      status)
                 VALUES (%s, %s, 1, 0, 'author', 'T1', %s, %s, 'p', 'i', %s, 'parked')
+                ON CONFLICT (id) DO NOTHING
                 """, (stable_id("bakeoff-attempt", model_id, task, measured_on or ""),
-                      stage["id"], provider_id, model_id, attempt_key))
+                      stage["id"], provider_id, registry_row["model_id"], attempt_key))
             attempt = db.q1(conn, "SELECT * FROM attempt WHERE idempotency_key = %s",
                             (attempt_key,))
             if attempt is None:
