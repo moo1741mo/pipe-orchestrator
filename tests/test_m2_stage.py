@@ -424,7 +424,7 @@ def test_the_adapters_row_goes_red_when_a_broken_case_stops_raising():
 # --- M2-BREAKERS: the row, and the open circuit that has no reason -------------------------------
 
 
-def test_the_breakers_row_is_green_with_no_circuit_open(conn):
+def test_the_breakers_row_is_green_with_no_circuit_open(conn, project):
     from pipe import m2rows
 
     row = m2rows.breakers_row(conn)
@@ -432,7 +432,7 @@ def test_the_breakers_row_is_green_with_no_circuit_open(conn):
     assert "circuits not closed: 0" in row["raw_output"], row["raw_output"]
 
 
-def test_the_breakers_row_goes_red_when_a_circuit_is_open_without_failures(conn):
+def test_the_breakers_row_goes_red_when_a_circuit_is_open_without_failures(conn, project):
     """The failure the row exists to catch: the column written open by something that is not a
     provider failing. Three real failures open it legitimately; one does not."""
     from datetime import datetime, timedelta, timezone
@@ -482,12 +482,14 @@ def test_every_gate_in_the_set_has_a_row_builder():
 
 
 def _rows_for_every_gate(*, tree_hash: str | None = None) -> list[dict]:
-    from pipe import selfbundle
+    from pipe import m2rows, selfbundle
 
     tree_hash = tree_hash or selfbundle.source_tree(paths.ROOT)["tree_sha256"]
     return [{"gate": gate["id"], "version": gate["version"], "name": gate["name"],
              "status": "pass", "raw_output": f"{gate['id']}: recorded by the test",
-             "source": "state", "source_tree_hash": tree_hash}
+             "source": "state", "source_tree_hash": tree_hash,
+             "state_tables": {t: {"rows": 1, "sha256": "a" * 64} for t in
+                              {**m2rows.STATE_TABLES, **m2rows.DRIVE_TABLES}.get(gate["id"], ())}}
             for gate in m2stage.gate_set()["gates"]]
 
 
@@ -536,6 +538,9 @@ def test_the_m2_bundle_names_what_this_stage_did_not_measure(conn, store, tmp_pa
     unmeasured = body.split("--- unmeasured or incomplete results ---", 1)[1]
     assert "20 tasks" in unmeasured, unmeasured
     assert "18 calls" in unmeasured, unmeasured
+    assert "the first three are separate gates" not in unmeasured
+    assert "31 successful battery executions" in body
+    assert "this line claims no live provider call" in body
     assert "test_scenario2_an_external_attempt_is_recorded_and_fails_the_canary" in unmeasured
     assert "test_scenario2_the_permitted_loopback_call_succeeds_and_registers" in unmeasured
     assert selfbundle.source_tree(paths.ROOT)["tree_sha256"] == result["tree"]["tree_sha256"]
@@ -554,19 +559,23 @@ def test_a_row_that_cannot_say_where_its_numbers_came_from_is_refused(conn, stor
 
 def _record(tmp_path, *, tree_hash: str, gates: list[str] | None = None):
     """A run record laid out the way the gates job commits one."""
-    from pipe import paths, registry
+    from pipe import m2rows, paths, registry, selfbundle
 
+    commit = selfbundle.source_tree(paths.ROOT)["commit"]
     record = tmp_path / "var" / "m2ev"
     record.mkdir(parents=True, exist_ok=True)
     (record / "m2-row-state.json").write_text(json.dumps({
-        "schema_version": 1, "run_id": "48966614497", "commit": "735f8c3", "tree_sha256": tree_hash,
-        "tables": ["attempt"], "file": "m2-row-state.sql", "rows": 3}), encoding="utf-8")
+        "schema_version": 2, "run_id": "48966614497", "commit": commit, "tree_sha256": tree_hash,
+        "table_fingerprints": {t: {"rows": 1, "sha256": "a" * 64} for names in
+                               {**m2rows.STATE_TABLES, **m2rows.DRIVE_TABLES}.values() for t in names}}),
+        encoding="utf-8")
     if gates is None:
         gates = [g["id"] for g in registry.load_json(
             paths.fixtures_dir() / "m1_gate_set.json")["gates"]]
     (record / "evidence.json").write_text(json.dumps({
-        "source_tree_hash": tree_hash, "source_commit": "735f8c3",
-        "gates": [{"id": gate} for gate in gates]}), encoding="utf-8")
+        "source_tree_hash": tree_hash, "source_commit": commit, "tree_changed_during_run": False,
+        "gates": [{"id": gate, "exit_code": 0, "status": "pass", "started_at": "2026-12-12T00:00:00Z",
+                   "source_tree_hash": tree_hash, "tool_version": "python 3.10"} for gate in gates]}), encoding="utf-8")
     return record
 
 
@@ -593,7 +602,7 @@ def test_signature_time_passes_when_the_record_and_the_bundle_agree(tmp_path):
 
     record = _record(tmp_path, tree_hash="a" * 64)
     answer = m2stage.assert_record_matches(tmp_path, record_dir=record, tree_hash="a" * 64)
-    assert answer["tree_sha256"] == "a" * 64 and answer["commit"] == "735f8c3"
+    assert answer["tree_sha256"] == "a" * 64 and answer["run_id"] == "48966614497"
     assert len(answer["gates"]) == 31
 
 
@@ -601,11 +610,13 @@ def test_the_chaos_row_drives_the_seven_faults_and_loses_no_task(conn, project):
     """Seven faults, each answered as the plan says, and one attempt per task across the project."""
     from pipe import m2rows
 
+    db.x(conn, "UPDATE stage_model_pin SET primary_model_id='stub-author-v1', fallback_model_ids='{}' "
+               "WHERE stage_key='requirements' AND role='author'")
     row = m2rows.chaos_row(conn, project_id=project["id"])
     assert row["gate"] == "M2-CHAOS"
     assert sorted(set(row["faults"]) - {"no_lost_or_duplicated_task"}) == sorted(
         m2rows.CHAOS_FAULTS)
-    assert row["status"] == "pass", row["findings"]
+    assert row["status"] == "pass", row["raw_output"]
     facts = row["faults"]
     assert facts["rate_limit_mid_task"]["stage"] == "waiting_capacity"
     assert facts["daily_quota_exhausted_mid_stage"]["stage"] == "waiting_capacity"
@@ -614,7 +625,8 @@ def test_the_chaos_row_drives_the_seven_faults_and_loses_no_task(conn, project):
     assert facts["malformed_json"]["stage"] == "repairing"
     assert facts["context_overflow"]["stage"] == "authoring"
     assert facts["full_outage_mid_stage"]["stage"] == "waiting_provider"
-    assert row["faults"]["no_lost_or_duplicated_task"]["keys_with_duplicates"] == 0
+    assert facts["no_lost_or_duplicated_task"]["connect"]["retry_count"] == 1
+    assert facts["no_lost_or_duplicated_task"]["read"]["retry_count"] == 0
 
 
 def test_every_row_builder_declares_a_source_the_bundle_accepts():
@@ -677,13 +689,29 @@ def test_the_chaos_row_goes_red_when_a_retry_duplicates_the_task(conn, project, 
     """
     from pipe import m2rows
 
-    def duplicated(conn_, project_id, original_id):
-        return {"duplicated": True, "refused_the_second_ask": False, "rows_for_the_task": 3,
-                "retry_id": "00000000-0000-0000-0000-000000000001",
-                "retry_of": original_id}
-
-    monkeypatch.setattr(m2rows, "_the_retry_is_its_own_row", duplicated)
+    monkeypatch.setattr(m2rows, "_probe_timeout_paths", lambda conn: {"passed": False})
     row = m2rows.chaos_row(conn, project_id=project["id"])
     assert row["status"] == "fail", row["raw_output"]
     assert any(finding["kind"] == "retry_duplicated_the_task" for finding in row["findings"]), (
         row["findings"])
+
+
+def test_the_breakers_row_does_not_call_missing_source_stages_zero(conn):
+    from pipe import m2rows
+
+    row = m2rows.breakers_row(conn)
+    assert row["status"] == "fail"
+    assert row["parked"] is None
+    assert "unknown (no source stages)" in row["raw_output"]
+
+
+def test_the_bundle_refuses_a_state_row_with_a_different_table_hash(conn, store, tmp_path):
+    from pipe import selfbundle
+
+    tree = selfbundle.source_tree(paths.ROOT)["tree_sha256"]
+    record = _record(tmp_path, tree_hash=tree)
+    rows = _rows_for_every_gate(tree_hash=tree)
+    target = next(row for row in rows if row["gate"] == "M2-PINS")
+    target["state_tables"]["stage_model_pin"]["sha256"] = "b" * 64
+    with pytest.raises(selfbundle.BundleError, match="M2-PINS did not read"):
+        m2stage.build(conn, store, rows=rows, checklist=[], asks=[], record_dir=record)

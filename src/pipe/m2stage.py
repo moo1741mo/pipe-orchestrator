@@ -149,10 +149,9 @@ def assert_record_matches(root: Path | None = None, *, record_dir: Path | None =
         raise BundleError(
             f"the bundle names tree {tree_hash}, the record for commit "
             f"{manifest.get('commit')} names tree {recorded_tree}")
-    proved: set[str] = set()
-    if evidence_path.exists():
-        evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
-        proved = {str(gate.get("id")) for gate in evidence.get("gates") or []}
+    evidence = json.loads(evidence_path.read_text(encoding="utf-8")) if evidence_path.exists() else {}
+    battery = evidence.get("gates") or []
+    proved = {str(gate.get("id")) for gate in battery}
     claimed = {str(gate.get("id")) for gate in registry.load_json(
         paths.fixtures_dir() / "m1_gate_set.json").get("gates") or []}
     if proved != claimed:
@@ -163,14 +162,24 @@ def assert_record_matches(root: Path | None = None, *, record_dir: Path | None =
             f"{', '.join(sorted(claimed))}"
             + (f"; missing from the record: {', '.join(missing)}" if missing else "")
             + (f"; not in the gate set: {', '.join(extra)}" if extra else ""))
+    from .gates import is_live_tool_version
+
+    if (len(battery) != len(claimed) or evidence.get("source_commit") != manifest.get("commit")
+            or evidence.get("source_tree_hash") != recorded_tree
+            or evidence.get("tree_changed_during_run") is not False
+            or any(gate.get("exit_code") != 0 or gate.get("status") != "pass"
+                   or not gate.get("started_at") or gate.get("source_tree_hash") != recorded_tree
+                   or not is_live_tool_version(gate.get("tool_version")) for gate in battery)):
+        raise BundleError("the CI record does not show one successful execution per gate on its named tree")
     return {"tree_sha256": recorded_tree, "commit": manifest.get("commit"),
-            "gates": sorted(proved), "bundle_gates": sorted(bundle_gates or [])}
+            "run_id": manifest.get("run_id"), "gates": sorted(proved),
+            "bundle_gates": sorted(bundle_gates or [])}
 
 
 def build(conn: psycopg.Connection, store: Any, *, rows: list[dict[str, Any]],
           checklist: list[dict[str, Any]],
           asks: list[str], root: Path | None = None,
-          tool_version: str = "m2-gate", record_dir: Path | None = None) -> dict[str, Any]:
+          tool_version: str = "m2-script-driven/v1", record_dir: Path | None = None) -> dict[str, Any]:
     """Write the nine rows for the frozen tree and produce the bundle that names its own commit.
 
     The path is the M1 gate stage's path, not a second one: an attempt for the stage, the evidence
@@ -188,6 +197,46 @@ def build(conn: psycopg.Connection, store: Any, *, rows: list[dict[str, Any]],
 
     root_path = Path(root) if root is not None else paths.ROOT
     tree = selfbundle.source_tree(root_path)
+    # Validate the row sources before allocating a stage, writing evidence, or producing a bundle.
+    items = _evidence(rows, tree_hash=tree["tree_sha256"], tool_version=tool_version)
+    for item in items:
+        if item["source_tree_hash"] != tree["tree_sha256"]:
+            raise BundleError(f"this bundle is tree {tree['tree_sha256']}; {item['id']} is from another tree")
+    battery = assert_record_matches(root_path, record_dir=record_dir, tree_hash=tree["tree_sha256"],
+                                    bundle_gates=[row["gate"] for row in rows])
+    if tree["commit_kind"] == "git" and str(tree["commit"]) != battery["commit"]:
+        raise BundleError("the CI record does not name this source commit")
+    record = record_dir if record_dir is not None else root_path / "var" / "m2ev"
+    manifest = json.loads((record / "m2-row-state.json").read_text(encoding="utf-8"))
+    from .m2rows import DRIVE_TABLES, STATE_TABLES
+
+    expected = manifest.get("table_fingerprints", {})
+    required_nonempty = {"stage", "attempt", "artifact_version", "stage_model_pin", "model_registry",
+                         "quota_state", "quota_tolerance", "routing_decision", "provider", "event_log"}
+    missing = sorted(t for t in required_nonempty if expected.get(t, {}).get("rows", 0) <= 0)
+    if missing:
+        raise BundleError(f"the CI snapshot has no rows for required sources: {', '.join(missing)}")
+    for row, item in zip(rows, items, strict=True):
+        names = {**STATE_TABLES, **DRIVE_TABLES}.get(str(row["gate"]), ())
+        if names:
+            claimed = row.get("state_tables") or {}
+            if set(claimed) != set(names) or any(claimed.get(t) != expected.get(t) for t in names):
+                raise BundleError(f"{row['gate']} did not read the table counts and hashes in the CI snapshot")
+            item["raw_output"] += "\nSource snapshot verified against loaded CI tables."
+    recorded_rows = {row["gate"]: row for row in rows}
+    gate_for_item = {gate["checklist"]: gate["id"] for gate in gate_set()["gates"]}
+    checklist = [dict(entry) for entry in checklist]
+    for entry in checklist:
+        gate_id = gate_for_item.get(entry["id"])
+        if entry["id"] == "M2-C04":
+            entry.update(status="done", reason="", evidence=(
+                f"CI run {battery['run_id']}: {len(battery['gates'])} checks passed at {battery['commit']}"))
+        elif gate_id and gate_id in recorded_rows:
+            pass_row = recorded_rows[gate_id]["status"] == "pass"
+            entry.update(status="done" if pass_row else "blocked",
+                         reason="" if pass_row else "the gate row did not pass",
+                         evidence=f"{gate_id}: see the attached gate row and its source")
+
     ensure_stage_def(conn)
     _ensure_pins(conn)
     project = project_for(conn)
@@ -218,6 +267,7 @@ def build(conn: psycopg.Connection, store: Any, *, rows: list[dict[str, Any]],
     output_ids = [version["id"]]
     for name, content in (
             ("source_tree.json", json.dumps(tree, indent=2, sort_keys=True) + "\n"),
+            ("m1-battery-record.json", json.dumps(battery, indent=2, sort_keys=True) + "\n"),
             ("m2-checklist.json", json.dumps(checklist, indent=2, sort_keys=True) + "\n"),
             ("m2-asks.json", json.dumps(asks, indent=2, sort_keys=True) + "\n")):
         doc = selfbundle._version(conn, store, project_id=project["id"],
@@ -227,8 +277,7 @@ def build(conn: psycopg.Connection, store: Any, *, rows: list[dict[str, Any]],
     attempts.finish(conn, attempt["id"], status="ok", output_version_ids=output_ids,
                     serving_transport="stub")
     selfbundle.record_evidence(conn, store, attempt["id"],
-                               _evidence(rows, tree_hash=tree["tree_sha256"],
-                                         tool_version=tool_version),
+                               items,
                                tree["tree_sha256"], stage_key=STAGE_KEY)
     stage = projects.stage_row(conn, project["id"], STAGE_KEY)
     stage = state.transition(conn, stage, "gating", actor="orchestrator",
@@ -236,6 +285,4 @@ def build(conn: psycopg.Connection, store: Any, *, rows: list[dict[str, Any]],
     bundle = bundles.create_bundle(conn, stage, store, expected_tree_hash=tree["tree_sha256"])
     state.transition(conn, stage, "in_review", actor="orchestrator",
                      reason=f"gates recorded for round {stage['outer_round']}")
-    assert_record_matches(root_path, record_dir=record_dir, tree_hash=tree["tree_sha256"],
-                          bundle_gates=[row["gate"] for row in rows])
     return {"bundle": bundle, "tree": tree, "attempt": attempt, "project": project}

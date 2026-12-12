@@ -1,40 +1,27 @@
 """The M2 row state: a narrow dump of the tables the nine rows read, and the loader for it.
 
-Six of the nine M2 row builders read a database rather than a file: the router and pin rows read
-attempts and decisions, the quota row reads tolerances and reported usage, the breakers row reads
-the circuit counters, the egress row reads the refusals. The battery runs against one temporary
-database on the runner and that database is gone when the job ends, so a bundle built afterwards
-would either have no state to read or would read a state from somewhere else and cite a run it did
-not read. This is the narrow answer: dump exactly those tables beside the battery's evidence, with
-a manifest naming the run, the commit and the tree, and refuse the file at load time if its tree is
-not the tree the bundle is being written against.
-
-The table list is by name and nothing else is dumped. A whole-database dump would carry every other
-table the suite ever wrote, and a row that reads it could quote state no builder ever asked for.
+Capture the database tables read by M2 and their registry dependencies. The dump and table
+fingerprints share one PostgreSQL snapshot. Restore into a fresh migrated database without seeding
+it from fixtures. Only the migration's three baseline tolerances are replaced before import.
 """
 from __future__ import annotations
 
 import argparse
 import json
 import os
-import re
 import subprocess
 import sys
 from pathlib import Path
 from typing import Any
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 2
 STATE_FILE = "m2-row-state.sql"
 MANIFEST_FILE = "m2-row-state.json"
 DATABASE = "pipe_gates"
 TABLES = (
-    "provider",
-    "stage_model_pin",
-    "quota_tolerance",
-    "quota_state",
-    "attempt",
-    "routing_decision",
-    "event_log",
+    "pack", "pack_pair", "project", "stage_def", "stage", "gate_def",
+    "provider", "provider_terms", "model_registry", "stage_model_pin", "quota_tolerance",
+    "quota_state", "attempt", "routing_decision", "event_log", "artifact", "artifact_version",
 )
 
 
@@ -312,18 +299,22 @@ def dump(*, dsn: str, out_dir: Path, run_id: str, commit: str,
     tables: list[str] = []
     for table in TABLES:
         tables.extend(["--table", table])
-    with state_path.open("wb") as handle:
-        subprocess.run(
-            [_bin("pg_dump"), "--data-only", "--inserts", "--no-owner", "--no-privileges",
-             "--disable-triggers",
-             *tables, "--dbname", dsn],
-            stdout=handle, check=True)
-    # pg_dump writes one INSERT per row. A load merges into a database the migrations have already
-    # populated, so every insert is made idempotent here rather than by truncating the target: the
-    # database forbids TRUNCATE on its append-only tables, and that rule is right.
-    text = state_path.read_text(encoding="utf-8")
-    rewritten = re.sub(r"^(INSERT INTO .*);$", r"\1 ON CONFLICT DO NOTHING;", text, flags=re.M)
-    state_path.write_text(rewritten, encoding="utf-8")
+    import psycopg
+
+    from pipe.m2rows import table_fingerprints
+
+    with psycopg.connect(dsn) as conn:
+        conn.execute("SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY")
+        snapshot = conn.execute("SELECT pg_export_snapshot()").fetchone()
+        assert snapshot is not None
+        fingerprints = table_fingerprints(conn, TABLES)
+        with state_path.open("wb") as handle:
+            subprocess.run(
+                [_bin("pg_dump"), "--data-only", "--inserts", "--no-owner", "--no-privileges",
+                 "--disable-triggers", "--snapshot", str(snapshot[0]), *tables, "--dbname", dsn],
+                stdout=handle, check=True)
+    from hashlib import sha256
+
     manifest = {
         "schema_version": SCHEMA_VERSION,
         "run_id": run_id,
@@ -331,7 +322,9 @@ def dump(*, dsn: str, out_dir: Path, run_id: str, commit: str,
         "tree_sha256": tree_hash(root),
         "tables": list(TABLES),
         "file": STATE_FILE,
-        "rows": state_path.read_text(encoding="utf-8").count("\nINSERT INTO "),
+        "rows": sum(item["rows"] for item in fingerprints.values()),
+        "table_fingerprints": fingerprints,
+        "sql_sha256": sha256(state_path.read_bytes()).hexdigest(),
     }
     (out_dir / MANIFEST_FILE).write_text(json.dumps(manifest, indent=2, sort_keys=True) + "\n",
                                          encoding="utf-8")
@@ -339,11 +332,7 @@ def dump(*, dsn: str, out_dir: Path, run_id: str, commit: str,
 
 
 def load(*, dsn: str, state_dir: Path, expect_tree_hash: str) -> dict[str, Any]:
-    """Load the state into ``dsn`` after proving it belongs to the tree being written.
-
-    The target is a migrated database and not a seeded one: the dump carries the registry rows it
-    was taken with, so a seeded target would collide with them rather than agree with them.
-    """
+    """Restore into an unseeded migrated database; refuse bytes or rows that differ from the manifest."""
     manifest_path = state_dir / MANIFEST_FILE
     if not manifest_path.exists():
         raise RowStateRefused(f"no row state manifest at {manifest_path}")
@@ -362,11 +351,81 @@ def load(*, dsn: str, state_dir: Path, expect_tree_hash: str) -> dict[str, Any]:
     state_path = state_dir / str(manifest.get("file") or STATE_FILE)
     if not state_path.exists():
         raise RowStateRefused(f"the manifest names {state_path.name} and there is no such file")
+    from hashlib import sha256
+
+    import psycopg
+    from psycopg import sql
+
+    from pipe.m2rows import table_fingerprints
+
+    if manifest.get("tables") != list(TABLES) or set(manifest.get("table_fingerprints", {})) != set(TABLES):
+        raise RowStateRefused("the dump does not cover exactly the required tables")
+    if sha256(state_path.read_bytes()).hexdigest() != manifest.get("sql_sha256"):
+        raise RowStateRefused("the SQL bytes do not match the manifest")
+    with psycopg.connect(dsn) as conn:
+        for table in TABLES:
+            if table == "quota_tolerance":
+                keys = conn.execute("SELECT id FROM quota_tolerance ORDER BY id").fetchall()
+                if keys != [("initial",), ("initial-input",), ("initial-output",)]:
+                    raise RowStateRefused("the target does not contain only migration tolerances")
+                continue
+            populated = conn.execute(sql.SQL("SELECT EXISTS (SELECT 1 FROM {})").format(
+                sql.Identifier("public", table))).fetchone()
+            if populated and populated[0]:
+                raise RowStateRefused(f"restore requires an unseeded target: {table} is populated")
+    # Remove the migrations' baseline in the same transaction as the restore. Plain INSERTs
+    # deliberately raise on collisions; neither a partial load nor a silent no-op is a snapshot.
     subprocess.run(
-        [_bin("psql"), "--dbname", dsn, "-v", "ON_ERROR_STOP=1",
-         "-f", str(state_path)],
+        [_bin("psql"), "--no-psqlrc", "--single-transaction", "--dbname", dsn,
+         "-v", "ON_ERROR_STOP=1", "-c", "DELETE FROM public.quota_tolerance", "-f", str(state_path)],
         check=True)
+    with psycopg.connect(dsn) as conn:
+        actual = table_fingerprints(conn, TABLES)
+    if actual != manifest["table_fingerprints"]:
+        wrong = [table for table in TABLES if actual[table] != manifest["table_fingerprints"][table]]
+        raise RowStateRefused(f"loaded snapshot does not match the manifest: {', '.join(wrong)}")
     return manifest
+
+
+def assemble(*, dsn: str, record: Path, out: Path) -> dict[str, Any]:
+    """Restore the committed snapshot without a seed, then record and render its nine rows."""
+    import psycopg
+    from psycopg.rows import dict_row
+
+    from pipe import adapters, bundles, context, db, m2rows, m2stage, migrate, paths, projects, quota
+    from pipe.store import ArtifactStore
+
+    with psycopg.connect(dsn, row_factory=dict_row, autocommit=True) as conn:
+        db.configure(conn)
+        migrate.up(conn)
+        manifest = load(dsn=dsn, state_dir=record, expect_tree_hash=tree_hash())
+        capture = json.loads((record / "capture.json").read_text(encoding="utf-8"))
+        if capture.get("commit") != manifest["commit"] or str(capture.get("ci_run_id")) != str(manifest["run_id"]):
+            raise RowStateRefused("the canary capture is not from the snapshot's run and commit")
+        rows = [m2rows.router_row(conn), m2rows.pins_row(conn),
+                m2rows.quota_row(conn, tolerance=quota.tolerance(conn)),
+                m2rows.breakers_row(conn), m2rows.egress_row(conn), m2rows.canary_row(capture),
+                m2rows.adapters_row(implemented=adapters.implemented, build=adapters.build),
+                m2rows.packer_row([context.Item(key="brief", priority="P0", text="a" * 400),
+                                   context.Item(key="contract", priority="P1", text="b" * 400),
+                                   context.Item(key="notes", priority="P3", text="c" * 4000)], budget=300)]
+        # The probe writes synthetic stage/attempt/artifact rows. Fingerprint the source first,
+        # then roll those writes back so the provider counts in the final bundle remain honest.
+        snapshot = m2rows.table_fingerprints(conn, m2rows.DRIVE_TABLES["M2-CHAOS"])
+        with conn.transaction(force_rollback=True):
+            project = projects.create_project(conn, name="m2-chaos-evidence", data_class="synthetic",
+                                              frontend_pack_id="frontend-react",
+                                              backend_pack_id="backend-node")
+            rows.append(m2rows.chaos_row(conn, project_id=project["id"], source_snapshot=snapshot))
+        store = ArtifactStore(out / "store")
+        fixtures = paths.fixtures_dir()
+        result = m2stage.build(conn, store, rows=rows, record_dir=record,
+                               checklist=json.loads((fixtures / "m2_checklist.json").read_text()),
+                               asks=json.loads((fixtures / "m2_asks.json").read_text()))
+        bundle = result["bundle"]
+        written = bundles.write_bundle(conn, store, bundle["id"], outdir=str(out))
+        return {"bundle_id": str(bundle["id"]), "bundle_hash": bundle["bundle_hash"], "path": written["path"],
+                "rows": [{key: row[key] for key in ("gate", "status", "source")} for row in rows]}
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -391,6 +450,11 @@ def main(argv: list[str] | None = None) -> int:
     put.add_argument("--state", required=True, type=Path)
     put.add_argument("--expect-tree-hash", required=True)
 
+    signing = sub.add_parser("assemble", help="record and render the nine M2 rows from a verified run")
+    signing.add_argument("--dsn", default=None)
+    signing.add_argument("--state", required=True, type=Path)
+    signing.add_argument("--out", required=True, type=Path)
+
     args = parser.parse_args(argv)
     if args.command == "provision":
         print(provision(directory=args.dir, github_env=args.github_env))
@@ -413,6 +477,9 @@ def main(argv: list[str] | None = None) -> int:
             print(f"refused: {refused}", file=sys.stderr)
             return 1
         print(json.dumps(manifest, indent=2, sort_keys=True))
+        return 0
+    if args.command == "assemble":
+        print(json.dumps(assemble(dsn=dsn, record=args.state, out=args.out), indent=2))
         return 0
     try:
         manifest = load(dsn=dsn, state_dir=args.state, expect_tree_hash=args.expect_tree_hash)

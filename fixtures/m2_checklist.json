@@ -3,7 +3,7 @@
     "id": "M2-01",
     "text": "one routing decision per attempt, before the reservation",
     "status": "open",
-    "evidence": "src/pipe/routed_call.py decides once and a retry re-reads the decision; no row recorded yet",
+    "evidence": "M2-ROUTER: inspect the attempt and routing-decision counts in the attached row",
     "reason": "the row needs a bundle that carries the decision ids for a stage's attempts"
   },
   {
@@ -36,10 +36,10 @@
   },
   {
     "id": "M2-06",
-    "text": "the context packer and the deviation flag",
+    "text": "the context packer preserves protected content",
     "status": "open",
-    "evidence": "the packer and the deviation record exist in the battery",
-    "reason": "the row needs the packed brief's hash and the deviation it recorded"
+    "evidence": "M2-PACKER: inspect the pack hash and protected items",
+    "reason": "the separate deviation test is referenced in the unmeasured paragraph"
   },
   {
     "id": "M2-07",
@@ -87,7 +87,7 @@
     "id": "M2-C04",
     "text": "the M1 battery green on M2's own tree",
     "status": "open",
-    "evidence": "the battery ran green on an earlier tree; it has not run on this one",
-    "reason": "the row needs a battery run naming this tree's commit"
+    "evidence": "the CI battery evidence matching the bundle source commit and tree",
+    "reason": "the bundle must verify the matching record before naming the pass"
   }
 ]

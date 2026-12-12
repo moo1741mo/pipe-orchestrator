@@ -41,7 +41,7 @@
       "id": "M2-PACKER",
       "version": 1,
       "blocking": true,
-      "name": "the context packer and the deviation flag: what the model saw, and where it left the brief",
+      "name": "the context packer: protected content stays intact",
       "checklist": "M2-06"
     },
     {

@@ -481,7 +481,21 @@ def _header(conn: psycopg.Connection, store: ArtifactStore, bundle: dict[str, An
                 "commit, and this line is the reason. The run the digest comes from is the run the "
                 "checklist cites in section 5.")
     lines.append(_provider_state_line(conn, project, commit))
-    lines.append(_live_validation(conn, bundle))
+    if stage["stage_key"] == "m2_gate":
+        battery_ref = db.q1(conn, "SELECT v.storage_ref FROM artifact_version v "
+                            "JOIN artifact a ON a.id=v.artifact_id WHERE a.logical_name=%s AND v.id=ANY(%s)",
+                            ("m2_gate/m1-battery-record.json", list(bundle["version_ids"])))
+        if battery_ref:
+            record = json.loads(store.get(battery_ref["storage_ref"]))
+            lines.append(f"live_validation: CI run {record['run_id']}, {len(record['gates'])} successful "
+                         "battery executions with exit codes and start times on the named tree; "
+                         "this line claims no live provider call. The attached M2 results are "
+                         "script-driven rows, not additional CI battery executions.")
+        else:
+            lines.append("live_validation: unknown (matching CI battery record not attached; "
+                         "no live provider call is claimed)")
+    else:
+        lines.append(_live_validation(conn, bundle))
     if pack_pair:
         lines.append(
             f"pack_pair: {project['frontend_pack_id']}@{pack_pair['frontend_version']} + "
@@ -721,7 +735,8 @@ def _checklist(conn: psycopg.Connection, store: ArtifactStore, stage: dict[str, 
     lines = ["5. CHECKLIST"]
     output = _agent_output(conn, store, stage)
     filled = {item["id"]: item for item in output.get("checklist", [])}
-    expected = catalog.get("checklists", {}).get(stage["stage_key"], [])
+    expected = (output.get("checklist", []) if stage["stage_key"] == "m2_gate"
+                else catalog.get("checklists", {}).get(stage["stage_key"], []))
     if not expected:
         lines.append("<no checklist defined for this stage>")
         return lines
@@ -1066,7 +1081,8 @@ def _quota_block(conn: psycopg.Connection, project: dict[str, Any]) -> list[str]
     return lines
 
 
-def _unmeasured_block(conn: psycopg.Connection, project: dict[str, Any]) -> list[str]:
+def _unmeasured_block(conn: psycopg.Connection, project: dict[str, Any],
+                      bundle: dict[str, Any]) -> list[str]:
     """What this bundle does not measure. Written even when the list is short, because a bundle
     that stays silent about a gap reads as a bundle that has none."""
     lines = ["--- unmeasured or incomplete results ---"]
@@ -1106,10 +1122,17 @@ def _unmeasured_block(conn: psycopg.Connection, project: dict[str, Any]) -> list
     if drafts:
         findings.append("the terms review is not recorded for "
                         f"{', '.join(drafts)}: nothing about their terms is claimed here")
-    findings.append("this bundle does not measure the model bake-off, the canary, the egress "
-                    "allowlist or the token reconciliation: the first three are separate gates and "
-                    "the reconciliation is judged per attempt at the accounting boundary, and a "
-                    "bundle that stayed silent about them would read as if it had run them")
+    carried = {row["gate_def_id"] for row in gates.results_for_bundle(conn, bundle["id"])}
+    if any(gate.startswith("M2-") for gate in carried):
+        for gate, name in {"M2-CANARY": "canary", "M2-EGRESS": "egress allowlist",
+                           "M2-QUOTA": "token reconciliation"}.items():
+            if gate not in carried:
+                findings.append(f"the bundle does not carry {gate}: no {name} gate result is claimed")
+    else:
+        findings.append("this bundle does not measure the model bake-off, the canary, the egress "
+                        "allowlist or the token reconciliation: the first three are separate gates and "
+                        "the reconciliation is judged per attempt at the accounting boundary, and a "
+                        "bundle that stayed silent about them would read as if it had run them")
     lines.extend(f"not measured: {finding}" for finding in findings)
     return lines
 
@@ -1165,7 +1188,7 @@ def _provider_evidence(conn: psycopg.Connection, store: ArtifactStore, bundle: d
     lines += _dormant_block(conn, project, commit)
     lines += _terms_block(conn, project)
     lines += _quota_block(conn, project)
-    lines += _unmeasured_block(conn, project)
+    lines += _unmeasured_block(conn, project, bundle)
     lines.append("")
     return lines
 

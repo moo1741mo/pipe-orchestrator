@@ -90,14 +90,17 @@ def test_the_built_state_round_trips_and_the_six_database_rows_read_it(dsn, pg_u
         target_dsn = make_conninfo(pg_uri, dbname=target)
         with psycopg.connect(target_dsn, row_factory=dict_row, autocommit=True) as fresh:
             db.configure(fresh)
-            from pipe import migrate, registry
+            from pipe import migrate
 
-            # The same registry the source was seeded with, and the loader merges: every insert in
-            # the file carries ON CONFLICT DO NOTHING, so the target's own seeded rows stay.
             migrate.up(fresh)
-            registry.seed(fresh)
             m2_row_state.load(dsn=target_dsn, state_dir=tmp_path,
                               expect_tree_hash=manifest["tree_sha256"])
+            assert fresh.execute("SELECT primary_model_id FROM stage_model_pin "
+                                 "WHERE stage_key='requirements' AND role='author'").fetchone() == {
+                                     "primary_model_id": "stub-author-v1"}
+            with pytest.raises(m2_row_state.RowStateRefused, match="unseeded target"):
+                m2_row_state.load(dsn=target_dsn, state_dir=tmp_path,
+                                  expect_tree_hash=manifest["tree_sha256"])
             rows = {
                 "M2-ROUTER": m2rows.router_row(fresh),
                 "M2-PINS": m2rows.pins_row(fresh),
