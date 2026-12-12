@@ -187,6 +187,19 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt -r requirements-dev.txt
           python -m pip install -e .
+      - name: lift the AppArmor restriction on unprivileged user namespaces
+        # Copied from the canary job above, which needs it for its network namespace. The two
+        # pytest jobs need it for the same reason: two canary scenarios unshare a namespace, and
+        # without this the hosted image denies it and they fail for the runner rather than for the
+        # code. A job that fails for its host is a red nobody can act on.
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || echo "no such sysctl on this kernel"
+          if unshare -rn true; then
+            echo "unshare -rn: ok"
+          else
+            echo "::error::unshare -rn true is denied after lifting the AppArmor restriction"
+            exit 1
+          fi
       - name: the gate battery
         id: gates
         run: python scripts/m1_gates.py --out var/m1ev/evidence.json
@@ -260,6 +273,19 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt -r requirements-dev.txt
           python -m pip install -e .
+      - name: lift the AppArmor restriction on unprivileged user namespaces
+        # Copied from the canary job above, which needs it for its network namespace. The two
+        # pytest jobs need it for the same reason: two canary scenarios unshare a namespace, and
+        # without this the hosted image denies it and they fail for the runner rather than for the
+        # code. A job that fails for its host is a red nobody can act on.
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 || echo "no such sysctl on this kernel"
+          if unshare -rn true; then
+            echo "unshare -rn: ok"
+          else
+            echo "::error::unshare -rn true is denied after lifting the AppArmor restriction"
+            exit 1
+          fi
       - name: typecheck - M1-TYPECHECK
         run: python -m mypy src
       - name: inventory - M1-INVENTORY
