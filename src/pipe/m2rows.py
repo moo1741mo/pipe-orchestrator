@@ -356,3 +356,141 @@ def pins_row(conn: psycopg.Connection) -> dict[str, Any]:
         "status": status, "raw_output": "\n".join(lines), "findings": findings,
         "pins": len(pins), "attempts": len(attempts), "unrouted": unrouted,
     }
+
+
+PACKER_GATE_ID = "M2-PACKER"
+ROUTER_GATE_ID = "M2-ROUTER"
+
+
+def router_row(conn: psycopg.Connection) -> dict[str, Any]:
+    """The M2-ROUTER row: one decision per attempt, naming the model the attempt used.
+
+    The failure this row exists to catch is a retry that decides again: a second decision for one
+    attempt means the route was chosen twice, and the attempt's record then says whichever decision
+    was written last. A decision that names a different model from the attempt is the same failure
+    seen from the other side.
+    """
+    rows = db.q(
+        conn,
+        """
+        SELECT a.id AS attempt_id, a.model_id AS attempt_model, a.provider_id AS attempt_provider,
+               count(d.id) AS decisions,
+               min(d.model_id) AS decision_model, min(d.provider_id) AS decision_provider
+          FROM attempt a LEFT JOIN routing_decision d ON d.attempt_id = a.id
+         GROUP BY a.id, a.model_id, a.provider_id
+         ORDER BY a.id
+        """,
+    )
+    findings = router_findings(rows)
+    lines = [f"{ROUTER_GATE_ID} v{ROUTER_VERSION}: one routing decision per attempt", "",
+             f"attempts: {len(rows)}, decisions: {sum(int(r['decisions']) for r in rows)}"]
+    status = "fail" if findings else "pass"
+    lines.append("")
+    lines.append(f"verdict: {status}"
+                 + ("" if not findings else " - " + "; ".join(f["detail"] for f in findings)))
+    return {"gate": ROUTER_GATE_ID, "version": ROUTER_VERSION,
+            "name": "one routing decision per attempt, written before the reservation and the call",
+            "status": status, "raw_output": "\n".join(lines), "findings": findings,
+            "attempts": len(rows)}
+
+
+def router_findings(rows: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """What is wrong with these attempt-and-decision rows, if anything.
+
+    Split from the query so the check can be proved against rows that disagree. The database is what
+    stops the real thing: it refuses a second decision for one attempt, and the data-class trigger
+    refuses an attempt whose model is moved to another provider's, so a disagreement cannot be
+    produced through the application. A check that only ever sees rows it cannot fault proves
+    nothing, which is why this part is fed its own rows.
+    """
+    findings: list[dict[str, Any]] = []
+    for row in rows:
+        decisions = int(row["decisions"])
+        if decisions == 0:
+            findings.append({"kind": "no_decision", "attempt_id": str(row["attempt_id"]),
+                             "detail": f"attempt {row['attempt_id']} has no routing decision"})
+            continue
+        if decisions > 1:
+            findings.append({"kind": "decided_more_than_once",
+                             "attempt_id": str(row["attempt_id"]),
+                             "detail": (f"attempt {row['attempt_id']} has {decisions} routing "
+                                        "decisions, so the route was chosen more than once")})
+        if (str(row["decision_model"]) != str(row["attempt_model"])
+                or str(row["decision_provider"]) != str(row["attempt_provider"])):
+            findings.append({"kind": "decision_disagrees_with_the_attempt",
+                             "attempt_id": str(row["attempt_id"]),
+                             "detail": (f"attempt {row['attempt_id']} used "
+                                        f"{row['attempt_provider']}/{row['attempt_model']} and its "
+                                        f"decision names {row['decision_provider']}/"
+                                        f"{row['decision_model']}")})
+    return findings
+
+
+def packer_findings(record: dict[str, Any], protected_keys: list[str],
+                    budget: int) -> list[dict[str, Any]]:
+    """What is wrong with a pack record, if anything.
+
+    Split from the call so the branch that matters can be proved: the packer refuses rather than
+    cutting protected content, so a pack record with a P0 missing cannot be produced by calling it.
+    A check that only ever sees records it cannot fault proves nothing, and this is the failure the
+    row exists to catch, so it is fed a doctored record in the test.
+    """
+    findings: list[dict[str, Any]] = []
+    kept = [str(key) for key in record.get("kept_protected") or []]
+    for key in protected_keys:
+        if key not in kept:
+            findings.append({"kind": "protected_item_cut", "key": key,
+                             "detail": (f"{key} is P0 or P1 and is not in the pack: protected "
+                                        "content was cut to fit the budget")})
+    if int(record.get("tokens") or 0) > budget:
+        findings.append({"kind": "pack_over_budget",
+                         "detail": (f"the pack holds {record.get('tokens')} tokens against a budget "
+                                    f"of {budget}")})
+    return findings
+
+
+def packer_row(items: list[Any], budget: int, *, summarise: Any = None) -> dict[str, Any]:
+    """The M2-PACKER row: what the model saw, and that no protected content was cut to fit.
+
+    The failure this row exists to catch is a P0 truncated under an over-budget input. The packer
+    refuses rather than cutting protected content, so the row is red when protected content is
+    missing from the pack it produced, and red when the packer refuses because the protected content
+    does not fit: both are the same fact, said from either side.
+    """
+    from . import context
+    from .failures import ContextOverflow
+
+    protected_keys = sorted(item.key for item in items if item.priority in context.PROTECTED)
+    try:
+        packed = context.pack(items, budget=budget, summarise=summarise)
+    except ContextOverflow as refused:
+        return {
+            "gate": PACKER_GATE_ID, "version": ROUTER_VERSION,
+            "name": "the context packer and the deviation flag",
+            "status": "fail",
+            "raw_output": (f"{PACKER_GATE_ID}: the packer refused this input: {refused}. A pack that "
+                           "cannot fit protected content is refused rather than truncated, and this "
+                           "row records the refusal rather than a pass"),
+            "findings": [{"kind": "protected_content_does_not_fit", "detail": str(refused)}],
+            "protected_keys": protected_keys,
+        }
+    record = packed.record
+    kept = [str(key) for key in record.get("kept_protected") or []]
+    findings = packer_findings(record, protected_keys, budget)
+    lines = [f"{PACKER_GATE_ID} v{ROUTER_VERSION}: the context packer and the deviation flag", "",
+             f"budget: {budget}, packed: {record.get('tokens')} tokens, "
+             f"reduced: {record.get('reduced')}",
+             f"protected kept: {kept}",
+             f"removed: {record.get('removed') or 'none'}",
+             f"summarised: {record.get('summarised') or 'none'}",
+             f"pack hash: {record.get('pack_hash')}"]
+    status = "fail" if findings else "pass"
+    lines.append("")
+    lines.append(f"verdict: {status}"
+                 + ("" if not findings else " - " + "; ".join(f["detail"] for f in findings)))
+    return {"gate": PACKER_GATE_ID, "version": ROUTER_VERSION,
+            "name": "the context packer and the deviation flag: what the model saw, and where it "
+                    "left the brief",
+            "status": status, "raw_output": "\n".join(lines), "findings": findings,
+            "protected_keys": protected_keys, "pack_hash": record.get("pack_hash"),
+            "removed": record.get("removed"), "summarised": record.get("summarised")}

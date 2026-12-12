@@ -264,3 +264,103 @@ def test_the_pins_row_goes_red_when_a_pin_has_no_provenance(conn):
                    "WHERE stage_key = 'requirements' AND role = 'author'")
     assert row["status"] == "fail"
     assert any(finding["kind"] == "pin_without_provenance" for finding in row["findings"])
+
+
+# --- M2-ROUTER and M2-PACKER ------------------------------------------------------------------
+
+
+def test_the_router_check_faults_rows_that_disagree_with_their_decision():
+    """The failure the row exists to catch, proved on rows the database will not let us build.
+
+    It refuses a second decision for one attempt, and the data-class trigger refuses an attempt
+    whose model moves to another provider, so a disagreement cannot be produced through the
+    application. The check is therefore proved against rows: a decision naming another model, and
+    two decisions for one attempt, are both findings.
+    """
+    from pipe import m2rows
+
+    disagreeing = [{"attempt_id": "a1", "attempt_model": "stub-author-v1",
+                    "attempt_provider": "local-stub", "decisions": 1,
+                    "decision_model": "stub-critic-v1", "decision_provider": "local-stub"}]
+    findings = m2rows.router_findings(disagreeing)
+    assert [finding["kind"] for finding in findings] == ["decision_disagrees_with_the_attempt"]
+    twice = [{"attempt_id": "a2", "attempt_model": "stub-author-v1",
+              "attempt_provider": "local-stub", "decisions": 2,
+              "decision_model": "stub-author-v1", "decision_provider": "local-stub"}]
+    assert [finding["kind"] for finding in m2rows.router_findings(twice)] == [
+        "decided_more_than_once"]
+    unrouted = [{"attempt_id": "a3", "attempt_model": "stub-author-v1",
+                 "attempt_provider": "local-stub", "decisions": 0,
+                 "decision_model": None, "decision_provider": None}]
+    assert [finding["kind"] for finding in m2rows.router_findings(unrouted)] == ["no_decision"]
+    agreeing = [{"attempt_id": "a4", "attempt_model": "stub-author-v1",
+                 "attempt_provider": "local-stub", "decisions": 1,
+                 "decision_model": "stub-author-v1", "decision_provider": "local-stub"}]
+    assert m2rows.router_findings(agreeing) == []
+
+
+def test_the_database_refuses_a_second_decision_for_one_attempt(conn, project):
+    """The invariant the router row rests on, proved where it is enforced."""
+    from types import SimpleNamespace
+
+    import psycopg
+    import pytest as _pytest
+
+    from pipe import pins, projects
+
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    db.x(conn, """
+        INSERT INTO attempt (id, stage_id, outer_round, inner_index, kind, tier, provider_id,
+                             model_id, prompt_hash, input_bundle_hash, idempotency_key, status)
+        VALUES ('00000000-0000-0000-0000-00000000beef', %s, 1, 0, 'author', 'T1', 'local-stub',
+                'stub-author-v1', 'p', 'i', 'router-probe', 'parked')
+        ON CONFLICT (id) DO NOTHING
+        """, (stage["id"],))
+    attempt_id = "00000000-0000-0000-0000-00000000beef"
+    pins.record_decision(conn, attempt_id=attempt_id, stage_key="requirements", role="author",
+                         activation=SimpleNamespace(provider="local-stub"), project=project)
+    with _pytest.raises((psycopg.errors.UniqueViolation, psycopg.errors.RaiseException)):
+        pins.record_decision(conn, attempt_id=attempt_id, stage_key="requirements",
+                             role="author",
+                             activation=SimpleNamespace(provider="local-stub"), project=project)
+
+
+def test_the_packer_row_goes_red_when_protected_content_cannot_fit():
+    """The failure the row exists to catch: a P0 that has to be cut to fit an over-budget input."""
+    from pipe import context, m2rows
+
+    items = [context.Item(key="brief", priority="P0", text="x" * 4000)]
+    row = m2rows.packer_row(items, budget=100)
+    assert row["status"] == "fail", row["raw_output"]
+    assert any(finding["kind"] == "protected_content_does_not_fit" for finding in row["findings"])
+
+
+def test_the_packer_row_is_green_when_it_drops_p3_and_keeps_every_protected_item():
+    from pipe import context, m2rows
+
+    items = [
+        context.Item(key="brief", priority="P0", text="a" * 400),
+        context.Item(key="contract", priority="P1", text="b" * 400),
+        context.Item(key="notes", priority="P3", text="c" * 4000),
+    ]
+    row = m2rows.packer_row(items, budget=300)
+    assert row["status"] == "pass", row["raw_output"]
+    assert row["protected_keys"] == ["brief", "contract"]
+    assert "notes" in row["removed"], row["removed"]
+
+
+def test_the_packer_check_faults_a_pack_record_with_a_protected_item_missing():
+    """The failure the row exists to catch, proved on a record the packer will not produce.
+
+    The packer refuses rather than cutting P0 or P1, so a truncated protected item cannot be
+    produced by calling it. The check is fed the record that would be produced if it did.
+    """
+    from pipe import m2rows
+
+    doctored = {"kept_protected": ["contract"], "tokens": 200, "removed": ["brief"],
+                "summarised": [], "pack_hash": "x"}
+    findings = m2rows.packer_findings(doctored, ["brief", "contract"], 300)
+    assert [finding["kind"] for finding in findings] == ["protected_item_cut"]
+    assert findings[0]["key"] == "brief"
+    assert m2rows.packer_findings({"kept_protected": ["brief", "contract"], "tokens": 200},
+                                  ["brief", "contract"], 300) == []
