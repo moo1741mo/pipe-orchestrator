@@ -473,3 +473,62 @@ def test_every_gate_in_the_set_has_a_row_builder():
     assert sorted(builders) == gates, (
         f"gates without a builder: {sorted(set(gates) - set(builders))}; "
         f"builders without a gate: {sorted(set(builders) - set(gates))}")
+
+
+# --- the bundle path: rows become an artifact that names its own commit --------------------------
+
+
+def _rows_for_every_gate(*, tree_hash: str | None = None) -> list[dict]:
+    from pipe import selfbundle
+
+    tree_hash = tree_hash or selfbundle.source_tree(paths.ROOT)["tree_sha256"]
+    return [{"gate": gate["id"], "version": gate["version"], "name": gate["name"],
+             "status": "pass", "raw_output": f"{gate['id']}: recorded by the test",
+             "source_tree_hash": tree_hash}
+            for gate in m2stage.gate_set()["gates"]]
+
+
+def test_the_m2_path_records_the_rows_and_builds_a_bundle_that_names_its_tree(conn, store):
+    from pipe import m2stage, projects, selfbundle
+
+    tree = selfbundle.source_tree(paths.ROOT)
+    result = m2stage.build(conn, store, rows=_rows_for_every_gate(),
+                           checklist=[{"id": "M2-01", "text": "x", "status": "open",
+                                       "evidence": "", "reason": "r"}],
+                           asks=["ASK 1 (reviewer): verdict."])
+    bundle = result["bundle"]
+    assert bundle["stage_id"] == result["attempt"]["stage_id"]
+    stage = projects.stage_row(conn, result["project"]["id"], m2stage.STAGE_KEY)
+    assert stage["state"] == "in_review", stage["state"]
+    rows = db.q(conn, "SELECT * FROM gate_result WHERE bundle_id = %s", (bundle["id"],))
+    assert len(rows) == 8, [row["gate_def_id"] for row in rows]
+    assert {row["source_tree_hash"] for row in rows} == {tree["tree_sha256"]}
+    assert bundle["version_ids"], "the bundle carries the artifacts of the attempt"
+
+
+def test_the_m2_path_refuses_evidence_from_another_tree(conn, store):
+    """The refusal that keeps a row from being written from a tree the bundle does not name."""
+    import pytest as _pytest
+
+    from pipe import m2stage, selfbundle
+
+    with _pytest.raises(selfbundle.BundleError, match="this bundle is tree"):
+        m2stage.build(conn, store, rows=_rows_for_every_gate(tree_hash="b" * 64),
+                      checklist=[], asks=[])
+
+
+def test_the_m2_bundle_names_what_this_stage_did_not_measure(conn, store):
+    """Section 10 carries the stage's own gaps, regenerated for M2 and not replayed from M1."""
+    from pipe import bundles, m2stage, selfbundle
+
+    result = m2stage.build(conn, store, rows=_rows_for_every_gate(),
+                           checklist=[{"id": "M2-01", "text": "x", "status": "open",
+                                       "evidence": "", "reason": "r"}],
+                           asks=json.loads((paths.fixtures_dir() / "m2_asks.json").read_text()))
+    body = bundles.render_bundle(conn, store, result["bundle"]["id"])
+    unmeasured = body.split("--- unmeasured or incomplete results ---", 1)[1]
+    assert "20 tasks" in unmeasured, unmeasured
+    assert "18 calls" in unmeasured, unmeasured
+    assert "test_scenario2_an_external_attempt_is_recorded_and_fails_the_canary" in unmeasured
+    assert "test_scenario2_the_permitted_loopback_call_succeeds_and_registers" in unmeasured
+    assert selfbundle.source_tree(paths.ROOT)["tree_sha256"] == result["tree"]["tree_sha256"]

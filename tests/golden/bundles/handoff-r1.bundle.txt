@@ -9,9 +9,9 @@ bundle_hash: 867c744b8c142fc82c6acb619559bd4712e1c8f9c40301c90787b68d196b2032
 hash_rule: bundle_hash = sha256 over the candidate's sorted artifact versions (logical_name, version_no, content_hash), per plan 2.6/2.7; render_hash = sha256 of this rendered text and is stored on the bundle row, so timing text never moves bundle_hash
 input_brief: this stage takes none
 source_commit: <none recorded>
-source_tree: 5ec55b5ec5d1c3aedee88fc8b4d99af9db035498258dd2199cc0f0fc2ede318d (from the gate rows the bundle carries)
+source_tree: 139ba6c385ca9b0f4e95170d16059cd7fe7e26cbd1e05a39caaa5a5094818c31 (from the gate rows the bundle carries)
 working_tree: <not recorded> (no source tree artifact on this bundle)
-providers: activated not recorded in this bundle (it names no commit); dormant (implemented, not activated) groq, local-escalation-author, local-stub, local-stub-critic, openrouter; terms reviewed none; terms draft, no owner review groq, local-escalation-author, local-stub, local-stub-critic, openrouter; the evidence is section 9, the token arithmetic section 10
+providers: activated not recorded in this bundle (it names no commit); dormant (implemented, not activated) groq, local-escalation-author, local-stub, local-stub-critic, openrouter; terms reviewed groq, openrouter; terms draft, no owner review local-escalation-author, local-stub, local-stub-critic; the evidence is section 9, the token arithmetic section 10
 live_validation: none (replay-only evidence: every one of the 6 gate rows is a stub replay, so no command ran; the tree hash above is the tree the replay was recorded for, not a validated run)
 pack_pair: frontend-react@1.0.0 + backend-node@1.0.0 (certified 2026-12-05T00:00:00Z; FIXTURE cert_run_id=cert-golden-react-node-1: no certification run has happened, certification is M6 work)
 pipeline_version: 0.1.0
@@ -30,7 +30,7 @@ zero-deviation statement: no attempt in this round served a model other than the
 attempt be86b36e-3e7c-51a0-b677-fffa614cef4c role author: refused
   pin model: stub-author-v1, provider: local-stub, pinned on: 2026-12-05
   capabilities required: ['json_schema'], model declares: ['json_schema'], capability ok: True
-  data class: synthetic, provider allows: ['synthetic', 'public'], data class ok: True
+  data class: synthetic, provider allows: ['public', 'synthetic'], data class ok: True
   activated provider: None
   reason: no provider is activated
 
@@ -1265,19 +1265,19 @@ provider local-stub-critic: activation state not recorded here; registry models 
 provider openrouter: activation state not recorded here; registry models 3 (3 enabled), stage pins naming it 0, routing decisions in this project 0, attempts 0
 a provider with no entry is refused by name before a transport is built, and the counts above are what this project did with it
 --- terms review ---
-provider groq: state draft, DRAFT, no owner review recorded; terms read on 2026-12-09 by build-side from https://console.groq.com/docs/legal/services-agreement
+provider groq: state reviewed, owner review docs/00-m0-decisions/15-terms-review-2026-12-12.md recorded 2026-12-12; terms read on 2026-12-09 by build-side from https://console.groq.com/docs/legal/services-agreement
   training: Groq is not permitted to use Inputs or Outputs for training or fine-tuning any AI Model Services or other models, unless explicitly granted permission or instructed by Customer (services agreement section 4.2, read 2026-12-11)
   retention: not retained by default; reliability and abuse logs up to 30 days; batch files 30 days; fine-tuning data until deleted; Zero Data Retention available in Data Controls (data page, read 2026-12-11)
   quota: free tier: the account's own limits page is authoritative; the published table is the base
-  record docs/00-m0-decisions/11-owner-decisions-2026-12-09.md at 600fe10c1b8c, sha256 9669c02f1f7a
+  record docs/00-m0-decisions/11-owner-decisions-2026-12-09.md at 29a337fc572a, sha256 9669c02f1f7a
   the record on disk matches the row: yes
   the terms row and the provider row agree on the data classes: yes
-  a live call would be refused today by the terms gate: the terms table for 'groq' is a draft: the owner's review is not recorded, and a builder reading terms is not the owner reviewing them
+  a live call would pass the terms gate today: yes
 provider local-escalation-author: state draft, DRAFT, no owner review recorded; terms read on 2026-12-11 by build-side from local://escalation-author/no-terms
   training: no network: the escalation author is a local slot and never reaches a provider, so there are no terms to read
   retention: nothing leaves the process, so nothing is retained by anyone
   quota: no provider quota: the local slot spends nothing
-  record fixtures/provider_terms.json at 600fe10c1b8c, sha256 e5bab5ac739c
+  record fixtures/provider_terms.json at 29a337fc572a, sha256 a2eb926a9a99
   the record on disk matches the row: yes
   the terms row and the provider row agree on the data classes: yes
   a live call would be refused today by the terms gate: the terms table for 'local-escalation-author' is a draft: the owner's review is not recorded, and a builder reading terms is not the owner reviewing them
@@ -1285,7 +1285,7 @@ provider local-stub: state draft, DRAFT, no owner review recorded; terms read on
   training: no network: the stub adapter answers in process and never reaches a provider, so there are no terms to read
   retention: nothing leaves the process, so nothing is retained by anyone
   quota: no provider quota: the stub spends nothing
-  record fixtures/provider_terms.json at 600fe10c1b8c, sha256 e5bab5ac739c
+  record fixtures/provider_terms.json at 29a337fc572a, sha256 a2eb926a9a99
   the record on disk matches the row: yes
   the terms row and the provider row agree on the data classes: yes
   a live call would be refused today by the terms gate: the terms table for 'local-stub' is a draft: the owner's review is not recorded, and a builder reading terms is not the owner reviewing them
@@ -1293,18 +1293,18 @@ provider local-stub-critic: state draft, DRAFT, no owner review recorded; terms 
   training: no network: the stub adapter answers in process and never reaches a provider, so there are no terms to read
   retention: nothing leaves the process, so nothing is retained by anyone
   quota: no provider quota: the stub spends nothing
-  record fixtures/provider_terms.json at 600fe10c1b8c, sha256 e5bab5ac739c
+  record fixtures/provider_terms.json at 29a337fc572a, sha256 a2eb926a9a99
   the record on disk matches the row: yes
   the terms row and the provider row agree on the data classes: yes
   a live call would be refused today by the terms gate: the terms table for 'local-stub-critic' is a draft: the owner's review is not recorded, and a builder reading terms is not the owner reviewing them
-provider openrouter: state draft, DRAFT, no owner review recorded; terms read on 2026-12-10 by build-side from https://openrouter.ai/terms
-  training: OpenRouter's own terms say some models may store or train on inputs and that, where possible, OpenRouter has opted out; the per-model terms govern, and the pinned model's own Model Terms page was not read, so the per-model training position is unread. The model page carries no training or retention statement to quote. What makes this acceptable is the data class: synthetic and public only, never confidential (sections 6.1 and 6.2 read 2026-12-11; the model page fetched 2026-12-11 and quoted nothing because it states nothing)
-  retention: varies by feature and model; zero data retention and prompt logging are account settings; the prompt logging setting must stay off, because opting in grants a perpetual irrevocable licence (sections 6.2 and 6.3, read 2026-12-11)
+provider openrouter: state reviewed, owner review docs/00-m0-decisions/15-terms-review-2026-12-12.md recorded 2026-12-12; terms read on 2026-12-10 by build-side from https://openrouter.ai/terms
+  training: OpenRouter's own terms say some models may store or train on inputs and that, where possible, OpenRouter has opted out; both pinned model pages were re-read on 2026-12-12 and state no model-level training or retention terms, so the per-model position is unread rather than closed; the pages list the serving providers with a privacy indicator each, which on Muse Ember 1.1 read Safety Retention for Google Vertex and Logs for Meta. Approved for synthetic and public only
+  retention: varies by feature and model; zero data retention and prompt logging are account settings; the prompt logging setting must stay off because opting in grants a perpetual licence over the content sent, and that setting is a fact about the owner's account rather than a published term, so it is a standing requirement checked in the browser if it ever becomes load-bearing; both pinned model pages were re-read on 2026-12-12 and state no model-level retention terms
   quota: free tier: 50 requests a day and 20 a minute for this account, measured; failed attempts count toward the daily 50
-  record docs/00-m0-decisions/14-openrouter-free-2026-12-10.md at 600fe10c1b8c, sha256 fe1b5c3fc4eb
+  record docs/00-m0-decisions/14-openrouter-free-2026-12-10.md at 29a337fc572a, sha256 fe1b5c3fc4eb
   the record on disk matches the row: yes
   the terms row and the provider row agree on the data classes: yes
-  a live call would be refused today by the terms gate: the terms table for 'openrouter' is a draft: the owner's review is not recorded, and a builder reading terms is not the owner reviewing them
+  a live call would pass the terms gate today: yes
 --- quota-wall parking and resumption ---
 no capacity park is recorded for this project, so this bundle claims nothing about parking or resumption; a run that never hit a wall is not evidence that a wall is handled
 completed work appears 2 times for backend round 1 inner 0: resumption duplicated it
@@ -1323,7 +1323,7 @@ not measured: tokens per call for frontend rest on 2 measured call(s), which is 
 not measured: tokens per call for handoff rest on 1 measured call(s), which is a sample and not a rate
 not measured: tokens per call for integration rest on 2 measured call(s), which is a sample and not a rate
 not measured: tokens per call for staging_acceptance rest on 1 measured call(s), which is a sample and not a rate
-not measured: the terms review is not recorded for groq, local-escalation-author, local-stub, local-stub-critic, openrouter: nothing about their terms is claimed here
+not measured: the terms review is not recorded for local-escalation-author, local-stub, local-stub-critic: nothing about their terms is claimed here
 not measured: this bundle does not measure the model bake-off, the canary, the egress allowlist or the token reconciliation: the first three are separate gates and the reconciliation is judged per attempt at the accounting boundary, and a bundle that stayed silent about them would read as if it had run them
 
 10. RECONCILIATION

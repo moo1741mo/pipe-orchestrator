@@ -371,7 +371,8 @@ def _version(conn: psycopg.Connection, store: ArtifactStore, *, project_id: str,
 
 
 def record_evidence(conn: psycopg.Connection, store: ArtifactStore, attempt_id: str,
-                    evidence: list[dict[str, Any]], tree_hash: str) -> int:
+                    evidence: list[dict[str, Any]], tree_hash: str,
+                    stage_key: str = STAGE_KEY) -> int:
     """Store one gate result per evidence item, with the run that produced it.
 
     Refusals, all of them from the round-3 verdict: a gate with no output, a result
@@ -396,7 +397,7 @@ def record_evidence(conn: psycopg.Connection, store: ArtifactStore, attempt_id: 
             VALUES (%s, %s, %s, NULL, %s, %s, 'raw', %s, %s)
             ON CONFLICT (id, version) DO NOTHING
             """,
-            (item["id"], item.get("version", 1), STAGE_KEY, item["name"], item["command"],
+            (item["id"], item.get("version", 1), stage_key, item["name"], item["command"],
              item.get("blocking", True), item.get("version_reason", "")),
         )
         stored = db.q1(conn, "SELECT * FROM gate_def WHERE id = %s AND version = %s",

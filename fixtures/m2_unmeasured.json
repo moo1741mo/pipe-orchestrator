@@ -1,0 +1,5 @@
+[
+  "the bake-off measured one model, groq-gpt-oss-120b, at 9 tasks and 18 calls over two runs each. The recorded minimum is 20 tasks, so this is a sample under that minimum and no tier is claimed from it: it is reported as a number with its disagreement count, not as a gate.",
+  "two canary scenarios are only reachable from the carrier workflow's job, which lifts the unprivileged-userns restriction this host does not have: test_m2_step7_canary.py::test_scenario2_an_external_attempt_is_recorded_and_fails_the_canary and ::test_scenario2_the_permitted_loopback_call_succeeds_and_registers. They fail here identically with this branch's work stashed, and the M2-CANARY row names the CI run that carries them rather than this host.",
+  "the breaker's five-minute open window and its single half-open probe are proved on a clock the test controls. No call in this stage waited five real minutes, so the window is proved in its logic and not in wall-clock time against a provider."
+]

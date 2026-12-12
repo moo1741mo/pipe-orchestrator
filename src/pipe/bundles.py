@@ -61,6 +61,11 @@ def expected_gate_set(conn: psycopg.Connection, stage_key: str) -> dict[str, dic
     if stage_key == M1_GATE_STAGE:
         payload = json.loads((paths.fixtures_dir() / "m1_gate_set.json").read_text(encoding="utf-8"))
         rows = payload["gates"]
+    elif stage_key == "m2_gate":
+        # The M2 gate stage's set is its own fixture, for the same reason: the comparison has to be
+        # against a file the caller cannot influence.
+        payload = json.loads((paths.fixtures_dir() / "m2_gate_set.json").read_text(encoding="utf-8"))
+        rows = payload["gates"]
     else:
         rows = [g for g in _catalog()["gates"] if g["stage_key"] == stage_key]
     return {row["id"]: {"version": row["version"], "blocking": bool(row["blocking"])} for row in rows}
@@ -1053,6 +1058,12 @@ def _unmeasured_block(conn: psycopg.Connection, project: dict[str, Any]) -> list
     for row in thin:
         findings.append(f"tokens per call for {row['stage_key']} rest on {row['calls']} measured "
                         "call(s), which is a sample and not a rate")
+    if db.q(conn, "SELECT 1 FROM stage WHERE project_id = %s AND stage_key = 'm2_gate'",
+            (project["id"],)):
+        # The stage's own gaps live in a fixture next to the gate set, so the paragraph is
+        # regenerated for this stage instead of being replayed from the M1 bundle's text.
+        path = paths.fixtures_dir() / "m2_unmeasured.json"
+        findings.extend(json.loads(path.read_text(encoding="utf-8")))
     drafts = [row["id"] for row in db.q(conn, "SELECT id FROM provider ORDER BY id")
               if terms.state(conn, row["id"]) != "reviewed"]
     if drafts:
