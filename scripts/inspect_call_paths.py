@@ -53,6 +53,7 @@ KNOWN_DIRS = {".github", "docs", "fixtures", "migrations", "scripts", "src", "te
 TEST_FILES: frozenset[str] = frozenset({
     "tests/test_browser_worker.py",
     "tests/canary_harness.py",
+    "tests/test_m2_bakeoff.py",
     "tests/test_m2_egress_allowlist.py",
     "tests/canary_worker.py",
     "tests/conftest.py",
