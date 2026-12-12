@@ -467,6 +467,13 @@ def _header(conn: psycopg.Connection, store: ArtifactStore, bundle: dict[str, An
         clean = source.get("working_tree_clean")
         state_text = "clean" if clean is True else "dirty" if clean is False else "<not recorded>"
         lines.append(f"working_tree: {state_text} ({source.get('commit_kind', 'git')})")
+        if clean is False:
+            lines.append(
+                "source_tree_reading: the digest above is the tree as it stood when it was measured, "
+                "with the evidence files present, not the tree of commit "
+                f"{source['commit']} on its own; checking that pair against git will find no such "
+                "commit, and this line is the reason. The run the digest comes from is the run the "
+                "checklist cites in section 5.")
     lines.append(_provider_state_line(conn, project, commit))
     lines.append(_live_validation(conn, bundle))
     if pack_pair:
@@ -1115,7 +1122,8 @@ def _provider_evidence(conn: psycopg.Connection, store: ArtifactStore, bundle: d
 
 
 def _reconciliation_section(conn: psycopg.Connection, project: dict[str, Any]) -> list[str]:
-    """Per stage, the estimate against what the provider reported, judged by the tolerance in force.
+    """Per stage, the estimate against what the provider reported, judged by the newest recorded
+    tolerance, which is applied to every stage in the table.
 
     The comparison is budget.reconciliation_verdict's, not a second copy of it: the bundle prints
     the verdict the accounting boundary applies, so a stage cannot be inside the tolerance there and

@@ -294,8 +294,14 @@ def main() -> int:
               f"{result['duration_ms']:>7} ms  {result['tool_version']}", flush=True)
 
     after = selfbundle.source_tree(ROOT)["tree_sha256"]
+    # The digest is of the tree as it stood when the gates ran. When the working tree is not clean -
+    # a battery run carries the evidence files it is writing - that digest belongs to the tree with
+    # those files present, not to source_commit's own tree, and a reader who checks the pair against
+    # git finds no such commit. The state is recorded beside the digest for that reason, and the
+    # bundle prints it rather than leaving the reader to work it out.
     payload = {"source_tree_hash": tree_hash, "source_definition": tree["definition"],
-               "source_commit": tree["commit"],
+               "source_commit": tree["commit"], "source_commit_kind": tree.get("commit_kind"),
+               "source_working_tree_clean": tree.get("working_tree_clean"),
                "tree_changed_during_run": after != tree_hash, "gates": results}
     out = Path(options.out)
     out.parent.mkdir(parents=True, exist_ok=True)
