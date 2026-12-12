@@ -171,6 +171,12 @@ jobs:
 
   gates:
     name: gates (blocking)
+    # This job commits its own evidence, row state and capture into var/, which is outside the
+    # source digest, so the commit does not move the tree hash and the record stays true to the tree
+    # it measured. The credential is the token Actions issues to this run: scoped to this
+    # repository, gone with the job, and never stored anywhere.
+    permissions:
+      contents: write
     # Every push, and nightly through the schedule above: this is the only job that runs the 27
     # gates the fast-gates job leaves out, so the schedule is what keeps them observed.
     needs: canary
@@ -265,6 +271,44 @@ jobs:
           }
           JSON
           cat "$GATE_ARTIFACT_DIR/execution-status.json"
+      - name: collect the canary capture the row needs
+        if: always()
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: canary-executed
+          path: var/m2ev/canary
+
+      - name: commit the evidence, the row state and the capture
+        if: always()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -eu
+          mkdir -p var/m2ev
+          cp -a "$GATE_ARTIFACT_DIR"/evidence.json var/m2ev/ 2>/dev/null || true
+          cp -a "$GATE_ARTIFACT_DIR"/m2-row-state.sql var/m2ev/ 2>/dev/null || true
+          cp -a "$GATE_ARTIFACT_DIR"/m2-row-state.json var/m2ev/ 2>/dev/null || true
+          cp -a var/m2ev/canary/capture.json var/m2ev/ 2>/dev/null || true
+          git config user.name "instinct-ci"
+          git config user.email "ci@instinct.invalid"
+          git add -f var/m2ev
+          if git diff --cached --quiet; then
+            echo "nothing to commit: this tree's record is already in the repository"
+            exit 0
+          fi
+          git commit -m "ci: the battery's evidence, row state and capture for ${GITHUB_SHA}"
+          git push origin "HEAD:refs/heads/${GITHUB_REF_NAME}"
+          # A push step that cannot prove where the remote tip is has not pushed. This is the defect
+          # that let a carrier step print a commit it never landed.
+          remote=$(git ls-remote origin "refs/heads/${GITHUB_REF_NAME}" | cut -f1)
+          local=$(git rev-parse HEAD)
+          if [ "$remote" != "$local" ]; then
+            echo "::error::pushed ${local} but the remote tip is ${remote}; the record did not land"
+            exit 1
+          fi
+          echo "record committed at ${local}, remote tip agrees"
+
       - name: retain what this execution produced
         if: always()
         uses: actions/upload-artifact@v4
