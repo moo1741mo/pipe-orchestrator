@@ -933,7 +933,7 @@ def _dormant_block(conn: psycopg.Connection, project: dict[str, Any],
         # The counts are scoped, and the line says what they are scoped to. "attempts 0" for a
         # provider this project never called reads as "the router cannot call it", which is the
         # opposite of what a dormant provider means and the opposite of what the bake-off did: the
-        # eighteen live groq calls were made in another database entirely.
+        # live calls the bake-off made were made in another database entirely.
         lines.append(head + f"; registry models {row['models']} ({row['enabled']} enabled), "
                      f"stage pins naming it {pins}, routing decisions in this project {decisions}, "
                      f"attempts in this project {attempts}, attempts to it in this database "
@@ -948,9 +948,13 @@ def _dormant_block(conn: psycopg.Connection, project: dict[str, Any],
     else:
         lines.append("a provider with no entry is refused by name before a transport is built, and "
                      "the counts above are what this project did with it")
+    # No provider is named here, and that is a rule rather than an oversight: a provider name in
+    # orchestration code means a provider change would mean editing the orchestrator, which is the
+    # boundary test_m2_step2_adapter_boundary holds. The bake-off's own record is where the provider
+    # belongs.
     lines.append("the counts above are per project and per database, and a zero is a zero in this "
-                 "database: the milestone's live calls were the bake-off's eighteen groq calls, made "
-                 "in the bake-off's own database and recorded in "
+                 "database: the milestone's live calls were the bake-off's, made in the bake-off's "
+                 "own database and recorded in "
                  "docs/00-m0-decisions/16-bakeoff-tiers-2026-12-12.md, so they are cited there rather "
                  "than counted here")
     return lines
