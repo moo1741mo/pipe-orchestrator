@@ -115,3 +115,28 @@ def test_the_built_state_round_trips_and_the_six_database_rows_read_it(dsn, pg_u
         assert row["raw_output"], gate
     failing = {gate: row["findings"] for gate, row in rows.items() if row["status"] != "pass"}
     assert failing == {}, failing
+
+
+def test_the_dump_refuses_a_database_that_does_not_answer(tmp_path) -> None:
+    """A dump that starts its own cluster would write seven empty tables and call them evidence.
+
+    The run for e07b3bf is the case: the cluster was gone by the dump and pg_dump failed with a
+    CalledProcessError that says nothing about what to do. The refusal names the situation, and the
+    state file is not created, so a later step cannot copy an empty file into the record.
+    """
+    gone = f"user=postgres dbname=pipe_gates host={tmp_path}/gone"
+    with pytest.raises(m2_row_state.RowStateRefused, match="does not answer"):
+        m2_row_state.dump(dsn=gone, out_dir=tmp_path, run_id="1", commit="0" * 40)
+    assert not (tmp_path / m2_row_state.STATE_FILE).exists(), (
+        "the dump wrote a state file for a database that does not answer")
+
+
+def test_the_build_refuses_a_dsn_it_cannot_start_a_cluster_for() -> None:
+    """The ensure starts a cluster at a socket directory. A TCP address is refused, not retried.
+
+    Starting a cluster somewhere the DSN does not point would leave the build writing rows into a
+    database nobody else reads, which is the same false evidence in a different direction.
+    """
+    tcp = "user=postgres dbname=pipe_gates host=127.0.0.1 port=1 connect_timeout=2"
+    with pytest.raises(m2_row_state.RowStateRefused, match="not a socket directory"):
+        m2_row_state.ensure_cluster(tcp)

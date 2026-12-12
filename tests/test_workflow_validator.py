@@ -87,3 +87,49 @@ def test_the_hosted_workflow_runs_the_validator_before_the_canary() -> None:
     assert lint[0] < precheck[0] < canary[0], (
         "the check must run before the capability precheck and before the canary")
     assert not steps[lint[0]].get("if"), "the check must be unconditional: it blocks"
+
+
+def _workflow() -> dict:
+    return yaml.safe_load((ROOT / ".github" / "workflows" / "ci.yml").read_text(encoding="utf-8"))
+
+
+def test_the_row_state_build_and_dump_are_one_step() -> None:
+    """The build writes the rows and the dump reads them, so a step boundary between them is a hole.
+
+    On the run for e07b3bf the cluster was gone by the step after the battery: the build met a socket
+    path with no server behind it and the dump then failed inside pg_dump. Two steps meant two
+    chances for that, and the dump's own comment says a dump of a database the battery never wrote is
+    an empty file that looks like evidence. One step is the fix, and this is the check that the two
+    commands stay in it: a step that runs one of them alone fails here.
+    """
+    steps = _workflow()["jobs"]["gates"]["steps"]
+    running = [step for step in steps
+               if isinstance(step.get("run"), str) and "m2_row_state.py" in step["run"]]
+    builds = [step for step in running if "m2_row_state.py build" in step["run"]]
+    dumps = [step for step in running if "m2_row_state.py dump" in step["run"]]
+    assert len(builds) == 1, f"the build is in {len(builds)} steps, not one"
+    assert len(dumps) == 1, f"the dump is in {len(dumps)} steps, not one"
+    assert builds[0] is dumps[0], (
+        "the build and the dump are in different steps, so the cluster can go away between them")
+    assert "always()" in str(builds[0].get("if")), (
+        "the row-state step does not run when the battery fails, so a red battery leaves no state")
+
+
+def test_the_remote_tip_guard_reads_the_tip_after_the_push_it_guards() -> None:
+    """A guard that runs before the push checks a tip the push has not moved yet.
+
+    The defect this replaced was a carrier step printing a commit it never landed. The check that
+    catches it has to come after the push, in the same step, and compare the remote to the local
+    HEAD rather than to anything the earlier steps wrote down.
+    """
+    steps = _workflow()["jobs"]["gates"]["steps"]
+    pushing = [step for step in steps
+               if isinstance(step.get("run"), str) and "git push origin" in step["run"]]
+    assert len(pushing) == 1, f"{len(pushing)} steps push the record, not one"
+    run = pushing[0]["run"]
+    assert "git ls-remote" in run, "the step that pushes does not read the remote tip back"
+    assert run.index("git ls-remote") > run.index("git push origin"), (
+        "the remote tip is read before the push, so the guard is checking a tip the push has not "
+        "moved")
+    assert "git rev-parse HEAD" in run, (
+        "the guard does not compare the remote tip to the commit it pushed")

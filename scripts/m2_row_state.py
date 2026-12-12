@@ -1,6 +1,6 @@
-"""The M2 row state: a narrow dump of the tables the eight rows read, and the loader for it.
+"""The M2 row state: a narrow dump of the tables the nine rows read, and the loader for it.
 
-Six of the eight M2 row builders read a database rather than a file: the router and pin rows read
+Six of the nine M2 row builders read a database rather than a file: the router and pin rows read
 attempts and decisions, the quota row reads tolerances and reported usage, the breakers row reads
 the circuit counters, the egress row reads the refusals. The battery runs against one temporary
 database on the runner and that database is gone when the job ends, so a bundle built afterwards
@@ -84,6 +84,60 @@ def provision(*, directory: Path, github_env: Path | None = None) -> str:
         with github_env.open("a", encoding="utf-8") as handle:
             handle.write(f"PIPE_DSN={dsn}\n")
     return dsn
+
+
+def _socket_directory(dsn: str) -> Path | None:
+    """The directory a unix-socket DSN names, or None when the DSN is a TCP address."""
+    from psycopg.conninfo import conninfo_to_dict
+
+    host = str(conninfo_to_dict(dsn).get("host") or "")
+    return Path(host) if host.startswith("/") else None
+
+
+def _answers(dsn: str, *, timeout: int = 5) -> bool:
+    import psycopg
+
+    try:
+        with psycopg.connect(dsn, connect_timeout=timeout) as conn:
+            conn.execute("SELECT 1")
+        return True
+    except Exception:
+        return False
+
+
+def ensure_cluster(dsn: str) -> None:
+    """Make the database ``dsn`` names answer, starting a cluster at its socket directory if it is gone.
+
+    On a hosted runner the server a previous step started can be reaped when that step ends, and the
+    build then meets a socket path with no server behind it: a psycopg traceback that says nothing
+    about what to do with it. The build writes every row it needs, so starting an empty cluster and
+    migrating it is honest for the build. The dump does not call this, because a dump of a cluster it
+    started itself would be an empty file that looks like evidence.
+    """
+    if _answers(dsn):
+        return
+    directory = _socket_directory(dsn)
+    if directory is None:
+        raise RowStateRefused(
+            f"the database {dsn!r} does not answer, and its host is not a socket directory this can "
+            f"start a cluster in")
+    import pgserver
+    from psycopg.conninfo import conninfo_to_dict, make_conninfo
+
+    directory.mkdir(parents=True, exist_ok=True)
+    base = pgserver.get_server(str(directory)).get_uri()
+    database = str(conninfo_to_dict(dsn).get("dbname") or DATABASE)
+    import psycopg
+
+    with psycopg.connect(base, autocommit=True) as conn:
+        present = conn.execute("SELECT 1 FROM pg_database WHERE datname = %s",
+                               (database,)).fetchone()
+        if not present:
+            conn.execute(f'CREATE DATABASE "{database}"')
+    if not _answers(make_conninfo(base, dbname=database)):
+        raise RowStateRefused(
+            f"a cluster was started at {directory} and the database {database!r} still does not "
+            f"answer, so the build cannot proceed")
 
 
 def _window(conn: Any, provider: str, model: str) -> None:
@@ -188,6 +242,7 @@ def build(*, dsn: str, root: Path | None = None,
     from pipe import breaker, db, migrate, paperrun, projects, registry, runner
     from pipe.store import ArtifactStore
 
+    ensure_cluster(dsn)
     with psycopg.connect(dsn, row_factory=dict_row, autocommit=True) as conn:
         db.configure(conn)
         migrate.up(conn)
@@ -239,6 +294,12 @@ def build(*, dsn: str, root: Path | None = None,
 def dump(*, dsn: str, out_dir: Path, run_id: str, commit: str,
          root: Path | None = None) -> dict[str, Any]:
     """Write the state file and its manifest into ``out_dir`` and return the manifest."""
+    if not _answers(dsn):
+        # Refused rather than started: the dump has to read the database the build wrote, and a
+        # cluster started here would be empty and would dump seven empty tables as evidence.
+        raise RowStateRefused(
+            f"the database {dsn!r} does not answer, so there is no row state to dump: the build and "
+            f"the dump have to read the same cluster, and this one is gone")
     out_dir.mkdir(parents=True, exist_ok=True)
     state_path = out_dir / STATE_FILE
     tables: list[str] = []
@@ -332,10 +393,18 @@ def main(argv: list[str] | None = None) -> int:
         print("no DSN: pass --dsn or set PIPE_DSN", file=sys.stderr)
         return 2
     if args.command == "build":
-        print(json.dumps(build(dsn=dsn), indent=2, sort_keys=True))
+        try:
+            print(json.dumps(build(dsn=dsn), indent=2, sort_keys=True))
+        except RowStateRefused as refused:
+            print(f"refused: {refused}", file=sys.stderr)
+            return 1
         return 0
     if args.command == "dump":
-        manifest = dump(dsn=dsn, out_dir=args.out, run_id=args.run_id, commit=args.commit)
+        try:
+            manifest = dump(dsn=dsn, out_dir=args.out, run_id=args.run_id, commit=args.commit)
+        except RowStateRefused as refused:
+            print(f"refused: {refused}", file=sys.stderr)
+            return 1
         print(json.dumps(manifest, indent=2, sort_keys=True))
         return 0
     try:

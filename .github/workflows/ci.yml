@@ -216,24 +216,43 @@ jobs:
       - name: provision the database the battery and the row state share
         # One database for the run: the battery writes it and the dump reads it. A dump of a
         # database the battery never wrote would be an empty file that looks like evidence.
+        # RUNNER_TRACKING_ID is cleared because the runner reaps the processes a step spawns when
+        # that step ends, and the server this step starts has to be alive two steps later. It was
+        # not, on the first run that carried a log: the build met a socket path with no server
+        # behind it, which is what build.log now records.
+        env:
+          RUNNER_TRACKING_ID: ""
         run: |
           python scripts/m2_row_state.py provision --dir "$RUNNER_TEMP/m2-row-state" \
             --github-env "$GITHUB_ENV"
       - name: the gate battery
         id: gates
         run: python scripts/m1_gates.py --out var/m1ev/evidence.json
-      - name: build the row state the eight rows are read from
+      - name: build and dump the row state the nine rows are read from
         if: always()
+        env:
+          RUNNER_TRACKING_ID: ""
         run: |
           # The suite's databases are per-test and dropped, so the row state is produced here by
           # driving the M2 flows through the production path in the shared cluster. The bundle says
           # so in its own line rather than implying the tests left a database behind.
+          #
+          # One step and not two: the build writes the rows and the dump reads them, so a step
+          # boundary between them is a chance for the cluster to go away between the write and the
+          # read. Inside one shell the dump reads what the build wrote or says why it could not.
+          # The build starts a cluster if the provisioned one is gone, because the build writes
+          # every row it reads; the dump refuses instead, because a dump of a cluster it started
+          # itself would be seven empty tables that look like evidence.
+          set -u
           python scripts/m2_row_state.py build 2>&1 | tee "$GATE_ARTIFACT_DIR/build.log"
-      - name: dump the row state the eight rows are read from
-        if: always()
-        run: |
+          build_status=${PIPESTATUS[0]}
           python scripts/m2_row_state.py dump --out "$GATE_ARTIFACT_DIR" \
             --run-id "$GITHUB_RUN_ID" --commit "$GITHUB_SHA" 2>&1 | tee "$GATE_ARTIFACT_DIR/dump.log"
+          dump_status=${PIPESTATUS[0]}
+          if [ "$build_status" -ne 0 ]; then
+            exit "$build_status"
+          fi
+          exit "$dump_status"
       - name: write the execution-status record
         if: always()
         env:
