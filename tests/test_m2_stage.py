@@ -490,14 +490,16 @@ def _rows_for_every_gate(*, tree_hash: str | None = None) -> list[dict]:
             for gate in m2stage.gate_set()["gates"]]
 
 
-def test_the_m2_path_records_the_rows_and_builds_a_bundle_that_names_its_tree(conn, store):
+def test_the_m2_path_records_the_rows_and_builds_a_bundle_that_names_its_tree(conn, store,
+                                                                              tmp_path):
     from pipe import m2stage, projects, selfbundle
 
     tree = selfbundle.source_tree(paths.ROOT)
+    record = _record(tmp_path, tree_hash=selfbundle.source_tree(paths.ROOT)["tree_sha256"])
     result = m2stage.build(conn, store, rows=_rows_for_every_gate(),
                            checklist=[{"id": "M2-01", "text": "x", "status": "open",
                                        "evidence": "", "reason": "r"}],
-                           asks=["ASK 1 (reviewer): verdict."])
+                           asks=["ASK 1 (reviewer): verdict."], record_dir=record)
     bundle = result["bundle"]
     assert bundle["stage_id"] == result["attempt"]["stage_id"]
     stage = projects.stage_row(conn, result["project"]["id"], m2stage.STAGE_KEY)
@@ -519,14 +521,16 @@ def test_the_m2_path_refuses_evidence_from_another_tree(conn, store):
                       checklist=[], asks=[])
 
 
-def test_the_m2_bundle_names_what_this_stage_did_not_measure(conn, store):
+def test_the_m2_bundle_names_what_this_stage_did_not_measure(conn, store, tmp_path):
     """Section 10 carries the stage's own gaps, regenerated for M2 and not replayed from M1."""
     from pipe import bundles, m2stage, selfbundle
 
+    record = _record(tmp_path, tree_hash=selfbundle.source_tree(paths.ROOT)["tree_sha256"])
     result = m2stage.build(conn, store, rows=_rows_for_every_gate(),
                            checklist=[{"id": "M2-01", "text": "x", "status": "open",
                                        "evidence": "", "reason": "r"}],
-                           asks=json.loads((paths.fixtures_dir() / "m2_asks.json").read_text()))
+                           asks=json.loads((paths.fixtures_dir() / "m2_asks.json").read_text()),
+                           record_dir=record)
     body = bundles.render_bundle(conn, store, result["bundle"]["id"])
     unmeasured = body.split("--- unmeasured or incomplete results ---", 1)[1]
     assert "20 tasks" in unmeasured, unmeasured
@@ -545,3 +549,48 @@ def test_a_row_that_cannot_say_where_its_numbers_came_from_is_refused(conn, stor
         rows[0]["source"] = bad
         with pytest.raises(selfbundle.BundleError, match="names no source"):
             m2stage.build(conn, store, rows=rows, checklist=[], asks=[])
+
+
+def _record(tmp_path, *, tree_hash: str, gates: list[str] | None = None):
+    """A run record laid out the way the gates job commits one."""
+    from pipe import paths, registry
+
+    record = tmp_path / "var" / "m2ev"
+    record.mkdir(parents=True, exist_ok=True)
+    (record / "m2-row-state.json").write_text(json.dumps({
+        "schema_version": 1, "run_id": "48966614497", "commit": "735f8c3", "tree_sha256": tree_hash,
+        "tables": ["attempt"], "file": "m2-row-state.sql", "rows": 3}), encoding="utf-8")
+    if gates is None:
+        gates = [g["id"] for g in registry.load_json(
+            paths.fixtures_dir() / "m1_gate_set.json")["gates"]]
+    (record / "evidence.json").write_text(json.dumps({
+        "source_tree_hash": tree_hash, "source_commit": "735f8c3",
+        "gates": [{"id": gate} for gate in gates]}), encoding="utf-8")
+    return record
+
+
+def test_signature_time_refuses_a_bundle_naming_another_tree(tmp_path):
+    """The tree claim: a bundle quoting a record from another tree is quoting someone else's numbers."""
+    from pipe import m2stage, selfbundle
+
+    record = _record(tmp_path, tree_hash="a" * 64)
+    with pytest.raises(selfbundle.BundleError, match="the bundle names tree"):
+        m2stage.assert_record_matches(tmp_path, record_dir=record, tree_hash="b" * 64)
+
+
+def test_signature_time_refuses_a_record_that_lost_a_gate(tmp_path):
+    """The gate-set claim: a gate that disappeared between the run and the signature."""
+    from pipe import m2stage, selfbundle
+
+    record = _record(tmp_path, tree_hash="a" * 64, gates=["M1-TESTS", "M1-LINT"])
+    with pytest.raises(selfbundle.BundleError, match="the gate set claims"):
+        m2stage.assert_record_matches(tmp_path, record_dir=record, tree_hash="a" * 64)
+
+
+def test_signature_time_passes_when_the_record_and_the_bundle_agree(tmp_path):
+    from pipe import m2stage
+
+    record = _record(tmp_path, tree_hash="a" * 64)
+    answer = m2stage.assert_record_matches(tmp_path, record_dir=record, tree_hash="a" * 64)
+    assert answer["tree_sha256"] == "a" * 64 and answer["commit"] == "735f8c3"
+    assert len(answer["gates"]) == 31

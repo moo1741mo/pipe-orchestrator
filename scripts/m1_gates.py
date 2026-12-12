@@ -135,13 +135,6 @@ def gates_for(workdir: Path) -> list[dict[str, Any]]:
               [PYTHON, "scripts/verify_claims.py", "--changelog", "fixtures/m1_changelog.json",
                "--junit", str(tests_xml)], 1,
               "new in round 4: D-18, no claim without a test that exists and passed in this bundle"),
-        _gate("M1-CHECKLIST", "the committed checklist's evidence matches the battery run it names",
-              [PYTHON, "scripts/m1_checklist_evidence.py", "--check"], 2,
-              "v2 (checklist ordering leg): the reason now matches the code. D-49 made the checker "
-              "resolve the committed pointer under var/delta/checklist-run.txt and fail closed "
-              "instead of reading the newest run, and this reason still said 'the newest run'. It "
-              "also states what the checker now does: the tree-derived lines are validated against "
-              "this tree's inventory and the rest against the run the pointer names"),
         _gate("M1-GATE-SET", "rendered gates match the catalog and the previous bundle",
               [PYTHON, "scripts/gate_set_diff.py"], 1,
               "new in round 4: gate gap 'gate-set diff against the previous approved bundle'"),

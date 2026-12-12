@@ -110,10 +110,58 @@ def _evidence(rows: list[dict[str, Any]], *, tree_hash: str,
     return items
 
 
+def assert_record_matches(root: Path | None = None, *, record_dir: Path | None = None,
+                          tree_hash: str | None = None,
+                          bundle_gates: list[str] | None = None) -> dict[str, Any]:
+    """The checklist check, at signature time: the record and the bundle must agree.
+
+    Two disagreements are refused, and the message says which. The tree: the bundle names a source
+    tree and the record's manifest names the tree its run measured, and a bundle written against a
+    record from another tree is quoting numbers that are not its own. The gates: the set the record
+    proves must equal the set the gate fixture claims for that stage, so a gate cannot quietly
+    disappear between the run and the signature.
+
+    This lives here rather than in the battery because inside the battery it required the record's
+    tree to equal the tree carrying the record, which no tree can satisfy on its first run.
+    """
+    from . import paths, registry
+
+    base = Path(root) if root is not None else paths.ROOT
+    record = Path(record_dir) if record_dir is not None else base / "var" / "m2ev"
+    manifest_path = record / "m2-row-state.json"
+    evidence_path = record / "evidence.json"
+    if not manifest_path.exists():
+        raise BundleError(
+            f"no run record at {manifest_path}: the bundle cannot be signed against a tree whose "
+            "battery record is not in the repository")
+    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
+    recorded_tree = str(manifest.get("tree_sha256") or "")
+    if tree_hash is not None and recorded_tree != tree_hash:
+        raise BundleError(
+            f"the bundle names tree {tree_hash}, the record for commit "
+            f"{manifest.get('commit')} names tree {recorded_tree}")
+    proved: set[str] = set()
+    if evidence_path.exists():
+        evidence = json.loads(evidence_path.read_text(encoding="utf-8"))
+        proved = {str(gate.get("id")) for gate in evidence.get("gates") or []}
+    claimed = {str(gate.get("id")) for gate in registry.load_json(
+        paths.fixtures_dir() / "m1_gate_set.json").get("gates") or []}
+    if proved != claimed:
+        missing = sorted(claimed - proved)
+        extra = sorted(proved - claimed)
+        raise BundleError(
+            f"the record proves {', '.join(sorted(proved)) or 'no gates'} and the gate set claims "
+            f"{', '.join(sorted(claimed))}"
+            + (f"; missing from the record: {', '.join(missing)}" if missing else "")
+            + (f"; not in the gate set: {', '.join(extra)}" if extra else ""))
+    return {"tree_sha256": recorded_tree, "commit": manifest.get("commit"),
+            "gates": sorted(proved), "bundle_gates": sorted(bundle_gates or [])}
+
+
 def build(conn: psycopg.Connection, store: Any, *, rows: list[dict[str, Any]],
           checklist: list[dict[str, Any]],
           asks: list[str], root: Path | None = None,
-          tool_version: str = "m2-gate") -> dict[str, Any]:
+          tool_version: str = "m2-gate", record_dir: Path | None = None) -> dict[str, Any]:
     """Write the eight rows for the frozen tree and produce the bundle that names its own commit.
 
     The path is the M1 gate stage's path, not a second one: an attempt for the stage, the evidence
@@ -179,4 +227,6 @@ def build(conn: psycopg.Connection, store: Any, *, rows: list[dict[str, Any]],
     bundle = bundles.create_bundle(conn, stage, store, expected_tree_hash=tree["tree_sha256"])
     state.transition(conn, stage, "in_review", actor="orchestrator",
                      reason=f"gates recorded for round {stage['outer_round']}")
+    assert_record_matches(root_path, record_dir=record_dir, tree_hash=tree["tree_sha256"],
+                          bundle_gates=[row["gate"] for row in rows])
     return {"bundle": bundle, "tree": tree, "attempt": attempt, "project": project}

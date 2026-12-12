@@ -1,5 +1,5 @@
 {
-  "source": "scripts/m1_gates.py gates_for(): the battery the M1 gate stage must run (round 4 plus the hand-fixed delta); D-43/ck43: M1-CHECKLIST added, so the set was 29 gates. The two inventory gates were then run in the same invocation, making 31, and M1-SECRETS makes 32. The round-3 set of 13 gates stays in fixtures/m1_gate_set_r3.json.",
+  "source": "scripts/m1_gates.py gates_for(): the battery the M1 gate stage must run (round 4 plus the hand-fixed delta); D-43/ck43: M1-CHECKLIST added, so the set was 29 gates. The two inventory gates were then run in the same invocation, making 31, and M1-SECRETS makes 32. The round-3 set of 13 gates stays in fixtures/m1_gate_set_r3.json. M1-CHECKLIST moved out of the battery to signature time, where the bundle's tree and gate set are compared with the record the run committed: inside the battery it could only pass on a tree that already carried a record for itself, which is circular by construction. The set is 31 gates.",
   "stage_key": "m1_gate",
   "gates": [
     {
@@ -163,12 +163,6 @@
       "version": 1,
       "blocking": true,
       "name": "every verification id cited in the change log exists and passed here"
-    },
-    {
-      "id": "M1-CHECKLIST",
-      "version": 2,
-      "blocking": true,
-      "name": "the committed checklist's evidence matches the battery run it names"
     },
     {
       "id": "M1-GATE-SET",

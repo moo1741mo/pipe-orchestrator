@@ -164,6 +164,11 @@
       "id": "M1-SECRETS",
       "change": "added",
       "reason": "A credential was carried by hand while the credential path was being set up and ended up in a stored transcript, outside the vault and outside the gitignore, so the scan that refuses a credential-shaped string in the tracked tree, the bundles and the evidence artifacts is a gate rather than a promise."
+    },
+    {
+      "id": "M1-CHECKLIST",
+      "change": "removed from the battery, checked at signature time",
+      "reason": "Inside the battery it required the committed run record's tree hash to equal the current tree, so the first battery on any new tree failed by construction and the gate could only pass on a tree that already had a record for itself. It now runs at signature time: the bundle's source tree hash must equal the tree the record's manifest names for the same commit, and the gate set the record proves must equal the gate set the bundle claims. Both refusals are proved by their own planted bundle."
     }
   ]
 }

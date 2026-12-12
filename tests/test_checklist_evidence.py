@@ -274,13 +274,23 @@ def test_the_skipped_set_is_read_from_the_junit_report(tmp_path):
     assert evidence.junit_skipped_ids(run) == {"tests/test_a.py::test_skipped"}
 
 
-def test_the_checklist_checker_is_a_blocking_gate_in_the_gate_battery(tmp_path):
+def test_the_checklist_check_runs_at_signature_time_and_not_in_the_gate_battery(tmp_path):
+    """Inside the battery it could only pass on a tree that already carried a record for itself.
+
+    The check did not lose its teeth by moving: the signature path refuses a bundle whose tree is not
+    the record's tree and a record whose gate set is not the gate set the fixture claims, and both
+    refusals have their own planted bundle in tests/test_m2_stage.py.
+    """
+    from pipe import m2stage
+
     spec = importlib.util.spec_from_file_location("m1_gates", ROOT / "scripts" / "m1_gates.py")
     gates = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(gates)
-    gate = {row["id"]: row for row in gates.gates_for(tmp_path)}["M1-CHECKLIST"]
-    assert gate["blocking"] is True
-    assert gate["cmd"][1:] == ["scripts/m1_checklist_evidence.py", "--check"]
+    ids = {row["id"] for row in gates.gates_for(tmp_path)}
+    assert "M1-CHECKLIST" not in ids, (
+        "the checklist check is at signature time now; back in the battery it would fail on every "
+        "tree that has not already produced a record for itself")
+    assert callable(m2stage.assert_record_matches), "the signature path carries the check"
 
 
 # D-49: the checker resolves the committed pointer and fails closed. It never picks the newest run
