@@ -51,6 +51,11 @@ KNOWN_DIRS = {".github", "docs", "fixtures", "migrations", "scripts", "src", "te
 # file means adding its path here, which is a change to this script and so a change to the tooling
 # identity. A file under tests/ that is not listed fails the run.
 TEST_FILES: frozenset[str] = frozenset({
+    "tests/test_data_class_parser.py",
+    "tests/test_m2_breaker.py",
+    "tests/test_m2_capture.py",
+    "tests/test_m2_row_state.py",
+    "tests/test_m2_stage.py",
     "tests/test_browser_worker.py",
     "tests/canary_harness.py",
     "tests/test_m2_bakeoff.py",

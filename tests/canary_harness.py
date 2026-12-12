@@ -30,6 +30,7 @@ import uuid
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
+from urllib.parse import parse_qs, urlparse
 
 import psycopg
 
@@ -38,14 +39,11 @@ import psycopg
 from pipe.canary import (
     EGRESS_SYSCALLS,
     INTERNET_FAMILIES,
-    LOOPBACK_NETWORKS,
     NETWORK_SYSCALLS,
     Call,
     Report,
     Violation,
     classify,
-    connected_to_database,
-    database_socket_dir,
     is_loopback,
     parse_trace,
     trace_text,
@@ -53,9 +51,9 @@ from pipe.canary import (
     worker_identity,
 )
 
-__all__ = ["EGRESS_SYSCALLS", "INTERNET_FAMILIES", "LOOPBACK_NETWORKS", "NETWORK_SYSCALLS",
+__all__ = ["EGRESS_SYSCALLS", "INTERNET_FAMILIES", "NETWORK_SYSCALLS",
            "Call", "Report", "Violation", "classify", "connected_to_database",
-           "database_socket_dir", "is_loopback", "parse_trace", "trace_text", "verdict", "worker_identity"]
+           "is_loopback", "parse_trace", "trace_text", "verdict", "worker_identity"]
 
 ROOT = Path(__file__).resolve().parents[1]
 FIXTURES = ROOT / "fixtures" / "canary"
@@ -253,3 +251,25 @@ def assert_dead(pid: int, what: str, timeout: float = 15.0) -> None:
             pass
         time.sleep(0.05)
     raise AssertionError(f"{what} (pid {pid}) was still running {timeout}s after the namespace exited")
+
+
+def database_socket_dir(dsn: str) -> str | None:
+    """The unix-socket directory a dsn names, in either the URI or the keyword/value form."""
+    if "://" in dsn:
+        host = parse_qs(urlparse(dsn).query).get("host", [None])[0]
+    else:
+        found = re.search(r"(?:^|\s)host=(\S+)", dsn)
+        host = found.group(1).strip("'\"") if found else None
+    return host
+
+
+def connected_to_database(report: Report, pid: int, dsn: str) -> bool:
+    """True when this pid opened the database's unix socket: only the worker does that."""
+    directory = database_socket_dir(dsn)
+    if not directory:
+        return False
+    return any(call.pid == pid and call.family == "AF_UNIX" and call.sun_path
+               and call.sun_path.startswith(directory) for call in report.calls)
+
+
+# --------------------------------------------------------------------------- the database

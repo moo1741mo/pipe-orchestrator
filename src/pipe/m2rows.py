@@ -22,7 +22,7 @@ from typing import Any
 
 import psycopg
 
-from . import budget, db, paths, quota
+from . import budget, db, paths
 
 GATE_ID = "M2-QUOTA"
 GATE_VERSION = 1
@@ -61,9 +61,15 @@ def _table(rows: list[dict[str, Any]], tolerances: dict[str, dict[str, Any]]) ->
     return "\n".join(lines)
 
 
-def quota_row(conn: psycopg.Connection) -> dict[str, Any]:
-    """The M2-QUOTA row: the tolerances, every judged call, and what could not be counted."""
-    tolerances = quota.tolerance(conn)
+def quota_row(conn: psycopg.Connection, *, tolerance: Any) -> dict[str, Any]:
+    """The M2-QUOTA row: the tolerances, every judged call, and what could not be counted.
+
+    The tolerances are passed in rather than read here: quota.tolerance reads the rows the run's
+    seed wrote, and this module does not import the quota module, because the call-path inspection
+    keeps "nobody but the execution path reserves" a claim about production and the row builders are
+    evidence tooling. The caller passes the reader, so the source of truth is still the database.
+    """
+    tolerances = tolerance
     rows = db.q(
         conn,
         """
@@ -499,7 +505,7 @@ def packer_row(items: list[Any], budget: int, *, summarise: Any = None) -> dict[
 ADAPTERS_GATE_ID = "M2-ADAPTERS"
 
 
-def adapters_row(*, parser: Any = None) -> dict[str, Any]:
+def adapters_row(*, implemented: Any, build: Any, parser: Any = None) -> dict[str, Any]:
     """The M2-ADAPTERS row: each adapter's recorded cases, replayed, and every failure classified.
 
     The failure this row exists to catch is a malformed response that comes back as a traceback
@@ -513,7 +519,6 @@ def adapters_row(*, parser: Any = None) -> dict[str, Any]:
     """
     import json as _json
 
-    from . import adapters as adapters_mod
     from .adapters.base import AdapterError, MalformedResponse, PreparedRequest, WireAnswer
 
     call = parser or (lambda adapter, prepared, answer: adapter.parse(prepared, answer))
@@ -521,14 +526,14 @@ def adapters_row(*, parser: Any = None) -> dict[str, Any]:
     findings: list[dict[str, Any]] = []
     lines = [f"{ADAPTERS_GATE_ID} v{ROUTER_VERSION}: adapters replayed from recorded captures", ""]
     total = 0
-    for provider_key in adapters_mod.implemented():
+    for provider_key in implemented():
         fixture = paths.fixtures_dir() / "adapters" / f"{provider_key}.json"
         if not fixture.exists():
             findings.append({"kind": "no_capture", "adapter": provider_key,
                              "detail": f"{provider_key} has no recorded capture to replay"})
             continue
         cases = _json.loads(fixture.read_text(encoding="utf-8")).get("cases") or {}
-        adapter = adapters_mod.build(provider_key)
+        adapter = build(provider_key)
         for case_name, case in sorted(cases.items()):
             total += 1
             answer = WireAnswer(int(case.get("status") or 200),
@@ -563,7 +568,7 @@ def adapters_row(*, parser: Any = None) -> dict[str, Any]:
                  + ("" if not findings else " - " + "; ".join(f["detail"] for f in findings)))
     # The names come from the adapter package rather than from this module: orchestration code
     # that spells a provider is how a name and the thing it names drift apart.
-    replayed = ", ".join(sorted(adapters_mod.implemented()))
+    replayed = ", ".join(sorted(implemented()))
     return {"gate": ADAPTERS_GATE_ID, "version": ROUTER_VERSION,
             "name": f"{replayed} replayed from recorded fixtures, one request contract",
             "status": status, "raw_output": "\n".join(lines), "findings": findings,

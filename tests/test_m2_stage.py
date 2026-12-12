@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import json
 
-from pipe import db, m2stage, paths
+from pipe import adapters, db, m2stage, paths, quota
 
 
 def _fixture(name: str) -> object:
@@ -92,7 +92,7 @@ def test_the_quota_row_is_green_when_every_call_is_counted_and_inside_tolerance(
 
     _attempt(conn, project, key="quota-green", estimated_in=100, estimated_out=100,
              reported_in=100, reported_out=103)
-    row = m2rows.quota_row(conn)
+    row = m2rows.quota_row(conn, tolerance=quota.tolerance(conn))
     assert row["gate"] == "M2-QUOTA" and row["status"] == "pass", row["raw_output"]
     assert row["uncounted"] == [] and row["outside_tolerance"] == []
     assert "could not be counted: none" in row["raw_output"]
@@ -107,7 +107,7 @@ def test_the_quota_row_goes_red_when_a_call_reports_no_usage(conn, project):
              reported_in=100, reported_out=100)
     uncounted = _attempt(conn, project, key="quota-uncounted", estimated_in=100, estimated_out=100,
                          reported_in=None, reported_out=None, usage=False)
-    row = m2rows.quota_row(conn)
+    row = m2rows.quota_row(conn, tolerance=quota.tolerance(conn))
     assert row["status"] == "fail", row["raw_output"]
     assert row["uncounted"] == [uncounted], row["uncounted"]
     assert any(finding["kind"] == "uncounted_call" and finding["attempt_id"] == uncounted
@@ -120,7 +120,7 @@ def test_the_quota_row_goes_red_when_a_call_falls_outside_its_tolerance(conn, pr
 
     outside = _attempt(conn, project, key="quota-outside", estimated_in=100, estimated_out=100,
                        reported_in=100, reported_out=400)
-    row = m2rows.quota_row(conn)
+    row = m2rows.quota_row(conn, tolerance=quota.tolerance(conn))
     assert row["status"] == "fail", row["raw_output"]
     assert row["outside_tolerance"] == [f"{outside} (output)"], row["outside_tolerance"]
     assert row["uncounted"] == [], "an outside-tolerance call is counted, and judged outside"
@@ -131,7 +131,7 @@ def test_the_quota_row_cannot_be_earned_by_an_empty_table(conn):
 
     db.x(conn, "DELETE FROM attempt WHERE tokens_estimated_in IS NOT NULL "
                "OR tokens_estimated_out IS NOT NULL")
-    row = m2rows.quota_row(conn)
+    row = m2rows.quota_row(conn, tolerance=quota.tolerance(conn))
     assert row["status"] == "fail" and "nothing to reconcile" in row["raw_output"], row["raw_output"]
 
 
@@ -372,7 +372,7 @@ def test_the_packer_check_faults_a_pack_record_with_a_protected_item_missing():
 def test_the_adapters_row_replays_every_recorded_case_and_finds_them_classified():
     from pipe import m2rows
 
-    row = m2rows.adapters_row()
+    row = m2rows.adapters_row(implemented=adapters.implemented, build=adapters.build)
     assert row["status"] == "pass", row["raw_output"]
     assert row["cases"] == 20, row["raw_output"]
     for adapter in ("gemini", "groq", "openrouter"):
@@ -391,7 +391,7 @@ def test_the_adapters_row_goes_red_when_a_malformed_response_is_a_traceback():
             raise KeyError("choices")
         return adapter.parse(prepared, answer)
 
-    row = m2rows.adapters_row(parser=crashing)
+    row = m2rows.adapters_row(implemented=adapters.implemented, build=adapters.build, parser=crashing)
     assert row["status"] == "fail", row["raw_output"]
     kinds = {finding["kind"] for finding in row["findings"]}
     assert "unclassified_failure" in kinds, row["findings"]
@@ -413,7 +413,7 @@ def test_the_adapters_row_goes_red_when_a_broken_case_stops_raising():
         except Exception:
             return parsed_ok
 
-    row = m2rows.adapters_row(parser=lenient)
+    row = m2rows.adapters_row(implemented=adapters.implemented, build=adapters.build, parser=lenient)
     assert row["status"] == "fail", row["raw_output"]
     assert any(finding["kind"] == "broken_case_not_classified" for finding in row["findings"]), (
         row["findings"])

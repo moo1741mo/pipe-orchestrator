@@ -71,7 +71,7 @@ def test_the_built_state_round_trips_and_the_six_database_rows_read_it(dsn, pg_u
     from psycopg.conninfo import make_conninfo
     from psycopg.rows import dict_row
 
-    from pipe import db, m2rows
+    from pipe import db, m2rows, quota
 
     built = m2_row_state.build(dsn=dsn)
     assert built["circuit"] == "open", built
@@ -101,7 +101,7 @@ def test_the_built_state_round_trips_and_the_six_database_rows_read_it(dsn, pg_u
             rows = {
                 "M2-ROUTER": m2rows.router_row(fresh),
                 "M2-PINS": m2rows.pins_row(fresh),
-                "M2-QUOTA": m2rows.quota_row(fresh),
+                "M2-QUOTA": m2rows.quota_row(fresh, tolerance=quota.tolerance(fresh)),
                 "M2-BREAKERS": m2rows.breakers_row(fresh),
                 "M2-EGRESS": m2rows.egress_row(fresh),
             }

@@ -11,17 +11,14 @@ trace already contains.
 """
 from __future__ import annotations
 
-import ipaddress
 import re
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
-from urllib.parse import parse_qs, urlparse
 
 INTERNET_FAMILIES = ("AF_INET", "AF_INET6")
 NETWORK_SYSCALLS = ("socket", "socketpair", "connect", "send", "sendto", "sendmsg", "sendmmsg")
 EGRESS_SYSCALLS = ("connect", "send", "sendto", "sendmsg", "sendmmsg")
-LOOPBACK_NETWORKS = (ipaddress.ip_network("127.0.0.0/8"), ipaddress.ip_network("::1/128"))
 
 TEST_DATABASE_NAME = re.compile(r"^pipe_t_[0-9a-f]{10}$")
 MARKER_TABLE = "canary_harness_marker"
@@ -168,13 +165,21 @@ def parse_trace(text: str) -> list[Call]:
 
 
 def is_loopback(address: str | None) -> bool:
+    """Whether a traced address is this machine, decided without a parser for the whole internet.
+
+    The classifier reads addresses the trace printed, so the question is only "is this loopback":
+    a v4 address in 127.0.0.0/8, or the v6 loopback. A name is not an address and is not loopback
+    here, which matters because the trace prints addresses and a name would mean the decode failed.
+    """
     if not address:
         return False
-    try:
-        found = ipaddress.ip_address(address.split("%")[0])
-    except ValueError:
+    bare = address.split("%", 1)[0].strip().strip("[]").lower()
+    if bare in ("::1", "0:0:0:0:0:0:0:1"):
+        return True
+    parts = bare.split(".")
+    if len(parts) != 4 or not all(part.isdigit() and int(part) < 256 for part in parts):
         return False
-    return any(found in network for network in LOOPBACK_NETWORKS)
+    return int(parts[0]) == 127
 
 
 def classify(text: str) -> Report:
@@ -227,25 +232,3 @@ def worker_identity(text: str) -> tuple[int, str]:
         if match and match.group(2) == "execve":
             return int(match.group(1)), line
     raise AssertionError("the trace holds no execve line: the tracer did not attach to the worker")
-
-
-def database_socket_dir(dsn: str) -> str | None:
-    """The unix-socket directory a dsn names, in either the URI or the keyword/value form."""
-    if "://" in dsn:
-        host = parse_qs(urlparse(dsn).query).get("host", [None])[0]
-    else:
-        found = re.search(r"(?:^|\s)host=(\S+)", dsn)
-        host = found.group(1).strip("'\"") if found else None
-    return host
-
-
-def connected_to_database(report: Report, pid: int, dsn: str) -> bool:
-    """True when this pid opened the database's unix socket: only the worker does that."""
-    directory = database_socket_dir(dsn)
-    if not directory:
-        return False
-    return any(call.pid == pid and call.family == "AF_UNIX" and call.sun_path
-               and call.sun_path.startswith(directory) for call in report.calls)
-
-
-# --------------------------------------------------------------------------- the database
