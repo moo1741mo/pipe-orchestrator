@@ -615,3 +615,54 @@ def test_the_chaos_row_drives_the_seven_faults_and_loses_no_task(conn, project):
     assert facts["context_overflow"]["stage"] == "authoring"
     assert facts["full_outage_mid_stage"]["stage"] == "waiting_provider"
     assert row["faults"]["no_lost_or_duplicated_task"]["keys_with_duplicates"] == 0
+
+
+def test_every_row_builder_declares_a_source_the_bundle_accepts():
+    """A builder without a source produces a row the bundle refuses, and the refusal comes late.
+
+    M2-CHAOS was written without the source decorator. The gate was in the set, its row built, and
+    the bundle that was supposed to carry it refused it at the end of the night, after the run that
+    proved the tree had finished. The check is on the source kind rather than on the function name,
+    because that is what the recorder reads: every builder for a gate in the set is decorated with
+    a kind the bundle accepts.
+    """
+    import ast
+    import pathlib
+
+    from pipe import m2rows, m2stage
+
+    builders = {
+        "M2-ROUTER": m2rows.router_row,
+        "M2-ADAPTERS": m2rows.adapters_row,
+        "M2-PINS": m2rows.pins_row,
+        "M2-QUOTA": m2rows.quota_row,
+        "M2-BREAKERS": m2rows.breakers_row,
+        "M2-PACKER": m2rows.packer_row,
+        "M2-EGRESS": m2rows.egress_row,
+        "M2-CANARY": m2rows.canary_row,
+        "M2-CHAOS": m2rows.chaos_row,
+    }
+    gates = sorted(gate["id"] for gate in m2stage.gate_set()["gates"])
+    assert sorted(builders) == gates, "the builder map is not the gate set"
+
+    tree = ast.parse(pathlib.Path(m2rows.__file__).read_text(encoding="utf-8"))
+    declared: dict[str, object] = {}
+    for node in tree.body:
+        if not isinstance(node, ast.FunctionDef):
+            continue
+        for decorator in node.decorator_list:
+            if (isinstance(decorator, ast.Call) and isinstance(decorator.func, ast.Name)
+                    and decorator.func.id == "_with_source" and decorator.args):
+                argument = decorator.args[0]
+                declared[node.name] = getattr(argument, "value", None)
+
+    undeclared = sorted(f"{gate} ({builder.__name__})" for gate, builder in builders.items()
+                        if builder.__name__ not in declared)
+    assert not undeclared, (
+        f"row builders with no source line: {undeclared}. The bundle refuses such a row, so the "
+        f"refusal would come after the run that proved the tree")
+    unknown = {gate: declared[builder.__name__] for gate, builder in builders.items()
+               if declared[builder.__name__] not in m2rows.SOURCE_MEANING}
+    assert not unknown, (
+        f"row builders naming a source the bundle does not accept: {unknown}; "
+        f"accepted kinds are {sorted(m2rows.SOURCE_MEANING)}")

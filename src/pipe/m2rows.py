@@ -68,6 +68,8 @@ SOURCE_MEANING = {
     "tree": "the frozen tree: recorded fixtures replayed in process, no database and no network",
     "capture": ("the run's canary capture: traces the canary job wrote, classified by "
                 "src/pipe/canary.py"),
+    "drive": ("the production code driven in process against the run's loaded database: the row "
+              "plants the fault and the stage it lands on, and the code answers it"),
 }
 
 
@@ -722,6 +724,7 @@ def _chaos_attempt(conn: psycopg.Connection, project_id: str, fault: str,
     return stage, row
 
 
+@_with_source("drive")
 def chaos_row(conn: psycopg.Connection, *, project_id: str) -> dict[str, Any]:
     """The M2-CHAOS row: the seven faults, each answered as the plan says, and no task lost.
 
