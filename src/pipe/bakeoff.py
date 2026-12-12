@@ -389,11 +389,17 @@ def drive(conn: Any, *, project: dict[str, Any], provider_id: str, models: list[
                     raise BakeoffRefused(
                         f"the attempt for {model_id!r} on {task!r} was written and cannot be read "
                         "back")
+                waited = 0.0
                 if pace is not None:
                     # Wait for the provider's window before asking, rather than discovering the
                     # ceiling by being refused. A refusal discovered that way eventually gets
                     # recorded as a task outcome, which is how a model gets blamed for our quota.
-                    pace(conn, provider_id, str(registry_row["model_id"]))
+                    # The wait is printed as it happens: the estimate is only worth having if the
+                    # run says what the window actually allowed.
+                    waited = float(pace(conn, provider_id, str(registry_row["model_id"])) or 0.0)
+                    if waited:
+                        print(f"waited {waited:.0f}s for the {provider_id} minute window before "
+                              f"{task!r} run {run_index}", flush=True)
                 passed = False
                 tokens_in = tokens_out = 0
                 error = None
@@ -409,10 +415,15 @@ def drive(conn: Any, *, project: dict[str, Any], provider_id: str, models: list[
                     # one would put the provider's rate ceiling or a pin refusal into the model's
                     # pass rate. The run stops and says which task it stopped at.
                     error = f"{type(refusal).__name__}: {refusal}"[:400]
-                    raise BakeoffRefused(
+                    stopped = BakeoffRefused(
                         f"the run stopped at {model_id!r} on {task!r} without an answer: {error}. "
                         "That task is not recorded, because a call that never happened is not a "
-                        "failed task") from refusal
+                        "failed task")
+                    # The measurements already made are real and stay with the refusal: a run that
+                    # stopped early still measured what it measured, and dropping them would hide
+                    # the work behind the stop.
+                    stopped.results = list(results)  # type: ignore[attr-defined]
+                    raise stopped from refusal
                 if pin_row["primary_model_id"] != model_id:
                     _move_pin(conn, task, "author", str(pin_row["primary_model_id"]),
                               why=f"restore the pin after measuring {model_id}")
@@ -422,5 +433,5 @@ def drive(conn: Any, *, project: dict[str, Any], provider_id: str, models: list[
                        measured_on=measured_on, run_index=run_index)
                 results.append({"model_id": model_id, "task": task, "run": run_index,
                                 "passed": passed, "tokens_in": tokens_in,
-                                "tokens_out": tokens_out, "error": error})
+                                "tokens_out": tokens_out, "error": error, "waited": waited})
     return results

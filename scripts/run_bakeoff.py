@@ -61,7 +61,7 @@ def main() -> int:
             # A run that stopped early still has measurements worth printing: the tasks it did
             # measure are real, and hiding them behind a traceback helps nobody.
             print(f"the run stopped early: {stopped}")
-            results = []
+            results = list(getattr(stopped, "results", []))
         for result in results:
             status = "pass" if result["passed"] else "FAIL"
             print(f"{result['model_id']} | {result['task']} | {status} | "
@@ -74,6 +74,8 @@ def main() -> int:
             return 0
         print("\nmodel | tasks | runs | pass rate | tier | provisional | disagreements | "
               "tokens in | tokens out")
+        waits = [r["waited"] for r in results if r.get("waited")]
+        print(f"\n{len(waits)} wait(s) for the minute window, {sum(waits):.0f}s in total")
         for row in table:
             print(f"{row['model_id']} | {row['tasks']} | {row['runs']} | {row['pass_rate']:.3f} | "
                   f"{row['tier']} | {row['provisional']} | {len(row['disagreements'])} | "

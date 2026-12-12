@@ -193,6 +193,20 @@ def test_the_driver_runs_the_production_path_and_records_what_it_measured(conn, 
     assert db.q(conn, "SELECT * FROM bakeoff_result WHERE model_id = %s "
                       "AND measured_on = '2026-12-03'", (model["id"],)) == [], (
         "a call that never happened must not be recorded as a failed task")
+    # A stop on the second task must not throw away the first task's measurement.
+    def refuses_the_second(conn, *, stage_key, **kwargs):
+        if stage_key == "design":
+            raise RuntimeError("the window closed")
+        return {"output": {"files": [{"path": "a.md", "content": "x"}], "checklist": []},
+                "tokens_in": 10, "tokens_out": 5}
+
+    with pytest.raises(bakeoff.BakeoffRefused) as stopped_late:
+        bakeoff.drive(conn, project=project, provider_id=model["provider_id"],
+                      models=[model["id"]], tasks=["requirements", "design"],
+                      prompt_text="ROLE\n", measured_on="2026-12-04",
+                      run_stage=refuses_the_second)
+    kept = getattr(stopped_late.value, "results", None)
+    assert kept is not None and [r["task"] for r in kept] == ["requirements"], kept
 
 
 def test_a_measurement_dated_in_the_future_is_refused(conn, project) -> None:
