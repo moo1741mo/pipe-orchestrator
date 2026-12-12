@@ -183,15 +183,16 @@ def test_the_driver_runs_the_production_path_and_records_what_it_measured(conn, 
     assert failed["passed"] is False
 
     def refusing(conn, **kwargs):
-        raise RuntimeError("no capacity")
+        raise RuntimeError("no capacity until the window resets")
 
-    results = bakeoff.drive(conn, project=project, provider_id=model["provider_id"],
-                            models=[model["id"]], tasks=["requirements"], prompt_text="ROLE\n",
-                            measured_on="2026-12-03", run_stage=refusing)
-    assert results[0]["passed"] is False and "no capacity" in str(results[0]["error"])
-    refused = db.q1(conn, "SELECT * FROM bakeoff_result WHERE model_id = %s "
-                          "AND measured_on = '2026-12-03'", (model["id"],))
-    assert refused["passed"] is False, "a refused call is a failed task, not a missing row"
+    with pytest.raises(bakeoff.BakeoffRefused, match="without an answer") as stopped:
+        bakeoff.drive(conn, project=project, provider_id=model["provider_id"],
+                      models=[model["id"]], tasks=["requirements"], prompt_text="ROLE\n",
+                      measured_on="2026-12-03", run_stage=refusing)
+    assert "no capacity until the window resets" in str(stopped.value)
+    assert db.q(conn, "SELECT * FROM bakeoff_result WHERE model_id = %s "
+                      "AND measured_on = '2026-12-03'", (model["id"],)) == [], (
+        "a call that never happened must not be recorded as a failed task")
 
 
 def test_a_measurement_dated_in_the_future_is_refused(conn, project) -> None:

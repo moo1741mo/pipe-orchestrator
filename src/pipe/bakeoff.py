@@ -341,9 +341,15 @@ def drive(conn: Any, *, project: dict[str, Any], provider_id: str, models: list[
                 tokens_in = int(outcome.get("tokens_in") or 0)
                 tokens_out = int(outcome.get("tokens_out") or 0)
             except Exception as refusal:
-                # A call that could not be made is a failed task, not a missing one: the table has
-                # to show that the model was asked and did not answer.
+                # A call that never produced an answer is not a model failure. Recording it as one
+                # would put the provider's rate ceiling or a pin refusal into the model's pass rate,
+                # and a table that blames a model for our quota is worse than a short table. The run
+                # stops and says which task it stopped at.
                 error = f"{type(refusal).__name__}: {refusal}"[:400]
+                raise BakeoffRefused(
+                    f"the run stopped at {model_id!r} on {task!r} without an answer: {error}. That "
+                    "task is not recorded, because a call that never happened is not a failed task"
+                ) from refusal
             if pin_row["primary_model_id"] != model_id:
                 _move_pin(conn, task, "author", str(pin_row["primary_model_id"]),
                           why=f"restore the pin after measuring {model_id}")
