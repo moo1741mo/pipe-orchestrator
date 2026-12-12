@@ -158,6 +158,10 @@ TOOLING: dict[str, str] = {
         "the M2 row-state dump and loader: it writes the narrow set of tables the eight row "
         "builders read beside the battery's evidence, and refuses a state whose tree hash is not "
         "the tree being written against. Tooling, not production: nothing in src/ imports it"),
+    "scripts/m2_capture.py": (
+        "the M2-CANARY capture assembler: it reads the canary job's traces through pipe.canary and "
+        "writes the capture the row cites, naming the run and the commit it came from. Tooling, not "
+        "production: nothing in src/ imports it"),
     "scripts/build_egress_allowlist.py": (
         "the egress allowlist generator: it reads the registry and writes fixtures/"
         "egress_allowlist.json, which the transport reads before a confidential call. It is "

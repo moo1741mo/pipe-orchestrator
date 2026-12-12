@@ -151,6 +151,13 @@ jobs:
           }
           JSON
           cat "$CANARY_ARTIFACT_DIR/execution-status.json"
+      - name: assemble the capture the M2-CANARY row reads
+        if: always()
+        run: |
+          # Assembled here, from this run's traces, so the capture names the run it came from. A
+          # capture assembled anywhere else would cite a run whose traces nobody kept.
+          python scripts/m2_capture.py --artifact-dir "$CANARY_ARTIFACT_DIR" \
+            --run-id "$GITHUB_RUN_ID" --commit "$GITHUB_SHA"
       - name: retain what this execution produced
         if: always()
         uses: actions/upload-artifact@v4
