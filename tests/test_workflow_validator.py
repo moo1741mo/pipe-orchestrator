@@ -133,3 +133,52 @@ def test_the_remote_tip_guard_reads_the_tip_after_the_push_it_guards() -> None:
         "moved")
     assert "git rev-parse HEAD" in run, (
         "the guard does not compare the remote tip to the commit it pushed")
+
+
+def _gates_job() -> dict:
+    return _workflow()["jobs"]["gates"]
+
+
+def test_the_gates_job_record_carries_its_own_verdict() -> None:
+    """A job whose record cannot say whether it passed is a job nobody can act on.
+
+    On the run for 86f39e6 the battery did not reach its end, so evidence.json was never written,
+    and the commit step copied it with a fallback and said nothing. The record that landed had the
+    row state and the capture and no verdict. The commit step now copies both documents when they
+    exist and fails after the push when either is missing, so a run with no verdict is red and says
+    which document is absent rather than looking green because the files it copied were the ones
+    that happened to be there.
+    """
+    steps = _gates_job()["steps"]
+    committing = [step for step in steps
+                  if isinstance(step.get("run"), str) and "git push origin" in step["run"]]
+    assert len(committing) == 1
+    run = committing[0]["run"]
+    for required in ("evidence.json", "execution-status.json"):
+        assert required in run, f"the commit step does not handle {required}"
+        assert f'"$GATE_ARTIFACT_DIR"/{required} var/m2ev/ 2>/dev/null || true' not in run, (
+            f"{required} is still copied with a fallback, so its absence is not a failure")
+    assert "missing from the record" in run, (
+        "the commit step does not fail when a verdict document is missing")
+    assert run.index("missing from the record") > run.index("git push origin"), (
+        "the step fails before it commits, so a red run loses the row state it did produce")
+
+
+def test_the_gates_job_records_how_long_it_took() -> None:
+    """The battery grew when M2-CHAOS joined the set, and a ceiling should be seen before it is hit.
+
+    The job's timeout is a runner limit and costs no money, so it was raised; but raising it without
+    recording the duration would only move the discovery of the next ceiling. The execution-status
+    record carries the elapsed seconds, read from the marker the first step touches.
+    """
+    steps = _gates_job()["steps"]
+    status = [step for step in steps
+              if isinstance(step.get("run"), str) and '"job": "gates"' in step["run"]]
+    assert len(status) == 1, f"the gates execution-status record is in {len(status)} steps"
+    assert "elapsed_seconds" in status[0]["run"], (
+        "the gates record does not say how long the job took")
+    assert ".started" in status[0]["run"], (
+        "the elapsed time is not measured from the marker the first step touches")
+    assert int(_gates_job()["timeout-minutes"]) >= 90, (
+        f"the gates job timeout is {_gates_job()['timeout-minutes']} minutes, and the battery ran "
+        f"61 minutes on the run for 86f39e6")

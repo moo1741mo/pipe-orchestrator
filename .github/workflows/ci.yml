@@ -181,7 +181,7 @@ jobs:
     # gates the fast-gates job leaves out, so the schedule is what keeps them observed.
     needs: canary
     runs-on: ${{ vars.CI_RUNNER || 'ubuntu-latest' }}
-    timeout-minutes: 60
+    timeout-minutes: 90
     env:
       GATE_ARTIFACT_DIR: ci-artifacts/gates
     steps:
@@ -276,6 +276,11 @@ jobs:
             cp -a "$file" "$GATE_ARTIFACT_DIR/"
             evidence=generated
           done < <(find var/m1ev -maxdepth 1 -type f -newer "$GATE_ARTIFACT_DIR/.started" 2>/dev/null || true)
+          # The duration is recorded because the battery grew when M2-CHAOS joined the set and a
+          # job that hits its ceiling should say how close it was, not be discovered at a timeout.
+          started=$(stat -c %Y "$GATE_ARTIFACT_DIR/.started" 2>/dev/null || echo 0)
+          now=$(date -u +%s)
+          elapsed=$(( now - started ))
           cat > "$GATE_ARTIFACT_DIR/execution-status.json" <<JSON
           {
             "workflow": "ci",
@@ -286,7 +291,8 @@ jobs:
             "status": "${status}",
             "gates_step": "${GATES}",
             "reason": "${reason}",
-            "trace_evidence": "${evidence}"
+            "trace_evidence": "${evidence}",
+            "elapsed_seconds": ${elapsed}
           }
           JSON
           cat "$GATE_ARTIFACT_DIR/execution-status.json"
@@ -305,12 +311,24 @@ jobs:
         run: |
           set -eu
           mkdir -p var/m2ev
-          cp -a "$GATE_ARTIFACT_DIR"/evidence.json var/m2ev/ 2>/dev/null || true
           cp -a "$GATE_ARTIFACT_DIR"/m2-row-state.sql var/m2ev/ 2>/dev/null || true
           cp -a "$GATE_ARTIFACT_DIR"/m2-row-state.json var/m2ev/ 2>/dev/null || true
           cp -a var/m2ev/canary/capture.json var/m2ev/ 2>/dev/null || true
           cp -a "$GATE_ARTIFACT_DIR"/build.log var/m2ev/ 2>/dev/null || true
           cp -a "$GATE_ARTIFACT_DIR"/dump.log var/m2ev/ 2>/dev/null || true
+          # The two documents that say what the gates job concluded are not optional, and they are
+          # not copied with a fallback: a job whose own record cannot say whether it passed is a job
+          # nobody can act on, and on the run for 86f39e6 exactly that absence was invisible. They
+          # are copied when they exist so the record is complete, and their absence fails the step
+          # at the end, after the row state has been committed, so a red run still leaves its state.
+          missing=""
+          for required in evidence.json execution-status.json; do
+            if [ -f "$GATE_ARTIFACT_DIR/$required" ]; then
+              cp -a "$GATE_ARTIFACT_DIR/$required" var/m2ev/
+            else
+              missing="$missing $required"
+            fi
+          done
           git config user.name "instinct-ci"
           git config user.email "ci@instinct.invalid"
           git add -f var/m2ev
@@ -329,6 +347,10 @@ jobs:
             exit 1
           fi
           echo "record committed at ${local}, remote tip agrees"
+          if [ -n "$missing" ]; then
+            echo "::error::missing from the record:${missing}. The battery writes evidence.json when it finishes, pass or fail, so its absence means the battery did not reach its end; this run has no verdict and is red for that reason."
+            exit 1
+          fi
 
       - name: retain what this execution produced
         if: always()
