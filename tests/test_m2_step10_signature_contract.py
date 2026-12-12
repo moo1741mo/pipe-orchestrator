@@ -234,12 +234,14 @@ BOUNDARY_CONSTRUCTORS: dict[str, tuple[list[str], str]] = {
     "adapters.transport.LiveTransport": (
         ["self:POSITIONAL_OR_KEYWORD:required", "activation:POSITIONAL_OR_KEYWORD:None",
          "reservation:POSITIONAL_OR_KEYWORD:None", "endpoint:POSITIONAL_OR_KEYWORD:None",
-         "credential_env:POSITIONAL_OR_KEYWORD:None", "timeout_seconds:POSITIONAL_OR_KEYWORD:30.0"],
+         "credential_env:POSITIONAL_OR_KEYWORD:None", "data_class:POSITIONAL_OR_KEYWORD:''",
+         "timeout_seconds:POSITIONAL_OR_KEYWORD:30.0"],
         "this is the boundary itself: it refuses to exist without an activation proved against the "
         "committed allowlist and a reservation minted by the quota module, it re-proves the "
         "activation at post, and it is bound to the adapter's endpoint and credential: a request "
         "for another origin is refused, and so is a provider whose key this process does not hold, "
-        "so these parameters are the check rather than a way past it",
+        "so these parameters are the check rather than a way past it; data_class is the class the "
+        "call is made under, and a confidential call is refused here before a socket is built",
     ),
 }
 
