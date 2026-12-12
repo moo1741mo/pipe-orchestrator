@@ -1,4 +1,4 @@
-name: battery-m2-83f1dc8
+name: battery-m2-9556d52
 
 # The full M1 battery on the shipped candidate, plus the one thing the gate battery cannot do by
 # itself: produce the run that M1-CHECKLIST reads.
@@ -7,7 +7,7 @@ name: battery-m2-83f1dc8
 # measures the M2 branch. The job
 # checks out m2-router-and-adapters at 96ffd9b, which carries the M2 work and no CI harness of its
 # own, so the digest the gates measure is the shipped tree's and never a tree with this workflow in
-# it. M2's own tree measures d72fa54ac4879a02a3cf1b25e1c0cdc5fa4cbbfa0991e3770b95dff840b551bc, and
+# it. M2's own tree measures 5b1a4363916c220bc653215ec017209f78abfd44e57f6814fe64504d054a33cd, and
 # the first step refuses to go on unless HEAD and that digest both hold.
 #
 # Run 48686056482 proved the tested tree 35a1da213da86a5d589f1b7b38bbc360d7803200982b1f3a4b2502a7c123838e
@@ -47,13 +47,13 @@ jobs:
     permissions:
       contents: write
     env:
-      TESTED_COMMIT: 83f1dc861d05d79427f6350a317ad3f3fc3dbf21
-      TESTED_TREE: d72fa54ac4879a02a3cf1b25e1c0cdc5fa4cbbfa0991e3770b95dff840b551bc
+      TESTED_COMMIT: 9556d527477abe6615dc8e03f905eb3805a15ccd
+      TESTED_TREE: 5b1a4363916c220bc653215ec017209f78abfd44e57f6814fe64504d054a33cd
       EVIDENCE_BRANCH: m2-router-and-adapters
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 83f1dc861d05d79427f6350a317ad3f3fc3dbf21
+          ref: 9556d527477abe6615dc8e03f905eb3805a15ccd
           fetch-depth: 0
 
       - uses: actions/setup-python@v5
