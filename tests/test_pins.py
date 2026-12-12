@@ -441,3 +441,22 @@ def test_a_terms_refusal_is_written_on_the_decision_row(conn, project) -> None:
     assert decision["decision"] == "refused"
     assert "unverified rather than current" in decision["reason"]
     assert "pipe policy set-model-terms" in decision["reason"]
+
+
+def test_the_allowed_classes_are_parsed_rather_than_matched_as_text() -> None:
+    """The data-class check is membership, not substring.
+
+    The driver hands the enum array over as its text form, so ``project_class in allowed`` was a
+    substring test: a class whose name is a prefix of an allowed one answered yes. The registry's
+    names do not happen to collide today, which is why nothing failed; the parse is what makes the
+    check a membership test rather than a coincidence.
+    """
+    assert pins.data_classes("{synthetic,public}") == ["synthetic", "public"]
+    assert pins.data_classes(["synthetic", "public"]) == ["synthetic", "public"]
+    assert pins.data_classes(None) == []
+    allowed_text = "{synthetic,public}"
+    assert "synt" in allowed_text, "this is the defect shape: a prefix answers yes against the text"
+    assert "synt" not in pins.data_classes(allowed_text), (
+        "a class name that is a prefix of an allowed one passed the data-class check")
+    assert "public" not in pins.data_classes("{synthetic}"), (
+        "a class that is not allowed passed because of how the array was read")

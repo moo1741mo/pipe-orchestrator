@@ -127,6 +127,22 @@ def _fallback_refusals(conn: psycopg.Connection, row: dict[str, Any], today: dat
     return reasons
 
 
+def data_classes(value: Any) -> list[str]:
+    """A provider's allowed data classes as a list, however the driver hands them over.
+
+    The enum array arrives from the driver as its text form, ``{synthetic,public}``, and testing
+    ``project["data_class"] in that_string`` is a substring test rather than a membership test: a
+    class whose name is a prefix or substring of an allowed one would pass. The registry happens to
+    use names where that does not bite today, which is exactly why it would not have been noticed.
+    Parsing the list makes the check membership.
+    """
+    if value is None:
+        return []
+    if isinstance(value, str):
+        return [part for part in value.strip("{}").split(",") if part]
+    return [str(part) for part in value]
+
+
 def reasons(conn: psycopg.Connection, row: dict[str, Any], *, activation: Any,
             project: dict[str, Any], today: date | None = None) -> list[str]:
     """Every reason this pin cannot serve this project, in one list, for both callers.
@@ -168,7 +184,7 @@ def reasons(conn: psycopg.Connection, row: dict[str, Any], *, activation: Any,
     if provider is None:
         out.append(f"the pin names provider {row['provider_id']!r}, which has no registry row")
     else:
-        allowed = provider["allowed_data_classes"]
+        allowed = data_classes(provider["allowed_data_classes"])
         if project["data_class"] not in allowed:
             out.append(
                 f"provider {row['provider_id']!r} may not see {project['data_class']!r} data "
@@ -214,7 +230,7 @@ def record_decision(conn: psycopg.Connection, *, attempt_id: str | None, stage_k
     row = pin(conn, stage_key, role)
     provider = db.q1(conn, "SELECT allowed_data_classes FROM provider WHERE id = %s",
                      (row["provider_id"],))
-    allowed = provider["allowed_data_classes"] if provider else []
+    allowed = data_classes(provider["allowed_data_classes"]) if provider else []
     required = list(row["capabilities"])
     declared = list(row["model_capabilities"])
     capability_ok = set(required) <= set(declared)
