@@ -200,9 +200,20 @@ jobs:
             echo "::error::unshare -rn true is denied after lifting the AppArmor restriction"
             exit 1
           fi
+      - name: provision the database the battery and the row state share
+        # One database for the run: the battery writes it and the dump reads it. A dump of a
+        # database the battery never wrote would be an empty file that looks like evidence.
+        run: |
+          python scripts/m2_row_state.py provision --dir "$RUNNER_TEMP/m2-row-state" \
+            --github-env "$GITHUB_ENV"
       - name: the gate battery
         id: gates
         run: python scripts/m1_gates.py --out var/m1ev/evidence.json
+      - name: dump the row state the eight rows are read from
+        if: always()
+        run: |
+          python scripts/m2_row_state.py dump --out "$GATE_ARTIFACT_DIR" \
+            --run-id "$GITHUB_RUN_ID" --commit "$GITHUB_SHA"
       - name: write the execution-status record
         if: always()
         env:

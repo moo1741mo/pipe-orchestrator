@@ -154,6 +154,10 @@ TOOLING: dict[str, str] = {
         "the bake-off driver: it makes live provider calls through the production execution path to "
         "measure pass rates and tokens per stage, and writes the measurements the gate cites. It is "
         "tooling because a reviewer runs it and nothing in src/ imports it"),
+    "scripts/m2_row_state.py": (
+        "the M2 row-state dump and loader: it writes the narrow set of tables the eight row "
+        "builders read beside the battery's evidence, and refuses a state whose tree hash is not "
+        "the tree being written against. Tooling, not production: nothing in src/ imports it"),
     "scripts/build_egress_allowlist.py": (
         "the egress allowlist generator: it reads the registry and writes fixtures/"
         "egress_allowlist.json, which the transport reads before a confidential call. It is "
