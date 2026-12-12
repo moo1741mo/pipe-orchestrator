@@ -324,3 +324,19 @@ def test_a_window_with_no_recorded_ceiling_does_not_stop_the_driver(conn, projec
          (model["provider_id"], model["id"]))
     assert bakeoff.pace(conn, model["provider_id"], model["id"],
                         sleep=lambda seconds: pytest.fail(f"waited {seconds}s for no reason")) == 0.0
+
+
+def test_a_lookalike_data_class_is_not_allowed_by_substring() -> None:
+    """`public` is not allowed by an allow-list whose only entry is `public_sector`.
+
+    The stored value arrives as the enum array's text form, so the check has to be membership. The
+    enum is closed today, which is why this never bit: it is the shape of the check that is fixed,
+    so adding a class later cannot widen the boundary silently.
+    """
+    from pipe import policy
+
+    assert policy.class_allowed("{public_sector}", "public") is False
+    assert policy.class_allowed(["public_sector"], "public") is False
+    assert policy.class_allowed("{synthetic,public}", "public") is True
+    assert policy.class_allowed(["synthetic", "public"], "public") is True
+    assert policy.class_allowed(None, "public") is False

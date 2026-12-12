@@ -35,6 +35,20 @@ def _require(owner: str, reason: str, what: str) -> None:
         raise PolicyError(f"{what} needs a written reason")
 
 
+def class_allowed(allowed: Any, data_class: str) -> bool:
+    """Whether a provider's allow-list admits one data class, as membership and not as text.
+
+    The enum array arrives from the driver as its text form, ``{synthetic,public}``, and
+    ``data_class in that_string`` is a substring test: a class whose name is part of an allowed one
+    would be judged allowed. The closed enum means no such pair exists today, so this answered
+    correctly by accident; the check is membership so that adding a class later cannot widen the
+    boundary without anyone noticing.
+    """
+    from .pins import data_classes
+
+    return data_class in data_classes(allowed)
+
+
 def provider_availability(conn: psycopg.Connection, data_class: str) -> dict[str, list[str]]:
     """Which providers could serve this data class, and which of those may not.
 
@@ -53,9 +67,14 @@ def provider_availability(conn: psycopg.Connection, data_class: str) -> dict[str
         """,
     )
     active = [row for row in rows if row["status"] == "active"]
+    # The enum array arrives from the driver as its text form, "{synthetic,public}", and
+    # `data_class in that_string` is a substring test: a class whose name is part of an allowed one
+    # would be judged allowed. This answered correctly only because the registry's names happen not
+    # to bite, which is a property of the fixture rather than of the check.
     return {
         "active": [row["id"] for row in active],
-        "eligible": [row["id"] for row in active if data_class in row["allowed_data_classes"]],
+        "eligible": [row["id"] for row in active
+                     if class_allowed(row["allowed_data_classes"], data_class)],
     }
 
 
