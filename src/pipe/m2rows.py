@@ -22,7 +22,7 @@ from typing import Any
 
 import psycopg
 
-from . import budget, db, quota
+from . import budget, db, paths, quota
 
 GATE_ID = "M2-QUOTA"
 GATE_VERSION = 1
@@ -494,3 +494,143 @@ def packer_row(items: list[Any], budget: int, *, summarise: Any = None) -> dict[
             "status": status, "raw_output": "\n".join(lines), "findings": findings,
             "protected_keys": protected_keys, "pack_hash": record.get("pack_hash"),
             "removed": record.get("removed"), "summarised": record.get("summarised")}
+
+
+ADAPTERS_GATE_ID = "M2-ADAPTERS"
+
+
+def adapters_row(*, parser: Any = None) -> dict[str, Any]:
+    """The M2-ADAPTERS row: each adapter's recorded cases, replayed, and every failure classified.
+
+    The failure this row exists to catch is a malformed response that comes back as a traceback
+    rather than as a classified failure: a KeyError escaping an adapter is a crash in the middle of
+    a call, and the attempt then has no error class to record. Every exception an adapter raises on
+    a recorded case has to be an AdapterError, and the cases whose own name says the response is
+    broken have to raise MalformedResponse rather than something further down.
+
+    The replay goes through the fixture transport's answers, so what is proved is the adapter's
+    parsing and not a network: no socket is created here and none is needed.
+    """
+    import json as _json
+
+    from . import adapters as adapters_mod
+    from .adapters.base import AdapterError, MalformedResponse, PreparedRequest, WireAnswer
+
+    call = parser or (lambda adapter, prepared, answer: adapter.parse(prepared, answer))
+    prepared = PreparedRequest("https://example.invalid/v1", {}, b"{}")
+    findings: list[dict[str, Any]] = []
+    lines = [f"{ADAPTERS_GATE_ID} v{ROUTER_VERSION}: adapters replayed from recorded captures", ""]
+    total = 0
+    for provider_key in adapters_mod.implemented():
+        fixture = paths.fixtures_dir() / "adapters" / f"{provider_key}.json"
+        if not fixture.exists():
+            findings.append({"kind": "no_capture", "adapter": provider_key,
+                             "detail": f"{provider_key} has no recorded capture to replay"})
+            continue
+        cases = _json.loads(fixture.read_text(encoding="utf-8")).get("cases") or {}
+        adapter = adapters_mod.build(provider_key)
+        for case_name, case in sorted(cases.items()):
+            total += 1
+            answer = WireAnswer(int(case.get("status") or 200),
+                                _json.dumps(case.get("body") or {}),
+                                dict(case.get("headers") or {}))
+            broken = ("malformed" in case_name or "truncat" in case_name
+                      or "no_choices" in case_name or "no_candidates" in case_name)
+            try:
+                call(adapter, prepared, answer)
+                outcome = "parsed"
+            except MalformedResponse as refused:
+                outcome = f"MalformedResponse: {type(refused).__name__}"
+            except AdapterError as refused:
+                outcome = f"classified: {type(refused).__name__}"
+            except Exception as crash:
+                outcome = f"traceback: {type(crash).__name__}: {crash}"
+                findings.append({
+                    "kind": "unclassified_failure", "adapter": provider_key, "case": case_name,
+                    "detail": (f"{provider_key} raised {type(crash).__name__} on the {case_name!r} "
+                               "case, which is a crash rather than a classified failure: the "
+                               "attempt would carry no error class")})
+            if broken and not outcome.startswith("MalformedResponse"):
+                findings.append({
+                    "kind": "broken_case_not_classified", "adapter": provider_key,
+                    "case": case_name,
+                    "detail": (f"{provider_key} on the {case_name!r} case gave {outcome!r} where a "
+                               "MalformedResponse is what the contract promises")})
+            lines.append(f"  {provider_key}/{case_name}: {outcome}")
+    status = "fail" if findings else "pass"
+    lines.append("")
+    lines.append(f"verdict: {status}"
+                 + ("" if not findings else " - " + "; ".join(f["detail"] for f in findings)))
+    return {"gate": ADAPTERS_GATE_ID, "version": ROUTER_VERSION,
+            "name": "groq, openrouter and gemini replayed from recorded fixtures, one request "
+                    "contract",
+            "status": status, "raw_output": "\n".join(lines), "findings": findings,
+            "cases": total}
+
+
+BREAKERS_GATE_ID = "M2-BREAKERS"
+
+
+def breakers_row(conn: psycopg.Connection) -> dict[str, Any]:
+    """The M2-BREAKERS row: every open circuit names its time and its failures, and none is a guess.
+
+    The failure this row exists to catch is the circuit that is open without a reason: an open state
+    with no time it opened, or with fewer consecutive failures than the threshold, is a breaker that
+    is open because something wrote the column rather than because a provider failed. The other half
+    is the parked stage: a refusal while open is a capacity answer with a reset time, so the stage
+    parks and resumes through the existing path, and the row says how many are parked that way.
+    """
+    from . import breaker
+
+    rows = db.q(
+        conn,
+        """
+        SELECT provider_id, model_id, circuit, circuit_opened_at, consecutive_failures,
+               last_failure_at
+          FROM quota_state
+         WHERE circuit <> 'closed' OR consecutive_failures > 0
+         ORDER BY provider_id, model_id
+        """,
+    )
+    findings: list[dict[str, Any]] = []
+    for row in rows:
+        label = f"{row['provider_id']}/{row['model_id']}"
+        circuit = str(row["circuit"])
+        count = int(row["consecutive_failures"] or 0)
+        if circuit == "open":
+            if row["circuit_opened_at"] is None:
+                findings.append({"kind": "open_without_a_time", "provider": label,
+                                 "detail": f"{label} is open and names no time it opened"})
+            if count < breaker.THRESHOLD:
+                findings.append({
+                    "kind": "open_without_failures", "provider": label,
+                    "detail": (f"{label} is open on {count} consecutive failure(s), under the "
+                               f"threshold of {breaker.THRESHOLD}: nothing failed enough to open it")})
+        elif circuit == "half_open" and row["circuit_opened_at"] is None:
+            findings.append({"kind": "half_open_without_a_time", "provider": label,
+                             "detail": f"{label} is half-open and names no time it opened"})
+    parked = db.q(
+        conn,
+        """
+        SELECT s.id FROM stage s WHERE s.state = 'waiting_capacity' ORDER BY s.id
+        """,
+    )
+    lines = [f"{BREAKERS_GATE_ID} v{ROUTER_VERSION}: circuit breakers and waiting_capacity parking",
+             "",
+             f"threshold: {breaker.THRESHOLD} consecutive transient failures inside "
+             f"{int(breaker.FAILURE_WINDOW.total_seconds() // 60)} minutes, open for "
+             f"{int(breaker.OPEN_FOR.total_seconds() // 60)} minutes",
+             f"circuits not closed: {len(rows)}",
+             f"stages parked in waiting_capacity: {len(parked)}"]
+    for row in rows:
+        lines.append(f"  {row['provider_id']}/{row['model_id']}: {row['circuit']} on "
+                     f"{row['consecutive_failures']} failure(s), opened {row['circuit_opened_at']}")
+    status = "fail" if findings else "pass"
+    lines.append("")
+    lines.append(f"verdict: {status}"
+                 + ("" if not findings else " - " + "; ".join(f["detail"] for f in findings)))
+    return {"gate": BREAKERS_GATE_ID, "version": ROUTER_VERSION,
+            "name": "circuit breakers and waiting_capacity parking, with no capacity refusal "
+                    "counted as a model failure",
+            "status": status, "raw_output": "\n".join(lines), "findings": findings,
+            "circuits": len(rows), "parked": len(parked)}

@@ -364,3 +364,112 @@ def test_the_packer_check_faults_a_pack_record_with_a_protected_item_missing():
     assert findings[0]["key"] == "brief"
     assert m2rows.packer_findings({"kept_protected": ["brief", "contract"], "tokens": 200},
                                   ["brief", "contract"], 300) == []
+
+
+# --- M2-ADAPTERS: the capture replay, and the malformed response that must not be a traceback ----
+
+
+def test_the_adapters_row_replays_every_recorded_case_and_finds_them_classified():
+    from pipe import m2rows
+
+    row = m2rows.adapters_row()
+    assert row["status"] == "pass", row["raw_output"]
+    assert row["cases"] == 20, row["raw_output"]
+    for adapter in ("gemini", "groq", "openrouter"):
+        assert f"{adapter}/malformed: MalformedResponse" in row["raw_output"], row["raw_output"]
+
+
+def test_the_adapters_row_goes_red_when_a_malformed_response_is_a_traceback():
+    """The failure this row exists to catch: a crash where a classified failure belongs."""
+    import json as _json
+
+    from pipe import m2rows
+
+    def crashing(adapter, prepared, answer):
+        body = _json.loads(answer.raw)
+        if "choices" not in body and "candidates" not in body:
+            raise KeyError("choices")
+        return adapter.parse(prepared, answer)
+
+    row = m2rows.adapters_row(parser=crashing)
+    assert row["status"] == "fail", row["raw_output"]
+    kinds = {finding["kind"] for finding in row["findings"]}
+    assert "unclassified_failure" in kinds, row["findings"]
+    broken = {"malformed", "no_choices", "no_candidates"}
+    assert any(finding["case"] in broken for finding in row["findings"]), row["findings"]
+
+
+def test_the_adapters_row_goes_red_when_a_broken_case_stops_raising():
+    """The other direction: a broken response parsed as if it were fine hides the defect."""
+    from types import SimpleNamespace
+
+    from pipe import m2rows
+
+    parsed_ok = SimpleNamespace(output={}, usage=None)
+
+    def lenient(adapter, prepared, answer):
+        try:
+            return adapter.parse(prepared, answer)
+        except Exception:
+            return parsed_ok
+
+    row = m2rows.adapters_row(parser=lenient)
+    assert row["status"] == "fail", row["raw_output"]
+    assert any(finding["kind"] == "broken_case_not_classified" for finding in row["findings"]), (
+        row["findings"])
+
+
+# --- M2-BREAKERS: the row, and the open circuit that has no reason -------------------------------
+
+
+def test_the_breakers_row_is_green_with_no_circuit_open(conn):
+    from pipe import m2rows
+
+    row = m2rows.breakers_row(conn)
+    assert row["status"] == "pass", row["raw_output"]
+    assert "circuits not closed: 0" in row["raw_output"], row["raw_output"]
+
+
+def test_the_breakers_row_goes_red_when_a_circuit_is_open_without_failures(conn):
+    """The failure the row exists to catch: the column written open by something that is not a
+    provider failing. Three real failures open it legitimately; one does not."""
+    from datetime import datetime, timedelta, timezone
+
+    from pipe import breaker, m2rows
+
+    db.x(conn, """
+        INSERT INTO quota_state (provider_id, model_id, window_kind, used, reserved, "limit",
+                                 resets_at)
+        VALUES ('local-stub', 'stub-author-v1', 'day', 0, 0, NULL, %s)
+        ON CONFLICT (provider_id, model_id, window_kind) DO NOTHING
+        """, (datetime.now(timezone.utc) + timedelta(days=1),))
+    breaker.record_transient_failure(conn, "local-stub", "stub-author-v1")
+    row = m2rows.breakers_row(conn)
+    assert row["status"] == "pass", "one failure is not an open circuit"
+    db.x(conn, "UPDATE quota_state SET circuit = 'open', "
+               "circuit_opened_at = now() WHERE provider_id = 'local-stub' "
+               "AND model_id = 'stub-author-v1'")
+    row = m2rows.breakers_row(conn)
+    assert row["status"] == "fail", row["raw_output"]
+    assert any(finding["kind"] == "open_without_failures" for finding in row["findings"]), (
+        row["findings"])
+
+
+def test_every_gate_in_the_set_has_a_row_builder():
+    """Eight gates, eight builders: a gate with no builder is a row that cannot be written."""
+    from pipe import m2rows, m2stage
+
+    builders = {
+        "M2-ROUTER": m2rows.router_row,
+        "M2-ADAPTERS": m2rows.adapters_row,
+        "M2-PINS": m2rows.pins_row,
+        "M2-QUOTA": m2rows.quota_row,
+        "M2-BREAKERS": m2rows.breakers_row,
+        "M2-PACKER": m2rows.packer_row,
+        "M2-EGRESS": m2rows.egress_row,
+        "M2-CANARY": m2rows.canary_row,
+    }
+    gates = sorted(gate["id"] for gate in m2stage.gate_set()["gates"])
+    assert sorted(builders) == gates, (
+        f"gates without a builder: {sorted(set(gates) - set(builders))}; "
+        f"builders without a gate: {sorted(set(builders) - set(gates))}")
