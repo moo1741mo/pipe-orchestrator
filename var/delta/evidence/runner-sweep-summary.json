@@ -1,13 +1,13 @@
 {
   "module": "runner.py",
-  "runner_blob": "49fd22b1281d0d33727a7bfb3a4920b24c3e05e4",
+  "runner_blob": "19ea80d582c4c76b2fc46aef1c9d275a577b5fd6",
   "shards": 8,
-  "total": 92,
-  "killed": 91,
+  "total": 93,
+  "killed": 92,
   "survivors": 0,
   "equivalent": 1,
-  "live": 91,
-  "score": "100.0% of 91 live mutants",
+  "live": 92,
+  "score": "100.0% of 92 live mutants",
   "survivor_names": [],
   "equivalent_names": [
     "runner.py:constant:L653:C99"
@@ -70,8 +70,9 @@
     "runner.py:comparison:L751:C10",
     "runner.py:comparison:L758:C11",
     "runner.py:comparison:L764:C44",
-    "runner.py:comparison:L810:C7",
-    "runner.py:comparison:L813:C7",
+    "runner.py:comparison:L789:C11",
+    "runner.py:comparison:L821:C7",
+    "runner.py:comparison:L824:C7",
     "runner.py:comparison:L94:C7",
     "runner.py:comparison:L97:C7",
     "runner.py:constant:L140:C60",
@@ -104,62 +105,62 @@
     "runner.py:negation:L639:C15",
     "runner.py:negation:L642:C15",
     "runner.py:negation:L681:C7",
-    "runner.py:negation:L787:C58"
+    "runner.py:negation:L798:C58"
   ],
   "records": [
     {
       "path": "var/m1ev/mutations-runner-s1.jsonl",
-      "sha256": "e1301e9bca0d0d3919079417fea37cb334cda2030e489a4353af775bf5e64081",
+      "sha256": "2db7f336490f29f710759d98269b5dd45c8761ec137d5c2bb3b7cc564f9fdd38",
       "records": 12
     },
     {
       "path": "var/m1ev/mutations-runner-s2.jsonl",
-      "sha256": "2279d2aa3ad3c631ab72431a6315b1d31d84ed0abb70a8b2deb43453ee9f7c66",
+      "sha256": "80137de171947925c19776db69dbfa539b614b93b8f806135f9234919fbb8b8b",
       "records": 12
     },
     {
       "path": "var/m1ev/mutations-runner-s3.jsonl",
-      "sha256": "f9c05579a9600319a771cf43451692f522c19901049fea06ad0f593530af2443",
+      "sha256": "6d856e064b35039c4510f01a1becdf851c9ddd1b090ed42ea658627b68474991",
       "records": 12
     },
     {
       "path": "var/m1ev/mutations-runner-s4.jsonl",
-      "sha256": "ffd40b4fca7056b51fbabfbfd6f89c30450e005652f362c340a0f602e468f9ee",
+      "sha256": "364c8cf5a828d3d227997f7f0ec0b6eed9542d86f156e97d344530efc518a82c",
       "records": 12
     },
     {
       "path": "var/m1ev/mutations-runner-s5.jsonl",
-      "sha256": "a9e6dbb21245cb7cb57edffe80342ef0c762a0930bde64e2b6fffd2e0ebdae44",
-      "records": 11
+      "sha256": "375b9f5b1a1c3873c12765bd4223b7a2ed6ae9c621bcbd5791c037ed25a550aa",
+      "records": 12
     },
     {
       "path": "var/m1ev/mutations-runner-s6.jsonl",
-      "sha256": "e78d14a5508de2f336dccd4ef16ac71746bcca2f05722abecc493927aba57b0f",
+      "sha256": "a77408f773382a9fb48062ff601d7aef95434ed24964fbe0d6671df0a73cb365",
       "records": 11
     },
     {
       "path": "var/m1ev/mutations-runner-s7.jsonl",
-      "sha256": "ef2b0fb0350e7a37c6fe2c584e041a652bb4ef9dd9e873d10865824ba43b17d2",
+      "sha256": "9596d8f049f65d1ee842350fe39fcf93eb07e726ad5bc719e1829902eb93651b",
       "records": 11
     },
     {
       "path": "var/m1ev/mutations-runner-s8.jsonl",
-      "sha256": "06e855d5cad6e27335a356ecd6d1c15d059a8f6290588c82fa7d02dae03e76ae",
+      "sha256": "6ba719e7a0cf97b7ff6bfd56a699e9006306ad53e2490404631f8aaf3e507167",
       "records": 11
     }
   ],
   "composed_by": "scripts/m1_runner_sweep_summary.py from the shard records above",
   "composed_by_blob": "ce13ed44bb561bd06b89d16c2399e26fa7cb494d",
   "binding": {
-    "records_measured_on_tree": "a5a442f176fa09b8fcd70ccdffeb32a9e7b9278887140e8278285c850a318319",
-    "records_measured_on_commit": "f6fef87ebcd4fbb21ea6432dbbae6df0ac4cee32",
-    "runner_blob_at_that_commit": "49fd22b1281d0d33727a7bfb3a4920b24c3e05e4",
-    "summary_written_on_tree": "a5a442f176fa09b8fcd70ccdffeb32a9e7b9278887140e8278285c850a318319",
-    "summary_written_at_commit": "f6fef87ebcd4fbb21ea6432dbbae6df0ac4cee32",
-    "runner_blob_in_that_tree": "49fd22b1281d0d33727a7bfb3a4920b24c3e05e4",
+    "records_measured_on_tree": "4b197205ccaaf8733ab0519d7500860417574044eb2d58c372f0ed2a88acfe62",
+    "records_measured_on_commit": "9556d527477abe6615dc8e03f905eb3805a15ccd",
+    "runner_blob_at_that_commit": "19ea80d582c4c76b2fc46aef1c9d275a577b5fd6",
+    "summary_written_on_tree": "4b197205ccaaf8733ab0519d7500860417574044eb2d58c372f0ed2a88acfe62",
+    "summary_written_at_commit": "9556d527477abe6615dc8e03f905eb3805a15ccd",
+    "runner_blob_in_that_tree": "19ea80d582c4c76b2fc46aef1c9d275a577b5fd6",
     "blob_equal": true,
     "argument": "the sweep is bound to the bytes the mutations were performed on: the runner.py blob at the commit the records were measured on is compared with the blob in the tree this summary is written on, and the checklist writer matches on that blob because a mutation is a property of the file's content, not of the tree that happens to contain it"
   },
-  "tree_sha256": "a5a442f176fa09b8fcd70ccdffeb32a9e7b9278887140e8278285c850a318319",
-  "commit": "f6fef87ebcd4fbb21ea6432dbbae6df0ac4cee32"
+  "tree_sha256": "4b197205ccaaf8733ab0519d7500860417574044eb2d58c372f0ed2a88acfe62",
+  "commit": "9556d527477abe6615dc8e03f905eb3805a15ccd"
 }
