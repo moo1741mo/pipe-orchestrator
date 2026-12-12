@@ -1,0 +1,6 @@
+[
+  "ASK 1 (reviewer): verdict on this bundle in the 4.3 format, against the eight M2 gates and not against the M1 set.",
+  "ASK 2 (reviewer): confirm the eight gates in fixtures/m2_gate_set.json are the right set for M2, and that the bake-off's absence is right rather than an omission.",
+  "ASK 3 (owner): the OpenRouter prompt-logging condition from the terms review is a fact about your account neither agent can verify; it stays a condition on the row until you confirm it.",
+  "ASK 4 (reviewer): the bake-off measured groq-gpt-oss-120b at 18 calls over 9 tasks, no tier and 2 disagreements. That is under the recorded 20-task minimum, so it is not a gate row and I have not made one."
+]

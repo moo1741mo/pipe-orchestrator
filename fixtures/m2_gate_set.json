@@ -1,0 +1,62 @@
+{
+  "source": "scripts/m2_gates.py gates_for(): the eight gates the M2 gate stage must run. Each one names the behaviour it proves and, in fixtures/m2_checklist.json, the evidence a row has to carry. The bake-off is deliberately absent: it is a measurement of a model against a task set that is still under the recorded 20-task minimum, not a behaviour this stage builds.",
+  "stage_key": "m2_gate",
+  "gates": [
+    {
+      "id": "M2-ROUTER",
+      "version": 1,
+      "blocking": true,
+      "name": "one routing decision per attempt, written before the reservation and the call",
+      "checklist": "M2-01"
+    },
+    {
+      "id": "M2-ADAPTERS",
+      "version": 1,
+      "blocking": true,
+      "name": "groq, openrouter and gemini replayed from recorded fixtures, one request contract",
+      "checklist": "M2-02"
+    },
+    {
+      "id": "M2-PINS",
+      "version": 1,
+      "blocking": true,
+      "name": "registry and stage pins are rows, and a pin change carries its provenance",
+      "checklist": "M2-03"
+    },
+    {
+      "id": "M2-QUOTA",
+      "version": 1,
+      "blocking": true,
+      "name": "quota accounting and reconciliation inside the recorded tolerance, per direction",
+      "checklist": "M2-04"
+    },
+    {
+      "id": "M2-BREAKERS",
+      "version": 1,
+      "blocking": true,
+      "name": "circuit breakers and waiting_capacity parking, with no capacity refusal counted as a model failure",
+      "checklist": "M2-05"
+    },
+    {
+      "id": "M2-PACKER",
+      "version": 1,
+      "blocking": true,
+      "name": "the context packer and the deviation flag: what the model saw, and where it left the brief",
+      "checklist": "M2-06"
+    },
+    {
+      "id": "M2-EGRESS",
+      "version": 1,
+      "blocking": true,
+      "name": "the confidential pool: an allowlist generated from the registry, default-deny at load, lookalikes refused before a socket",
+      "checklist": "M2-07"
+    },
+    {
+      "id": "M2-CANARY",
+      "version": 1,
+      "blocking": true,
+      "name": "the boundary canary proved from the network side, with its capture, scenarios and attempt count",
+      "checklist": "M2-08"
+    }
+  ]
+}

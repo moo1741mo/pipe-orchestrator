@@ -1,0 +1,86 @@
+[
+  {
+    "id": "M2-01",
+    "text": "one routing decision per attempt, before the reservation",
+    "status": "open",
+    "evidence": "src/pipe/routed_call.py decides once and a retry re-reads the decision; no row recorded yet",
+    "reason": "the row needs a bundle that carries the decision ids for a stage's attempts"
+  },
+  {
+    "id": "M2-02",
+    "text": "three adapters replayed from recorded fixtures",
+    "status": "open",
+    "evidence": "fixtures/adapters/*.json replayed by the fixture transport in the battery",
+    "reason": "the row needs the capture hashes it replayed"
+  },
+  {
+    "id": "M2-03",
+    "text": "registry and stage pins are rows with provenance",
+    "status": "open",
+    "evidence": "stage_model_pin carries record_path and basis, and a change without them is refused",
+    "reason": "the row needs the pin ids and the provenance read back"
+  },
+  {
+    "id": "M2-04",
+    "text": "quota accounting and reconciliation inside the recorded tolerance",
+    "status": "open",
+    "evidence": "quota_tolerance rows per direction; an attempt with no reported usage fails reconciliation_unmeasured",
+    "reason": "the row needs the tolerance ids and the calls it could not count"
+  },
+  {
+    "id": "M2-05",
+    "text": "circuit breakers and waiting_capacity parking",
+    "status": "open",
+    "evidence": "a capacity refusal parks the stage with a retry time; a call that never answered is not recorded as a failed task",
+    "reason": "the row needs the parked stage ids and the retry times"
+  },
+  {
+    "id": "M2-06",
+    "text": "the context packer and the deviation flag",
+    "status": "open",
+    "evidence": "the packer and the deviation record exist in the battery",
+    "reason": "the row needs the packed brief's hash and the deviation it recorded"
+  },
+  {
+    "id": "M2-07",
+    "text": "the confidential pool and its egress allowlist",
+    "status": "open",
+    "evidence": "an allowlist generated from the registry, default-deny at load, five lookalikes refused with no socket created",
+    "reason": "the row needs the allowlist hash and the refusal ids"
+  },
+  {
+    "id": "M2-08",
+    "text": "the boundary canary proved from the network side",
+    "status": "open",
+    "evidence": "the capture exists with 15 green cases",
+    "reason": "the row needs the capture hash, the attempt count, the scenario ids and the CI run id"
+  },
+  {
+    "id": "M2-C01",
+    "text": "the seven data-model invariants enforced by the database",
+    "status": "done",
+    "evidence": "the triggers and their violation tests are in the battery",
+    "reason": ""
+  },
+  {
+    "id": "M2-C02",
+    "text": "every provider data class set by hand from its current terms",
+    "status": "done",
+    "evidence": "docs/00-m0-decisions/15-terms-review-2026-12-12.md, rows flipped to owner_reviewed_on 2026-12-12",
+    "reason": ""
+  },
+  {
+    "id": "M2-C03",
+    "text": "registry rows with migrations that apply up and down",
+    "status": "done",
+    "evidence": "tests/test_db_and_invariants.py::test_migrations_apply_down_and_up_again",
+    "reason": ""
+  },
+  {
+    "id": "M2-C04",
+    "text": "the M1 battery green on M2's own tree",
+    "status": "open",
+    "evidence": "the battery ran green on an earlier tree; it has not run on this one",
+    "reason": "the row needs a battery run naming this tree's commit"
+  }
+]
