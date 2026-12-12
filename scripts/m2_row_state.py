@@ -69,7 +69,10 @@ def provision(*, directory: Path, github_env: Path | None = None) -> str:
     import pgserver
 
     directory.mkdir(parents=True, exist_ok=True)
-    base = pgserver.get_server(str(directory)).get_uri()
+    # cleanup_mode=None: pgserver's default stops the server it started when this process exits, and
+    # the whole point of this cluster is that another process reads it - the dump, in the next command
+    # of the same step. The runner's temp directory goes with the job.
+    base = pgserver.get_server(str(directory), cleanup_mode=None).get_uri()
     # A database of its own rather than the cluster's default one: the battery expects to migrate
     # and populate a database nobody else is using, and pointing it at "postgres" would have it
     # sharing a database with whatever the cluster ships with.
@@ -125,7 +128,9 @@ def ensure_cluster(dsn: str) -> None:
     from psycopg.conninfo import conninfo_to_dict, make_conninfo
 
     directory.mkdir(parents=True, exist_ok=True)
-    base = pgserver.get_server(str(directory)).get_uri()
+    # cleanup_mode=None for the reason the provision step uses it: the dump reads this cluster from
+    # another process, so a server that stops when this one exits is a server the dump never sees.
+    base = pgserver.get_server(str(directory), cleanup_mode=None).get_uri()
     database = str(conninfo_to_dict(dsn).get("dbname") or DATABASE)
     import psycopg
 

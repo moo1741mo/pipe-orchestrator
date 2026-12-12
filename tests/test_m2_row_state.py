@@ -140,3 +140,33 @@ def test_the_build_refuses_a_dsn_it_cannot_start_a_cluster_for() -> None:
     tcp = "user=postgres dbname=pipe_gates host=127.0.0.1 port=1 connect_timeout=2"
     with pytest.raises(m2_row_state.RowStateRefused, match="not a socket directory"):
         m2_row_state.ensure_cluster(tcp)
+
+
+def test_the_cluster_the_build_starts_outlives_the_build_process(tmp_path) -> None:
+    """The dump reads the cluster from another process, so the server must not stop with the build.
+
+    pgserver stops the server it started when the process that started it exits, which is why the
+    dump on the run for dd1a46a refused a database the build had just written: the build started a
+    cluster, the build process ended, the cluster went with it. Both halves are separate processes
+    here, because a probe from inside this one runs before this process exits and passes whatever
+    the cleanup mode is - the first version of this test did exactly that.
+    """
+    import os
+    import subprocess
+
+    directory = tmp_path / "cluster"
+    dsn = f"user=postgres dbname=pipe_gates host={directory}"
+    script = str(ROOT / "scripts" / "m2_row_state.py")
+    environment = {**os.environ, "PYTHONPATH": str(ROOT / "src")}
+    built = subprocess.run([sys.executable, script, "build", "--dsn", dsn], cwd=ROOT,
+                           capture_output=True, text=True, timeout=300, env=environment)
+    assert built.returncode == 0, f"the build failed: {built.stderr[-1500:]}"
+    probe = ("import psycopg, sys; "
+             "print(psycopg.connect(sys.argv[1]).execute('SELECT count(*) FROM attempt')"
+             ".fetchone()[0])")
+    answer = subprocess.run([sys.executable, "-c", probe, dsn], capture_output=True, text=True,
+                            timeout=120, env=environment)
+    assert answer.returncode == 0, (
+        f"a second process could not reach the cluster the build started: {answer.stderr[-800:]}")
+    assert int(answer.stdout.strip()) >= 1, (
+        "the cluster answered but the build's rows are not in it, so the dump would read nothing")
