@@ -1,0 +1,2076 @@
+=== REVIEW BUNDLE part 3/8 ===
+1. HEADER
+project_id: 33bc6006-243c-5b1f-bf66-c3cf69dbb111
+project_name: pipe-orchestrator-m1
+data_class: synthetic
+stage: m1_gate
+outer_round: 4 (escalation round beyond the 3-round limit, plan 4.4 level 1)
+bundle_hash: 80bdd9b3921bca4a884dcb8b869d4025babc2282794fd3fa7042d990ba98b779
+hash_rule: bundle_hash = sha256 over the candidate's sorted artifact versions (logical_name, version_no, content_hash), per plan 2.6/2.7; render_hash = sha256 of this rendered text and is stored on the bundle row, so timing text never moves bundle_hash
+input_brief: this stage takes none
+source_commit: 1c343d3fcb1ef5be703171058e4da2a8a7fa78f2
+source_tree: 4b197205ccaaf8733ab0519d7500860417574044eb2d58c372f0ed2a88acfe62 files=364
+working_tree: clean (git)
+providers: activated groq, openrouter; dormant (implemented, not activated) local-escalation-author, local-stub, local-stub-critic; terms reviewed none; terms draft, no owner review groq, local-escalation-author, local-stub, local-stub-critic, openrouter; the evidence is section 9, the token arithmetic section 10
+live_validation: available (32 gate rows, each a live run with an exit code and a start time)
+pack_pair: frontend-react@1.0.0 + backend-node@1.0.0 (certified 2026-12-05T00:00:00Z; FIXTURE cert_run_id=cert-golden-react-node-1: no certification run has happened, certification is M6 work)
+pipeline_version: m1
+inner_repairs_used: 0 of 3
+rounds_so_far: 4 (escalation round beyond the 3-round limit, plan 4.4 level 1)
+round_source: outer_round is derived from the review rows for this stage (one row per review, highest round + 1 for the next bundle), not from a counter
+attempts:
+--- model deviations ---
+served calls in this round: 1 (live 0, stub 1, browser 0)
+deviating served calls: 0 (live 0, stub 0, browser 0)
+zero-deviation statement: no attempt in this round served a model other than the one it was pinned to, so there is no deviating served call to enumerate.
+- id=51138e13-a011-542b-9003-c901fb210b59 kind=author round=4 inner=0 tier=T1 provider=local-escalation-author model=escalation-author-r4 family=escalation-author-r4 status=ok error_class=- retries=0 pack=- pinned=escalation-author-r4@local-escalation-author serving=escalation-author-r4@local-escalation-author transport=stub deviation=no prompt_hash=ed4cf934facd input_bundle_hash=4b197205ccaa
+--- routing decision ---
+none recorded for this round: no attempt in this round reached the router
+
+
+def _bundle_agent_output(conn: psycopg.Connection, store: ArtifactStore, stage: dict[str, Any],
+                         bundle: dict[str, Any]) -> dict[str, Any]:
+    """The submission's agent_output as the given bundle carries it."""
+    rows = db.q(
+        conn,
+        """
+        SELECT v.storage_ref FROM artifact_version v JOIN artifact a ON a.id = v.artifact_id
+         WHERE v.id = ANY(%s) AND a.logical_name = %s
+        """,
+        (list(bundle["version_ids"]), f"{stage['stage_key']}/agent_output.json"),
+    )
+    if not rows:
+        return {}
+    return cast(dict[str, Any], json.loads(store.get(rows[0]["storage_ref"])))
+
+
+def _source_tree(conn: psycopg.Connection, store: ArtifactStore, bundle: dict[str, Any],
+                 stage: dict[str, Any]) -> dict[str, Any] | None:
+    """The source-tree artifact, when the bundle carries one.
+
+    The bundle hash covers artifact versions. Code and migrations are not artifact
+    versions of a client project, so a bundle that reviews the machine itself carries
+    a source tree artifact: every file with its sha256 plus one tree hash.
+    """
+    row = db.q1(
+        conn,
+        """
+        SELECT v.storage_ref FROM artifact_version v JOIN artifact a ON a.id = v.artifact_id
+         WHERE a.logical_name = %s AND v.id = ANY(%s)
+        """,
+        (f"{stage['stage_key']}/source_tree.json", list(bundle["version_ids"])),
+    )
+    if row is None:
+        return None
+    return cast(dict[str, Any], json.loads(store.get(row["storage_ref"])))
+
+
+def _round_label(round_no: int, max_rounds: int) -> str:
+    """Round 4 is the escalation round of plan 4.4, not a fourth ordinary round."""
+    if round_no <= max_rounds:
+        return f"{round_no} of {max_rounds}"
+    return f"{round_no} (escalation round beyond the {max_rounds}-round limit, plan 4.4 level 1)"
+
+
+def _gate_trees(conn: psycopg.Connection, bundle: dict[str, Any]) -> set[str]:
+    """The trees the gate rows name.
+
+    Read from the gate rows, not from an artifact version: only the self-bundle writes a
+    source_tree.json, so the artifact-only reading printed "<none recorded>" for every
+    ordinary stage while its gate rows were naming a tree all along.
+    """
+    return {row["source_tree_hash"] for row in gates.results_for_bundle(conn, bundle["id"])}
+
+
+def _gate_tree_line(trees: set[str]) -> str:
+    """The header line for the tree the gates ran on, and where the value came from."""
+    if not trees:
+        return "source_tree: <none recorded> (this bundle carries no gate rows)"
+    if len(trees) > 1:
+        return f"source_tree: <conflicting> ({', '.join(sorted(trees))} across the gate rows)"
+    return f"source_tree: {sorted(trees)[0]} (from the gate rows the bundle carries)"
+
+
+def _tree_disagreement_line(artifact_tree: str, gate_trees: set[str]) -> str | None:
+    """One line naming both trees when the artifact and the gate rows disagree.
+
+    Compared as values, not as rendered lines: two digests that render the same string can
+    still come from two different sources, and when they differ the reader needs one line
+    that says which tree the gates ran on rather than two source_tree lines to choose from.
+    """
+    if not gate_trees or gate_trees == {artifact_tree}:
+        return None
+    return ("source_tree_gates: the gates ran on "
+            f"{', '.join(sorted(gate_trees))}; the source-tree artifact names {artifact_tree}; "
+            "the gate rows are the tree the evidence came from")
+
+
+def _live_validation(conn: psycopg.Connection, bundle: dict[str, Any]) -> str:
+    """What this bundle's evidence can and cannot be claimed for.
+
+    A tree hash that matches proves the rows were written for this tree. It does not prove
+    a command ran, so the line separates the two instead of letting a matching digest read
+    as a validation, and a row nobody recognises reads as unknown rather than as available.
+    """
+    rows = gates.results_for_bundle(conn, bundle["id"])
+    state, reasons = gates.live_validation_state(rows)
+    return _live_validation_line(state, reasons, len(rows))
+
+
+def _live_validation_line(state: str, reasons: list[str], row_count: int) -> str:
+    """The header line for one live-validation state, and nothing stronger."""
+    if state == "none":
+        return "live_validation: none (this bundle carries no gate rows)"
+    if state == "replay":
+        return (f"live_validation: none (replay-only evidence: {reasons[0]}, so no command ran; "
+                "the tree hash above is the tree the replay was recorded for, not a validated run)")
+    if state == "partial":
+        return f"live_validation: partial ({'; '.join(reasons)}; none of it is counted as validated)"
+    if state == "unknown":
+        return (f"live_validation: unknown ({'; '.join(reasons)}; {row_count} gate rows, none of "
+                "them a recognised live run, so nothing here is counted as validated)")
+    return (f"live_validation: available ({row_count} gate rows, each a live run with an exit "
+            "code and a start time)")
+
+
+def _brief_lines(conn: psycopg.Connection, store: ArtifactStore, stage: dict[str, Any],
+                 project: dict[str, Any]) -> list[str]:
+    """The brief revision this stage's author actually ran on, as input and kept apart from output.
+
+    Only the revision the attempt recorded is printed, with the hash that names it. Other
+    registered versions are listed by number and hash and are not printed. If no registered
+    revision reproduces the attempt's input hash the section says so instead of showing a guess.
+    """
+    name = projects.BRIEF_FOR_STAGE.get(stage["stage_key"])
+    if name is None:
+        return ["input_brief: this stage takes none"]
+    versions = db.q(conn, "SELECT name, version_no, content_hash FROM project_brief "
+                          "WHERE project_id = %s AND name = %s ORDER BY version_no", (project["id"], name))
+    upstream = artifacts.latest_project_versions(conn, project["id"], stage_ord_max=stage["ord"])
+    used = projects.brief_used(conn, store, project, stage, upstream)
+    lines = [f"input_brief ({name}): registered versions "
+             + (", ".join(f"v{v['version_no']} sha256={v['content_hash']}" for v in versions) or "none")]
+    if used is None:
+        lines.append("input_brief_used: not recoverable from the author attempt's recorded input hash")
+        return lines
+    lines.append(f"input_brief_used: {name} v{used['version_no']} sha256={used['content_hash']} "
+                 "(everything between the markers is INPUT, the words the author was told; "
+                 "the generated output starts at the artifact sections)")
+    lines.append(f"--- input brief {name} v{used['version_no']} | sha256={used['content_hash']} ---")
+    lines.extend(used["text"].rstrip("\n").split("\n"))
+    lines.append("--- end input brief ---")
+    return lines
+
+
+def _header(conn: psycopg.Connection, store: ArtifactStore, bundle: dict[str, Any],
+            stage: dict[str, Any], project: dict[str, Any]) -> list[str]:
+    pack_pair = db.q1(
+        conn,
+        """
+        SELECT pp.certified_at, pp.cert_run_id, f.version AS frontend_version, b.version AS backend_version
+          FROM pack_pair pp
+          JOIN pack f ON f.id = pp.frontend_pack_id
+          JOIN pack b ON b.id = pp.backend_pack_id
+         WHERE pp.frontend_pack_id = %s AND pp.backend_pack_id = %s
+        """,
+        (project["frontend_pack_id"], project["backend_pack_id"]),
+    )
+    lines = [
+        "1. HEADER",
+        f"project_id: {project['id']}",
+        f"project_name: {project['name']}",
+        f"data_class: {project['data_class']}",
+        f"stage: {stage['stage_key']}",
+        f"outer_round: {_round_label(stage['outer_round'], stage['max_outer_rounds'])}",
+        f"bundle_hash: {bundle['bundle_hash']}",
+        "hash_rule: bundle_hash = sha256 over the candidate's sorted artifact versions "
+        "(logical_name, version_no, content_hash), per plan 2.6/2.7; render_hash = sha256 of this "
+        "rendered text and is stored on the bundle row, so timing text never moves bundle_hash",
+    ]
+    lines.extend(_brief_lines(conn, store, stage, project))
+    source = _source_tree(conn, store, bundle, stage)
+    commit = (str(source["commit"]) if source is not None
+              and source.get("commit_kind") == "git" else None)
+    gate_trees = _gate_trees(conn, bundle)
+    if source is None:
+        lines.append("source_commit: <none recorded>")
+        lines.append(_gate_tree_line(gate_trees))
+        lines.append("working_tree: <not recorded> (no source tree artifact on this bundle)")
+    else:
+        lines.append(f"source_commit: {source['commit']}")
+        lines.append(f"source_tree: {source['tree_sha256']} files={len(source['files'])}")
+        if not gate_trees:
+            lines.append(_gate_tree_line(gate_trees))
+        else:
+            disagreement = _tree_disagreement_line(source["tree_sha256"], gate_trees)
+            if disagreement is not None:
+                lines.append(disagreement)
+        # D-26: the header says whether the tree the gates ran on was clean, so a bundle
+        # built on top of uncommitted edits cannot pass for a bundle of the commit.
+        clean = source.get("working_tree_clean")
+        state_text = "clean" if clean is True else "dirty" if clean is False else "<not recorded>"
+        lines.append(f"working_tree: {state_text} ({source.get('commit_kind', 'git')})")
+    lines.append(_provider_state_line(conn, project, commit))
+    lines.append(_live_validation(conn, bundle))
+    if pack_pair:
+        lines.append(
+            f"pack_pair: {project['frontend_pack_id']}@{pack_pair['frontend_version']} + "
+            f"{project['backend_pack_id']}@{pack_pair['backend_version']} "
+            f"(certified {pack_pair['certified_at'].astimezone(timezone.utc).strftime('%Y-%m-%dT%H:%M:%SZ')}; "
+            f"FIXTURE cert_run_id={pack_pair['cert_run_id']}: no certification run has happened, "
+            f"certification is M6 work)"
+        )
+    else:
+        lines.append("pack_pair: <not certified>")
+    lines.append(f"pipeline_version: {project['pipeline_version']}")
+    lines.append(f"inner_repairs_used: {stage['inner_repairs_used']} of {stage['max_inner_repairs']}")
+    lines.append(f"rounds_so_far: {_round_label(stage['outer_round'], stage['max_outer_rounds'])}")
+    lines.append("round_source: outer_round is derived from the review rows for this stage "
+                 "(one row per review, highest round + 1 for the next bundle), not from a counter")
+    lines.append("attempts:")
+    attempts = db.q(
+        conn,
+        """
+        SELECT a.*, m.family
+          FROM attempt a
+          LEFT JOIN model_registry m ON m.provider_id = a.provider_id AND m.model_id = a.model_id
+         WHERE a.stage_id = %s AND a.outer_round = %s
+         ORDER BY a.inner_index, a.kind, a.started_at
+        """,
+        (stage["id"], stage["outer_round"]),
+    )
+    if not attempts:
+        lines.append("- <none>")
+    reductions = [a for a in attempts if a.get("reduction_record")]
+    if reductions:
+        lines.append("--- context reduction ---")
+        for attempt in reductions:
+            record = attempt["reduction_record"]
+            if isinstance(record, str):
+                record = json.loads(record)
+            lines.append(
+                f"- attempt={attempt['id']} pack={record['pack_hash'][:12]} "
+                f"reduced={'yes' if record['reduced'] else 'no'} tokens={record['tokens']} "
+                f"removed={','.join(record['removed']) or '-'} "
+                f"summarised={','.join(record['summarised']) or '-'} "
+                f"kept_protected={','.join(record['kept_protected']) or '-'}")
+    lines.extend(_deviation_section(stage, attempts))
+    if stage.get("waiting_reason"):
+        lines.append(f"- stage disposition: state={stage['state']} repairs_used="
+                     f"{stage['inner_repairs_used']} reason={stage['waiting_reason']}")
+    for attempt in attempts:
+        lines.append(
+            f"- id={attempt['id']} kind={attempt['kind']} round={attempt['outer_round']} "
+            f"inner={attempt['inner_index']} tier={attempt['tier']} provider={attempt['provider_id']} "
+            f"model={attempt['model_id']} family={attempt['family']} status={attempt['status']} "
+            f"error_class={attempt['error_class'] or '-'} retries={attempt['retry_count']} "
+            f"pack={(attempt['pack_hash'] or '-')[:12]} "
+            f"pinned={attempt['pinned_model_id'] or '-'}@{attempt['pinned_provider_id'] or '-'} "
+            f"serving={(attempt['serving_model_id'] or '-')}@{attempt['serving_provider_id'] or '-'} "
+            f"transport={attempt['serving_transport'] or '-'} "
+            f"deviation={'yes' if attempt['is_deviation'] else 'no'} "
+            f"prompt_hash={attempt['prompt_hash'][:12]} "
+            f"input_bundle_hash={attempt['input_bundle_hash'][:12]}"
+        )
+    return lines
+
+
+def _deviation_section(stage: dict[str, Any], attempts: list[dict[str, Any]]) -> list[str]:
+    """Every deviating served call by name, and an explicit zero-deviation statement.
+
+    An absent section is not evidence that nothing deviated, so the section is written even when
+    there is nothing to enumerate. The rows are read and never recomputed: the attempt row is the
+    authoritative record of what served it, and the bundle represents that row. Each line carries
+    the transport, so a stub attempt can never be read as a live call that deviated, and the
+    counts separate the two rather than adding them together.
+    """
+    lines = ["--- model deviations ---"]
+    served = [a for a in attempts if a.get("serving_model_id") is not None]
+    deviating = [a for a in served if a.get("is_deviation")]
+    unrecorded = [a for a in attempts
+                  if a.get("status") == "ok" and a.get("serving_model_id") is None]
+    lines.append(
+        f"served calls in this round: {len(served)} "
+        f"(live {sum(1 for a in served if a.get('serving_transport') == 'live')}, "
+        f"stub {sum(1 for a in served if a.get('serving_transport') == 'stub')}, "
+        f"browser {sum(1 for a in served if a.get('serving_transport') == 'browser')})")
+    lines.append(
+        f"deviating served calls: {len(deviating)} "
+        f"(live {sum(1 for a in deviating if a.get('serving_transport') == 'live')}, "
+        f"stub {sum(1 for a in deviating if a.get('serving_transport') == 'stub')}, "
+        f"browser {sum(1 for a in deviating if a.get('serving_transport') == 'browser')})")
+    for attempt in deviating:
+        lines.append(
+            f"- attempt={attempt['id']} stage={stage['stage_key']} "
+            f"pinned={attempt.get('pinned_model_id') or '-'}@{attempt.get('pinned_provider_id') or '-'} "
+            f"serving={attempt['serving_model_id']}@{attempt.get('serving_provider_id') or '-'} "
+            f"transport={attempt.get('serving_transport') or '-'} "
+            f"reason={attempt.get('deviation_reason') or '<none recorded>'}")
+    if not deviating:
+        lines.append("zero-deviation statement: no attempt in this round served a model other than "
+                     "the one it was pinned to, so there is no deviating served call to enumerate.")
+    if unrecorded:
+        lines.append(f"pre-step-9 provenance: {len(unrecorded)} completed attempt(s) in this round "
+                     "carry no serving facts, so they are neither counted as served calls nor "
+                     "counted as evidence of zero deviation.")
+    return lines
+
+
+def _gate_summary(conn: psycopg.Connection, bundle: dict[str, Any]) -> list[str]:
+    results = gates.results_for_bundle(conn, bundle["id"])
+    lines = ["2. GATE SUMMARY TABLE",
+             "gate_id | blocking | status | blocker | major | minor | duration_ms | gate_def_version"]
+    if not results:
+        lines.append("<none recorded>")
+    for result in results:
+        counts = gates.counts(conn, result["id"])
+        lines.append(
+            f"{result['gate_def_id']} | {'yes' if result['blocking'] else 'no'} | {result['status']} | "
+            f"{counts['blocker']} | {counts['major']} | {counts['minor']} | "
+            f"{result['duration_ms']} | {result['gate_def_version']}"
+        )
+    reasons = db.q(
+        conn,
+        """
+        SELECT DISTINCT d.id, d.version, d.version_reason
+          FROM gate_result r JOIN gate_def d ON d.id = r.gate_def_id AND d.version = r.gate_def_version
+         WHERE r.bundle_id = %s AND d.version_reason <> ''
+         ORDER BY d.id
+        """,
+        (bundle["id"],),
+    )
+    for row in reasons:
+        lines.append(f"version reason {row['id']} v{row['version']}: {row['version_reason']}")
+    diff = gate_set_diff(conn, bundle["id"])
+    lines.append(
+        f"gate set: {diff['rendered_count']} rendered, {diff['expected_count']} expected from the "
+        f"catalog; missing {diff['missing'] or 'none'}, unexpected {diff['extra'] or 'none'}, "
+        f"version changed {diff['version_changed'] or 'none'}")
+    lines.append(
+        f"gate set diff vs previous ({diff['previous']}): added {diff['added'] or 'none'}, "
+        f"removed {diff['removed'] or 'none'}, version bumped {diff['bumped'] or 'none'}")
+    return lines
+
+
+def _waivers(conn: psycopg.Connection, project: dict[str, Any]) -> list[str]:
+    lines = ["3. WAIVERS IN EFFECT", "fingerprint | reason | approver | expires"]
+    waivers = gates.active_waivers(conn, project["id"])
+    if not waivers:
+        lines.append("<none>")
+    for waiver in waivers:
+        lines.append(
+            f"{waiver['finding_fingerprint']} | {waiver['reason']} | {waiver['approver']} | "
+            f"{waiver['expires_at'].date().isoformat()}"
+        )
+    return lines
+
+
+def _raw_output(conn: psycopg.Connection, store: ArtifactStore, bundle: dict[str, Any]) -> list[str]:
+    results = gates.results_for_bundle(conn, bundle["id"])
+    failing = [r for r in results if r["status"] in ("fail", "error")]
+    passing = [r for r in results if r["status"] not in ("fail", "error")]
+
+    def worst(result: dict[str, Any]) -> int:
+        counts = gates.counts(conn, result["id"])
+        ranks = [rank for sev, rank in SEVERITY_ORDER.items() if counts[sev]]
+        return min(ranks) if ranks else 99
+
+    failing.sort(key=lambda r: (worst(r), r["gate_def_id"]))
+    passing.sort(key=lambda r: r["gate_def_id"])
+
+    lines = ["4. RAW GATE OUTPUT"]
+    if not results:
+        lines.append("<no gate results recorded>")
+        return lines
+    index = 0
+    for result in failing:
+        index += 1
+        counts = gates.counts(conn, result["id"])
+        findings = gates.findings_for(conn, result["id"])
+        omitted = max(0, len(findings) - MAX_FINDINGS_PER_GATE)
+        lines.append(
+            f"[{index}] {result['gate_def_id']} | {result['status']} | "
+            f"blocking={'yes' if result['blocking'] else 'no'} | "
+            f"findings: {len(findings)} (blocker {counts['blocker']}, major {counts['major']}, "
+            f"minor {counts['minor']}) | omitted: {omitted}"
+        )
+        lines.append(f"$ {result['command']}")
+        lines.append("```")
+        lines.append(store.get(result["raw_output_ref"]).rstrip("\n"))
+        for finding in findings[:MAX_FINDINGS_PER_GATE]:
+            lines.append(
+                f"{finding['severity']} {finding['rule_id']} {finding['location']}: {finding['message']} "
+                f"[fp:{finding['fingerprint']}]"
+            )
+        if omitted:
+            lines.append(f"... {omitted} more findings omitted (cap {MAX_FINDINGS_PER_GATE} per gate)")
+        lines.append("```")
+    for result in passing:
+        index += 1
+        parser = db.q1(conn, "SELECT parser FROM gate_def WHERE id = %s AND version = %s",
+                       (result["gate_def_id"], result["gate_def_version"]))
+        if parser is not None and parser["parser"] == "raw":
+            # A raw gate's evidence is its output, not a count: always show it.
+            lines.append(
+                f"[{index}] {result['gate_def_id']} | {result['status']} | "
+                f"blocking={'yes' if result['blocking'] else 'no'} | raw | "
+                f"duration {result['duration_ms']}ms"
+            )
+            lines.append(f"$ {result['command']}")
+            lines.append("```")
+            lines.append(store.get(result["raw_output_ref"]).rstrip("\n"))
+            lines.append("```")
+            continue
+        if result["score"] is not None:
+            thresholds = result["thresholds_json"] or {}
+            numeric = {key: value for key, value in thresholds.items()
+                       if isinstance(value, (int, float)) and not isinstance(value, bool)}
+            if "min_score" in numeric:
+                suffix = f"score {result['score']} >= threshold {numeric['min_score']}"
+            elif numeric:
+                listed = ", ".join(f"{key} {value}" for key, value in sorted(numeric.items()))
+                suffix = f"score {result['score']} against threshold {listed}"
+            else:
+                suffix = f"score {result['score']}"
+            lines.append(
+                f"[{index}] {result['gate_def_id']} | {result['status']} | "
+                f"blocking={'yes' if result['blocking'] else 'no'} | {suffix} | "
+                f"duration {result['duration_ms']}ms"
+            )
+        else:
+            lines.append(
+                f"[{index}] {result['gate_def_id']} | {result['status']} | "
+                f"blocking={'yes' if result['blocking'] else 'no'} | findings: 0 | "
+                f"duration {result['duration_ms']}ms"
+            )
+    return lines
+
+
+def _checklist(conn: psycopg.Connection, store: ArtifactStore, stage: dict[str, Any],
+               catalog: dict[str, Any]) -> list[str]:
+    lines = ["5. CHECKLIST"]
+    output = _agent_output(conn, store, stage)
+    filled = {item["id"]: item for item in output.get("checklist", [])}
+    expected = catalog.get("checklists", {}).get(stage["stage_key"], [])
+    if not expected:
+        lines.append("<no checklist defined for this stage>")
+        return lines
+    for item in expected:
+        entry = filled.get(item["id"])
+        if entry is None:
+            lines.append(f"{item['id']} | MISSING | evidence: - | reason: item not filled by the author")
+            continue
+        reason = entry.get("reason") or "-"
+        lines.append(
+            f"{item['id']} | {entry.get('status', 'missing')} | evidence: {entry.get('evidence') or '-'} | "
+            f"reason: {reason}"
+        )
+    return lines
+
+
+def _prior_round(conn: psycopg.Connection, stage: dict[str, Any]) -> list[str]:
+    lines = ["6. PRIOR ROUND"]
+    if stage["outer_round"] <= 1:
+        lines.append("<none: round 1>")
+        return lines
+    previous = db.q(
+        conn,
+        """
+        SELECT r.* FROM review r
+         WHERE r.stage_id = %s AND r.outer_round < %s AND r.verdict <> 'pass'
+         ORDER BY r.outer_round DESC, r.created_at DESC
+        """,
+        (stage["id"], stage["outer_round"]),
+    )
+    if not previous:
+        lines.append("<none: no earlier failing review>")
+        return lines
+    review = previous[0]
+    defects = db.q(conn, "SELECT * FROM defect WHERE review_id = %s ORDER BY local_id", (review["id"],))
+    lines.append(f"review {review['id']} round {review['outer_round']} verdict {review['verdict']}")
+    for defect in defects:
+        change_log = defect.get("change_log") or {}
+        lines.append(
+            f"{defect['local_id']} | {defect['severity']} | {defect['location']} | "
+            f"defect: {defect['description']} | required fix: {defect['required_fix']} | "
+            f"change: {change_log.get('status', 'not recorded')}: {change_log.get('change', '-')} | "
+            f"verification: {change_log.get('verification', '-')}"
+        )
+    return lines
+
+
+def _artifact_section(conn: psycopg.Connection, store: ArtifactStore, bundle: dict[str, Any],
+                      stage: dict[str, Any], defect_locations: list[str]) -> list[str]:
+    lines = ["7. ARTIFACTS, upstream first"]
+    rows = artifacts.describe(conn, bundle["version_ids"])
+    rows.sort(key=lambda r: (r["stage_ord"], r["logical_name"]))
+    previous = previous_bundle(conn, bundle)
+    previous_ids = set(previous["version_ids"]) if previous else set()
+    previous_by_name: dict[str, dict[str, Any]] = {}
+    if previous:
+        for row in artifacts.describe(conn, previous["version_ids"]):
+            previous_by_name[row["logical_name"]] = row
+
+    for row in rows:
+        content = store.get(row["storage_ref"])
+        name = row["logical_name"]
+        header = (f"--- {name} | v{row['version_no']} | kind={row['kind']} | status={row['status']} | "
+                  f"sha256={row['content_hash'][:12]}")
+        pointed_at = any(name in location for location in defect_locations) or name in REQUIRED_FULL_TEXT
+        if previous and row["id"] in previous_ids and not pointed_at:
+            lines.append(header + f" | unchanged since round {stage['outer_round'] - 1} ---")
+            continue
+        old = previous_by_name.get(name)
+        if previous and old and row["kind"] == "code" and not pointed_at:
+            diff = "".join(
+                difflib.unified_diff(
+                    store.get(old["storage_ref"]).splitlines(keepends=True),
+                    content.splitlines(keepends=True),
+                    fromfile=f"{name} v{old['version_no']}",
+                    tofile=f"{name} v{row['version_no']}",
+                )
+            )
+            lines.append(header + f" | mode=diff vs v{old['version_no']} ---")
+            lines.append("```diff")
+            lines.append(diff.rstrip("\n"))
+            lines.append("```")
+            continue
+        if len(content) > FULL_TEXT_LIMIT and not pointed_at:
+            lines.append(header + f" | mode=summary (over {FULL_TEXT_LIMIT} chars; full text on request) ---")
+            lines.append(f"{len(content)} chars, {content.count(chr(10)) + 1} lines")
+            continue
+        if name in REQUIRED_FULL_TEXT:
+            mode = "full (the round-3 verdict requires this file in full)"
+        else:
+            mode = "full (defect location)" if pointed_at and previous else "full"
+        lines.append(header + f" | mode={mode} ---")
+        lines.append(content.rstrip("\n"))
+        lines.append(f"--- end {name} ---")
+    return lines
+
+
+def _activation_block(commit: str | None) -> list[str]:
+    """What authorised a provider call in the tree this bundle names, and on whose decision."""
+    lines = ["--- activation evidence ---"]
+    if commit is None:
+        lines.append("<not recorded: this bundle names no git commit, so there is no committed "
+                     "allowlist to read; nothing here is claimed about activation>")
+        return lines
+    try:
+        entries = activation.entries_at(paths.ROOT, commit)
+    except activation.ActivationRefused as refused:
+        lines.append(f"<not readable at {commit[:12]}: {refused}>")
+        return lines
+    if not entries:
+        lines.append(f"the allowlist at {commit[:12]} holds no entry: no provider is activated in "
+                     "the tree this bundle names, so that tree authorises no provider call")
+        return lines
+    for entry in entries:
+        carried = str(entry.get("record_sha256") or "")
+        lines.append(f"provider {entry.get('provider')}: activated_on {entry.get('activated_on')}, "
+                     f"record {entry.get('record_path')}, sha256 {carried[:12]}")
+        try:
+            text = activation.record_at(paths.ROOT, commit, str(entry.get("record_path")))
+        except activation.ActivationRefused as refused:
+            lines.append(f"  the record at {commit[:12]}: <not there: {refused}>")
+            continue
+        digest = sha256_text(text)
+        lines.append(f"  the record at {commit[:12]} hashes to {digest[:12]} and the entry carries "
+                     f"{carried[:12]}: {'match' if digest == carried else 'MISMATCH'}")
+        quote = str(entry.get("decision_quote") or "")
+        lines.append("  the quoted decision appears in that record: "
+                     f"{'yes' if quote and quote in text else 'NO'}")
+    lines.append("an allowlist entry is one of two conditions on a call; the terms row below is "
+                 "the other, and both are read on every call")
+    return lines
+
+
+def _dormant_block(conn: psycopg.Connection, project: dict[str, Any],
+                   commit: str | None) -> list[str]:
+    """Every provider the build implements and the tree does not activate, and what this project
+    did with it. A provider with no entry is dormant: not a fallback, not a spare."""
+    lines = ["--- dormant isolation ---"]
+    registry = db.q(conn, "SELECT provider_id, count(*) AS models, "
+                          "count(*) FILTER (WHERE enabled) AS enabled FROM model_registry "
+                          "GROUP BY provider_id ORDER BY provider_id")
+    if not registry:
+        lines.append("<no model registry row: nothing is implemented, so nothing is dormant>")
+        return lines
+    if commit is None:
+        lines.append("<not recorded: no commit to read the allowlist from, so which providers are "
+                     "dormant is not claimed; the row counts below are still what this project did>")
+        live: set[str] = set()
+    else:
+        try:
+            live = {str(entry.get("provider")) for entry in activation.entries_at(paths.ROOT, commit)}
+        except activation.ActivationRefused as refused:
+            lines.append(f"<the allowlist at {commit[:12]} is not readable: {refused}>")
+            live = set()
+    for row in registry:
+        provider = row["provider_id"]
+        pins = db.scalar(
+            conn,
+            """
+            SELECT count(*) FROM stage_model_pin p JOIN model_registry m
+              ON m.id = p.primary_model_id OR m.id = ANY(p.fallback_model_ids)
+             WHERE m.provider_id = %s
+            """,
+            (provider,),
+        )
+        decisions = db.scalar(
+            conn,
+            """
+            SELECT count(*) FROM routing_decision d JOIN attempt a ON a.id = d.attempt_id
+              JOIN stage s ON s.id = a.stage_id
+             WHERE s.project_id = %s AND d.provider_id = %s
+            """,
+            (project["id"], provider),
+        )
+        attempts = db.scalar(
+            conn,
+            """
+            SELECT count(*) FROM attempt a JOIN stage s ON s.id = a.stage_id
+             WHERE s.project_id = %s AND a.provider_id = %s
+            """,
+            (project["id"], provider),
+        )
+        head = f"provider {provider}: "
+        if provider in live:
+            head += "activated"
+        elif commit is None:
+            head += "activation state not recorded here"
+        else:
+            head += f"dormant, no allowlist entry at {commit[:12]}"
+        lines.append(head + f"; registry models {row['models']} ({row['enabled']} enabled), "
+                     f"stage pins naming it {pins}, routing decisions in this project {decisions}, "
+                     f"attempts {attempts}")
+    if commit is not None and all(row["provider_id"] in live for row in registry):
+        lines.append("every provider in the registry holds an allowlist entry at this commit: "
+                     "nothing is dormant")
+    else:
+        lines.append("a provider with no entry is refused by name before a transport is built, and "
+                     "the counts above are what this project did with it")
+    return lines
+
+
+def _terms_block(conn: psycopg.Connection, project: dict[str, Any]) -> list[str]:
+    """The terms row behind every provider this database knows, in the row's own words, with the
+    gate's own verdict. A draft is printed as a draft, never as a review."""
+    lines = ["--- terms review ---"]
+    providers = db.q(conn, "SELECT id FROM provider ORDER BY id")
+    if not providers:
+        lines.append("<no provider row in this database: nothing to say about terms>")
+        return lines
+    for provider_row in providers:
+        provider = provider_row["id"]
+        state = terms.state(conn, provider)
+        row = terms.current(conn, provider)
+        if row is None:
+            newest = terms.latest(conn, provider)
+            lines.append(f"provider {provider}: no current terms row (state {state}); "
+                         + (f"the newest row is superseded on {newest['superseded_on']}"
+                            if newest else "no row has ever been written")
+                         + ", so this provider is not usable and this bundle claims nothing "
+                           "about its terms")
+            continue
+        review = (f"owner review {row['owner_review_ref']} recorded {row['owner_reviewed_on']}"
+                  if row.get("owner_review_ref") else "DRAFT, no owner review recorded")
+        lines.append(f"provider {provider}: state {state}, {review}; terms read on "
+                     f"{row['reviewed_on']} by {row['reviewed_by']} from {row['terms_url']}")
+        lines.append(f"  training: {row['training_terms']}")
+        lines.append(f"  retention: {row['retention_terms']}")
+        lines.append(f"  quota: {row['quota_terms']}")
+        lines.append(f"  record {row['record_path']} at {str(row['record_commit'])[:12]}, "
+                     f"sha256 {str(row['record_sha256'])[:12]}")
+        drift = terms.drift(row)
+        lines.append("  the record on disk matches the row: "
+                     + ("yes" if drift is None else f"no, {drift}"))
+        mismatch = terms.class_mismatch(conn, provider, row)
+        lines.append("  the terms row and the provider row agree on the data classes: "
+                     + ("yes" if mismatch is None else f"no, {mismatch}"))
+        # The verdict is what the live gate would say today, not what this bundle's run did: a
+        # paper or stubbed run never consults the gate, and a line saying "unusable" beside a
+        # bundle that ran on that provider would be a contradiction the reviewer would have to
+        # resolve. The refusal text is the gate's own, so the reason is never a paraphrase.
+        try:
+            terms.assert_usable(conn, provider, on=date.today())
+        except terms.TermsRefused as refused:
+            lines.append(f"  a live call would be refused today by the terms gate: {refused}")
+        else:
+            lines.append("  a live call would pass the terms gate today: yes")
+    return lines
+
+
+def _quota_block(conn: psycopg.Connection, project: dict[str, Any]) -> list[str]:
+    """What a quota wall did to this project: where it parked, what it held, and whether resuming
+    duplicated anything. No park is reported as no park, not as a clean run."""
+    lines = ["--- quota-wall parking and resumption ---"]
+    parks = db.q(
+        conn,
+        """
+        SELECT e.id, e.ts, e.stage_id, e.payload_json, s.stage_key
+          FROM event_log e LEFT JOIN stage s ON s.id = e.stage_id
+         WHERE e.project_id = %s AND e.type = 'stage.capacity_park'
+         ORDER BY e.id
+        """,
+        (project["id"],),
+    )
+    if not parks:
+        lines.append("no capacity park is recorded for this project, so this bundle claims nothing "
+                     "about parking or resumption; a run that never hit a wall is not evidence "
+                     "that a wall is handled")
+    for park in parks:
+        payload = park["payload_json"] or {}
+        before = db.scalar(
+            conn,
+            "SELECT count(*) FROM attempt a JOIN stage s ON s.id = a.stage_id "
+            "WHERE s.id = %s AND a.started_at <= %s",
+            (park["stage_id"], park["ts"]),
+        )
+        after = db.scalar(
+            conn,
+            "SELECT count(*) FROM attempt a JOIN stage s ON s.id = a.stage_id "
+            "WHERE s.id = %s AND a.started_at > %s",
+            (park["stage_id"], park["ts"]),
+        )
+        lines.append(f"park {park['id']} at {park['ts'].isoformat()}: stage {park['stage_key']}, "
+                     f"availability {payload.get('availability')}, data class "
+                     f"{payload.get('data_class')}, candidates {payload.get('candidates')}; "
+                     f"attempts before it {before}, after it {after}")
+        lines.append("  a park writes no attempt, so it consumes no retry and fabricates no output")
+    duplicates = db.q(
+        conn,
+        """
+        SELECT s.stage_key, a.outer_round, a.inner_index, count(*) AS done
+          FROM attempt a JOIN stage s ON s.id = a.stage_id
+         WHERE s.project_id = %s AND a.status = 'ok'
+         GROUP BY 1, 2, 3 HAVING count(*) > 1
+         ORDER BY 1, 2, 3
+        """,
+        (project["id"],),
+    )
+    if duplicates:
+        for row in duplicates:
+            lines.append(f"completed work appears {row['done']} times for {row['stage_key']} round "
+                         f"{row['outer_round']} inner {row['inner_index']}: resumption duplicated it")
+    else:
+        lines.append("completed attempts per stage round and inner index appear once each: this "
+                     "project's own rows show no duplicated completed work")
+    return lines
+
+
+def _unmeasured_block(conn: psycopg.Connection, project: dict[str, Any]) -> list[str]:
+    """What this bundle does not measure. Written even when the list is short, because a bundle
+    that stays silent about a gap reads as a bundle that has none."""
+    lines = ["--- unmeasured or incomplete results ---"]
+    findings: list[str] = []
+    unmeasured = db.q(
+        conn,
+        """
+        SELECT s.stage_key, count(*) AS calls FROM attempt a JOIN stage s ON s.id = a.stage_id
+         WHERE s.project_id = %s AND a.status = 'ok' AND NOT a.usage_available
+         GROUP BY 1 ORDER BY 1
+        """,
+        (project["id"],),
+    )
+    for row in unmeasured:
+        findings.append(f"tokens are unmeasured for {row['calls']} completed {row['stage_key']} "
+                        "call(s): the provider reported no usage, and no figure is inferred")
+    thin = db.q(
+        conn,
+        """
+        SELECT s.stage_key, count(*) AS calls FROM attempt a JOIN stage s ON s.id = a.stage_id
+         WHERE s.project_id = %s AND a.status = 'ok' AND a.usage_available
+         GROUP BY 1 HAVING count(*) < 3 ORDER BY 1
+        """,
+        (project["id"],),
+    )
+    for row in thin:
+        findings.append(f"tokens per call for {row['stage_key']} rest on {row['calls']} measured "
+                        "call(s), which is a sample and not a rate")
+    drafts = [row["id"] for row in db.q(conn, "SELECT id FROM provider ORDER BY id")
+              if terms.state(conn, row["id"]) != "reviewed"]
+    if drafts:
+        findings.append("the terms review is not recorded for "
+                        f"{', '.join(drafts)}: nothing about their terms is claimed here")
+    findings.append("this bundle does not measure the model bake-off, the canary, the egress "
+                    "allowlist or the token reconciliation: the first three are separate gates and "
+                    "the reconciliation is judged per attempt at the accounting boundary, and a "
+                    "bundle that stayed silent about them would read as if it had run them")
+    lines.extend(f"not measured: {finding}" for finding in findings)
+    return lines
+
+
+def _provider_state_line(conn: psycopg.Connection, project: dict[str, Any],
+                        commit: str | None) -> str:
+    """One line in the header naming the four provider states, with sections 9 and 10 named.
+
+    The detail is in those sections; this line exists so a reviewer cannot read the header without
+    seeing that a provider is dormant or that a terms row is a draft. It is one line for the same
+    reason the source_tree and live_validation lines are one line each: the header is a summary, and
+    a summary that grows paragraphs stops being read.
+    """
+    activated: list[str] = []
+    if commit is not None:
+        try:
+            activated = sorted(str(entry.get("provider"))
+                               for entry in activation.entries_at(paths.ROOT, commit))
+        except activation.ActivationRefused:
+            activated = []
+    registry = [str(row["provider_id"]) for row in db.q(
+        conn, "SELECT DISTINCT provider_id FROM model_registry ORDER BY provider_id")]
+    dormant = sorted(set(registry) - set(activated))
+    providers = [str(row["id"]) for row in db.q(conn, "SELECT id FROM provider ORDER BY id")]
+    reviewed = [provider for provider in providers if terms.state(conn, provider) == "reviewed"]
+    draft = [provider for provider in providers if terms.state(conn, provider) != "reviewed"]
+    if commit is None:
+        activated_text = "not recorded in this bundle (it names no commit)"
+    else:
+        activated_text = ", ".join(activated) or f"none at {commit[:12]}"
+    return ("providers: activated " + activated_text
+            + "; dormant (implemented, not activated) " + (", ".join(dormant) or "none")
+            + "; terms reviewed " + (", ".join(reviewed) or "none")
+            + "; terms draft, no owner review " + (", ".join(draft) or "none")
+            + "; the evidence is section 9, the token arithmetic section 10")
+
+
+def _provider_evidence(conn: psycopg.Connection, store: ArtifactStore, bundle: dict[str, Any],
+                       stage: dict[str, Any], project: dict[str, Any]) -> list[str]:
+    """The provider-side facts a reviewer cannot read off the artifacts.
+
+    Plan step 11 asks the bundle to carry activation evidence, dormant isolation, the terms
+    review, quota-wall parking and resumption, and an explicit list of what is unmeasured. Each
+    block is written whether or not it has something to show: an absent block reads as a clean
+    bill, and this section exists to say the opposite when that is the truth.
+    """
+    source = _source_tree(conn, store, bundle, stage)
+    commit = None
+    if source is not None and source.get("commit_kind") == "git":
+        commit = str(source["commit"])
+    lines = ["9. PROVIDER EVIDENCE"]
+    lines += _activation_block(commit)
+    lines += _dormant_block(conn, project, commit)
+    lines += _terms_block(conn, project)
+    lines += _quota_block(conn, project)
+    lines += _unmeasured_block(conn, project)
+    lines.append("")
+    return lines
+
+
+def _reconciliation_section(conn: psycopg.Connection, project: dict[str, Any]) -> list[str]:
+    """Per stage, the estimate against what the provider reported, judged by the tolerance in force.
+
+    The comparison is budget.reconciliation_verdict's, not a second copy of it: the bundle prints
+    the verdict the accounting boundary applies, so a stage cannot be inside the tolerance there and
+    outside it here. A call that reported no usage is named with its id and never counted as
+    reconciled, because a zero that means unknown would read as a pass.
+    """
+    lines = ["10. RECONCILIATION"]
+    tolerance = db.q1(conn, "SELECT * FROM quota_tolerance ORDER BY set_on DESC, id DESC LIMIT 1")
+    if tolerance is None:
+        lines.append("no quota tolerance is recorded, so nothing here is judged: the numbers below "
+                     "are printed without a verdict and no stage is called reconciled")
+    else:
+        source = f"{tolerance['source']}"
+        if tolerance.get("measured_from_run"):
+            source += f", measured from run {tolerance['measured_from_run']}"
+        # The wording says exactly what the query does: the newest recorded row, applied to every
+        # stage in the table. Stamping a tolerance id on each attempt at call time is the proper
+        # fix and is recorded as a follow-up; this sentence must not claim more than that until it
+        # lands.
+        lines.append("newest recorded tolerance, applied to every stage below: "
+                     f"{tolerance['tolerance_pct']}% from {source}, set on {tolerance['set_on']}")
+    lines.append("stage | calls measured | estimated in | reported in | estimated out | "
+                 "reported out | delta tokens | delta % | verdict")
+    attempts = db.q(
+        conn,
+        """
+        SELECT a.*, s.stage_key FROM attempt a JOIN stage s ON s.id = a.stage_id
+         WHERE s.project_id = %s AND a.status = 'ok'
+         ORDER BY s.stage_key, a.started_at
+        """,
+        (project["id"],),
+    )
+    if not attempts:
+        lines.append("<no completed attempt in this project: there is nothing to reconcile>")
+        return lines
+    by_stage: dict[str, list[dict[str, Any]]] = {}
+    for attempt in attempts:
+        by_stage.setdefault(str(attempt["stage_key"]), []).append(attempt)
+    for stage_key in sorted(by_stage):
+        measured = [row for row in by_stage[stage_key] if row["usage_available"]]
+        if not measured:
+            lines.append(f"{stage_key} | 0 | - | - | - | - | - | - | "
+                         "unreconciled: no call in this stage reported usage")
+            continue
+        totals = {
+            "estimated_in": sum(int(row["tokens_estimated_in"] or 0) for row in measured),
+            "estimated_out": sum(int(row["tokens_estimated_out"] or 0) for row in measured),
+            "reported_in": sum(int(row["tokens_in"] or 0) for row in measured),
+            "reported_out": sum(int(row["tokens_out"] or 0) for row in measured),
+        }
+        if tolerance is None:
+            lines.append(f"{stage_key} | {len(measured)} | {totals['estimated_in']} | "
+                         f"{totals['reported_in']} | {totals['estimated_out']} | "
+                         f"{totals['reported_out']} | - | - | no tolerance recorded, not judged")
+            continue
+        verdict = budget.reconciliation_verdict(
+            float(tolerance["tolerance_pct"]),
+            estimated_in=totals["estimated_in"], estimated_out=totals["estimated_out"],
+            reported_in=totals["reported_in"], reported_out=totals["reported_out"],
+            usage_available=True,
+        )
+        if verdict["status"] == "unestimated":
+            # A zero estimate is not an estimate of zero: on a stub run nothing is priced, and a
+            # percentage against nothing would read as a 100% miss by the provider.
+            lines.append(f"{stage_key} | {len(measured)} | {totals['estimated_in']} | "
+                         f"{totals['reported_in']} | {totals['estimated_out']} | "
+                         f"{totals['reported_out']} | - | - | not judged (unestimated), estimate "
+                         "not recorded for these calls")
+            continue
+        lines.append(f"{stage_key} | {len(measured)} | {totals['estimated_in']} | "
+                     f"{totals['reported_in']} | {totals['estimated_out']} | "
+                     f"{totals['reported_out']} | {verdict['delta']} | "
+                     f"{verdict['delta_pct']:.1f}% | {verdict['status']} ({verdict['direction']})")
+    for attempt in attempts:
+        if attempt["usage_available"]:
+            continue
+        lines.append(f"unreconciled attempt {attempt['id']} ({attempt['stage_key']}): the provider "
+                     "reported no usage, so it is named here and not counted as reconciled")
+    lines.append("")
+    return lines
+
+
+def _asks(conn: psycopg.Connection, store: ArtifactStore, stage: dict[str, Any]) -> list[str]:
+    lines = ["8. ASKS"]
+    output = _agent_output(conn, store, stage)
+    asks = output.get("asks", [])[:MAX_ASKS]
+    if not asks:
+        lines.append("<none>")
+    for index, ask in enumerate(asks, start=1):
+        lines.append(f"{index}. {ask}")
+    if len(output.get("asks", [])) > MAX_ASKS:
+        lines.append(f"({len(output['asks']) - MAX_ASKS} further asks omitted; the cap is {MAX_ASKS})")
+    lines.append("the evidence behind these asks is in section 9 (the provider facts: activation, "
+                 "dormancy, terms, quota walls) and section 10 (the token reconciliation)")
+    return lines
+
+
+def _as_list(value: Any) -> list[Any]:
+    """A column that may arrive as a Python list or as a Postgres array literal."""
+    if value is None:
+        return []
+    if isinstance(value, (list, tuple)):
+        return list(value)
+    if isinstance(value, str):
+        inner = value.strip()
+        if inner.startswith("{") and inner.endswith("}"):
+            return [item.strip().strip('"') for item in inner[1:-1].split(",") if item.strip()]
+        return [inner] if inner else []
+    return [value]
+
+
+def _routing_section(conn: psycopg.Connection, bundle: dict[str, Any],
+                     stage: dict[str, Any]) -> list[str]:
+    """What the router decided for this round's attempts, refusals included.
+
+    The decision is rendered inside the bundle text and therefore inside its render hash, so a
+    bundle cannot be read without the decision that produced it, and a refusal shows in the
+    artifact the reviewer reads rather than only in a database row.
+    """
+    rows = db.q(
+        conn,
+        """
+        SELECT d.* FROM routing_decision d JOIN attempt a ON a.id = d.attempt_id
+         WHERE a.stage_id = %s AND a.outer_round = %s
+         ORDER BY a.started_at, a.inner_index
+        """,
+        (stage["id"], stage["outer_round"]),
+    )
+    if not rows:
+        return ["--- routing decision ---",
+                "none recorded for this round: no attempt in this round reached the router", ""]
+    lines = ["--- routing decision ---"]
+    for row in rows:
+        lines.append(f"attempt {row['attempt_id']} role {row['role']}: {row['decision']}")
+        lines.append(f"  pin model: {row['pin_model_id']}, provider: {row['provider_id']}, "
+                     f"pinned on: {row['pinned_on']}")
+        lines.append(f"  capabilities required: {_as_list(row['capabilities_required'])}, "
+                     f"model declares: {_as_list(row['capabilities_model'])}, "
+                     f"capability ok: {row['capability_ok']}")
+        lines.append(f"  data class: {row['data_class']}, provider allows: "
+                     f"{_as_list(row['allowed_data_classes'])}, data class ok: {row['data_class_ok']}")
+        lines.append(f"  activated provider: {row['activated_provider']}")
+        lines.append(f"  reason: {row['reason']}")
+    lines.append("")
+    return lines
+
+
+def render_bundle(conn: psycopg.Connection, store: ArtifactStore, bundle_id: str,
+                  catalog: dict[str, Any] | None = None) -> str:
+    bundle = db.q1(conn, "SELECT * FROM bundle WHERE id = %s", (bundle_id,))
+    if bundle is None:
+        raise KeyError(f"no bundle {bundle_id}")
+    stage = db.q1(
+        conn,
+        """
+        SELECT s.*, d.ord, d.tier, d.gate_set, d.needs_approval, d.approval_role,
+               d.max_inner_repairs, d.max_outer_rounds, d.title
+          FROM stage s JOIN stage_def d ON d.key = s.stage_key
+         WHERE s.id = %s
+        """,
+        (bundle["stage_id"],),
+    )
+    assert stage is not None
+    project = db.q1(conn, "SELECT * FROM project WHERE id = %s", (stage["project_id"],))
+    assert project is not None
+    catalog = catalog if catalog is not None else _catalog()
+
+    defects = db.q(
+        conn,
+        """
+        SELECT d.* FROM defect d JOIN review r ON r.id = d.review_id
+         WHERE r.stage_id = %s AND r.outer_round < %s
+        """,
+        (stage["id"], stage["outer_round"]),
+    )
+    defect_locations = [d["location"] for d in defects]
+
+    lines: list[str] = ["=== REVIEW BUNDLE ==="]
+    lines += _header(conn, store, bundle, stage, project)
+    lines += _routing_section(conn, bundle, stage)
+    lines += _gate_summary(conn, bundle)
+    lines += _waivers(conn, project)
+    lines += _raw_output(conn, store, bundle)
+    lines += _checklist(conn, store, stage, catalog)
+    lines += _prior_round(conn, stage)
+    lines += _artifact_section(conn, store, bundle, stage, defect_locations)
+    lines += _asks(conn, store, stage)
+    lines += _provider_evidence(conn, store, bundle, stage, project)
+    lines += _reconciliation_section(conn, project)
+    text = "\n".join([*lines, "=== END BUNDLE ==="]) + "\n"
+    render_hash = sha256_text(text)
+    db.x(conn, "UPDATE bundle SET render_hash = %s WHERE id = %s", (render_hash, bundle_id))
+    return text
+
+
+_CATALOG_CACHE: dict[str, Any] = {}
+
+
+def _catalog() -> dict[str, Any]:
+    if "catalog" not in _CATALOG_CACHE:
+        _CATALOG_CACHE["catalog"] = cast(
+            dict[str, Any], json.loads((paths.fixtures_dir() / "catalog.json").read_text()))
+    return cast(dict[str, Any], _CATALOG_CACHE["catalog"])
+
+
+def estimate_tokens(text: str) -> int:
+    return len(text) // 4
+
+
+def split_bundle(text: str, max_tokens: int = MAX_TOKENS_PER_MESSAGE) -> list[str]:
+    """Split a bundle into numbered parts at section boundaries when it is too long.
+
+    The plan allows a bundle over roughly 25,000 tokens to be pasted as numbered
+    parts, in order. A section is never cut in half.
+    """
+    if estimate_tokens(text) <= max_tokens:
+        return [text]
+    lines = [line for line in text.split("\n") if not line.startswith("=== END BUNDLE")]
+    banner, rest = lines[0], lines[1:]
+    split_at = next((index for index, line in enumerate(rest) if line.startswith("2. ")), 0)
+    header, body = rest[:split_at], rest[split_at:]
+    # A part may break at a section boundary, or, inside the artifact section, at an
+    # artifact header: a document is never cut in half.
+    breaks = {
+        index
+        for index, line in enumerate(body)
+        if re.match(r"^(?:[3-9]|10)\. ", line) or line.startswith("--- m1_gate/")
+    }
+    chunks: list[list[str]] = []
+    current: list[str] = []
+    chars = sum(len(line) + 1 for line in [banner, *header])
+    limit = max_tokens * 4 - 3_600
+    for index, line in enumerate(body):
+        current.append(line)
+        chars += len(line) + 1
+        at_boundary = index in breaks or not line.strip()
+        if (chars > limit and at_boundary) or chars > limit * 2:
+            if index in breaks:
+                # start the next part with the boundary line, not after it
+                current.pop()
+                chars -= len(line) + 1
+            chunks.append(current)
+            current = [line] if index in breaks else []
+            chars = sum(len(item) + 1 for item in [banner, *header, *current])
+    if current:
+        chunks.append(current)
+    total = len(chunks)
+    out: list[str] = []
+    for index, chunk in enumerate(chunks, start=1):
+        marker = "FINAL PART" if index == total else f"part {index}/{total}"
+        out.append("\n".join([f"=== REVIEW BUNDLE {marker} ===", *header, *chunk,
+                              f"=== END BUNDLE {marker} ==="]))
+    return out
+
+
+def write_bundle(conn: psycopg.Connection, store: ArtifactStore, bundle_id: str,
+                 outdir: str | None = None) -> dict[str, Any]:
+    bundle = db.q1(conn, "SELECT * FROM bundle WHERE id = %s", (bundle_id,))
+    assert bundle is not None
+    stage = db.q1(conn, "SELECT * FROM stage WHERE id = %s", (bundle["stage_id"],))
+    assert stage is not None
+    text = render_bundle(conn, store, bundle_id)
+    _, text_ref = store.put(text)
+    directory = Path(outdir) if outdir else paths.bundles_dir()
+    directory.mkdir(parents=True, exist_ok=True)
+    name = f"{stage['stage_key']}-r{stage['outer_round']}.bundle.txt"
+    path = directory / name
+    path.write_text(text, encoding="utf-8")
+    parts = split_bundle(text)
+    part_paths: list[str] = []
+    if len(parts) > 1:
+        for index, part in enumerate(parts, start=1):
+            part_path = directory / f"{stage['stage_key']}-r{stage['outer_round']}.part{index}of{len(parts)}.txt"
+            part_path.write_text(part, encoding="utf-8")
+            part_paths.append(str(part_path))
+    return {
+        "bundle_id": bundle_id,
+        "path": str(path),
+        "part_paths": part_paths,
+        "tokens": estimate_tokens(text),
+        "text_ref": text_ref,
+        "bytes": len(text),
+    }
+--- end m1_gate/code-bundles.py ---
+--- m1_gate/code-gates.py | v1 | kind=code | status=submitted | sha256=b508b9b095a7 | mode=full ---
+"""Gate results, findings and waivers (plan section 2.6).
+
+The sandboxed gate runner is M3. This module records what a runner reports: raw
+output kept in the artifact store, parsed findings with a stable fingerprint, the
+gate definition version that ran, exit status and duration. A gate that errors is
+recorded as ``error`` and blocks; it is never recorded as a pass.
+"""
+from __future__ import annotations
+
+import re
+from collections.abc import Iterable, Mapping, Sequence
+from datetime import datetime
+from typing import Any
+
+import psycopg
+
+from . import db
+from .hashing import finding_fingerprint
+from .ids import stable_id
+from .store import ArtifactStore
+
+SEVERITY_RANK = {"blocker": 0, "major": 1, "minor": 2, "info": 3}
+
+
+class GateEvidenceError(RuntimeError):
+    """A gate result that does not carry the run that produced it."""
+
+
+def record_gate_result(
+    conn: psycopg.Connection,
+    store: ArtifactStore,
+    *,
+    attempt_id: str,
+    gate_def: dict[str, Any],
+    raw_output: str,
+    exit_code: int,
+    started_at: datetime,
+    tool_version: str,
+    source_tree_hash: str,
+    status: str | None = None,
+    findings: Iterable[dict[str, Any]] = (),
+    score: float | None = None,
+    duration_ms: int = 0,
+    bundle_id: str | None = None,
+) -> dict[str, Any]:
+    """Record one gate run.
+
+    The run is the evidence: exit code, start time, tool version and the hash of the
+    tree the command ran against are required, and the status is derived from the exit
+    code rather than taken from the caller (M1 review D-20). ``status`` may only
+    downgrade a non-zero exit to ``error`` (a crash, a timeout), never upgrade it.
+    """
+    if exit_code is None:
+        raise GateEvidenceError(f"gate {gate_def['id']}: no exit code; a result without a run is not evidence")
+    if not isinstance(started_at, datetime):
+        raise GateEvidenceError(f"gate {gate_def['id']}: no start time")
+    if not tool_version.strip():
+        raise GateEvidenceError(f"gate {gate_def['id']}: no tool version")
+    if not source_tree_hash.strip():
+        raise GateEvidenceError(f"gate {gate_def['id']}: no source-tree hash; the result is not tied to a tree")
+    if exit_code == 0:
+        if status not in (None, "pass"):
+            raise GateEvidenceError(
+                f"gate {gate_def['id']}: exit code 0 cannot be recorded as {status!r}")
+        status = "pass"
+    else:
+        if status not in (None, "fail", "error"):
+            raise GateEvidenceError(
+                f"gate {gate_def['id']}: exit code {exit_code} cannot be recorded as {status!r}")
+        status = status or "fail"
+    result_id = stable_id("gate_result", attempt_id, gate_def["id"], gate_def["version"])
+    # D-37: a result that already exists for this attempt is evidence. Re-running the gate
+    # after a crash compares against it instead of rewriting what a reviewer was shown.
+    existing = db.q1(conn, "SELECT * FROM gate_result WHERE id = %s", (result_id,))
+    if existing is not None:
+        differing = sorted(
+            field for field, value in (("status", status), ("exit_code", exit_code),
+                                       ("source_tree_hash", source_tree_hash),
+                                       ("tool_version", tool_version))
+            if existing[field] != value)
+        if differing:
+            raise GateEvidenceError(
+                f"gate {gate_def['id']}: a result for this attempt is already recorded with a "
+                f"different {', '.join(differing)}; a recorded result is evidence and is not rewritten")
+        return existing
+    _, raw_ref = store.put(raw_output)
+    db.x(
+        conn,
+        """
+        INSERT INTO gate_result (id, attempt_id, bundle_id, gate_def_id, gate_def_version, status,
+                                 raw_output_ref, score, duration_ms, exit_code, started_at,
+                                 tool_version, source_tree_hash)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+        """,
+        (result_id, attempt_id, bundle_id, gate_def["id"], gate_def["version"], status,
+         raw_ref, score, duration_ms, exit_code, started_at, tool_version, source_tree_hash),
+    )
+    db.x(conn, "DELETE FROM finding WHERE gate_result_id = %s", (result_id,))
+    for index, finding in enumerate(findings):
+        fingerprint = finding_fingerprint(
+            finding.get("rule_id", gate_def["id"]), finding.get("location", ""), finding.get("message", "")
+        )
+        db.x(
+            conn,
+            """
+            INSERT INTO finding (id, gate_result_id, severity, rule_id, location, message, fingerprint)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            """,
+            (stable_id("finding", result_id, index), result_id, finding.get("severity", "major"),
+             finding.get("rule_id", gate_def["id"]), finding.get("location", ""),
+             finding.get("message", ""), fingerprint),
+        )
+    row = db.q1(conn, "SELECT * FROM gate_result WHERE id = %s", (result_id,))
+    assert row is not None
+    return row
+
+
+def attach_results_to_bundle(conn: psycopg.Connection, bundle_id: str, attempt_ids: Iterable[str]) -> None:
+    db.x(
+        conn,
+        "UPDATE gate_result SET bundle_id = %s WHERE attempt_id = ANY(%s)",
+        (bundle_id, list(attempt_ids)),
+    )
+
+
+def findings_for(conn: psycopg.Connection, gate_result_id: str) -> list[dict[str, Any]]:
+    return db.q(
+        conn,
+        "SELECT * FROM finding WHERE gate_result_id = %s ORDER BY severity, rule_id, location",
+        (gate_result_id,),
+    )
+
+
+def results_for_attempt(conn: psycopg.Connection, attempt_id: str) -> list[dict[str, Any]]:
+    return db.q(
+        conn,
+        """
+        SELECT g.*, d.name AS gate_name, d.blocking, d.command, d.thresholds_json
+          FROM gate_result g JOIN gate_def d ON d.id = g.gate_def_id AND d.version = g.gate_def_version
+         WHERE g.attempt_id = %s ORDER BY g.gate_def_id
+        """,
+        (attempt_id,),
+    )
+
+
+def results_for_bundle(conn: psycopg.Connection, bundle_id: str) -> list[dict[str, Any]]:
+    return db.q(
+        conn,
+        """
+        SELECT g.*, d.name AS gate_name, d.blocking, d.command, d.thresholds_json
+          FROM gate_result g JOIN gate_def d ON d.id = g.gate_def_id AND d.version = g.gate_def_version
+         WHERE g.bundle_id = %s ORDER BY g.gate_def_id
+        """,
+        (bundle_id,),
+    )
+
+
+def counts(conn: psycopg.Connection, gate_result_id: str) -> dict[str, int]:
+    rows = db.q(
+        conn,
+        "SELECT severity, count(*) AS n FROM finding WHERE gate_result_id = %s GROUP BY severity",
+        (gate_result_id,),
+    )
+    out = {"blocker": 0, "major": 0, "minor": 0, "info": 0}
+    for row in rows:
+        out[row["severity"]] = row["n"]
+    return out
+
+
+def blocking_failures(conn: psycopg.Connection, attempt_id: str) -> list[dict[str, Any]]:
+    return [
+        row
+        for row in results_for_attempt(conn, attempt_id)
+        if row["blocking"] and row["status"] in ("fail", "error")
+    ]
+
+
+def add_waiver(conn: psycopg.Connection, *, project_id: str, fingerprint: str, reason: str,
+               approver: str, expires_at: datetime) -> dict[str, Any]:
+    if not reason.strip():
+        raise ValueError("a waiver needs a written reason")
+    waiver_id = stable_id("waiver", project_id, fingerprint)
+    db.x(
+        conn,
+        """
+        INSERT INTO waiver (id, project_id, finding_fingerprint, reason, approver, expires_at)
+        VALUES (%s, %s, %s, %s, %s, %s)
+        ON CONFLICT (id) DO UPDATE SET reason = EXCLUDED.reason, approver = EXCLUDED.approver,
+            expires_at = EXCLUDED.expires_at
+        """,
+        (waiver_id, project_id, fingerprint, reason, approver, expires_at),
+    )
+    row = db.q1(conn, "SELECT * FROM waiver WHERE id = %s", (waiver_id,))
+    assert row is not None
+    return row
+
+
+def active_waivers(conn: psycopg.Connection, project_id: str) -> list[dict[str, Any]]:
+    return db.q(
+        conn,
+        "SELECT * FROM waiver WHERE project_id = %s AND expires_at > now() "
+        "ORDER BY finding_fingerprint",
+        (project_id,),
+    )
+
+def evidence_hashes(conn: psycopg.Connection, attempt_id: str) -> set[str]:
+    """The distinct source-tree hashes behind one attempt's gate results."""
+    rows = db.q(conn, "SELECT DISTINCT source_tree_hash FROM gate_result WHERE attempt_id = %s",
+                (attempt_id,))
+    return {row["source_tree_hash"] for row in rows}
+
+
+def stale_evidence(conn: psycopg.Connection, bundle_id: str, expected_tree_hash: str) -> list[dict[str, Any]]:
+    """Gate results attached to a bundle that ran against a different tree."""
+    return db.q(
+        conn,
+        "SELECT gate_def_id, source_tree_hash FROM gate_result "
+        "WHERE bundle_id = %s AND source_tree_hash <> %s ORDER BY gate_def_id",
+        (bundle_id, expected_tree_hash),
+    )
+
+
+REPLAY_TOOL_VERSION = "stub-gate-replay/1 (M1 stub agents: no command ran)"
+
+# What a live gate row's tool version looks like. scripts/m1_gates.py records the first line of
+# the tool's own version probe, which is a single-token tool name followed by a dotted version
+# ("pytest 9.2.0", "python 3.10.12", "ruff 0.17.6", "mypy 2.4.1 (compiled: yes)"). One token,
+# so a description like "stub replay 1.0" is not a tool version; the replay marker, the 0004
+# backfill marker and a marker one character off the replay do not match either. A future tool
+# whose name contains a space reads as unknown, which is the safe direction and is visible in the
+# header rather than silent.
+LIVE_TOOL_VERSION = re.compile(r"^[A-Za-z][\w.+-]* \d+(\.\d+)+")
+
+
+def is_live_tool_version(tool_version: str | None) -> bool:
+    """Whether this tool version is one the gate battery writes when a command ran."""
+    if not tool_version or tool_version == REPLAY_TOOL_VERSION:
+        return False
+    return LIVE_TOOL_VERSION.match(tool_version) is not None
+
+
+def live_validation_state(rows: Sequence[Mapping[str, Any]]) -> tuple[str, list[str]]:
+    """What a set of gate rows can support as a live-validation claim, and why not.
+
+    The states, strongest first:
+
+    ``none``
+        no rows at all.
+    ``replay``
+        every row is a stub replay, so no command ran.
+    ``partial``
+        some rows are stub replays, so the bundle cannot be validated as a whole.
+    ``unknown``
+        no replays, but at least one row carries a tool version the battery does not write, or
+        lacks the exit code or start time a run records. Nothing in this state is counted as
+        validated, which is the difference between an unrecognised row and a live one.
+    ``live``
+        every row is a recognised live run: a probe-shaped tool version, an exit code and a
+        start time.
+    """
+    if not rows:
+        return "none", ["no gate rows"]
+    replay = [row for row in rows if row["tool_version"] == REPLAY_TOOL_VERSION]
+    if len(replay) == len(rows):
+        return "replay", [f"every one of the {len(rows)} gate rows is a stub replay"]
+    reasons: list[str] = []
+    if replay:
+        reasons.append(f"{len(replay)} of {len(rows)} gate rows are stub replays")
+    unrecognised = sorted({str(row["tool_version"]) for row in rows
+                           if row["tool_version"] != REPLAY_TOOL_VERSION
+                           and not is_live_tool_version(row["tool_version"])})
+    if unrecognised:
+        reasons.append("unrecognised tool version " + ", ".join(repr(value) for value in unrecognised))
+    incomplete = sorted(row["gate_def_id"] for row in rows
+                        if row["tool_version"] != REPLAY_TOOL_VERSION
+                        and is_live_tool_version(row["tool_version"])
+                        and (row.get("exit_code") is None or row.get("started_at") is None))
+    if incomplete:
+        reasons.append("no exit code or start time on " + ", ".join(incomplete[:4])
+                       + (" and others" if len(incomplete) > 4 else ""))
+    if replay:
+        return "partial", reasons
+    if unrecognised or incomplete:
+        return "unknown", reasons
+    return "live", [f"{len(rows)} gate rows, each a live run with an exit code and a start time"]
+
+
+def replay_only(conn: psycopg.Connection, bundle_id: str) -> list[dict[str, Any]]:
+    """Gate results on this bundle whose evidence is a replay: no command ran.
+
+    A replay row carries the stub tool version, so the row itself says the gate was
+    simulated. It can be evidence that the pipeline reached the gate; it cannot be
+    evidence that a command passed on this tree.
+    """
+    return db.q(
+        conn,
+        "SELECT gate_def_id, tool_version, source_tree_hash FROM gate_result "
+        "WHERE bundle_id = %s AND tool_version = %s ORDER BY gate_def_id",
+        (bundle_id, REPLAY_TOOL_VERSION),
+    )
+
+
+def assert_live_validation(conn: psycopg.Connection, bundle_id: str,
+                           expected_tree_hash: str) -> str:
+    """Refuse a live-validation claim this bundle's evidence cannot support.
+
+    Two ways to fail, and the second is the one that matters: the evidence may name
+    another tree, or it may name this tree and still be a replay, because a stub gate
+    records the tree it was replayed for. A matching tree hash is not a live run, so a
+    tree match alone never licenses the claim.
+    """
+    rows = db.q(conn, "SELECT gate_def_id, tool_version, source_tree_hash FROM gate_result "
+                      "WHERE bundle_id = %s ORDER BY gate_def_id", (bundle_id,))
+    if not rows:
+        raise GateEvidenceError(f"bundle {bundle_id} carries no gate results; nothing to validate")
+    stale = stale_evidence(conn, bundle_id, expected_tree_hash)
+    if stale:
+        raise GateEvidenceError(
+            f"evidence is from tree {sorted({row['source_tree_hash'] for row in stale})} but the "
+            f"claim is for tree {expected_tree_hash} (stale gates: "
+            f"{', '.join(row['gate_def_id'] for row in stale)})")
+    replay = replay_only(conn, bundle_id)
+    if replay:
+        raise GateEvidenceError(
+            f"replay-only evidence: {len(replay)} of {len(rows)} gate results are stubs "
+            f"({REPLAY_TOOL_VERSION}), so no command ran; this bundle cannot claim live "
+            f"validation on tree {expected_tree_hash} even though its rows name that tree "
+            f"(replayed gates: {', '.join(row['gate_def_id'] for row in replay[:4])}"
+            f"{', ...' if len(replay) > 4 else ''})")
+    return expected_tree_hash
+--- end m1_gate/code-gates.py ---
+--- m1_gate/code-migrate.py | v1 | kind=code | status=submitted | sha256=a4ce663888bd | mode=full ---
+"""Plain SQL migrations, applied up and down.
+
+Files: ``<version>_<name>.up.sql`` and ``<version>_<name>.down.sql``. Each applied
+migration is recorded with the checksum of both of its files in ``schema_migrations``
+so an edited migration is refused instead of silently skipped, in either direction
+(M1 review D-24: tampering was only tested on the up file).
+"""
+from __future__ import annotations
+
+import hashlib
+from dataclasses import dataclass
+from pathlib import Path
+
+import psycopg
+
+from . import db
+
+DEFAULT_MIGRATIONS_DIR = Path(__file__).resolve().parents[2] / "migrations"
+
+
+@dataclass(frozen=True)
+class Migration:
+    version: str
+    name: str
+    up_path: Path
+    down_path: Path
+
+    @property
+    def up_sql(self) -> str:
+        return self.up_path.read_text()
+
+    @property
+    def down_sql(self) -> str:
+        return self.down_path.read_text()
+
+    @property
+    def checksum(self) -> str:
+        return hashlib.sha256(self.up_sql.encode("utf-8")).hexdigest()
+
+    @property
+    def down_checksum(self) -> str:
+        return hashlib.sha256(self.down_sql.encode("utf-8")).hexdigest()
+
+
+def discover(migrations_dir: Path | None = None) -> list[Migration]:
+    directory = migrations_dir or DEFAULT_MIGRATIONS_DIR
+    ups: dict[str, tuple[str, Path]] = {}
+    downs: dict[str, Path] = {}
+    for path in sorted(directory.glob("*.sql")):
+        stem = path.name[: -len(".sql")]
+        if stem.endswith(".up"):
+            version, name = stem[: -len(".up")].split("_", 1)
+            ups[version] = (name, path)
+        elif stem.endswith(".down"):
+            version = stem[: -len(".down")].split("_", 1)[0]
+            downs[version] = path
+    migrations: list[Migration] = []
+    for version in sorted(ups):
+        name, up_path = ups[version]
+        if version not in downs:
+            raise RuntimeError(f"migration {version} is missing its down file")
+        migrations.append(Migration(version=version, name=name, up_path=up_path, down_path=downs[version]))
+    return migrations
+
+
+def _ensure_table(conn: psycopg.Connection) -> None:
+    db.x(
+        conn,
+        """
+        CREATE TABLE IF NOT EXISTS schema_migrations (
+            version text PRIMARY KEY,
+            checksum text NOT NULL,
+            applied_at timestamptz NOT NULL DEFAULT now()
+        )
+        """,
+    )
+    db.x(conn, "ALTER TABLE schema_migrations ADD COLUMN IF NOT EXISTS down_checksum text NOT NULL DEFAULT ''")
+
+
+def applied(conn: psycopg.Connection) -> dict[str, dict[str, str]]:
+    """version -> {"checksum": up-file hash, "down_checksum": down-file hash}."""
+    _ensure_table(conn)
+    rows = db.q(conn, "SELECT version, checksum, down_checksum FROM schema_migrations ORDER BY version")
+    return {row["version"]: {"checksum": row["checksum"], "down_checksum": row["down_checksum"]}
+            for row in rows}
+
+
+def _check_unchanged(migration: Migration, recorded: dict[str, str]) -> None:
+    if recorded["checksum"] != migration.checksum:
+        raise RuntimeError(f"migration {migration.version} changed after it was applied")
+    if recorded.get("down_checksum") and recorded["down_checksum"] != migration.down_checksum:
+        raise RuntimeError(f"migration {migration.version} down file changed after it was applied")
+
+
+def up(conn: psycopg.Connection, migrations_dir: Path | None = None, steps: int | None = None) -> list[str]:
+    done = applied(conn)
+    applied_now: list[str] = []
+    for migration in discover(migrations_dir):
+        if migration.version in done:
+            _check_unchanged(migration, done[migration.version])
+            continue
+        if steps is not None and len(applied_now) >= steps:
+            break
+        with conn.transaction():
+            conn.execute(migration.up_sql)
+            db.x(
+                conn,
+                "INSERT INTO schema_migrations (version, checksum, down_checksum) VALUES (%s, %s, %s)",
+                (migration.version, migration.checksum, migration.down_checksum),
+            )
+        applied_now.append(migration.version)
+    return applied_now
+
+
+def down(conn: psycopg.Connection, migrations_dir: Path | None = None, steps: int = 1) -> list[str]:
+    done = applied(conn)
+    reverted: list[str] = []
+    for migration in reversed(discover(migrations_dir)):
+        if migration.version not in done:
+            continue
+        if len(reverted) >= steps:
+            break
+        _check_unchanged(migration, done[migration.version])
+        with conn.transaction():
+            conn.execute(migration.down_sql)
+            db.x(conn, "DELETE FROM schema_migrations WHERE version = %s", (migration.version,))
+        reverted.append(migration.version)
+    return reverted
+
+
+def status(conn: psycopg.Connection, migrations_dir: Path | None = None) -> list[dict[str, str]]:
+    done = applied(conn)
+    return [
+        {"version": m.version, "name": m.name, "state": "applied" if m.version in done else "pending"}
+        for m in discover(migrations_dir)
+    ]
+--- end m1_gate/code-migrate.py ---
+--- m1_gate/code-projects.py | v1 | kind=code | status=submitted | sha256=e8c141901a65 | mode=full ---
+"""Projects, their stage rows and the run preconditions.
+
+Release 1 is operator-driven: a person creates a project, runs each stage, records
+the review and records the approval (plan section 2.5).
+"""
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Any
+
+import psycopg
+
+from . import PIPELINE_VERSION, db, events, policy, registry
+from .ids import stable_id
+
+
+class ProjectError(RuntimeError):
+    pass
+
+
+def create_project(
+    conn: psycopg.Connection,
+    *,
+    name: str,
+    data_class: str,
+    frontend_pack_id: str,
+    backend_pack_id: str,
+    pipeline_version: str = PIPELINE_VERSION,
+    actor: str = "operator",
+    stages: list[str] | None = None,
+) -> dict[str, Any]:
+    """Create a project and its stage rows.
+
+    ``stages`` limits the rows to the named stage keys, in pipeline order. The M1 gate
+    project uses it to hold only its own stage: a gate stage has no client pipeline
+    around it, so it must not inherit one.
+    """
+    for pack_id, expected_kind in ((frontend_pack_id, "frontend"), (backend_pack_id, "backend")):
+        pack = registry.pack(conn, pack_id)
+        if pack is None:
+            raise ProjectError(f"unknown pack {pack_id!r}")
+        if pack["kind"] != expected_kind:
+            raise ProjectError(f"pack {pack_id!r} is a {pack['kind']} pack, expected {expected_kind}")
+        if pack["status"] != "available":
+            raise ProjectError(f"pack {pack_id!r} is {pack['status']}, not available")
+    if not registry.pair_certified(conn, frontend_pack_id, backend_pack_id):
+        raise ProjectError(f"pair {frontend_pack_id} + {backend_pack_id} is not certified")
+
+    project_id = stable_id("project", name)
+    db.x(
+        conn,
+        """
+        INSERT INTO project (id, name, data_class, frontend_pack_id, backend_pack_id,
+                             mobile_pack_id, pipeline_version)
+        VALUES (%s, %s, %s, %s, %s, NULL, %s)
+        """,
+        (project_id, name, data_class, frontend_pack_id, backend_pack_id, pipeline_version),
+    )
+    stage_rows = registry.stage_defs(conn)
+    if stages is not None:
+        wanted = list(stages)
+        stage_rows = [stage for stage in stage_rows if stage["key"] in wanted]
+        stage_rows.sort(key=lambda stage: wanted.index(stage["key"]))
+    for index, stage in enumerate(stage_rows):
+        db.x(
+            conn,
+            """
+            INSERT INTO stage (id, project_id, stage_key, state, outer_round, inner_repairs_used, escalation_level)
+            VALUES (%s, %s, %s, %s, 1, 0, 0)
+            """,
+            (stable_id("stage", project_id, stage["key"]), project_id, stage["key"],
+             "ready" if index == 0 else "pending"),
+        )
+    events.log_event(conn, actor, "project.created",
+                     {"name": name, "data_class": data_class,
+                      "frontend_pack_id": frontend_pack_id, "backend_pack_id": backend_pack_id},
+                     project_id=project_id)
+    project = get_project(conn, name)
+    assert project is not None
+    return project
+
+
+BRIEF_NAMES = ("intake", "design")
+BRIEF_FOR_STAGE = {"requirements": "intake", "design": "design"}
+
+
+def register_brief(conn: psycopg.Connection, store: Any, project_id: str, name: str, text: str,
+                   *, actor: str = "operator") -> dict[str, Any]:
+    """Record a new version of a project's brief. Earlier versions stay; nothing is overwritten."""
+    if name not in BRIEF_NAMES:
+        raise ProjectError(f"unknown brief {name!r}; the briefs are {', '.join(BRIEF_NAMES)}")
+    if not text.strip():
+        raise ProjectError(f"the {name} brief is empty")
+    last = db.q1(conn, "SELECT max(version_no) AS n FROM project_brief WHERE project_id = %s AND name = %s",
+                 (project_id, name))
+    version_no = ((last or {}).get("n") or 0) + 1
+    digest, ref = store.put(text)
+    db.x(conn,
+         """INSERT INTO project_brief (id, project_id, name, version_no, content_hash, storage_ref, created_by)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)""",
+         (stable_id("project_brief", project_id, name, version_no), project_id, name, version_no,
+          digest, ref, actor))
+    events.log_event(conn, actor, "project.brief_registered",
+                     {"name": name, "version_no": version_no, "content_hash": digest},
+                     project_id=project_id)
+    row = db.q1(conn, "SELECT * FROM project_brief WHERE project_id = %s AND name = %s AND version_no = %s",
+                (project_id, name, version_no))
+    assert row is not None
+    return row
+
+
+def input_hash(upstream: list[dict[str, Any]], brief: dict[str, Any] | None = None) -> str:
+    """The hash an attempt records for everything it was built from: upstream versions and the brief."""
+    from .hashing import canonical_hash
+
+    rows: list[list[Any]] = [[v["logical_name"], v["version_no"], v["content_hash"]] for v in upstream]
+    if brief is not None:
+        rows.append([f"brief/{brief['name']}", brief["version_no"], brief["content_hash"]])
+    return canonical_hash(rows)
+
+
+def brief_used(conn: psycopg.Connection, store: Any, project: dict[str, Any], stage: dict[str, Any],
+               upstream: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The brief revision the stage's latest author attempt was made against.
+
+    Recovered from the attempt's own recorded input hash, so nothing is trusted that the attempt
+    did not record. None when the stage takes no brief or no registered revision reproduces the
+    hash, which a caller must treat as "unknown", never as "the newest".
+    """
+    name = BRIEF_FOR_STAGE.get(stage["stage_key"])
+    if name is None:
+        return None
+    author = db.q1(conn, """SELECT input_bundle_hash FROM attempt
+                             WHERE stage_id = %s AND kind = 'author'
+                             ORDER BY started_at DESC LIMIT 1""", (stage["id"],))
+    if author is None:
+        return None
+    for row in db.q(conn, "SELECT version_no FROM project_brief WHERE project_id = %s AND name = %s "
+                          "ORDER BY version_no DESC", (project["id"], name)):
+        version = brief_version(conn, store, project["id"], name, row["version_no"])
+        if input_hash(upstream, version) == author["input_bundle_hash"]:
+            return version
+    return None
+
+
+def brief_version(conn: psycopg.Connection, store: Any, project_id: str, name: str,
+                  version_no: int) -> dict[str, Any]:
+    row = db.q1(conn, "SELECT * FROM project_brief WHERE project_id = %s AND name = %s AND version_no = %s",
+                (project_id, name, version_no))
+    if row is None:
+        raise ProjectError(f"no {name} brief v{version_no}")
+    return dict(row, text=store.get(row["storage_ref"]))
+
+
+def latest_brief(conn: psycopg.Connection, store: Any, project_id: str, name: str) -> dict[str, Any] | None:
+    row = db.q1(conn, """SELECT * FROM project_brief WHERE project_id = %s AND name = %s
+                          ORDER BY version_no DESC LIMIT 1""", (project_id, name))
+    if row is None:
+        return None
+    return dict(row, text=store.get(row["storage_ref"]))
+
+
+def get_project(conn: psycopg.Connection, ref: str) -> dict[str, Any] | None:
+    return db.q1(conn, "SELECT * FROM project WHERE name = %s OR id::text = %s", (ref, ref))
+
+
+def require_project(conn: psycopg.Connection, ref: str) -> dict[str, Any]:
+    project = get_project(conn, ref)
+    if project is None:
+        raise ProjectError(f"no project {ref!r}")
+    return project
+
+
+def stages(conn: psycopg.Connection, project_id: str) -> list[dict[str, Any]]:
+    return db.q(
+        conn,
+        """
+        SELECT s.*, d.ord, d.tier, d.gate_set, d.needs_approval, d.approval_role,
+               d.max_inner_repairs, d.max_outer_rounds, d.title
+          FROM stage s JOIN stage_def d ON d.key = s.stage_key
+         WHERE s.project_id = %s ORDER BY d.ord
+        """,
+        (project_id,),
+    )
+
+
+def stage_row(conn: psycopg.Connection, project_id: str, stage_key: str) -> dict[str, Any]:
+    row = db.q1(
+        conn,
+        """
+        SELECT s.*, d.ord, d.tier, d.gate_set, d.needs_approval, d.approval_role,
+               d.max_inner_repairs, d.max_outer_rounds, d.title
+          FROM stage s JOIN stage_def d ON d.key = s.stage_key
+         WHERE s.project_id = %s AND s.stage_key = %s
+        """,
+        (project_id, stage_key),
+    )
+    if row is None:
+        raise ProjectError(f"project {project_id} has no stage {stage_key!r}")
+    return row
+
+
+class ProviderAvailability:
+    """The typed answer to "may any configured provider serve this project's data class".
+
+    The distinction is the point. A registry with active, enabled providers but none allowed to
+    receive this project's data class is a recoverable capacity condition; a registry with no
+    active enabled provider at all is a configuration refusal. Activation is deliberately not
+    consulted here: a provider that is not activated is an authorization problem and must never
+    be reported as capacity.
+    """
+
+    ELIGIBLE = "eligible"
+    NO_PROVIDER_FOR_DATA_CLASS = "no_provider_for_data_class"
+    NO_PROVIDER_CONFIGURED = "no_provider_configured"
+
+
+@dataclass(frozen=True)
+class Availability:
+    """One classification, with the provider ids it was made from."""
+
+    outcome: str
+    data_class: str
+    candidates: tuple[str, ...]
+    eligible: tuple[str, ...]
+
+    @property
+    def is_capacity(self) -> bool:
+        """True only for the recoverable case: providers exist, none may see this data."""
+        return self.outcome == ProviderAvailability.NO_PROVIDER_FOR_DATA_CLASS
+
+    def as_dict(self) -> dict[str, Any]:
+        return {
+            "outcome": self.outcome,
+            "data_class": self.data_class,
+            "candidates": list(self.candidates),
+            "eligible": list(self.eligible),
+        }
+
+
+def availability(conn: psycopg.Connection, project: dict[str, Any]) -> Availability:
+    """Classify whether any configured provider may serve this project's data class."""
+    # The status column is read in policy, not here: which providers count as active is a policy
+    # decision, and this module only turns that answer into a classification.
+    found = policy.provider_availability(conn, project["data_class"])
+    candidates = tuple(found["active"])
+    eligible = tuple(found["eligible"])
+    if eligible:
+        outcome = ProviderAvailability.ELIGIBLE
+    elif candidates:
+        outcome = ProviderAvailability.NO_PROVIDER_FOR_DATA_CLASS
+    else:
+        outcome = ProviderAvailability.NO_PROVIDER_CONFIGURED
+    return Availability(outcome=outcome, data_class=project["data_class"],
+                        candidates=candidates, eligible=eligible)
+
+
+def preconditions(conn: psycopg.Connection, project: dict[str, Any], stage_key: str) -> list[str]:
+    """Everything plan section 2.5 requires before a stage may start.
+
+    Predecessor stages approved, no stale input artifacts, the chosen pair is still
+    certified, and the router has at least one provider allowed for this data class.
+    """
+    problems: list[str] = []
+    current = stage_row(conn, project["id"], stage_key)
+    for stage in stages(conn, project["id"]):
+        if stage["ord"] < current["ord"] and stage["state"] != "approved":
+            problems.append(f"predecessor {stage['stage_key']} is {stage['state']}, not approved")
+
+    stale = db.q(
+        conn,
+        """
+        SELECT a.logical_name, v.version_no
+          FROM artifact_version v
+          JOIN artifact a ON a.id = v.artifact_id
+          JOIN attempt at ON at.id = v.produced_by_attempt_id
+          JOIN stage s ON s.id = at.stage_id
+          JOIN stage_def d ON d.key = s.stage_key
+         WHERE a.project_id = %s AND v.status = 'stale' AND d.ord < %s
+         ORDER BY a.logical_name
+        """,
+        (project["id"], current["ord"]),
+    )
+    for row in stale:
+        problems.append(f"input artifact {row['logical_name']} v{row['version_no']} is stale")
+
+    if not registry.pair_certified(conn, project["frontend_pack_id"], project["backend_pack_id"]):
+        problems.append("the chosen pack pair is no longer certified")
+    for pack_id in (project["frontend_pack_id"], project["backend_pack_id"]):
+        pack = registry.pack(conn, pack_id)
+        if pack is None or pack["status"] != "available":
+            problems.append(f"pack {pack_id} is not available")
+
+    # D-29: a provider that is not active is not an allowed provider. The diagnostic line stays
+    # in the problem list for every caller; whether the condition is recoverable capacity or a
+    # configuration refusal is a separate, typed question (see ``availability``).
+    if availability(conn, project).outcome != ProviderAvailability.ELIGIBLE:
+        problems.append(
+            f"no active enabled provider is allowed for data class {project['data_class']}")
+    return problems
+
+
+def status(conn: psycopg.Connection, project: dict[str, Any]) -> dict[str, Any]:
+    stage_rows = stages(conn, project["id"])
+    bundles = db.q(
+        conn,
+        "SELECT stage_id, count(*) AS n FROM bundle GROUP BY stage_id",
+    )
+    bundle_counts = {row["stage_id"]: row["n"] for row in bundles}
+    return {
+        "project": {
+            "id": project["id"],
+            "name": project["name"],
+            "data_class": project["data_class"],
+            "frontend_pack_id": project["frontend_pack_id"],
+            "backend_pack_id": project["backend_pack_id"],
+            "pipeline_version": project["pipeline_version"],
+        },
+        "stages": [
+            {
+                "key": s["stage_key"],
+                "ord": s["ord"],
+                "state": s["state"],
+                "outer_round": s["outer_round"],
+                "inner_repairs_used": s["inner_repairs_used"],
+                "bundles": bundle_counts.get(s["id"], 0),
+            }
+            for s in stage_rows
+        ],
+    }
+--- end m1_gate/code-projects.py ---
+--- m1_gate/code-protected.py | v1 | kind=code | status=submitted | sha256=c5a9859f5c3c | mode=full ---
+"""Protected-path enforcement (plan section 2.1 and Appendix G.2).
+
+Every diff an agent produces is checked before gates run. A hit fails the attempt:
+gate configuration, CI, lint and type-check configuration, coverage and mutation
+thresholds, pack manifests, lockfiles, and test-skip markers.
+
+Matching rules:
+
+* a pattern matches at any depth unless it starts with ``/`` (root-anchored);
+  ``app/pyproject.toml`` and ``packs/frontend-react/pack.yaml`` are protected by the
+  same patterns that protect the root files, because the plan's own layout nests them;
+* ``**`` matches zero or more path components, ``*`` and ``?`` match inside one;
+* a path is normalised with ``posixpath.normpath`` first, so ``./pyproject.toml`` and
+  ``a/../pyproject.toml`` are the same file as ``pyproject.toml``;
+* an absolute path, or one that still climbs out of the root (``../x``), is a
+  violation in its own right: the check refuses to guess which file it means;
+* two classes of marker, because they mean different things (M1 review D-39). A skip
+  marker disables a test, so it is only meaningful in a test file: ``process.exit(1)``,
+  ``sys.exit(0)`` and ``os._exit(`` are ordinary code, and a marker quoted in a document
+  is a quotation. A suppression marker (``# noqa``, ``@ts-ignore``, ``@ts-expect-error``,
+  ``// eslint-disable``) silences a checker in whatever file it appears in, so it is
+  refused in every code file, test or not;
+* a marker is matched on a word boundary at each end that is a word, so ``exit(`` is not
+  ``xit(`` and ``test.describe.skip(`` is still a skipped test (D-39);
+* matching is case-insensitive, because a case-insensitive filesystem opens
+  ``PYPROJECT.TOML`` when the pattern says ``pyproject.toml`` (D-38);
+* a target that is a symlink is refused rather than followed, and a pack may publish
+  an allow-list for the paths its own fixtures need, while a dependency change is a
+  step of its own rather than something a build stage can slip in (D-38).
+"""
+from __future__ import annotations
+
+import posixpath
+import re
+from collections.abc import Iterable
+from dataclasses import dataclass
+from fnmatch import fnmatchcase
+from pathlib import Path
+from typing import Any
+
+import psycopg
+
+from . import db
+
+# Appendix G.2, one block per class. The comment on each line names the class, so a
+# reader can check the list against the plan without reading the tests.
+DEFAULT_PROTECTED_PATHS = [
+    # CI workflow files
+    ".github/**",
+    ".gitlab-ci.yml",
+    "*.gitlab-ci.yml",
+    ".circleci/**",
+    "azure-pipelines.yml",
+    "Jenkinsfile",
+    # gate definitions and thresholds
+    "gates/**",
+    "packs/**/gates/**",
+    "gate.config.json",
+    "coverage.thresholds.json",
+    "mutation.thresholds.json",
+    "coverage.config.*",
+    "stryker.conf.*",
+    "lighthouserc.*",
+    ".size-limit.*",
+    # linter, formatter and type-checker configuration
+    "eslint.config.*",
+    ".eslintrc*",
+    ".prettierrc*",
+    "prettier.config.*",
+    "tsconfig*.json",
+    "ruff.toml",
+    ".ruff.toml",
+    "mypy.ini",
+    ".mypy.ini",
+    "setup.cfg",
+    "pytest.ini",
+    ".coveragerc",
+    ".flake8",
+    ".pylintrc",
+    "biome.json",
+    "stylelint.config.*",
+    # test, browser and budget configuration that can switch checks off
+    "vitest.config.*",
+    "playwright.config.*",
+    "jest.config.*",
+    "karma.conf.*",
+    "conftest.py",
+    "jest.setup.*",
+    "setupTests.*",
+    "test-setup.*",
+    ".pre-commit-config.yaml",
+    # pack manifest
+    "pack.yaml",
+    # dependency declarations: adding one is the dependency step's job, and a build
+    # stage that rewrites the manifest has changed what the project installs (D-45)
+    "package.json",
+    "requirements*.txt",
+    "requirements*.in",
+    "Pipfile",
+    # lockfiles
+    "package-lock.json",
+    "yarn.lock",
+    "pnpm-lock.yaml",
+    "npm-shrinkwrap.json",
+    "*-lock.json",
+    "*-lock.yaml",
+    "*.lock",
+    "poetry.lock",
+    "Pipfile.lock",
+    "composer.lock",
+    "Gemfile.lock",
+    "uv.lock",
+    # gate configuration that lives in a project file
+    "pyproject.toml",
+]
+
+# Contract and schema files belong to the contract stage. Every later stage may not
+# edit them, but the stage that produces them must be able to write them, so they are
+# a separate list applied by stage.
+CONTRACT_PROTECTED_PATHS = [
+    "openapi.*",
+    "schema.graphql",
+    "schema.prisma",
+    "migrations/**",
+]
+CONTRACT_OWNER_STAGE = "contract_schema"
+
+=== END BUNDLE part 3/8 ===

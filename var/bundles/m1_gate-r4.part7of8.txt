@@ -1,0 +1,1920 @@
+=== REVIEW BUNDLE part 7/8 ===
+1. HEADER
+project_id: 33bc6006-243c-5b1f-bf66-c3cf69dbb111
+project_name: pipe-orchestrator-m1
+data_class: synthetic
+stage: m1_gate
+outer_round: 4 (escalation round beyond the 3-round limit, plan 4.4 level 1)
+bundle_hash: 80bdd9b3921bca4a884dcb8b869d4025babc2282794fd3fa7042d990ba98b779
+hash_rule: bundle_hash = sha256 over the candidate's sorted artifact versions (logical_name, version_no, content_hash), per plan 2.6/2.7; render_hash = sha256 of this rendered text and is stored on the bundle row, so timing text never moves bundle_hash
+input_brief: this stage takes none
+source_commit: 1c343d3fcb1ef5be703171058e4da2a8a7fa78f2
+source_tree: 4b197205ccaaf8733ab0519d7500860417574044eb2d58c372f0ed2a88acfe62 files=364
+working_tree: clean (git)
+providers: activated groq, openrouter; dormant (implemented, not activated) local-escalation-author, local-stub, local-stub-critic; terms reviewed none; terms draft, no owner review groq, local-escalation-author, local-stub, local-stub-critic, openrouter; the evidence is section 9, the token arithmetic section 10
+live_validation: available (32 gate rows, each a live run with an exit code and a start time)
+pack_pair: frontend-react@1.0.0 + backend-node@1.0.0 (certified 2026-12-05T00:00:00Z; FIXTURE cert_run_id=cert-golden-react-node-1: no certification run has happened, certification is M6 work)
+pipeline_version: m1
+inner_repairs_used: 0 of 3
+rounds_so_far: 4 (escalation round beyond the 3-round limit, plan 4.4 level 1)
+round_source: outer_round is derived from the review rows for this stage (one row per review, highest round + 1 for the next bundle), not from a counter
+attempts:
+--- model deviations ---
+served calls in this round: 1 (live 0, stub 1, browser 0)
+deviating served calls: 0 (live 0, stub 0, browser 0)
+zero-deviation statement: no attempt in this round served a model other than the one it was pinned to, so there is no deviating served call to enumerate.
+- id=51138e13-a011-542b-9003-c901fb210b59 kind=author round=4 inner=0 tier=T1 provider=local-escalation-author model=escalation-author-r4 family=escalation-author-r4 status=ok error_class=- retries=0 pack=- pinned=escalation-author-r4@local-escalation-author serving=escalation-author-r4@local-escalation-author transport=stub deviation=no prompt_hash=ed4cf934facd input_bundle_hash=4b197205ccaa
+--- routing decision ---
+none recorded for this round: no attempt in this round reached the router
+
+        dsn = pgserver.get_server("/tmp/pipe-m1-bundle-pg").get_uri()
+    with db.Database(dsn).autocommit() as conn:
+        migrate.up(conn)
+        registry.seed(conn)
+        store = ArtifactStore(os.environ.get("PIPE_STORE", "/tmp/pipe-m1-bundle-store"))
+        written = selfbundle.build(
+            conn, store, evidence=evidence, changelog=changelog, checklist=checklist,
+            asks=asks, documents=documents, outdir=options.outdir, root=options.root,
+        )
+    print(json.dumps(written, indent=2))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+--- end m1_gate/scripts-m1_bundle.py ---
+--- m1_gate/scripts-m1_gates.py | v1 | kind=code | status=submitted | sha256=ed0a0ab17d87 | mode=full (the round-3 verdict requires this file in full) ---
+#!/usr/bin/env python3
+"""Run the M1 gate battery and write the evidence the bundle renders.
+
+Every gate is a real command run in this tree, now (M1 review D-20). Nothing is read
+back from a previous run's cache: the mutation gate runs the harness, the threshold
+gates run a checker over the coverage report this run produced, and the migration and
+schema gates touch a real database. Each result carries its exit code, start time,
+tool version and the hash of the source tree it ran against, so a stale result cannot
+be presented as a fresh one.
+
+    python3 scripts/m1_gates.py --out var/m1ev/evidence.json
+
+Exit code is 0 only when every gate passed and the tree did not change during the run.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+from typing import Any
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "src"))
+
+from pipe import selfbundle  # noqa: E402
+
+PYTHON = sys.executable
+
+# D-33: runner.py has 37 mutants and one mutant's kill suite takes about 9 seconds. The
+# module is mutated in fixed shards so every shard fits one command's time limit.
+RUNNER_SHARDS = 8
+
+
+def _gate(gate_id: str, name: str, cmd: list[str], version: int, reason: str = "",
+          blocking: bool = True) -> dict[str, Any]:
+    return {"id": gate_id, "name": name, "cmd": cmd, "version": version,
+            "version_reason": reason, "blocking": blocking}
+
+
+def gates_for(workdir: Path) -> list[dict[str, Any]]:
+    """The battery, in run order: later gates read what earlier ones wrote."""
+    tests_xml = workdir / "tests.xml"
+    coverage_xml = workdir / "coverage.xml"
+    return [
+        _gate("M1-INVENTORY", "the checklist's tree-derived lines match this tree's inventory",
+              [PYTHON, "scripts/m1_checklist_evidence.py", "--check-inventory"], 1,
+              "new in the checklist ordering leg: the migration range and the gate-gap count are "
+              "read from the tree and validated against a second, independent reading of the same "
+              "directory. It reads no run, so it is the one gate that can run before the suite and "
+              "before any battery exists, which is what makes generation precede validation"),
+        _gate("M1-TESTS", "the whole suite under the project's configured command",
+              [PYTHON, "-m", "pytest", f"--junitxml={tests_xml}"], 3,
+              "v3 (round 4): writes a JUnit report so M1-CLAIMS can prove each cited test "
+              "exists and passed in this run"),
+        _gate("M1-TYPECHECK", "mypy strict over src", [PYTHON, "-m", "mypy", "src"], 1),
+        _gate("M1-LINT", "ruff over src, tests and scripts",
+              [PYTHON, "-m", "ruff", "check", "src", "tests", "scripts"], 1),
+        _gate("M1-COVERAGE", "line coverage per module, with an XML report for the threshold gates",
+              [PYTHON, "-m", "pytest", "--cov=pipe", "--cov-report=term",
+               f"--cov-report=xml:{coverage_xml}"], 2,
+              "v2 (round 4): also writes coverage.xml, which the threshold gates read"),
+        _gate("M1-COVERAGE-STATE", "state.py line coverage at 90% or more",
+              [PYTHON, "scripts/check_threshold.py", "--coverage-xml", str(coverage_xml),
+               "--module", "state.py", "--min", "90"], 2,
+              "v2 (round 4): a real command with a real exit code, not a 0 ms pseudo-gate"),
+        _gate("M1-COVERAGE-INVALIDATION", "invalidation.py line coverage at 90% or more",
+              [PYTHON, "scripts/check_threshold.py", "--coverage-xml", str(coverage_xml),
+               "--module", "invalidation.py", "--min", "90"], 2,
+              "v2 (round 4): a real command with a real exit code"),
+        _gate("M1-MUTATION-STATE", "automated mutation score over state.py",
+              [PYTHON, "tests/mutation/run_mutations.py", "--fresh", "--module", "state.py",
+               "--results", str(workdir / "mutations-state.jsonl")], 2,
+              "v2 (round 4): mutates at AST positions, runs the tests itself, records survivors "
+              "honestly; no --report over a cache from an earlier run. One module per gate, "
+              "because a whole-tree run does not fit one command's time limit"),
+        _gate("M1-MUTATION-INVALIDATION", "automated mutation score over invalidation.py",
+              [PYTHON, "tests/mutation/run_mutations.py", "--fresh", "--module", "invalidation.py",
+               "--results", str(workdir / "mutations-invalidation.jsonl")], 2,
+              "v2 (round 4): same harness, second module. runner.py is NOT mutated in this "
+              "battery: it has 37 mutants and one mutant's kill suite takes about 9 seconds, "
+              "so a complete run is about six minutes and cannot finish inside this "
+              "environment's per-command limit. The harness supports it with --module "
+              "runner.py; the round-4 summary records the gap rather than a weaker claim"),
+        *[
+            _gate(f"M1-MUTATION-RUNNER-S{shard}",
+                  f"automated mutation score over runner.py, shard {shard} of {RUNNER_SHARDS}",
+                  [PYTHON, "tests/mutation/run_mutations.py", "--fresh", "--module", "runner.py",
+                   "--shard", f"{shard}/{RUNNER_SHARDS}",
+                   "--results", str(workdir / f"mutations-runner-s{shard}.jsonl")], 1,
+                  "new in the hand-fixed delta: D-33. runner.py's 37 mutants do not fit one "
+                  "command's time limit, so the module is mutated in fixed shards that together "
+                  "cover every mutant; a shard that does not run all of its mutants exits non-zero")
+            for shard in range(1, RUNNER_SHARDS + 1)
+        ],
+        _gate("M1-MUTATION-INVENTORY", "automated mutation score over migration_inventory.py",
+              [PYTHON, "tests/mutation/run_mutations.py", "--fresh", "--module",
+               "migration_inventory.py",
+               "--results", str(workdir / "mutations-migration_inventory.jsonl")], 1,
+              "new in the checklist ordering leg: the inventory's rules (a stray file, a duplicate "
+              "round, two names for one round, a missing round, a round with one direction, the "
+              "order taken from the integer prefix) are what make the generated pointer "
+              "trustworthy, so they are mutated like any other module and every mutant must die"),
+        _gate("M1-MUTATION-SELFTEST", "the mutation harness reports a planted survivor as a survivor",
+              [PYTHON, "tests/mutation/run_mutations.py", "--self-test"], 1,
+              "new in round 4: gate gap 'harness self-test with a planted survivor'"),
+        _gate("M1-THRESHOLDS", "the threshold checker fails below its threshold (89 vs 90)",
+              [PYTHON, "-m", "pytest", "tests/test_thresholds.py", "-v"], 1,
+              "new in round 4: gate gap 'threshold gates that fail below the threshold'"),
+        _gate("M1-INVARIANTS", "the section 2.7 invariants, trigger by trigger",
+              [PYTHON, "-m", "pytest", "tests/test_db_and_invariants.py", "-v"], 2,
+              "v2 (round 4): adds the stage_id trigger (D-23), gate_def immutability (D-21), "
+              "TRUNCATE on the history tables and down-file tamper (D-24)"),
+        _gate("M1-MIGRATIONS", "migrations apply down and up again",
+              [PYTHON, "scripts/migrations_roundtrip.py"], 2,
+              "v2 (round 4): a real script with a real exit code, not a 0 ms pseudo-gate"),
+        _gate("M1-SCHEMA-EQUALITY", "pg_dump --schema-only is identical after down and up",
+              [PYTHON, "scripts/schema_roundtrip.py"], 1,
+              "new in round 4: gate gap 'schema equality after down and up'"),
+        _gate("M1-PROTECTED-PATHS", "every G.2 class at root, nested, ./ and a/../",
+              [PYTHON, "-m", "pytest", "tests/test_protected.py", "-v"], 2,
+              "v2 (round 4): any-depth matching, normalisation, escapes and the missing patterns"),
+        _gate("M1-BUNDLE-GOLDEN", "independent 4.2 conformance over the golden bundles",
+              [PYTHON, "-m", "pytest", "tests/test_conformance.py", "-v"], 1),
+        _gate("M1-RESUME", "SIGKILL at attempt, artifacts and gates, plus a random-time kill",
+              [PYTHON, "-m", "pytest", "tests/test_kill_matrix.py", "-v"], 3,
+              "v3 (round 4): a real SIGKILL of a child process at three named points and a "
+              "random-time loop, with attempt, version, idempotency-key and gate-result counts"),
+        _gate("M1-CLAIMS", "every verification id cited in the change log exists and passed here",
+              [PYTHON, "scripts/verify_claims.py", "--changelog", "fixtures/m1_changelog.json",
+               "--junit", str(tests_xml)], 1,
+              "new in round 4: D-18, no claim without a test that exists and passed in this bundle"),
+        _gate("M1-CHECKLIST", "the committed checklist's evidence matches the battery run it names",
+              [PYTHON, "scripts/m1_checklist_evidence.py", "--check"], 2,
+              "v2 (checklist ordering leg): the reason now matches the code. D-49 made the checker "
+              "resolve the committed pointer under var/delta/checklist-run.txt and fail closed "
+              "instead of reading the newest run, and this reason still said 'the newest run'. It "
+              "also states what the checker now does: the tree-derived lines are validated against "
+              "this tree's inventory and the rest against the run the pointer names"),
+        _gate("M1-GATE-SET", "rendered gates match the catalog and the previous bundle",
+              [PYTHON, "scripts/gate_set_diff.py"], 1,
+              "new in round 4: gate gap 'gate-set diff against the previous approved bundle'"),
+        _gate("M1-SECRETS", "no credential-shaped string in the tracked tree, the bundles or the "
+              "evidence",
+              [PYTHON, "scripts/secret_scan.py"], 1,
+              "new with the provider activation: a key was carried by hand while the credential "
+              "path was being set up, so the check that no artifact can carry one is a gate in "
+              "this battery rather than a promise in a document"),
+        _gate("M1-SELFBUNDLE", "the self-bundle module that renders this bundle",
+              [PYTHON, "-m", "pytest", "tests/test_selfbundle.py", "-v"], 1),
+        _gate("M1-ROUNDS", "round, reviewer and verdict derived from review rows",
+              [PYTHON, "-m", "pytest", "tests/test_rounds.py", "-v"], 1,
+              "new in round 4: D-22, three recorded rounds and an honest attribution"),
+    ]
+
+
+TOOL_CACHE: dict[str, str] = {}
+
+
+def tool_version_for(cmd: list[str]) -> str:
+    """Ask the tool that will run for its version, once per run."""
+    if len(cmd) >= 3 and cmd[1] == "-m":
+        key = cmd[2]
+        probe = [cmd[0], "-m", cmd[2], "--version"]
+    elif len(cmd) >= 2 and cmd[1].endswith(".py"):
+        key = Path(cmd[1]).name
+        probe = [cmd[0], "-c", "import sys; print('python', sys.version.split()[0])"]
+    else:
+        key = Path(cmd[0]).name
+        probe = [cmd[0], "--version"]
+    if key in TOOL_CACHE:
+        return TOOL_CACHE[key]
+    try:
+        done = subprocess.run(probe, cwd=ROOT, capture_output=True, text=True, timeout=60)
+        text = (done.stdout or done.stderr).strip().splitlines()
+        value = text[0] if text else f"{key} (version unavailable)"
+    except Exception as error:  # a probe failure is recorded, not hidden
+        value = f"{key} (version probe failed: {error})"
+    TOOL_CACHE[key] = value
+    return value
+
+
+def run_gate(gate: dict[str, Any], workdir: Path, tree_hash: str,
+             extra_env: dict[str, str]) -> dict[str, Any]:
+    started_at = datetime.now(timezone.utc)
+    started = time.monotonic()
+    env = dict(os.environ)
+    env.update(extra_env)
+    env["PYTHONPATH"] = str(ROOT / "src")
+    proc = subprocess.run(gate["cmd"], cwd=ROOT, capture_output=True, text=True, env=env, timeout=1800)
+    duration_ms = int((time.monotonic() - started) * 1000)
+    output = f"$ {' '.join(gate['cmd'])}\nexit code: {proc.returncode}\n{proc.stdout}{proc.stderr}"
+    return {
+        "id": gate["id"], "name": gate["name"], "command": " ".join(gate["cmd"]),
+        "status": "pass" if proc.returncode == 0 else "fail",
+        "exit_code": proc.returncode, "started_at": started_at.isoformat(),
+        "duration_ms": duration_ms, "tool_version": tool_version_for(gate["cmd"]),
+        "source_tree_hash": tree_hash, "blocking": gate["blocking"],
+        "raw_output": output, "version": gate["version"], "version_reason": gate["version_reason"],
+    }
+
+
+def _cluster_answers(uri: str) -> bool:
+    """Whether a cluster actually answers at this URI."""
+    import psycopg
+
+    try:
+        with psycopg.connect(uri, connect_timeout=3) as conn:
+            conn.execute("select 1")
+        return True
+    except Exception:
+        return False
+
+
+def provision_cluster(workdir: Path) -> str:
+    """The DSN the gates run against, proved live before any gate uses it.
+
+    A cluster directory left by an earlier run can still exist after its postmaster is
+    gone: pgserver hands back a URI for the directory and nothing answers on it, so every
+    database test fails at setup. That reads as 443 broken tests instead of one broken
+    provision, and it is the same defect class as a gate that reports green from a cache.
+    So the directory is proved live before it is used. An answering cluster is reused; a
+    dead one is moved aside with its bytes kept (nothing is deleted) and a fresh cluster
+    is started beside it; a fresh cluster that does not answer stops the run here rather
+    than handing a dead DSN to the suite.
+    """
+    import pgserver
+
+    directory = workdir / "pg"
+    if directory.exists():
+        uri = ""
+        try:
+            uri = pgserver.get_server(str(directory)).get_uri()
+        except Exception:
+            uri = ""
+        if uri and _cluster_answers(uri):
+            return uri
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%SZ")
+        aside = workdir / f"pg.stale-{stamp}"
+        directory.rename(aside)
+        print(f"pg: a cluster directory here does not answer; moved it to {aside.name} "
+              f"(kept, not deleted) and starting a fresh one", flush=True)
+        # A fresh path, not the vacated one: pgserver memoises a server per data directory,
+        # so asking it again for the same path hands back the dead one it just failed on.
+        directory = workdir / f"pg-{stamp}"
+    uri = pgserver.get_server(str(directory)).get_uri()
+    if not _cluster_answers(uri):
+        raise SystemExit(
+            f"pg: the cluster started at {directory} does not answer; refusing to run the "
+            f"gates against a dead DSN")
+    return uri
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--out", default=str(ROOT / "var" / "m1ev" / "evidence.json"))
+    parser.add_argument("--workdir", default=None, help="where gate artifacts (junit, coverage) go")
+    parser.add_argument("--only", default=None, help="comma-separated gate ids, for a quick loop")
+    options = parser.parse_args()
+
+    workdir = Path(options.workdir) if options.workdir else Path(options.out).parent
+    workdir.mkdir(parents=True, exist_ok=True)
+    dsn = os.environ.get("PIPE_DSN")
+    if dsn:
+        if not _cluster_answers(dsn):
+            raise SystemExit(
+                "pg: PIPE_DSN is set and does not answer; refusing to run the gates against "
+                "a dead DSN")
+    else:
+        # The cluster is not an artifact of the gates: it is a live database whose files come and
+        # go while it runs, so it is started outside the tree, exactly as tests/conftest.py starts
+        # its throwaway cluster. Inside the tree the secret scan walks it, because var/m1ev/pg is
+        # not a path its store list names, and a tree walk then sees files that appear and vanish
+        # between two walks of the same tree.
+        dsn = provision_cluster(Path(tempfile.mkdtemp(prefix="pipe-gates-pg-")))
+    extra_env = {"PIPE_DSN": dsn, "PIPE_TEST_DSN": dsn,
+                 "PIPE_STORE": str(workdir / "store"), "PIPE_VAR": str(workdir / "var")}
+
+    tree = selfbundle.source_tree(ROOT)
+    tree_hash = tree["tree_sha256"]
+    wanted = set(options.only.split(",")) if options.only else None
+    results: list[dict[str, Any]] = []
+    for gate in gates_for(workdir):
+        if wanted is not None and gate["id"] not in wanted:
+            continue
+        result = run_gate(gate, workdir, tree_hash, extra_env)
+        results.append(result)
+        print(f"{result['status']:<4} {result['id']:<26} exit {result['exit_code']:>3} "
+              f"{result['duration_ms']:>7} ms  {result['tool_version']}", flush=True)
+
+    after = selfbundle.source_tree(ROOT)["tree_sha256"]
+    payload = {"source_tree_hash": tree_hash, "source_definition": tree["definition"],
+               "source_commit": tree["commit"],
+               "tree_changed_during_run": after != tree_hash, "gates": results}
+    out = Path(options.out)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(payload, indent=2) + "\n", encoding="utf-8")
+    failed = [row["id"] for row in results if row["status"] != "pass"]
+    print(f"gates {len(results)}, failed {failed or 'none'}, tree stable: {after == tree_hash}")
+    return 0 if not failed and after == tree_hash else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+--- end m1_gate/scripts-m1_gates.py ---
+--- m1_gate/scripts-verify_claims.py | v1 | kind=code | status=submitted | sha256=0e211b6bb508 | mode=full ---
+#!/usr/bin/env python3
+"""No claim without a test that exists and passed in this bundle (M1 review D-18).
+
+The change log is machine-readable: every defect that is claimed fixed names the test
+node ids that prove it. This gate collects the tests pytest can see in this tree, reads
+the JUnit report from the test run in this bundle, and fails when a cited id is absent,
+was skipped, or did not pass. A defect that is not fixed needs a written reason instead
+of a verification id, so "cannot fix" cannot hide behind an empty field either.
+
+    python3 scripts/verify_claims.py --changelog fixtures/m1_changelog.json \
+        --junit /tmp/m1ev/tests.xml
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import subprocess
+import sys
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+CLAIMED_FIXED = {"fixed"}
+
+
+def collected_node_ids(root: Path = ROOT) -> set[str]:
+    """Run pytest --collect-only in this tree and return the node ids it reports."""
+    proc = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q"],
+                          cwd=root, capture_output=True, text=True, timeout=900)
+    ids: set[str] = set()
+    for line in proc.stdout.splitlines():
+        text = line.strip()
+        if "::" in text and not text.startswith("="):
+            ids.add(text)
+    if proc.returncode not in (0, 5):
+        print(f"collect-only exited {proc.returncode}:\n{proc.stdout}\n{proc.stderr}", file=sys.stderr)
+    return ids
+
+
+def junit_outcomes(path: Path) -> dict[str, str]:
+    """node id -> passed | failed | error | skipped, from the JUnit report of this run."""
+    outcomes: dict[str, str] = {}
+    if not path.exists():
+        return outcomes
+    tree = ET.parse(path)
+    for case in tree.getroot().iter("testcase"):
+        classname = case.get("classname") or ""
+        name = case.get("name") or ""
+        module = classname.replace(".", "/") + ".py" if classname else ""
+        node = f"{module}::{name}" if module else name
+        if case.find("failure") is not None:
+            outcomes[node] = "failed"
+        elif case.find("error") is not None:
+            outcomes[node] = "error"
+        elif case.find("skipped") is not None:
+            outcomes[node] = "skipped"
+        else:
+            outcomes[node] = "passed"
+    return outcomes
+
+
+def _is_collected(node: str, collected: set[str]) -> bool:
+    """True when the tree collects the test, including as a parametrised family."""
+    if node in collected:
+        return True
+    module, _, name = node.partition("::")
+    base = name.split("[", 1)[0]
+    return any(item.split("::")[0].endswith(module)
+               and item.split("::", 1)[-1].split("[", 1)[0] == base for item in collected)
+
+
+def _lookup(node: str, outcomes: dict[str, str]) -> str | None:
+    """The outcome of a cited test, allowing for the spellings pytest reports.
+
+    A parametrised test reports as ``name[param]``, and a class-scoped test as
+    ``module.py::Class::test``. A claim cites the family, so the family passes only
+    when every one of its cases passed.
+    """
+    if node in outcomes:
+        return outcomes[node]
+    module, _, name = node.partition("::")
+    base = name.split("[", 1)[0]
+    matches = [value for key, value in outcomes.items()
+               if key.split("::")[0].endswith(module)
+               and key.split("::", 1)[-1].split("[", 1)[0].endswith(base)]
+    if not matches:
+        return None
+    failures = [value for value in matches if value != "passed"]
+    return failures[0] if failures else "passed"
+
+
+def verify(changelog: dict, collected: set[str], outcomes: dict[str, str]) -> list[str]:
+    problems: list[str] = []
+    for entry in changelog.get("defects", []):
+        defect_id = entry.get("id", "?")
+        status = entry.get("status", "")
+        verification = list(entry.get("verification") or [])
+        if status in CLAIMED_FIXED:
+            if not verification:
+                problems.append(f"{defect_id}: claimed fixed with no verification id")
+                continue
+            for node in verification:
+                if not _is_collected(node, collected):
+                    problems.append(f"{defect_id}: {node} is not collected by pytest in this tree")
+                    continue
+                outcome = _lookup(node, outcomes)
+                if outcome is None:
+                    problems.append(f"{defect_id}: {node} did not run in this bundle's test run")
+                elif outcome != "passed":
+                    problems.append(f"{defect_id}: {node} {outcome} in this bundle's test run")
+        elif status in ("open", "cannot_fix", "disagree", "partly_fixed"):
+            if not str(entry.get("reason") or "").strip():
+                problems.append(f"{defect_id}: status {status!r} needs a written reason")
+        else:
+            problems.append(f"{defect_id}: unknown status {status!r}")
+    return problems
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--changelog", default=str(ROOT / "fixtures" / "m1_changelog.json"))
+    parser.add_argument("--junit", default=None)
+    parser.add_argument("--skip-collect", action="store_true",
+                        help="only check the change log shape (used by the gate's own tests)")
+    options = parser.parse_args()
+
+    changelog = json.loads(Path(options.changelog).read_text(encoding="utf-8"))
+    outcomes = junit_outcomes(Path(options.junit)) if options.junit else {}
+    collected = set() if options.skip_collect else collected_node_ids()
+    if not options.skip_collect and not collected:
+        print("FAIL: pytest --collect-only reported no tests")
+        return 1
+
+    problems = verify(changelog, collected, outcomes)
+    claimed = [entry for entry in changelog.get("defects", []) if entry.get("status") in CLAIMED_FIXED]
+    print(f"claims: {len(claimed)} defects claimed fixed, "
+          f"{sum(len(entry.get('verification') or []) for entry in claimed)} verification ids")
+    for entry in changelog.get("defects", []):
+        status = entry.get("status")
+        ids = entry.get("verification") or []
+        if status in CLAIMED_FIXED:
+            marks = []
+            for node in ids:
+                outcome = _lookup(node, outcomes) or (
+                    "collected" if _is_collected(node, collected) else "missing")
+                marks.append(f"{node.split('::')[-1]}={outcome}")
+            print(f"  {entry['id']:<6} {status:<13} {len(ids)} ids  {' '.join(marks)}")
+        else:
+            print(f"  {entry['id']:<6} {status:<13} reason: {str(entry.get('reason') or '')[:70]}")
+    if problems:
+        print("FAIL:")
+        for problem in problems:
+            print(f"  - {problem}")
+        return 1
+    print("PASS: every cited verification id exists in this tree and passed in this run")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
+--- end m1_gate/scripts-verify_claims.py ---
+--- m1_gate/source_tree.json | v1 | kind=doc | status=submitted | sha256=b4c8801b1921 | mode=summary (over 20000 chars; full text on request) ---
+47194 chars, 1466 lines
+--- m1_gate/tests-mutation-run_mutations.py | v1 | kind=code | status=submitted | sha256=c633a2bae115 | mode=summary (over 20000 chars; full text on request) ---
+29391 chars, 597 lines
+--- m1_gate/tests-test_claims_gate.py | v1 | kind=code | status=submitted | sha256=872af7325ba9 | mode=full ---
+"""D-18: no claim without a test that exists and passed in this bundle.
+
+Round 3's change log cited three tests that did not exist. The gate is
+``scripts/verify_claims.py``; these tests drive it with a fabricated change log and a
+fabricated JUnit report, so the failure modes are proven without waiting for a real
+run to go wrong.
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+import sys
+from pathlib import Path
+from xml.sax.saxutils import quoteattr
+
+ROOT = Path(__file__).resolve().parents[1]
+# the reviewer's own example path: a protected file nested inside a pack
+NESTED = ("tests/test_protected.py::test_the_plans_own_nested_layout_is_covered"
+          "[packs/frontend-react/pack.yaml]")
+SCRIPT = ROOT / "scripts" / "verify_claims.py"
+
+
+def junit(path: Path, cases: list[tuple[str, str, str]]) -> Path:
+    """cases: (classname, name, passed|failed|skipped).
+
+    Attribute values are quoted with ``quoteattr``: a parametrised id may contain a
+    quote or a newline (``test.describe.skip("x")`` is a real parameter), and a report
+    that cannot be parsed is a report no gate can read.
+    """
+    body = []
+    for classname, name, outcome in cases:
+        inner = {"passed": "", "failed": "<failure message='assert'>x</failure>",
+                 "skipped": "<skipped/>"}[outcome]
+        body.append(f"<testcase classname={quoteattr(classname)} name={quoteattr(name)} "
+                    f"time=\"0.1\">{inner}</testcase>")
+    path.write_text('<?xml version="1.0"?><testsuites><testsuite name="pytest">'
+                    + "".join(body) + "</testsuite></testsuites>\n")
+    return path
+
+
+def changelog(path: Path, defects: list[dict]) -> Path:
+    path.write_text(json.dumps({"defects": defects}) + "\n")
+    return path
+
+
+def run(change: Path, junit_path: Path | None, *extra: str) -> subprocess.CompletedProcess:
+    args = [sys.executable, str(SCRIPT), "--changelog", str(change)]
+    if junit_path is not None:
+        args += ["--junit", str(junit_path)]
+    return subprocess.run([*args, *extra], capture_output=True, text=True, cwd=ROOT)
+
+
+def test_a_bogus_verification_id_fails_the_gate(tmp_path):
+    change = changelog(tmp_path / "c.json", [{
+        "id": "D-99", "status": "fixed", "change": "wrote it",
+        "verification": ["tests/test_protected.py::test_the_resume_matrix_survives_every_kill_point"]}])
+    done = run(change, None)
+    assert done.returncode == 1
+    assert "is not collected by pytest in this tree" in done.stdout
+
+
+def test_real_verification_ids_pass_the_gate(tmp_path):
+    case = ("tests.test_protected", "test_the_plans_own_nested_layout_is_covered[packs/frontend-react/pack.yaml]")
+    change = changelog(tmp_path / "c.json", [{
+        "id": "D-19", "status": "fixed", "change": "any-depth matching",
+        "verification": ["tests/test_protected.py::"
+                         "test_the_plans_own_nested_layout_is_covered[packs/frontend-react/pack.yaml]"]}])
+    done = run(change, junit(tmp_path / "j.xml", [(*case, "passed")]))
+    assert done.returncode == 0, done.stdout
+    assert "PASS: every cited verification id" in done.stdout
+
+
+def test_a_cited_test_that_did_not_run_in_this_bundle_fails(tmp_path):
+    change = changelog(tmp_path / "c.json", [{
+        "id": "D-19", "status": "fixed", "change": "x",
+        "verification": [NESTED]}])
+    done = run(change, junit(tmp_path / "j.xml", [("tests.test_protected", "test_something_else", "passed")]))
+    assert done.returncode == 1
+    assert "did not run in this bundle's test run" in done.stdout
+
+
+def test_a_skipped_test_is_not_a_pass(tmp_path):
+    change = changelog(tmp_path / "c.json", [{
+        "id": "D-19", "status": "fixed", "change": "x",
+        "verification": [NESTED]}])
+    skipped = ("tests.test_protected",
+               "test_the_plans_own_nested_layout_is_covered[packs/frontend-react/pack.yaml]",
+               "skipped")
+    done = run(change, junit(tmp_path / "j.xml", [skipped]))
+    assert done.returncode == 1
+    assert "skipped in this bundle's test run" in done.stdout
+
+
+def test_a_fixed_defect_with_no_verification_id_fails(tmp_path):
+    change = changelog(tmp_path / "c.json", [{"id": "D-20", "status": "fixed", "change": "did it",
+                                              "verification": []}])
+    done = run(change, None)
+    assert done.returncode == 1
+    assert "claimed fixed with no verification id" in done.stdout
+
+
+def test_a_defect_left_open_needs_a_reason(tmp_path):
+    change = changelog(tmp_path / "c.json", [{"id": "M0.2", "status": "open", "reason": ""}])
+    done = run(change, None)
+    assert done.returncode == 1
+    assert "needs a written reason" in done.stdout
+
+    change = changelog(tmp_path / "c.json", [{"id": "M0.2", "status": "open",
+                                              "reason": "no live provider page was reachable"}])
+    done = run(change, None)
+    assert done.returncode == 0, done.stdout
+
+
+def test_the_shipped_changelog_cites_tests_that_exist(tmp_path):
+    """The change log in this tree names only tests pytest collects here.
+
+    Whether those tests passed is the gate's business at bundle time: the gate is run
+    with the JUnit report of the real suite run, and ``scripts/m1_gates.py`` fails the
+    M1-CLAIMS gate when a cited test did not pass. Running the whole suite inside a
+    test would recurse, so this test proves the ids resolve.
+    """
+    collect = subprocess.run([sys.executable, "-m", "pytest", "--collect-only", "-q"],
+                             cwd=ROOT, capture_output=True, text=True, timeout=600)
+    ids = [line.strip() for line in collect.stdout.splitlines()
+           if "::" in line and not line.startswith("=")]
+    assert len(ids) > 100, collect.stdout[-2000:]
+    cases = []
+    for node in ids:
+        module, _, name = node.partition("::")
+        cases.append((module.removesuffix(".py").replace("/", "."), name, "passed"))
+    done = run(ROOT / "fixtures" / "m1_changelog.json", junit(tmp_path / "j.xml", cases))
+    assert done.returncode == 0, done.stdout[-4000:]
+--- end m1_gate/tests-test_claims_gate.py ---
+--- m1_gate/tests-test_conformance.py | v1 | kind=code | status=submitted | sha256=48de56eceb35 | mode=full ---
+"""Golden bundles checked against an independent 4.2 reader, plus the hardening tests
+the M1 review asked for: gate-definition FK, data-class trigger on UPDATE, hash
+stability, canonicalisation, path traversal, migration tamper detection, TRUNCATE.
+"""
+from __future__ import annotations
+
+import psycopg
+import pytest
+from support42 import ConformanceError, parse
+
+from pipe import bundles, db, migrate, projects, runner
+from pipe import store as store_mod
+from pipe.hashing import sha256_text
+
+ROOT = __import__("pathlib").Path(__file__).resolve().parents[1]
+GOLDENS = sorted((ROOT / "tests" / "golden" / "bundles").glob("*.bundle.txt"))
+
+
+@pytest.mark.parametrize("path", GOLDENS, ids=lambda p: p.name)
+def test_every_golden_satisfies_the_4_2_reader(path) -> None:
+    parse(path.read_text())
+
+
+def test_the_reader_rejects_a_mutated_golden() -> None:
+    text = GOLDENS[0].read_text()
+    broken = text.replace("5. CHECKLIST", "5. CHECKLISTS", 1)
+    with pytest.raises(ConformanceError, match="sections out of order or missing"):
+        parse(broken)
+    broken = text.replace("bundle_hash:", "hash:", 1)
+    with pytest.raises(ConformanceError, match="header is missing"):
+        parse(broken)
+
+
+def test_gate_result_must_name_an_existing_gate_definition(conn, store, project, tmp_path):
+    from pipe import runner
+
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    attempt = db.q1(conn, "SELECT * FROM attempt WHERE kind = 'author'")
+    assert attempt is not None
+    with pytest.raises(psycopg.errors.ForeignKeyViolation):
+        db.x(conn, """
+            INSERT INTO gate_result (id, attempt_id, bundle_id, gate_def_id, gate_def_version,
+                                     status, raw_output_ref, exit_code, started_at, tool_version,
+                                     source_tree_hash)
+            VALUES ('00000000-0000-0000-0000-0000000000bb', %s, NULL, 'G1-01', 99, 'pass', 'store:00/x',
+                    0, now(), 'test', 'tree')
+        """, (attempt["id"],))
+
+
+def test_the_data_class_trigger_fires_on_update_too(conn, project):
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    db.x(conn, """
+        INSERT INTO attempt (id, stage_id, outer_round, inner_index, kind, tier, provider_id, model_id,
+                             prompt_hash, input_bundle_hash, idempotency_key, status)
+        VALUES ('00000000-0000-0000-0000-0000000000cc', %s, 1, 0, 'author', 'T1', 'local-stub',
+                'stub-author-v1', 'p', 'b', 'k-cc', 'parked')
+    """, (stage["id"],))
+    # A provider that is not registered for this model at all: mismatch.
+    with pytest.raises(psycopg.errors.RaiseException, match="does not belong to provider"):
+        db.x(conn, "UPDATE attempt SET provider_id = 'local-stub-critic' "
+                   "WHERE id = '00000000-0000-0000-0000-0000000000cc'")
+    # A model that no registry row knows: refused before any provider check.
+    with pytest.raises(psycopg.errors.RaiseException, match="does not belong to provider"):
+        db.x(conn, "UPDATE attempt SET model_id = 'ghost-model' "
+                   "WHERE id = '00000000-0000-0000-0000-0000000000cc'")
+
+
+def test_bundle_hash_ignores_timing_but_follows_content(conn, store, project, tmp_path):
+    from pipe import paperrun
+
+    paperrun.run_paper(conn, store, project["name"], outdir=str(tmp_path / "bundles"))
+    stage = projects.stage_row(conn, project["id"], "qa_security")
+    bundle = bundles.current_bundle(conn, stage["id"])
+    first = bundles.render_bundle(conn, store, bundle["id"])
+    row = db.q1(conn, "SELECT * FROM bundle WHERE id = %s", (bundle["id"],))
+    assert row["render_hash"] == sha256_text(first)  # the render hash is over the text
+    assert row["bundle_hash"] == bundle["bundle_hash"]
+    # D-37: the durations in that text cannot be edited afterwards, because a result
+    # attached to a bundle is immutable. Timing therefore never moves either hash.
+    import psycopg
+    import pytest as _pytest
+
+    with _pytest.raises(psycopg.errors.RaiseException, match="evidence is immutable"):
+        db.x(conn, "UPDATE gate_result SET duration_ms = duration_ms + 1234 WHERE bundle_id = %s",
+             (bundle["id"],))
+
+    # Changing one artifact byte changes bundle_hash. Artifact content is immutable,
+    # so the change is a new version of the same artifact.
+    from pipe import artifacts
+
+    version_id = next(iter(bundle["version_ids"]))
+    row = db.q1(conn, "SELECT * FROM artifact_version WHERE id = %s", (version_id,))
+    artifact = db.q1(conn, "SELECT * FROM artifact WHERE id = %s", (row["artifact_id"],))
+    changed = artifacts.create_version(
+        conn, store, project_id=project["id"], logical_name=artifact["logical_name"],
+        content="changed\n", attempt_id=row["produced_by_attempt_id"],
+    )
+    swapped = [changed["id"] if v == version_id else v for v in bundle["version_ids"]]
+    assert bundles.compute_bundle_hash(conn, swapped) != bundle["bundle_hash"]
+
+
+def test_bundle_hash_is_canonical_over_order_and_newlines(conn, store, project, tmp_path):
+    from pipe import paperrun
+
+    paperrun.run_paper(conn, store, project["name"], outdir=str(tmp_path / "bundles"))
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    bundle = bundles.current_bundle(conn, stage["id"])
+    forward = bundles.compute_bundle_hash(conn, bundle["version_ids"])
+    backward = bundles.compute_bundle_hash(conn, list(reversed(list(bundle["version_ids"]))))
+    assert forward == backward
+
+
+def test_the_store_never_writes_outside_its_root(tmp_path):
+    art_store = store_mod.ArtifactStore(tmp_path / "store")
+    with pytest.raises(store_mod.StoreError):
+        art_store.path_for("store:../../etc/passwd")
+    resolved = (tmp_path / "store").resolve()
+    assert resolved in art_store.path_for("store:ab/deadbeef").resolve().parents
+
+
+def test_a_tampered_migration_file_is_refused(conn, tmp_path):
+    migrations = tmp_path / "migrations"
+    migrations.mkdir()
+    (migrations / "9001_x.up.sql").write_text("CREATE TABLE t (id int);\n")
+    (migrations / "9001_x.down.sql").write_text("DROP TABLE t;\n")
+    migrate.up(conn, migrations_dir=migrations)
+    (migrations / "9001_x.up.sql").write_text("CREATE TABLE t (id int, extra text);\n")
+    with pytest.raises(RuntimeError, match="changed after it was applied"):
+        migrate.up(conn, migrations_dir=migrations)
+
+
+def test_truncate_is_refused_where_the_plan_requires_append_only(conn):
+    db.x(conn, "INSERT INTO event_log (project_id, actor, type, payload_json) "
+               "VALUES (NULL, 'test', 'test.event', '{}')")
+    with pytest.raises(psycopg.errors.RaiseException, match="append-only"):
+        db.x(conn, "TRUNCATE event_log")
+
+
+def _provider(conn, provider_id: str, classes: list[str]) -> None:
+    db.x(
+        conn,
+        """
+        INSERT INTO provider (id, name, allowed_data_classes, terms_url, terms_checked_on, status)
+        VALUES (%s, %s, %s, 'local://test/no-terms', '2026-12-05', 'active')
+        """,
+        (provider_id, provider_id, classes),
+    )
+
+
+def _model(conn, provider_id: str, model_id: str, *, enabled: bool = True) -> None:
+    db.x(
+        conn,
+        """
+        INSERT INTO model_registry (id, tier, provider_id, model_id, family, context_tokens,
+                                    supports_json_schema, enabled, checked_on,
+                                    terms_reference, terms_source, terms_checked_on)
+        VALUES (%s, 'T1', %s, %s, 'test-family', 32000, true, %s, '2026-12-05',
+                'no terms to read: this test row sits on a local slot', 'local://test/no-terms', '2026-12-05')
+        """,
+        (f"{provider_id}/{model_id}", provider_id, model_id, enabled),
+    )
+
+
+def test_a_consistent_but_disallowed_pair_is_refused_on_update(conn, project):
+    """D-04: the pair is consistent (the model belongs to the provider) and still refused.
+
+    The provider is registered for a class this project is not, so the boundary check
+    is what refuses it, not the consistency check.
+    """
+    _provider(conn, "test-public-only", ["public"])
+    _model(conn, "test-public-only", "public-1")
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    db.x(conn, """
+        INSERT INTO attempt (id, stage_id, outer_round, inner_index, kind, tier, provider_id, model_id,
+                             prompt_hash, input_bundle_hash, idempotency_key, status)
+        VALUES ('00000000-0000-0000-0000-0000000000dd', %s, 1, 0, 'author', 'T1', 'local-stub',
+                'stub-author-v1', 'p', 'b', 'k-dd', 'parked')
+    """, (stage["id"],))
+    with pytest.raises(psycopg.errors.RaiseException, match="data boundary violation"):
+        db.x(conn, "UPDATE attempt SET provider_id = 'test-public-only', model_id = 'public-1' "
+                   "WHERE id = '00000000-0000-0000-0000-0000000000dd'")
+
+
+def test_a_disabled_model_is_refused(conn, project):
+    """D-04: a registry row that is switched off cannot be used, even for a legal class."""
+    _provider(conn, "test-disabled", ["synthetic"])
+    _model(conn, "test-disabled", "off-1", enabled=False)
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    with pytest.raises(psycopg.errors.RaiseException, match="is disabled"):
+        db.x(conn, """
+            INSERT INTO attempt (id, stage_id, outer_round, inner_index, kind, tier, provider_id,
+                                 model_id, prompt_hash, input_bundle_hash, idempotency_key, status)
+            VALUES ('00000000-0000-0000-0000-0000000000ee', %s, 1, 0, 'author', 'T1',
+                    'test-disabled', 'off-1', 'p', 'b', 'k-ee', 'parked')
+        """, (stage["id"],))
+
+
+def test_every_rendered_timestamp_is_utc(conn, store, project, tmp_path):
+    """GG-11: a reviewer must never have to compare two offsets."""
+    import re as _re
+
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    bundle = bundles.current_bundle(conn, stage["id"])
+    text = bundles.render_bundle(conn, store, bundle["id"])
+    stamps = _re.findall(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?([+-]\d{2}:\d{2}|Z)", text)
+    assert stamps, "the bundle renders at least one timestamp"
+    assert set(stamps) <= {"+00:00", "Z"}, f"a non-UTC offset reached the bundle: {sorted(set(stamps))}"
+--- end m1_gate/tests-test_conformance.py ---
+--- m1_gate/tests-test_db_and_invariants.py | v1 | kind=code | status=submitted | sha256=01d4398a02b4 | mode=full (the round-3 verdict requires this file in full) ---
+"""Migrations up and down, and the seven invariants of plan section 2.7.
+
+Each invariant test tries to violate the rule and expects the database or the
+orchestrator to refuse.
+"""
+from __future__ import annotations
+
+import psycopg
+import pytest
+
+from pipe import artifacts, attempts, migrate, projects, registry
+from pipe.ids import stable_id
+from pipe.store import ArtifactStore
+
+
+def _migration_versions() -> list[str]:
+    """Every migration in the directory, in the order the runner applies them."""
+    directory = migrate.DEFAULT_MIGRATIONS_DIR
+    return sorted(path.name.split("_")[0] for path in directory.glob("*.up.sql"))
+
+
+def test_migrations_apply_down_and_up_again(conn, dsn):
+    assert migrate.status(conn)[0]["state"] == "applied"
+    # The list is derived from the directory, not copied into the test: a hand-kept count is the
+    # same fact in two places, and every migration moves it.
+    assert migrate.down(conn, steps=len(_migration_versions())) == list(reversed(_migration_versions()))
+    assert all(row["state"] == "pending" for row in migrate.status(conn))
+    assert migrate.up(conn) == _migration_versions()
+    tables = {row["tablename"] for row in conn.execute(
+        "SELECT tablename FROM pg_tables WHERE schemaname = 'public'").fetchall()}
+    assert {"project", "stage", "attempt", "artifact_version", "bundle", "gate_result",
+            "finding", "review", "approval", "event_log", "provider_terms",
+            "routing_decision"} <= tables
+
+
+def test_migration_checksum_is_enforced(conn, tmp_path):
+    source = migrate.DEFAULT_MIGRATIONS_DIR
+    copy = tmp_path / "migrations"
+    copy.mkdir()
+    for path in source.glob("*.sql"):
+        (copy / path.name).write_text(path.read_text())
+    migrate.down(conn, steps=1)
+    migrate.up(conn, migrations_dir=copy)
+    (copy / "0001_init.up.sql").write_text((copy / "0001_init.up.sql").read_text() + "\n-- edited\n")
+    with pytest.raises(RuntimeError, match="changed after it was applied"):
+        migrate.up(conn, migrations_dir=copy)
+
+
+def _insert_attempt(conn, stage_id: str, *, kind: str = "author", provider: str = "local-stub",
+                    model: str = "stub-author-v1", outer_round: int = 1) -> str:
+    attempt_id = stable_id("test-attempt", stage_id, kind, provider, model, outer_round)
+    conn.execute(
+        """
+        INSERT INTO attempt (id, stage_id, outer_round, inner_index, kind, tier, provider_id, model_id,
+                             prompt_hash, input_bundle_hash, idempotency_key, status)
+        VALUES (%s, %s, %s, 0, %s, 'T1', %s, %s, 'p', 'i', %s, 'ok')
+        """,
+        (attempt_id, stage_id, outer_round, kind, provider, model, attempt_id),
+    )
+    return attempt_id
+
+
+def test_invariant_1_attempt_may_not_use_a_provider_outside_the_data_class(seeded, project):
+    secret = projects.create_project(
+        seeded, name="confidential-one", data_class="confidential",
+        frontend_pack_id="frontend-react", backend_pack_id="backend-node",
+    )
+    stage = projects.stage_row(seeded, secret["id"], "requirements")
+    with pytest.raises(psycopg.errors.RaiseException, match="data boundary violation"):
+        _insert_attempt(seeded, stage["id"])
+
+
+def test_invariant_1_allows_a_provider_cleared_for_the_class(seeded, project):
+    stage = projects.stage_row(seeded, project["id"], "requirements")
+    _insert_attempt(seeded, stage["id"])  # synthetic + local-stub: allowed
+    assert seeded.execute("SELECT count(*) AS n FROM attempt").fetchone()["n"] == 1
+
+
+def test_invariant_2_approval_must_reference_the_current_bundle(conn, store, project, tmp_path):
+    from pipe import bundles, review, runner
+
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path / "b"))
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    review.record_review(conn, store, stage, verdict="pass", defects=[])
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    assert stage["state"] == "awaiting_approval"
+
+    other_bundle = stable_id("bundle", stage["id"], 99, "not-the-current-one")
+    with pytest.raises(psycopg.errors.RaiseException, match="current bundle"):
+        conn.execute(
+            """
+            INSERT INTO approval (id, stage_id, bundle_id, approver, role, decision, evidence_ref)
+            VALUES (%s, %s, %s, 'client', 'client', 'approve', 'paper')
+            """,
+            (stable_id("approval-test", stage["id"]), stage["id"], other_bundle),
+        )
+
+    current = bundles.current_bundle(conn, stage["id"])
+    assert current is not None
+    with pytest.raises(review.ApprovalRefused, match="not the current bundle"):
+        review.record_approval(conn, stage, store, approver="client", role="client",
+                               evidence_ref="paper", bundle_hash="0" * 64)
+
+
+def test_invariant_3_critic_family_must_differ_from_the_author(seeded, project):
+    stage = projects.stage_row(seeded, project["id"], "requirements")
+    _insert_attempt(seeded, stage["id"], kind="author")
+    seeded.execute(
+        """
+        INSERT INTO model_registry (id, tier, provider_id, model_id, family, enabled,
+                                    terms_reference, terms_source, terms_checked_on)
+        VALUES ('stub-author-copy', 'T1', 'local-stub', 'stub-author-copy', 'stub-author', true,
+                'no terms to read: this test row sits on a local slot', 'local://test/no-terms', '2026-12-05')
+        """
+    )
+    with pytest.raises(psycopg.errors.RaiseException, match="critic family"):
+        _insert_attempt(seeded, stage["id"], kind="critic", model="stub-author-copy")
+    _insert_attempt(seeded, stage["id"], kind="critic", provider="local-stub-critic",
+                    model="stub-critic-v1")
+
+
+def test_invariant_4_gate_result_records_the_gate_definition_version(conn, project):
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    attempt_id = _insert_attempt(conn, stage["id"])
+    with pytest.raises(psycopg.errors.ForeignKeyViolation):
+        conn.execute(
+            """
+            INSERT INTO gate_result (id, attempt_id, gate_def_id, gate_def_version, status, raw_output_ref,
+                                     exit_code, started_at, tool_version, source_tree_hash)
+            VALUES (%s, %s, 'G1-01', 7, 'pass', 'store:xx', 0, now(), 'test', 'tree')
+            """,
+            (stable_id("gr-test"), attempt_id),
+        )
+
+
+def test_invariant_5_artifact_versions_are_immutable(conn, store, project):
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    attempt_id = _insert_attempt(conn, stage["id"])
+    version = artifacts.create_version(conn, store, project_id=project["id"],
+                                       logical_name="requirements/prd.json", content="{}\n",
+                                       attempt_id=attempt_id)
+    with pytest.raises(psycopg.errors.RaiseException, match="immutable"):
+        conn.execute("UPDATE artifact_version SET content_hash = 'deadbeef' WHERE id = %s",
+                     (version["id"],))
+    with pytest.raises(psycopg.errors.RaiseException, match="never deleted"):
+        conn.execute("DELETE FROM artifact_version WHERE id = %s", (version["id"],))
+    conn.execute("UPDATE artifact_version SET status = 'approved' WHERE id = %s", (version["id"],))
+    assert conn.execute("SELECT status FROM artifact_version WHERE id = %s",
+                        (version["id"],)).fetchone()["status"] == "approved"
+
+
+def test_invariant_6_protected_paths_fail_the_attempt_before_gates(conn, store, project, monkeypatch):
+    from pipe import runner
+    from pipe.stubs import StubAgents
+
+    stub = StubAgents()
+    original = stub.author_output
+
+    def tampered(stage_key: str):
+        output = original(stage_key)
+        output["files"].append({"path": ".github/workflows/ci.yml", "content": "on: push\n"})
+        return output
+
+    monkeypatch.setattr(stub, "author_output", tampered)
+    with pytest.raises(runner.RunRefused, match="before gates"):
+        runner.run_stage(conn, store, project["name"], "requirements", stubs=stub)
+    attempt = conn.execute("SELECT * FROM attempt").fetchone()
+    assert attempt["status"] == "invalid_output"
+    assert attempt["error_class"] == "protected_path"
+    assert conn.execute("SELECT count(*) AS n FROM gate_result").fetchone()["n"] == 0
+    # the runner does not invent the failure: it goes through failures.apply, so the attempt keeps
+    # its classification, the repair budget is consumed on the row, and the stage keeps a
+    # disposition without being moved to a terminal state (R7-1)
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    assert "protected path" in (stage["waiting_reason"] or "")
+    assert stage["inner_repairs_used"] == 1
+    assert stage["state"] != "failed"
+
+
+def test_invariant_7_data_class_never_changes(seeded, project):
+    with pytest.raises(psycopg.errors.RaiseException, match="immutable"):
+        seeded.execute("UPDATE project SET data_class = 'public' WHERE id = %s", (project["id"],))
+
+
+def test_project_creation_refuses_a_coming_soon_pack(seeded):
+    with pytest.raises(projects.ProjectError, match="not available"):
+        projects.create_project(seeded, name="vue-project", data_class="synthetic",
+                                frontend_pack_id="frontend-vue", backend_pack_id="backend-node")
+
+
+def test_project_creation_refuses_an_uncertified_pair(seeded):
+    seeded.execute("DELETE FROM pack_pair")
+    with pytest.raises(projects.ProjectError, match="not certified"):
+        projects.create_project(seeded, name="uncertified", data_class="synthetic",
+                                frontend_pack_id="frontend-react", backend_pack_id="backend-node")
+
+
+def test_attempt_idempotency_key_is_unique(conn, project):
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    pin = registry.model_pin(conn, "requirements", "author")
+    assert pin is not None
+    first, created = attempts.get_or_create(conn, stage=stage, kind="author", inner_index=0, pin=pin,
+                                            prompt_hash="h", input_bundle_hash="b", input_version_ids=[])
+    second, created_again = attempts.get_or_create(conn, stage=stage, kind="author", inner_index=0,
+                                                   pin=pin, prompt_hash="h", input_bundle_hash="b",
+                                                   input_version_ids=[])
+    assert created is True and created_again is False
+    assert first["id"] == second["id"]
+    assert conn.execute("SELECT count(*) AS n FROM attempt").fetchone()["n"] == 1
+
+
+def test_artifact_store_is_content_addressed(tmp_path) -> None:
+    store = ArtifactStore(tmp_path / "s")
+    digest_one, ref_one = store.put("hello\n")
+    digest_two, ref_two = store.put("hello\r\n")
+    assert digest_one == digest_two and ref_one == ref_two
+    assert store.get(ref_one) == "hello\n"
+
+
+def test_invariant_1_an_attempt_cannot_move_to_another_project(seeded, project):
+    """D-23: the trigger also fires on stage_id, so an attempt cannot be walked into a
+    project with a different data class."""
+    other = projects.create_project(seeded, name="other-synthetic", data_class="synthetic",
+                                    frontend_pack_id="frontend-react", backend_pack_id="backend-node")
+    secret = projects.create_project(seeded, name="confidential-two", data_class="confidential",
+                                     frontend_pack_id="frontend-react", backend_pack_id="backend-node")
+    stage = projects.stage_row(seeded, project["id"], "requirements")
+    attempt_id = _insert_attempt(seeded, stage["id"])
+    for target in (projects.stage_row(seeded, other["id"], "requirements"),
+                   projects.stage_row(seeded, secret["id"], "requirements")):
+        with pytest.raises(psycopg.errors.RaiseException, match="stage_id is immutable"):
+            seeded.execute("UPDATE attempt SET stage_id = %s WHERE id = %s", (target["id"], attempt_id))
+
+
+def test_gate_def_rows_are_immutable(conn, project):
+    """D-21: a definition change is a new version, never a rewrite at the same version."""
+    with pytest.raises(psycopg.errors.RaiseException, match="immutable"):
+        conn.execute("UPDATE gate_def SET blocking = false WHERE id = 'G1-01' AND version = 1")
+    with pytest.raises(psycopg.errors.RaiseException, match="immutable"):
+        conn.execute("DELETE FROM gate_def WHERE id = 'G1-01' AND version = 1")
+    conn.execute(
+        """
+        INSERT INTO gate_def (id, version, stage_key, name, command, parser, blocking, version_reason)
+        VALUES ('G1-01', 2, 'requirements', 'requirements completeness', 'pipe-gate G1-01 --stage requirements',
+                'json', true, 'v2: added the deletion-story rule')
+        """
+    )
+    assert conn.execute("SELECT count(*) AS n FROM gate_def WHERE id = 'G1-01'").fetchone()["n"] == 2
+
+
+@pytest.mark.parametrize("table", ["event_log", "artifact_version", "review", "defect"])
+def test_truncate_is_refused_on_the_history_tables(conn, table):
+    """D-24 and gate gap GG-07: row triggers do not see TRUNCATE."""
+    # A plain TRUNCATE is refused before any trigger runs, because other tables
+    # reference these ones. The CASCADE form is what reaches the trigger, and that is
+    # the statement the trigger exists for.
+    with pytest.raises(psycopg.Error) as refused:
+        conn.execute(f"TRUNCATE {table}")
+    assert isinstance(refused.value, (psycopg.errors.RaiseException,
+                                      psycopg.errors.FeatureNotSupported))
+    with pytest.raises(psycopg.errors.RaiseException, match="TRUNCATE is not allowed"):
+        conn.execute(f"TRUNCATE {table} CASCADE")
+
+
+def test_a_tampered_down_file_is_refused(conn, tmp_path):
+    """D-24: round 3 only tested tampering with the up file."""
+    source = migrate.DEFAULT_MIGRATIONS_DIR
+    copy = tmp_path / "migrations"
+    copy.mkdir()
+    for path in source.glob("*.sql"):
+        (copy / path.name).write_text(path.read_text())
+    latest = migrate.discover(copy)[-1].version
+    assert migrate.down(conn, migrations_dir=copy, steps=1) == [latest]
+    (copy / "0001_init.down.sql").write_text(
+        (copy / "0001_init.down.sql").read_text() + "\n-- edited after it was applied\n")
+    with pytest.raises(RuntimeError, match="down file changed after it was applied"):
+        migrate.down(conn, migrations_dir=copy, steps=len(migrate.discover(copy)))
+
+
+def test_the_schema_is_identical_after_down_and_up(dsn):
+    """Gate gap: pg_dump --schema-only equality, run as the gate runs it."""
+    import subprocess
+    import sys
+
+    done = subprocess.run([sys.executable, "scripts/schema_roundtrip.py", "--dsn", dsn],
+                          capture_output=True, text=True, timeout=600)
+    assert done.returncode == 0, done.stdout[-3000:] + done.stderr[-2000:]
+    assert "PASS: the schema after down and up is identical" in done.stdout
+--- end m1_gate/tests-test_db_and_invariants.py ---
+--- m1_gate/tests-test_fixtures.py | v1 | kind=code | status=submitted | sha256=134caa61ebe3 | mode=full ---
+"""D-25: fixture rows are marked as fixtures, and every threshold says where it came from.
+
+Round 3 shipped a registry whose thresholds were weaker than the plan with no recorded
+reason, whose cert_run_id named a run that never happened, and whose two extra packs had
+a different shape from the rest. This is the fixture lint the verdict asked for.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+REGISTRY = json.loads((ROOT / "fixtures" / "registry.json").read_text(encoding="utf-8"))
+
+
+def unmarked(rows: list[dict], label: str) -> list[str]:
+    found = []
+    for index, row in enumerate(rows):
+        name = row.get("id")
+        if not name:
+            name = (f"{row['frontend']}+{row['backend']}" if row.get("frontend")
+                    else f"{label}[{index}]")
+        if row.get("fixture") is False:
+            # a real row says it is not a stand-in and names the record that made it real,
+            # which is a stronger statement than a fixture note: it can be checked
+            if not row.get("fixture_record"):
+                found.append(f"{label} {name}: not a fixture, and names no record")
+            continue
+        if not row.get("fixture"):
+            found.append(f"{label} {name}: no fixture marker")
+        note = row.get("fixture_note") or row.get("cert_run_id_note")
+        if not str(note or "").strip():
+            found.append(f"{label} {name}: no note saying what the fixture stands in for")
+    return found
+
+
+def test_every_fixture_row_is_marked():
+    problems = []
+    for label in ("packs", "providers", "models", "pairs"):
+        problems += unmarked(REGISTRY[label], label)
+    assert problems == [], problems
+
+
+def test_the_lint_catches_an_unmarked_row():
+    rows = [dict(REGISTRY["packs"][0], fixture=False)]
+    assert any("names no record" in problem for problem in unmarked(rows, "packs")), (
+        "a row that says it is not a fixture must name the record that made it real")
+    rows = [dict(REGISTRY["packs"][0])]
+    rows[0].pop("fixture", None)
+    assert any("no fixture marker" in problem for problem in unmarked(rows, "packs"))
+
+
+def test_every_threshold_records_its_source():
+    missing = [gate for gate, row in REGISTRY["gate_thresholds"].items()
+               if not str(row.get("source") or "").strip()]
+    assert missing == [], missing
+
+
+def test_the_thresholds_are_the_plans_numbers():
+    thresholds = REGISTRY["gate_thresholds"]
+    assert (thresholds["G4-04"]["line_min"], thresholds["G4-04"]["branch_min"],
+            thresholds["G4-04"]["critical_paths_min"]) == (80, 70, 90)
+    assert (thresholds["G4-05"]["min_score"], thresholds["G4-05"]["critical_paths_min"]) == (70, 80)
+    assert (thresholds["G7-10"]["min_score"], thresholds["G7-10"]["critical_paths_min"]) == (70, 80)
+    assert thresholds["G4-14"]["p95_ms"] == 300, "the golden NFR is 300 ms, not 400"
+
+
+REQUIRED_PACK_KEYS = {"id", "kind", "name", "version", "status", "manifest", "fixture", "fixture_note"}
+
+
+def test_every_pack_has_the_same_required_shape():
+    """Annotations such as ``certified_at_note`` may differ; the required fields may not."""
+    for pack in REGISTRY["packs"]:
+        missing = REQUIRED_PACK_KEYS - set(pack)
+        assert missing == set(), f"pack {pack.get('id')} is missing {sorted(missing)}"
+        assert isinstance(pack["manifest"], dict) and pack["manifest"], pack["id"]
+
+
+def test_the_test_registry_is_derived_from_the_shipped_one() -> None:
+    """The test copy is generated, not maintained.
+
+    A hand-edited second registry drifts: the pins in it stop matching the shipped pins, and a
+    test then measures a registry nobody ships. The copy is one function's output, and this fails
+    the moment the file on disk stops being that output.
+    """
+    from conftest import local_registry
+
+    from pipe import registry as registry_module
+
+    production = json.loads((ROOT / "fixtures" / "registry.json").read_text(encoding="utf-8"))
+    on_disk = json.loads(registry_module.DEFAULT_REGISTRY_PATH.read_text(encoding="utf-8"))
+    assert local_registry(production) == on_disk, (
+        "tests/fixtures/registry_local.json is not what local_registry(fixtures/registry.json) "
+        "returns; regenerate it from the function rather than editing it")
+    assert {row["id"] for row in on_disk["providers"] if row["status"] == "active"} == {
+        "local-stub", "local-stub-critic", "local-escalation-author"}, \
+        "the test copy has no active network provider, so a test database cannot hold a live pin"
+    assert "groq" in {row["id"] for row in on_disk["providers"]}, \
+        "the network provider stays in the copy, disabled, so a test can name it and find it off"
+
+
+def test_every_real_model_row_resolves_through_the_activation_table() -> None:
+    """A row that says it is not a fixture is only as good as the record it names.
+
+    The allowlist carries the model rows each activation authorises, with the digest of the
+    record that authorised them. A real row that names a record the table does not carry, or
+    whose record no longer hashes to the recorded digest, is a claim nobody can check.
+    """
+    import hashlib
+
+    allowlist = json.loads((ROOT / "fixtures" / "provider_activation.json").read_text(encoding="utf-8"))
+    authorised: dict[str, dict] = {}
+    for entry in allowlist["entries"]:
+        for model in entry.get("models", []):
+            authorised[model["id"]] = {**model, "provider": entry["provider"]}
+
+    problems = []
+    for row in REGISTRY["models"]:
+        if row.get("fixture") is not False:
+            continue
+        record = authorised.get(row["id"])
+        if record is None:
+            problems.append(f"{row['id']}: not a fixture, and no activation entry authorises it")
+            continue
+        if record["provider"] != row["provider_id"]:
+            problems.append(f"{row['id']}: the activation entry names provider "
+                            f"{record['provider']!r} and the row says {row['provider_id']!r}")
+        if record["record_path"] != row.get("fixture_record"):
+            problems.append(f"{row['id']}: the activation entry names {record['record_path']!r} "
+                            f"and the row names {row.get('fixture_record')!r}")
+        digest = hashlib.sha256((ROOT / record["record_path"]).read_bytes()).hexdigest()
+        if digest != record["record_sha256"]:
+            problems.append(f"{row['id']}: {record['record_path']} hashes to {digest[:12]} and the "
+                            f"activation entry records {record['record_sha256'][:12]}")
+    assert problems == [], problems
+
+
+def test_every_real_provider_row_resolves_through_the_activation_table() -> None:
+    """The provider row's record is a different file from the model records, and it is checked too."""
+    import hashlib
+
+    allowlist = json.loads((ROOT / "fixtures" / "provider_activation.json").read_text(encoding="utf-8"))
+    by_provider = {entry["provider"]: entry for entry in allowlist["entries"]}
+    problems = []
+    for row in REGISTRY["providers"]:
+        if row.get("fixture") is not False:
+            continue
+        entry = by_provider.get(row["id"])
+        if entry is None:
+            problems.append(f"{row['id']}: not a fixture, and no activation entry names it")
+            continue
+        record = entry.get("provider_record")
+        if not record:
+            problems.append(f"{row['id']}: the activation entry carries no provider record")
+            continue
+        if record["record_path"] != row.get("fixture_record"):
+            problems.append(f"{row['id']}: the entry names {record['record_path']!r} and the row "
+                            f"names {row.get('fixture_record')!r}")
+        digest = hashlib.sha256((ROOT / record["record_path"]).read_bytes()).hexdigest()
+        if digest != record["record_sha256"]:
+            problems.append(f"{row['id']}: {record['record_path']} hashes to {digest[:12]} and the "
+                            f"entry records {record['record_sha256'][:12]}")
+    assert problems == [], problems
+--- end m1_gate/tests-test_fixtures.py ---
+--- m1_gate/tests-test_gate_set.py | v1 | kind=code | status=submitted | sha256=9587f4d81f96 | mode=full ---
+"""D-21: the rendered gate set is checked against the catalog, not against itself."""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+
+import psycopg
+import pytest
+
+from pipe import bundles, db, paths, projects, registry, runner
+from pipe.ids import stable_id
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def test_the_rendered_set_equals_the_catalogs_set(conn, store, project, tmp_path):
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    stage = __import__("pipe.projects", fromlist=["stage_row"]).stage_row(conn, project["id"], "requirements")
+    bundle = bundles.current_bundle(conn, stage["id"])
+    diff = bundles.gate_set_diff(conn, bundle["id"])
+    assert diff["problems"] == []
+    assert diff["rendered_count"] == diff["expected_count"] == len(
+        [g for g in json.loads((paths.fixtures_dir() / "catalog.json").read_text())["gates"]
+         if g["stage_key"] == "requirements"])
+
+
+def test_a_gate_omitted_from_the_evidence_refuses_the_bundle(conn, store, project, tmp_path,
+                                                            monkeypatch):
+    """A bundle whose evidence is missing a gate is refused (D-37).
+
+    The evidence can no longer be deleted from the database, so the missing gate is
+    presented to the check directly: that is the situation the check exists for, and a
+    test that had to break the database to reach it would not be a test of the check.
+    """
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    real = bundles.gates.results_for_attempt
+
+    def without_g1_01(connection, attempt_id):
+        return [row for row in real(connection, attempt_id) if row["gate_def_id"] != "G1-01"]
+
+    monkeypatch.setattr(bundles.gates, "results_for_attempt", without_g1_01)
+    with pytest.raises(bundles.BundleError, match="does not match the expected set"):
+        bundles.create_bundle(conn, stage, store)
+
+
+def test_a_gate_result_attached_to_a_bundle_cannot_be_deleted(conn, store, project, tmp_path):
+    """D-37: what a reviewer was shown is immutable."""
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    with pytest.raises(psycopg.errors.RaiseException, match="evidence is immutable"):
+        db.x(conn, "DELETE FROM gate_result WHERE gate_def_id = 'G1-01'")
+
+
+def test_an_unexpected_gate_refuses_the_bundle(conn, store, project, tmp_path):
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    stage = __import__("pipe.projects", fromlist=["stage_row"]).stage_row(conn, project["id"], "requirements")
+    attempt = bundles.candidate_attempts(conn, stage)[-1]
+    db.x(
+        conn,
+        "INSERT INTO gate_def (id, version, stage_key, name, command, parser, blocking) "
+        "VALUES ('G1-99', 1, 'requirements', 'not in the catalog', 'true', 'json', true)",
+    )
+    db.x(
+        conn,
+        """
+        INSERT INTO gate_result (id, attempt_id, gate_def_id, gate_def_version, status, raw_output_ref,
+                                 exit_code, started_at, tool_version, source_tree_hash)
+        VALUES (%s, %s, 'G1-99', 1, 'pass', 'store:00/00', 0, now(), 'stub-gate-replay/1', %s)
+        """,
+        (stable_id("extra-gate"), attempt["id"],
+         db.scalar(conn, "SELECT source_tree_hash FROM gate_result LIMIT 1")),
+    )
+    with pytest.raises(bundles.BundleError, match="unexpected"):
+        bundles.create_bundle(conn, stage, store)
+
+
+def test_a_changed_definition_at_the_same_version_is_refused(conn, project):
+    registry.seed(conn)
+    with pytest.raises(Exception, match="immutable"):
+        db.x(conn, "UPDATE gate_def SET blocking = false WHERE id = 'G1-01' AND version = 1")
+
+
+def test_the_round3_gate_set_diff_is_fully_documented():
+    """Every gate added, removed or bumped since round 3 has a recorded reason."""
+    expected = json.loads((ROOT / "fixtures" / "m1_gate_set.json").read_text())
+    previous = json.loads((ROOT / "fixtures" / "m1_gate_set_r3.json").read_text())
+    documented = {row["id"]: row for row in
+                  json.loads((ROOT / "fixtures" / "m1_gate_set_changes.json").read_text())["changes"]}
+    old = {row["id"]: row["version"] for row in previous["gates"]}
+    new = {row["id"]: row["version"] for row in expected["gates"]}
+    changed = sorted(set(new) ^ set(old)) + sorted(
+        key for key in set(new) & set(old) if new[key] != old[key])
+    assert changed, "the battery did change in round 4"
+    missing = [gate_id for gate_id in changed if gate_id not in documented]
+    assert missing == [], f"undocumented gate-set changes: {missing}"
+    for gate_id in changed:
+        assert documented[gate_id]["reason"].strip(), gate_id
+    split = {gate_id for gate_id, row in documented.items() if row.get("kind") == "split"}
+    assert not [gate_id for gate_id in old if gate_id not in new and gate_id not in split], \
+        "no gate may disappear unless the reason is recorded, as a split or a removal"
+
+
+def test_the_expected_set_comes_from_the_fixture_not_the_caller(conn, project):
+    """Deleting a gate from the catalog makes the expected set shrink: the comparison
+    is against the file, so it cannot be satisfied by passing the same set in."""
+    expected = bundles.expected_gate_set(conn, "requirements")
+    assert "G1-01" in expected
+    assert bundles.expected_gate_set(conn, "m1_gate"), "the M1 gate stage has its own expected set"
+    fixture = json.loads((paths.fixtures_dir() / "m1_gate_set.json").read_text())
+    assert set(bundles.expected_gate_set(conn, "m1_gate")) == {row["id"] for row in fixture["gates"]}
+
+
+def test_a_second_review_of_the_same_round_is_refused_by_the_database(conn, store, project, tmp_path):
+    """D-37: review is unique per (stage, round); history is not overwritten or duplicated."""
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    db.x(conn, """
+        INSERT INTO review (id, stage_id, outer_round, reviewer, bundle_id, verdict, evidence_ref)
+        VALUES (%s, %s, 1, 'claude', %s, 'fail', 'verdict.txt')
+        """, (stable_id("review", stage["id"], 1), stage["id"],
+              bundles.current_bundle(conn, stage["id"])["id"]))
+    with pytest.raises(psycopg.errors.UniqueViolation):
+        db.x(conn, """
+            INSERT INTO review (id, stage_id, outer_round, reviewer, bundle_id, verdict, evidence_ref)
+            VALUES (%s, %s, 1, 'claude', %s, 'escalate', 'verdict.txt')
+            """, (stable_id("review-dup", stage["id"]), stage["id"],
+                  bundles.current_bundle(conn, stage["id"])["id"]))
+
+
+def test_a_bundle_refuses_a_result_from_another_gate_version(conn, store, project, tmp_path,
+                                                             monkeypatch):
+    """D-37: comparing gate ids is not enough; a version or blocking change is a refusal."""
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    expected = bundles.expected_gate_set(conn, "requirements")
+    bumped = {gate_id: dict(value) for gate_id, value in expected.items()}
+    first = sorted(bumped)[0]
+    bumped[first]["version"] = bumped[first]["version"] + 1
+    monkeypatch.setattr(bundles, "expected_gate_set", lambda conn_, stage_key: bumped)
+    with pytest.raises(bundles.BundleError, match="does not mix gate versions"):
+        bundles.create_bundle(conn, stage, store)
+--- end m1_gate/tests-test_gate_set.py ---
+--- m1_gate/tests-test_golden_map.py | v1 | kind=code | status=submitted | sha256=3fbdd6a458bb | mode=full ---
+"""D-18(c) and M0.5: every gate keeps the element of the golden project that proves it.
+
+The map is ``fixtures/golden_gate_map.json``; the table it is copied from is in
+``docs/00-m0-decisions/05-golden-project.md``. A gate that loses its element, or a map
+that grows a gate the catalog does not define, fails here.
+"""
+from __future__ import annotations
+
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MAP = ROOT / "fixtures" / "golden_gate_map.json"
+DOC = ROOT / "docs" / "00-m0-decisions" / "05-golden-project.md"
+
+
+def catalog_gate_ids() -> list[str]:
+    catalog = json.loads((ROOT / "fixtures" / "catalog.json").read_text(encoding="utf-8"))
+    return [gate["id"] for gate in catalog["gates"]]
+
+
+def problems(map_rows: dict, gate_ids: list[str]) -> list[str]:
+    found: list[str] = []
+    for gate_id in gate_ids:
+        row = map_rows.get(gate_id)
+        if row is None:
+            found.append(f"{gate_id}: no golden element")
+            continue
+        if not str(row.get("element", "")).strip():
+            found.append(f"{gate_id}: the golden element is empty")
+        if not str(row.get("name", "")).strip():
+            found.append(f"{gate_id}: the gate has no name")
+    for extra in sorted(set(map_rows) - set(gate_ids)):
+        found.append(f"{extra}: the map names a gate the catalog does not define")
+    return found
+
+
+def doc_rows() -> dict[str, dict[str, str]]:
+    rows: dict[str, dict[str, str]] = {}
+    for line in DOC.read_text(encoding="utf-8").splitlines():
+        if not re.match(r"^\| G\d-\d\d ", line):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        rows[cells[0]] = {"name": cells[1], "element": cells[2]}
+    return rows
+
+
+def test_every_catalog_gate_has_a_golden_element():
+    rows = json.loads(MAP.read_text(encoding="utf-8"))["gates"]
+    assert problems(rows, catalog_gate_ids()) == []
+
+
+def test_the_map_and_the_document_agree():
+    rows = json.loads(MAP.read_text(encoding="utf-8"))["gates"]
+    assert rows == doc_rows(), "the fixture and the document's gate map table have drifted"
+
+
+def test_a_gate_that_loses_its_element_is_reported():
+    rows = json.loads(MAP.read_text(encoding="utf-8"))["gates"]
+    broken = dict(rows)
+    first = catalog_gate_ids()[0]
+    broken[first] = {"name": "x", "element": "   "}
+    del broken[catalog_gate_ids()[-1]]
+    found = problems(broken, catalog_gate_ids())
+    assert any(first in problem and "empty" in problem for problem in found), found
+    assert any("no golden element" in problem for problem in found), found
+--- end m1_gate/tests-test_golden_map.py ---
+--- m1_gate/tests-test_kill_matrix.py | v1 | kind=code | status=submitted | sha256=c8241ca8dd01 | mode=full ---
+"""D-06: a real SIGKILL of a child process at three points, and at a random moment.
+
+Round 3's evidence was a single test at one point, and the "kill" was a literal
+``os._exit(137)`` inside runner.py: exit code 137 from the process itself, not a
+signal. Here a child process is spawned, the parent waits for the named point, then
+sends SIGKILL, which the child cannot catch or fake. The resumed run must not
+duplicate an attempt, an artifact version, an idempotency key or a gate result.
+"""
+from __future__ import annotations
+
+import os
+import random
+import subprocess
+import sys
+import time
+from pathlib import Path
+
+import pytest
+
+from pipe import db, paperrun, projects, runner
+from pipe.store import ArtifactStore
+
+ROOT = Path(__file__).resolve().parents[1]
+STAGE = "requirements"
+
+
+def counts(conn) -> dict[str, int]:
+    return {
+        "attempts": db.scalar(conn, "SELECT count(*) FROM attempt"),
+        "versions": db.scalar(conn, "SELECT count(*) FROM artifact_version"),
+        "gate_results": db.scalar(conn, "SELECT count(*) FROM gate_result"),
+        "bundles": db.scalar(conn, "SELECT count(*) FROM bundle"),
+        "distinct_keys": db.scalar(conn, "SELECT count(DISTINCT idempotency_key) FROM attempt"),
+        "distinct_gate_pairs": db.scalar(
+            conn, "SELECT count(*) FROM (SELECT DISTINCT attempt_id, gate_def_id FROM gate_result) AS pairs"),
+        "distinct_versions": db.scalar(
+            conn, "SELECT count(*) FROM (SELECT DISTINCT artifact_id, version_no FROM artifact_version) AS v"),
+    }
+
+
+def spawn(dsn: str, project_name: str, tmp_path: Path, *, point: str | None = None) -> subprocess.Popen:
+    env = dict(os.environ)
+    env.update({
+        "PYTHONPATH": str(ROOT / "src"),
+        "PIPE_STORE": str(tmp_path / "store"),
+        "PIPE_VAR": str(tmp_path / "var"),
+        "PIPE_BUNDLES": str(tmp_path / "var" / "bundles"),
+    })
+    if point:
+        env["PIPE_KILL_AT"] = point
+        env["PIPE_KILL_MARKER"] = str(tmp_path / f"marker-{point}")
+    return subprocess.Popen(
+        [sys.executable, "-m", "pipe.cli", "--dsn", dsn, "run", project_name, STAGE],
+        cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
+
+
+def make_project(conn, name: str, *stores: ArtifactStore) -> dict:
+    """A project with its test briefs. The briefs are content addressed, so each store that a run
+    may read them from is given the same text."""
+    project = projects.create_project(conn, name=name, data_class="synthetic",
+                                      frontend_pack_id="frontend-react", backend_pack_id="backend-node")
+    for brief_name, text in paperrun.GOLDEN_BRIEFS.items():
+        projects.register_brief(conn, stores[0], project["id"], brief_name, text, actor="test")
+        for other in stores[1:]:
+            other.put(text)
+    return project
+
+
+@pytest.mark.parametrize("point,expected_state", [
+    ("attempt", "authoring"),
+    ("artifacts", "authoring"),
+    ("gates", "gating"),
+    # D-31: the points inside a phase, and around the bundle, not only between phases.
+    ("artifacts-between-files", "authoring"),
+    ("gates-between-results", "gating"),
+    ("bundle-created", "gating"),
+])
+def test_a_sigkill_at_a_named_point_resumes_without_duplicate_work(
+        point: str, expected_state: str, conn, dsn, tmp_path):
+    project = make_project(conn, f"kill-{point}", ArtifactStore(tmp_path / "store"))
+    marker = tmp_path / f"marker-{point}"
+    child = spawn(dsn, project["name"], tmp_path, point=point)
+    deadline = time.time() + 120
+    while time.time() < deadline and not marker.exists() and child.poll() is None:
+        time.sleep(0.05)
+    if not marker.exists():
+        out, err = child.communicate(timeout=60)
+        pytest.fail(f"the child never reached {point} (rc={child.returncode})\n{out}\n{err}")
+    child.kill()                      # SIGKILL: not catchable, not a chosen exit code
+    child.wait(timeout=60)
+    assert child.returncode == -9, f"the child was not killed by a signal: rc={child.returncode}"
+
+    stage = projects.stage_row(conn, project["id"], STAGE)
+    assert stage["state"] == expected_state
+    before = counts(conn)
+    assert before["attempts"] >= 1, f"{point}: the attempt row must survive the kill"
+    assert before["distinct_keys"] == before["attempts"]
+
+    store = ArtifactStore(tmp_path / "store")
+    result = runner.run_stage(conn, store, project["name"], STAGE, outdir=str(tmp_path / "bundles"))
+    assert result["state"] == "in_review"
+
+    after = counts(conn)
+    assert after["attempts"] == max(2, before["attempts"]), \
+        f"{point}: author + one repair, exactly as a clean run"
+    assert after["distinct_keys"] == after["attempts"], f"{point}: a duplicate attempt idempotency key"
+    assert after["distinct_versions"] == after["versions"], f"{point}: a duplicate artifact version"
+    assert after["distinct_gate_pairs"] == after["gate_results"], f"{point}: a duplicate gate result"
+    assert after["bundles"] == 1
+    if point == "gates":
+        gates_per_attempt = after["gate_results"] // after["attempts"]
+        assert gates_per_attempt > 0
+        assert before["gate_results"] == gates_per_attempt, \
+            "the killed run had recorded one attempt's gate results"
+
+
+def test_a_signal_at_a_random_point_and_moment_never_duplicates_work(conn, dsn, tmp_path):
+    """The random loop the verdict asked for: which point and which instant vary per run.
+
+    The child stops at a named point and the parent kills it there after a random delay,
+    so the signal arrives at a moment nothing chose. The run takes well under a tenth of
+    a second, so a kill at a random instant of a free-running child would land during
+    interpreter startup and prove nothing about resuming work.
+    """
+    order = random.sample(["attempt", "artifacts", "gates"], 3)
+    for index, point in enumerate(order):
+        project = make_project(conn, f"kill-random-{index}",
+                               ArtifactStore(tmp_path / "store"),
+                               ArtifactStore(tmp_path / f"run{index}" / "store"))
+        child = spawn(dsn, project["name"], tmp_path / f"run{index}", point=point)
+        marker = tmp_path / f"run{index}" / f"marker-{point}"
+        deadline = time.time() + 120
+        while time.time() < deadline and not marker.exists() and child.poll() is None:
+            time.sleep(0.02)
+        if not marker.exists():
+            out, err = child.communicate(timeout=60)
+            pytest.fail(f"the child never reached {point} (rc={child.returncode})\n{out}\n{err}")
+        delay = random.uniform(0.0, 0.30)
+        time.sleep(delay)
+        child.kill()
+        child.wait(timeout=60)
+        assert child.returncode == -9, f"{point}: the child was not killed by a signal (rc={child.returncode})"
+
+        stage = projects.stage_row(conn, project["id"], STAGE)
+        assert stage["state"] in ("ready", "authoring", "gating", "repairing")
+        store = ArtifactStore(tmp_path / f"run{index}" / "store")
+        result = runner.run_stage(conn, store, project["name"], STAGE,
+                                  outdir=str(tmp_path / f"run{index}" / "bundles"))
+        assert result["state"] == "in_review", f"{point}: the run did not finish after a kill"
+
+        rows = db.q(
+            conn,
+            "SELECT count(*) AS n, count(DISTINCT a.idempotency_key) AS keys FROM attempt a "
+            "JOIN stage s ON s.id = a.stage_id WHERE s.project_id = %s",
+            (project["id"],),
+        )
+        assert rows[0]["n"] == rows[0]["keys"], f"{point}: duplicate attempt key"
+        pairs = db.q(
+            conn,
+            "SELECT count(*) AS n FROM (SELECT DISTINCT g.attempt_id, g.gate_def_id FROM gate_result g "
+            "JOIN attempt a ON a.id = g.attempt_id JOIN stage s ON s.id = a.stage_id "
+            "WHERE s.project_id = %s) AS pairs",
+            (project["id"],),
+        )
+        total = db.scalar(
+            conn,
+            "SELECT count(*) FROM gate_result g JOIN attempt a ON a.id = g.attempt_id "
+            "JOIN stage s ON s.id = a.stage_id WHERE s.project_id = %s",
+            (project["id"],),
+        )
+        assert pairs[0]["n"] == total, f"{point}: duplicate gate result"
+        versions = db.q(
+            conn,
+            "SELECT count(*) AS n FROM (SELECT DISTINCT v.artifact_id, v.version_no FROM artifact_version v "
+            "JOIN artifact a ON a.id = v.artifact_id WHERE a.project_id = %s) AS d",
+            (project["id"],),
+        )
+        stored = db.scalar(
+            conn,
+            "SELECT count(*) FROM artifact_version v JOIN artifact a ON a.id = v.artifact_id "
+            "WHERE a.project_id = %s",
+            (project["id"],),
+        )
+        assert versions[0]["n"] == stored, f"{point}: duplicate artifact version"
+
+
+def test_a_kill_between_two_files_resumes_with_the_complete_output_set(conn, dsn, tmp_path):
+    """D-31: a partial output set is completed, never accepted as complete.
+
+    The kill lands after the first of the three files the stub author writes. Round 4's
+    _store_output returned early whenever the attempt had any version, so a resumed run
+    would have kept one file and called the set complete.
+    """
+    project = make_project(conn, "kill-between-files", ArtifactStore(tmp_path / "store"))
+    marker = tmp_path / "marker-artifacts-between-files"
+    child = spawn(dsn, project["name"], tmp_path, point="artifacts-between-files")
+    deadline = time.time() + 120
+    while time.time() < deadline and not marker.exists() and child.poll() is None:
+        time.sleep(0.05)
+    if not marker.exists():
+        out, err = child.communicate(timeout=60)
+        pytest.fail(f"the child never reached the point (rc={child.returncode})\n{out}\n{err}")
+    child.kill()
+    child.wait(timeout=60)
+    assert child.returncode == -9
+
+    stage = projects.stage_row(conn, project["id"], STAGE)
+    attempt = db.q1(conn, "SELECT * FROM attempt WHERE stage_id = %s ORDER BY started_at LIMIT 1",
+                    (stage["id"],))
+    names = {row["logical_name"] for row in db.q(
+        conn,
+        "SELECT a.logical_name FROM artifact_version v JOIN artifact a ON a.id = v.artifact_id "
+        "WHERE v.produced_by_attempt_id = %s",
+        (attempt["id"],))}
+    assert len(names) == 1, f"the kill should land after one file, not {sorted(names)}"
+
+    store = ArtifactStore(tmp_path / "store")
+    result = runner.run_stage(conn, store, project["name"], STAGE, outdir=str(tmp_path / "bundles"))
+    assert result["state"] == "in_review"
+    names = {row["logical_name"] for row in db.q(
+        conn,
+        "SELECT a.logical_name FROM artifact_version v JOIN artifact a ON a.id = v.artifact_id "
+        "WHERE v.produced_by_attempt_id = %s",
+        (attempt["id"],))}
+    assert names == {f"{STAGE}/prd.json", f"{STAGE}/feasibility.json", f"{STAGE}/agent_output.json"}
+--- end m1_gate/tests-test_kill_matrix.py ---
+--- m1_gate/tests-test_m0_docs.py | v1 | kind=code | status=submitted | sha256=5b90b0643558 | mode=full ---
+"""The M0 documents the round-3 verdict sent back, checked as text.
+
+M0.1 to M0.6 are documents, not code, so their fix is a statement that has to be in
+the file. These tests read the documents and fail when a required statement goes
+missing again, which is the only way a document claim can be verified by a gate.
+"""
+from __future__ import annotations
+
+import json
+import re
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+DOCS = ROOT / "docs" / "00-m0-decisions"
+
+
+def text(name: str) -> str:
+    return (DOCS / name).read_text(encoding="utf-8")
+
+
+def flat(name: str) -> str:
+    """The document with its line breaks folded, so a phrase can span a line."""
+    return " ".join(text(name).lower().split())
+
+
+def test_the_policy_names_every_confidential_derivative():
+    policy = flat("01-data-classification.md")
+    for phrase in ("derived artifacts", "gate output", "repair briefs", "review bundles",
+                   "never copied, renamed or sampled from a real client project"):
+        assert phrase in policy, phrase
+
+
+def test_the_policy_says_where_a_bundle_may_be_pasted():
+    policy = flat("01-data-classification.md")
+    assert "pasted only into the private channel the owner named" in policy
+    assert "never into a public gist" in policy
+
+
+def test_the_policy_names_who_may_change_a_class_and_the_recheck_interval():
+    policy = flat("01-data-classification.md")
+    assert "edited by the owner only" in policy
+    assert "at least every 90 days" in policy
+
+
+def test_the_policy_points_at_the_breach_runbook():
+    policy = text("01-data-classification.md")
+    assert "07-breach-runbook.md" in policy
+    runbook = flat("07-breach-runbook.md")
+    assert "stop" in runbook and "record" in runbook and "owner" in runbook
+
+
+def test_the_provider_table_uses_the_registrys_slot_names():
+    terms = flat("02-provider-terms.md")
+    assert "local-stub" in terms and "local-stub-critic" in terms
+    assert "stub-synthetic" not in terms and "stub-public" not in terms
+    assert "todo (open, blocks m2)" in terms
+
+
+def test_the_hybrid_is_self_hosted_for_volume_and_paid_for_t1():
+    funding = flat("03-funding-decision.md")
+    assert "self-hosted open weights for volume" in funding
+    assert "paid api on no-training terms for t1 stages" in funding
+    assert "both" in funding and "cleared for `confidential`" in funding
+
+
+def test_the_pins_state_the_3_10_position_and_the_end_of_life_date():
+    layout = text("04-repo-and-versions.md")
+    running = f"| Python | {sys.version_info.major}.{sys.version_info.minor} |"
+    assert running in layout, (
+        f"the document pins a Python the tests do not run on: expected {running!r}")
+    assert "| Node.js | 22 LTS |" in layout
+    assert "| Postgres | 16.x (current minor) |" in layout
+    assert "stays on 3.10 until a dated change" in layout
+    assert "| Node.js | 20 LTS |" not in layout
+    # M0.4: the end-of-life date, confirmed on python.org, and the dated move before M10
+    assert "1 October 2026" in layout
+    assert "past that date" in layout
+    assert "before any confidential project runs (M10)" in layout
+
+
+def test_the_policy_says_the_recheck_is_manual_and_owner_only_is_a_record():
+    """M0.1: rule 9 states what "owner only" can and cannot mean in release 1."""
+    policy = flat("01-data-classification.md")
+    assert "manual until gg-09 (m2)" in policy
+    assert "nothing here refuses a provider whose" in policy
+    assert "recorded as the owner's decision" in policy
+    assert "not access control" in policy
+
+
+def test_the_layout_counts_six_deliverables_and_migrations_to_0004():
+    layout = text("04-repo-and-versions.md")
+    assert "six M0 deliverables" in layout
+    assert "0004 the M1 round-4 review" in layout
+    assert "the five M0 documents" not in layout
+
+
+def test_the_money_note_does_not_assume_two_decimals():
+    golden = text("05-golden-project.md")
+    assert "the currency's own exponent" in golden
+    assert "0 for JPY" in golden and "3 for KWD" in golden
+
+
+def doc_rows() -> list[dict]:
+    rows = []
+    for line in text("06-sample-requests.md").splitlines():
+        if not re.match(r"^\| \d+ \|", line):
+            continue
+        cells = [cell.strip() for cell in line.strip().strip("|").split("|")]
+        rows.append({"n": int(cells[0]), "request": cells[1].strip('"'), "stack": cells[2],
+                     "outcome": cells[3], "what": cells[4]})
+    return rows
+
+
+def test_the_sample_requests_match_the_fixture():
+    fixture = json.loads((ROOT / "fixtures" / "sample_requests.json").read_text(encoding="utf-8"))
+    assert fixture["requests"] == doc_rows()
+    assert len(fixture["requests"]) == 23
+    assert {row["outcome"] for row in fixture["requests"]} <= set(fixture["outcome_classes"])
+
+
+def test_row_two_needs_a_processor_and_row_23_names_m9():
+    rows = {row["n"]: row for row in doc_rows()}
+    assert rows[2]["outcome"] == "accept_flagged"
+    assert "processor" in rows[2]["what"]
+    assert "M9" in rows[23]["what"]
+
+
+def test_the_supported_database_and_the_0004_rebuild_are_written_down():
+    """D-45: a database that applied the old 0004 is refused, and the recovery is a rebuild."""
+    layout = flat("04-repo-and-versions.md")
+    assert "a database this project supports is one built from the migration files" in layout
+    assert "will be refused: the recovery is to rebuild it from the current files" in layout
+    assert "from 0005 on, a rule change goes in a new migration file" in layout
+    assert "a rebuild costs a run, not data" in layout
+
+
+def test_the_symlink_check_is_stated_as_deferred_not_working():
+    """D-45: the deferral is a documented boundary, not a protection the document claims."""
+    layout = flat("04-repo-and-versions.md")
+    assert "the symlink check is deferred, not working" in layout
+    assert "not a working protection" in layout
+    assert "when m2 gives the runner a working tree" in layout
+
+
+def test_the_breach_runbook_gives_the_real_disable_command():
+    """The runbook's step 1 is a command an operator can run, not a description of one.
+
+    The delta verdict asked for the real command and for the consequence of a disable to
+    be stated. A runbook that says "disable the provider" and leaves the operator to find
+    the command is a runbook that gets used wrongly during an incident.
+    """
+    layout = flat("07-breach-runbook.md")
+    assert "pipe policy set-provider-status" in layout
+    assert "disabled --owner" in layout
+    assert "--reason" in layout
+    assert "bundle builds fail against it until the fixture is changed" in layout
+
+=== END BUNDLE part 7/8 ===

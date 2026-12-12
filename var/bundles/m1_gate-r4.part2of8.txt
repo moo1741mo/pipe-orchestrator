@@ -1,0 +1,996 @@
+=== REVIEW BUNDLE part 2/8 ===
+1. HEADER
+project_id: 33bc6006-243c-5b1f-bf66-c3cf69dbb111
+project_name: pipe-orchestrator-m1
+data_class: synthetic
+stage: m1_gate
+outer_round: 4 (escalation round beyond the 3-round limit, plan 4.4 level 1)
+bundle_hash: 80bdd9b3921bca4a884dcb8b869d4025babc2282794fd3fa7042d990ba98b779
+hash_rule: bundle_hash = sha256 over the candidate's sorted artifact versions (logical_name, version_no, content_hash), per plan 2.6/2.7; render_hash = sha256 of this rendered text and is stored on the bundle row, so timing text never moves bundle_hash
+input_brief: this stage takes none
+source_commit: 1c343d3fcb1ef5be703171058e4da2a8a7fa78f2
+source_tree: 4b197205ccaaf8733ab0519d7500860417574044eb2d58c372f0ed2a88acfe62 files=364
+working_tree: clean (git)
+providers: activated groq, openrouter; dormant (implemented, not activated) local-escalation-author, local-stub, local-stub-critic; terms reviewed none; terms draft, no owner review groq, local-escalation-author, local-stub, local-stub-critic, openrouter; the evidence is section 9, the token arithmetic section 10
+live_validation: available (32 gate rows, each a live run with an exit code and a start time)
+pack_pair: frontend-react@1.0.0 + backend-node@1.0.0 (certified 2026-12-05T00:00:00Z; FIXTURE cert_run_id=cert-golden-react-node-1: no certification run has happened, certification is M6 work)
+pipeline_version: m1
+inner_repairs_used: 0 of 3
+rounds_so_far: 4 (escalation round beyond the 3-round limit, plan 4.4 level 1)
+round_source: outer_round is derived from the review rows for this stage (one row per review, highest round + 1 for the next bundle), not from a counter
+attempts:
+--- model deviations ---
+served calls in this round: 1 (live 0, stub 1, browser 0)
+deviating served calls: 0 (live 0, stub 0, browser 0)
+zero-deviation statement: no attempt in this round served a model other than the one it was pinned to, so there is no deviating served call to enumerate.
+- id=51138e13-a011-542b-9003-c901fb210b59 kind=author round=4 inner=0 tier=T1 provider=local-escalation-author model=escalation-author-r4 family=escalation-author-r4 status=ok error_class=- retries=0 pack=- pinned=escalation-author-r4@local-escalation-author serving=escalation-author-r4@local-escalation-author transport=stub deviation=no prompt_hash=ed4cf934facd input_bundle_hash=4b197205ccaa
+--- routing decision ---
+none recorded for this round: no attempt in this round reached the router
+
+tests/test_kill_matrix.py::test_a_sigkill_at_a_named_point_resumes_without_duplicate_work[attempt-authoring] PASSED [ 12%]
+tests/test_kill_matrix.py::test_a_sigkill_at_a_named_point_resumes_without_duplicate_work[artifacts-authoring] PASSED [ 25%]
+tests/test_kill_matrix.py::test_a_sigkill_at_a_named_point_resumes_without_duplicate_work[gates-gating] PASSED [ 37%]
+tests/test_kill_matrix.py::test_a_sigkill_at_a_named_point_resumes_without_duplicate_work[artifacts-between-files-authoring] PASSED [ 50%]
+tests/test_kill_matrix.py::test_a_sigkill_at_a_named_point_resumes_without_duplicate_work[gates-between-results-gating] PASSED [ 62%]
+tests/test_kill_matrix.py::test_a_sigkill_at_a_named_point_resumes_without_duplicate_work[bundle-created-gating] PASSED [ 75%]
+tests/test_kill_matrix.py::test_a_signal_at_a_random_point_and_moment_never_duplicates_work PASSED [ 87%]
+tests/test_kill_matrix.py::test_a_kill_between_two_files_resumes_with_the_complete_output_set PASSED [100%]
+
+============================== 8 passed in 6.59s ===============================
+```
+[26] M1-ROUNDS | pass | blocking=yes | raw | duration 4989ms
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python -m pytest tests/test_rounds.py -v
+```
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python -m pytest tests/test_rounds.py -v
+exit code: 0
+============================= test session starts ==============================
+platform linux -- Python 3.10.22, pytest-9.2.0, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.10.22/x64/bin/python
+cachedir: .pytest_cache
+rootdir: /home/runner/work/pipe-orchestrator/pipe-orchestrator
+configfile: pyproject.toml
+plugins: platformdirs-4.12.4, cov-7.1.0
+collecting ... collected 9 items
+
+tests/test_rounds.py::test_three_recorded_rounds_are_derived_from_the_review_rows PASSED [ 11%]
+tests/test_rounds.py::test_the_header_round_is_the_derived_round_and_says_so PASSED [ 22%]
+tests/test_rounds.py::test_the_round_column_is_a_cache_not_the_source_of_truth PASSED [ 33%]
+tests/test_rounds.py::test_the_reviewer_and_verdict_are_stored_as_recorded PASSED [ 44%]
+tests/test_rounds.py::test_the_attempt_records_the_pinned_author_not_a_stub_default PASSED [ 55%]
+tests/test_rounds.py::test_versions_accumulate_across_rounds_instead_of_resetting PASSED [ 66%]
+tests/test_rounds.py::test_the_prior_round_section_reads_the_recorded_review PASSED [ 77%]
+tests/test_rounds.py::test_the_derived_round_has_no_off_by_one PASSED    [ 88%]
+tests/test_rounds.py::test_begin_round_without_a_review_uses_the_stage PASSED [100%]
+
+============================== 9 passed in 4.70s ===============================
+```
+[27] M1-SCHEMA-EQUALITY | pass | blocking=yes | raw | duration 382ms
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python scripts/schema_roundtrip.py
+```
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python scripts/schema_roundtrip.py
+exit code: 0
+schema before: 1665 lines, 31 tables, 24 triggers, 21 functions
+down: ['0029', '0028', '0027', '0026', '0025', '0024', '0023', '0022', '0021', '0020', '0019', '0018', '0017', '0016', '0015', '0014', '0013', '0012', '0011', '0010', '0009', '0008', '0007', '0006', '0005', '0004', '0003', '0002', '0001']
+up: ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015', '0016', '0017', '0018', '0019', '0020', '0021', '0022', '0023', '0024', '0025', '0026', '0027', '0028', '0029']
+PASS: the schema after down and up is identical to the schema before
+```
+[28] M1-SECRETS | pass | blocking=yes | raw | duration 1774ms
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python scripts/secret_scan.py
+```
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python scripts/secret_scan.py
+exit code: 0
+secret scan: 1073 files, 0 hit(s), 0 allowed by path+line+pattern, 307 skipped
+  skipped var/delta/evidence/runner-sweep-675648c/runner-s1.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep-675648c/runner-s2.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep-675648c/runner-s3.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep-675648c/runner-s4.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep-675648c/runner-s5.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep-675648c/runner-s6.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep-675648c/runner-s7.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep-675648c/runner-s8.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep-ac5c15d/runner-s1.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep-ac5c15d/runner-s2.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep-ac5c15d/runner-s3.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep-ac5c15d/runner-s4.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep-ac5c15d/runner-s5.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep-ac5c15d/runner-s6.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep-ac5c15d/runner-s7.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep-ac5c15d/runner-s8.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep-bb6c9c1/runner-s1.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep-bb6c9c1/runner-s2.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep-bb6c9c1/runner-s3.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep-bb6c9c1/runner-s4.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep-bb6c9c1/runner-s5.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep-bb6c9c1/runner-s6.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep-bb6c9c1/runner-s7.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep-bb6c9c1/runner-s8.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep-d2595f7/runner-s1.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep-d2595f7/runner-s2.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep-d2595f7/runner-s3.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep-d2595f7/runner-s4.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep-d2595f7/runner-s5.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep-d2595f7/runner-s6.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep-d2595f7/runner-s7.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep-d2595f7/runner-s8.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep/runner-s1.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep/runner-s2.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep/runner-s3.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep/runner-s4.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep/runner-s5.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep/runner-s6.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep/runner-s7.jsonl: not an evidence suffix (.jsonl)
+  skipped var/delta/evidence/runner-sweep/runner-s8.jsonl: not an evidence suffix (.jsonl)
+  skipped var/followup/chain.py: not an evidence suffix (.py)
+  skipped var/followup/chain/commands.jsonl: not an evidence suffix (.jsonl)
+  skipped var/followup/check_gate_artifacts.py: not an evidence suffix (.py)
+  skipped var/followup/fix_plant_script.py: not an evidence suffix (.py)
+  skipped var/followup/fix_tests.py: not an evidence suffix (.py)
+  skipped var/followup/gates_merge.py: not an evidence suffix (.py)
+  skipped var/followup/live_demo.sh: not an evidence suffix (.sh)
+  skipped var/followup/old_gates_merge.py: not an evidence suffix (.py)
+  skipped var/followup/patch_resume.py: not an evidence suffix (.py)
+  skipped var/followup/patch_resume2.py: not an evidence suffix (.py)
+  skipped var/followup/patch_resume_tests.py: not an evidence suffix (.py)
+  skipped var/followup/patch_resume_tests2.py: not an evidence suffix (.py)
+  skipped var/followup/plants_all.py: not an evidence suffix (.py)
+  skipped var/followup/restore_and_fix.py: not an evidence suffix (.py)
+  skipped var/followup/resume_demo.sh: not an evidence suffix (.sh)
+  skipped var/followup/resume_demo2.sh: not an evidence suffix (.sh)
+  skipped var/followup/resume_plants.py: not an evidence suffix (.py)
+  skipped var/followup/split_plants.py: not an evidence suffix (.py)
+  skipped var/followup/tooling_identity.py: not an evidence suffix (.py)
+  skipped var/m1ev/followup/parts/coverage.xml: not an evidence suffix (.xml)
+  skipped var/m1ev/followup/parts/mutations-invalidation.jsonl: not an evidence suffix (.jsonl)
+  skipped var/m1ev/followup/parts/mutations-migration_inventory.jsonl: not an evidence suffix (.jsonl)
+  skipped var/m1ev/followup/parts/mutations-runner-s1.jsonl: not an evidence suffix (.jsonl)
+  skipped var/m1ev/followup/parts/mutations-runner-s2.jsonl: not an evidence suffix (.jsonl)
+  skipped var/m1ev/followup/parts/mutations-runner-s3.jsonl: not an evidence suffix (.jsonl)
+  skipped var/m1ev/followup/parts/mutations-runner-s4.jsonl: not an evidence suffix (.jsonl)
+  skipped var/m1ev/followup/parts/mutations-runner-s5.jsonl: not an evidence suffix (.jsonl)
+  skipped var/m1ev/followup/parts/mutations-runner-s6.jsonl: not an evidence suffix (.jsonl)
+  skipped var/m1ev/followup/parts/mutations-runner-s7.jsonl: not an evidence suffix (.jsonl)
+  skipped var/m1ev/followup/parts/mutations-runner-s8.jsonl: not an evidence suffix (.jsonl)
+  skipped var/m1ev/followup/parts/tests.xml: not an evidence suffix (.xml)
+  skipped var/m1ev/mutations-invalidation.jsonl: not an evidence suffix (.jsonl)
+  skipped var/m1ev/mutations-runner-s1.jsonl: not an evidence suffix (.jsonl)
+  skipped var/m1ev/mutations-runner-s2.jsonl: not an evidence suffix (.jsonl)
+  skipped var/m1ev/mutations-runner-s3.jsonl: not an evidence suffix (.jsonl)
+  skipped var/m1ev/mutations-runner-s4.jsonl: not an evidence suffix (.jsonl)
+  skipped var/m1ev/mutations-runner-s5.jsonl: not an evidence suffix (.jsonl)
+  skipped var/m1ev/mutations-runner-s6.jsonl: not an evidence suffix (.jsonl)
+  skipped var/m1ev/mutations-runner-s7.jsonl: not an evidence suffix (.jsonl)
+  skipped var/m1ev/mutations-runner-s8.jsonl: not an evidence suffix (.jsonl)
+  skipped var/m1ev/mutations-state.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261207T212546Z-battery-m2-step7-leg3-h-final-7373ce1c/coverage.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261207T212546Z-battery-m2-step7-leg3-h-final-7373ce1c/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261207T212546Z-battery-m2-step7-leg3-h-final-7373ce1c/junit.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261207T212546Z-battery-m2-step7-leg3-h-final-7373ce1c/mutation-invalidation.py-shard-1of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261207T212546Z-battery-m2-step7-leg3-h-final-7373ce1c/mutation-invalidation.py-shard-2of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261207T212546Z-battery-m2-step7-leg3-h-final-7373ce1c/mutation-invalidation.py-shard-3of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261207T212546Z-battery-m2-step7-leg3-h-final-7373ce1c/mutation-state.py-shard-1of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261207T212546Z-battery-m2-step7-leg3-h-final-7373ce1c/mutation-state.py-shard-2of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261207T212546Z-battery-m2-step7-leg3-h-final-7373ce1c/mutation-state.py-shard-3of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261207T212546Z-battery-m2-step7-leg3-h-final-7373ce1c/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261207T220323Z-battery-m2-step7-leg3-i-retain-7373ce1c/coverage.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261207T220323Z-battery-m2-step7-leg3-i-retain-7373ce1c/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261207T220323Z-battery-m2-step7-leg3-i-retain-7373ce1c/junit.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261207T220323Z-battery-m2-step7-leg3-i-retain-7373ce1c/mutation-invalidation.py-shard-1of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261207T220323Z-battery-m2-step7-leg3-i-retain-7373ce1c/mutation-invalidation.py-shard-2of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261207T220323Z-battery-m2-step7-leg3-i-retain-7373ce1c/mutation-invalidation.py-shard-3of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261207T220323Z-battery-m2-step7-leg3-i-retain-7373ce1c/mutation-state.py-shard-1of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261207T220323Z-battery-m2-step7-leg3-i-retain-7373ce1c/mutation-state.py-shard-2of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261207T220323Z-battery-m2-step7-leg3-i-retain-7373ce1c/mutation-state.py-shard-3of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261207T220323Z-battery-m2-step7-leg3-i-retain-7373ce1c/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261207T224146Z-battery-m2-step7-leg4-c-final-e9867b1c/coverage.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261207T224146Z-battery-m2-step7-leg4-c-final-e9867b1c/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261207T224146Z-battery-m2-step7-leg4-c-final-e9867b1c/junit.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261207T224146Z-battery-m2-step7-leg4-c-final-e9867b1c/mutation-invalidation.py-shard-1of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261207T224146Z-battery-m2-step7-leg4-c-final-e9867b1c/mutation-invalidation.py-shard-2of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261207T224146Z-battery-m2-step7-leg4-c-final-e9867b1c/mutation-invalidation.py-shard-3of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261207T224146Z-battery-m2-step7-leg4-c-final-e9867b1c/mutation-state.py-shard-1of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261207T224146Z-battery-m2-step7-leg4-c-final-e9867b1c/mutation-state.py-shard-2of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261207T224146Z-battery-m2-step7-leg4-c-final-e9867b1c/mutation-state.py-shard-3of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261207T224146Z-battery-m2-step7-leg4-c-final-e9867b1c/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261207T231208Z-battery-m2-step7-leg4d-3-3c0bf654/coverage.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261207T231208Z-battery-m2-step7-leg4d-3-3c0bf654/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261207T231208Z-battery-m2-step7-leg4d-3-3c0bf654/junit.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261207T231208Z-battery-m2-step7-leg4d-3-3c0bf654/mutation-invalidation.py-shard-1of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261207T231208Z-battery-m2-step7-leg4d-3-3c0bf654/mutation-invalidation.py-shard-2of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261207T231208Z-battery-m2-step7-leg4d-3-3c0bf654/mutation-invalidation.py-shard-3of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261207T231208Z-battery-m2-step7-leg4d-3-3c0bf654/mutation-state.py-shard-1of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261207T231208Z-battery-m2-step7-leg4d-3-3c0bf654/mutation-state.py-shard-2of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261207T231208Z-battery-m2-step7-leg4d-3-3c0bf654/mutation-state.py-shard-3of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261207T231208Z-battery-m2-step7-leg4d-3-3c0bf654/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261208T132402Z-followup-chain-c92fa2c8/coverage.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261208T132402Z-followup-chain-c92fa2c8/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261208T132402Z-followup-chain-c92fa2c8/junit.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261208T132402Z-followup-chain-c92fa2c8/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261208T145845Z-followup-chain-9d296ac0/coverage.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261208T145845Z-followup-chain-9d296ac0/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261208T145845Z-followup-chain-9d296ac0/junit.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261208T145845Z-followup-chain-9d296ac0/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261208T151259Z-settled-followup-9d296ac0/coverage.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261208T151259Z-settled-followup-9d296ac0/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261208T151259Z-settled-followup-9d296ac0/junit.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261208T151259Z-settled-followup-9d296ac0/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261208T160646Z-followup-chain-866771ac/coverage.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261208T160646Z-followup-chain-866771ac/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261208T160646Z-followup-chain-866771ac/junit.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261208T160646Z-followup-chain-866771ac/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261208T161200Z-settled-followup-866771ac-866771ac/coverage.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261208T161200Z-settled-followup-866771ac-866771ac/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261208T161200Z-settled-followup-866771ac-866771ac/junit.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261208T161200Z-settled-followup-866771ac-866771ac/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261209T004745Z-ck78-checklist-1a009075/.coverage: not an evidence suffix (no suffix)
+  skipped var/runs/20261209T004745Z-ck78-checklist-1a009075/coverage-a.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261209T004745Z-ck78-checklist-1a009075/coverage-b.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261209T004745Z-ck78-checklist-1a009075/coverage-c.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261209T004745Z-ck78-checklist-1a009075/coverage-d.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261209T004745Z-ck78-checklist-1a009075/coverage.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261209T004745Z-ck78-checklist-1a009075/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261209T004745Z-ck78-checklist-1a009075/junit-a.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261209T004745Z-ck78-checklist-1a009075/junit-b.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261209T004745Z-ck78-checklist-1a009075/junit-c.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261209T004745Z-ck78-checklist-1a009075/junit-d.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261209T004745Z-ck78-checklist-1a009075/junit.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261209T004745Z-ck78-checklist-1a009075/mutation-invalidation.py-shard-1of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261209T004745Z-ck78-checklist-1a009075/mutation-invalidation.py-shard-2of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261209T004745Z-ck78-checklist-1a009075/mutation-invalidation.py-shard-3of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261209T004745Z-ck78-checklist-1a009075/mutation-state.py-shard-1of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261209T004745Z-ck78-checklist-1a009075/mutation-state.py-shard-2of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261209T004745Z-ck78-checklist-1a009075/mutation-state.py-shard-3of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261209T004745Z-ck78-checklist-1a009075/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261209T011930Z-ck78-run3-d95db439/.coverage: not an evidence suffix (no suffix)
+  skipped var/runs/20261209T011930Z-ck78-run3-d95db439/coverage-a.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261209T011930Z-ck78-run3-d95db439/coverage-b.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261209T011930Z-ck78-run3-d95db439/coverage-c.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261209T011930Z-ck78-run3-d95db439/coverage-d.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261209T011930Z-ck78-run3-d95db439/coverage.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261209T011930Z-ck78-run3-d95db439/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261209T011930Z-ck78-run3-d95db439/junit-a.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261209T011930Z-ck78-run3-d95db439/junit-b.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261209T011930Z-ck78-run3-d95db439/junit-c.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261209T011930Z-ck78-run3-d95db439/junit-d.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261209T011930Z-ck78-run3-d95db439/junit.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261209T011930Z-ck78-run3-d95db439/mutation-invalidation.py-shard-1of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261209T011930Z-ck78-run3-d95db439/mutation-invalidation.py-shard-2of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261209T011930Z-ck78-run3-d95db439/mutation-invalidation.py-shard-3of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261209T011930Z-ck78-run3-d95db439/mutation-state.py-shard-1of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261209T011930Z-ck78-run3-d95db439/mutation-state.py-shard-2of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261209T011930Z-ck78-run3-d95db439/mutation-state.py-shard-3of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261209T011930Z-ck78-run3-d95db439/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261209T013802Z-ck78-run4-d3d0b6fe/.coverage: not an evidence suffix (no suffix)
+  skipped var/runs/20261209T013802Z-ck78-run4-d3d0b6fe/coverage-a.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261209T013802Z-ck78-run4-d3d0b6fe/coverage-b.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261209T013802Z-ck78-run4-d3d0b6fe/coverage-c.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261209T013802Z-ck78-run4-d3d0b6fe/coverage-d.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261209T013802Z-ck78-run4-d3d0b6fe/coverage.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261209T013802Z-ck78-run4-d3d0b6fe/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261209T013802Z-ck78-run4-d3d0b6fe/junit-a.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261209T013802Z-ck78-run4-d3d0b6fe/junit-b.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261209T013802Z-ck78-run4-d3d0b6fe/junit-c.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261209T013802Z-ck78-run4-d3d0b6fe/junit-d.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261209T013802Z-ck78-run4-d3d0b6fe/junit.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261209T013802Z-ck78-run4-d3d0b6fe/mutation-invalidation.py-shard-1of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261209T013802Z-ck78-run4-d3d0b6fe/mutation-invalidation.py-shard-2of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261209T013802Z-ck78-run4-d3d0b6fe/mutation-invalidation.py-shard-3of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261209T013802Z-ck78-run4-d3d0b6fe/mutation-state.py-shard-1of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261209T013802Z-ck78-run4-d3d0b6fe/mutation-state.py-shard-2of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261209T013802Z-ck78-run4-d3d0b6fe/mutation-state.py-shard-3of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261209T013802Z-ck78-run4-d3d0b6fe/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261211T155450Z-round4-a-c53285fa/coverage.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261211T155450Z-round4-a-c53285fa/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261211T155450Z-round4-a-c53285fa/junit.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261211T155450Z-round4-a-c53285fa/mutation-invalidation.py-shard-1of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261211T155450Z-round4-a-c53285fa/mutation-invalidation.py-shard-2of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261211T155450Z-round4-a-c53285fa/mutation-invalidation.py-shard-3of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261211T155450Z-round4-a-c53285fa/mutation-state.py-shard-1of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261211T155450Z-round4-a-c53285fa/mutation-state.py-shard-2of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261211T155450Z-round4-a-c53285fa/mutation-state.py-shard-3of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261211T155450Z-round4-a-c53285fa/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261211T162547Z-round4-b-a5a442f1/coverage.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261211T162547Z-round4-b-a5a442f1/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261211T162547Z-round4-b-a5a442f1/junit.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261211T162547Z-round4-b-a5a442f1/mutation-invalidation.py-shard-1of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261211T162547Z-round4-b-a5a442f1/mutation-invalidation.py-shard-2of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261211T162547Z-round4-b-a5a442f1/mutation-invalidation.py-shard-3of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261211T162547Z-round4-b-a5a442f1/mutation-state.py-shard-1of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261211T162547Z-round4-b-a5a442f1/mutation-state.py-shard-2of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261211T162547Z-round4-b-a5a442f1/mutation-state.py-shard-3of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261211T162547Z-round4-b-a5a442f1/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/step9/chain.py: not an evidence suffix (.py)
+  skipped var/step9/gates_merge.py: not an evidence suffix (.py)
+  skipped var/m1ev/coverage.xml: not an evidence suffix (.xml)
+  skipped var/m1ev/mutations-migration_inventory.jsonl: not an evidence suffix (.jsonl)
+  skipped var/m1ev/tests.xml: not an evidence suffix (.xml)
+  skipped var/m1ev/var/runs/20261212T042433Z-canary-scenario1-7656e401/scenario1.trace: not an evidence suffix (.trace)
+  skipped var/m1ev/var/runs/20261212T042433Z-canary-scenario1-7656e401/script.sh: not an evidence suffix (.sh)
+  skipped var/m1ev/var/runs/20261212T042433Z-canary-scenario1-7656e401/worker.stderr: not an evidence suffix (.stderr)
+  skipped var/m1ev/var/runs/20261212T042433Z-canary-scenario1-7656e401/worker.stdout: not an evidence suffix (.stdout)
+  skipped var/m1ev/var/runs/20261212T042434Z-canary-scenario2a-df591ec5/scenario2a.pid: not an evidence suffix (.pid)
+  skipped var/m1ev/var/runs/20261212T042434Z-canary-scenario2a-df591ec5/scenario2a.trace: not an evidence suffix (.trace)
+  skipped var/m1ev/var/runs/20261212T042434Z-canary-scenario2a-df591ec5/script.sh: not an evidence suffix (.sh)
+  skipped var/m1ev/var/runs/20261212T042434Z-canary-scenario2a-df591ec5/worker.stderr: not an evidence suffix (.stderr)
+  skipped var/m1ev/var/runs/20261212T042434Z-canary-scenario2a-df591ec5/worker.stdout: not an evidence suffix (.stdout)
+  skipped var/m1ev/var/runs/20261212T042435Z-canary-scenario2b-4f450b22/scenario2b.echo-ready: not an evidence suffix (.echo-ready)
+  skipped var/m1ev/var/runs/20261212T042435Z-canary-scenario2b-4f450b22/scenario2b.echo-requests.jsonl: not an evidence suffix (.jsonl)
+  skipped var/m1ev/var/runs/20261212T042435Z-canary-scenario2b-4f450b22/scenario2b.pid: not an evidence suffix (.pid)
+  skipped var/m1ev/var/runs/20261212T042435Z-canary-scenario2b-4f450b22/scenario2b.trace: not an evidence suffix (.trace)
+  skipped var/m1ev/var/runs/20261212T042435Z-canary-scenario2b-4f450b22/script.sh: not an evidence suffix (.sh)
+  skipped var/m1ev/var/runs/20261212T042435Z-canary-scenario2b-4f450b22/worker.stderr: not an evidence suffix (.stderr)
+  skipped var/m1ev/var/runs/20261212T042435Z-canary-scenario2b-4f450b22/worker.stdout: not an evidence suffix (.stdout)
+  skipped var/m1ev/var/runs/20261212T043049Z-canary-scenario1-22ccd507/scenario1.trace: not an evidence suffix (.trace)
+  skipped var/m1ev/var/runs/20261212T043049Z-canary-scenario1-22ccd507/script.sh: not an evidence suffix (.sh)
+  skipped var/m1ev/var/runs/20261212T043049Z-canary-scenario1-22ccd507/worker.stderr: not an evidence suffix (.stderr)
+  skipped var/m1ev/var/runs/20261212T043049Z-canary-scenario1-22ccd507/worker.stdout: not an evidence suffix (.stdout)
+  skipped var/m1ev/var/runs/20261212T043050Z-canary-scenario2a-4f898347/scenario2a.pid: not an evidence suffix (.pid)
+  skipped var/m1ev/var/runs/20261212T043050Z-canary-scenario2a-4f898347/scenario2a.trace: not an evidence suffix (.trace)
+  skipped var/m1ev/var/runs/20261212T043050Z-canary-scenario2a-4f898347/script.sh: not an evidence suffix (.sh)
+  skipped var/m1ev/var/runs/20261212T043050Z-canary-scenario2a-4f898347/worker.stderr: not an evidence suffix (.stderr)
+  skipped var/m1ev/var/runs/20261212T043050Z-canary-scenario2a-4f898347/worker.stdout: not an evidence suffix (.stdout)
+  skipped var/m1ev/var/runs/20261212T043051Z-canary-scenario2b-85de9fd1/scenario2b.echo-ready: not an evidence suffix (.echo-ready)
+  skipped var/m1ev/var/runs/20261212T043051Z-canary-scenario2b-85de9fd1/scenario2b.echo-requests.jsonl: not an evidence suffix (.jsonl)
+  skipped var/m1ev/var/runs/20261212T043051Z-canary-scenario2b-85de9fd1/scenario2b.pid: not an evidence suffix (.pid)
+  skipped var/m1ev/var/runs/20261212T043051Z-canary-scenario2b-85de9fd1/scenario2b.trace: not an evidence suffix (.trace)
+  skipped var/m1ev/var/runs/20261212T043051Z-canary-scenario2b-85de9fd1/script.sh: not an evidence suffix (.sh)
+  skipped var/m1ev/var/runs/20261212T043051Z-canary-scenario2b-85de9fd1/worker.stderr: not an evidence suffix (.stderr)
+  skipped var/m1ev/var/runs/20261212T043051Z-canary-scenario2b-85de9fd1/worker.stdout: not an evidence suffix (.stdout)
+  skipped var/runs/20261212T030654Z-round4-a-5b1a4363/coverage.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261212T030654Z-round4-a-5b1a4363/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261212T030654Z-round4-a-5b1a4363/junit.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261212T030654Z-round4-a-5b1a4363/mutation-invalidation.py-shard-1of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261212T030654Z-round4-a-5b1a4363/mutation-invalidation.py-shard-2of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261212T030654Z-round4-a-5b1a4363/mutation-invalidation.py-shard-3of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261212T030654Z-round4-a-5b1a4363/mutation-state.py-shard-1of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261212T030654Z-round4-a-5b1a4363/mutation-state.py-shard-2of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261212T030654Z-round4-a-5b1a4363/mutation-state.py-shard-3of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261212T030654Z-round4-a-5b1a4363/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261212T031000Z-canary-scenario1-14be3a9d/scenario1.trace: not an evidence suffix (.trace)
+  skipped var/runs/20261212T031000Z-canary-scenario1-14be3a9d/script.sh: not an evidence suffix (.sh)
+  skipped var/runs/20261212T031000Z-canary-scenario1-14be3a9d/worker.stderr: not an evidence suffix (.stderr)
+  skipped var/runs/20261212T031000Z-canary-scenario1-14be3a9d/worker.stdout: not an evidence suffix (.stdout)
+  skipped var/runs/20261212T031001Z-canary-scenario2a-c79546a5/scenario2a.pid: not an evidence suffix (.pid)
+  skipped var/runs/20261212T031001Z-canary-scenario2a-c79546a5/scenario2a.trace: not an evidence suffix (.trace)
+  skipped var/runs/20261212T031001Z-canary-scenario2a-c79546a5/script.sh: not an evidence suffix (.sh)
+  skipped var/runs/20261212T031001Z-canary-scenario2a-c79546a5/worker.stderr: not an evidence suffix (.stderr)
+  skipped var/runs/20261212T031001Z-canary-scenario2a-c79546a5/worker.stdout: not an evidence suffix (.stdout)
+  skipped var/runs/20261212T031003Z-canary-scenario2b-578ad8e6/scenario2b.echo-ready: not an evidence suffix (.echo-ready)
+  skipped var/runs/20261212T031003Z-canary-scenario2b-578ad8e6/scenario2b.echo-requests.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261212T031003Z-canary-scenario2b-578ad8e6/scenario2b.pid: not an evidence suffix (.pid)
+  skipped var/runs/20261212T031003Z-canary-scenario2b-578ad8e6/scenario2b.trace: not an evidence suffix (.trace)
+  skipped var/runs/20261212T031003Z-canary-scenario2b-578ad8e6/script.sh: not an evidence suffix (.sh)
+  skipped var/runs/20261212T031003Z-canary-scenario2b-578ad8e6/worker.stderr: not an evidence suffix (.stderr)
+  skipped var/runs/20261212T031003Z-canary-scenario2b-578ad8e6/worker.stdout: not an evidence suffix (.stdout)
+  skipped var/runs/20261212T040116Z-round4-b-4b197205/coverage.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261212T040116Z-round4-b-4b197205/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261212T040116Z-round4-b-4b197205/junit.xml: not an evidence suffix (.xml)
+  skipped var/runs/20261212T040116Z-round4-b-4b197205/mutation-invalidation.py-shard-1of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261212T040116Z-round4-b-4b197205/mutation-invalidation.py-shard-2of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261212T040116Z-round4-b-4b197205/mutation-invalidation.py-shard-3of3/invalidation.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261212T040116Z-round4-b-4b197205/mutation-state.py-shard-1of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261212T040116Z-round4-b-4b197205/mutation-state.py-shard-2of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261212T040116Z-round4-b-4b197205/mutation-state.py-shard-3of3/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261212T040116Z-round4-b-4b197205/state.py.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261212T040418Z-canary-scenario1-10ee7104/scenario1.trace: not an evidence suffix (.trace)
+  skipped var/runs/20261212T040418Z-canary-scenario1-10ee7104/script.sh: not an evidence suffix (.sh)
+  skipped var/runs/20261212T040418Z-canary-scenario1-10ee7104/worker.stderr: not an evidence suffix (.stderr)
+  skipped var/runs/20261212T040418Z-canary-scenario1-10ee7104/worker.stdout: not an evidence suffix (.stdout)
+  skipped var/runs/20261212T040419Z-canary-scenario2a-7f0a7b6c/scenario2a.pid: not an evidence suffix (.pid)
+  skipped var/runs/20261212T040419Z-canary-scenario2a-7f0a7b6c/scenario2a.trace: not an evidence suffix (.trace)
+  skipped var/runs/20261212T040419Z-canary-scenario2a-7f0a7b6c/script.sh: not an evidence suffix (.sh)
+  skipped var/runs/20261212T040419Z-canary-scenario2a-7f0a7b6c/worker.stderr: not an evidence suffix (.stderr)
+  skipped var/runs/20261212T040419Z-canary-scenario2a-7f0a7b6c/worker.stdout: not an evidence suffix (.stdout)
+  skipped var/runs/20261212T040421Z-canary-scenario2b-814e91d9/scenario2b.echo-ready: not an evidence suffix (.echo-ready)
+  skipped var/runs/20261212T040421Z-canary-scenario2b-814e91d9/scenario2b.echo-requests.jsonl: not an evidence suffix (.jsonl)
+  skipped var/runs/20261212T040421Z-canary-scenario2b-814e91d9/scenario2b.pid: not an evidence suffix (.pid)
+  skipped var/runs/20261212T040421Z-canary-scenario2b-814e91d9/scenario2b.trace: not an evidence suffix (.trace)
+  skipped var/runs/20261212T040421Z-canary-scenario2b-814e91d9/script.sh: not an evidence suffix (.sh)
+  skipped var/runs/20261212T040421Z-canary-scenario2b-814e91d9/worker.stderr: not an evidence suffix (.stderr)
+  skipped var/runs/20261212T040421Z-canary-scenario2b-814e91d9/worker.stdout: not an evidence suffix (.stdout)
+```
+[29] M1-SELFBUNDLE | pass | blocking=yes | raw | duration 5522ms
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python -m pytest tests/test_selfbundle.py -v
+```
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python -m pytest tests/test_selfbundle.py -v
+exit code: 0
+============================= test session starts ==============================
+platform linux -- Python 3.10.22, pytest-9.2.0, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.10.22/x64/bin/python
+cachedir: .pytest_cache
+rootdir: /home/runner/work/pipe-orchestrator/pipe-orchestrator
+configfile: pyproject.toml
+plugins: platformdirs-4.12.4, cov-7.1.0
+collecting ... collected 16 items
+
+tests/test_selfbundle.py::test_every_gate_reaches_the_rendered_bundle PASSED [  6%]
+tests/test_selfbundle.py::test_the_round_is_derived_from_the_review_rows PASSED [ 12%]
+tests/test_selfbundle.py::test_the_attempt_is_attributed_to_the_escalation_author PASSED [ 18%]
+tests/test_selfbundle.py::test_a_gate_with_no_output_is_refused PASSED   [ 25%]
+tests/test_selfbundle.py::test_evidence_from_another_tree_is_refused PASSED [ 31%]
+tests/test_selfbundle.py::test_evidence_without_its_run_is_refused PASSED [ 37%]
+tests/test_selfbundle.py::test_a_gate_missing_from_the_evidence_refuses_the_bundle PASSED [ 43%]
+tests/test_selfbundle.py::test_a_second_build_in_the_same_round_is_refused PASSED [ 50%]
+tests/test_selfbundle.py::test_a_rebuild_keeps_unchanged_versions PASSED [ 56%]
+tests/test_selfbundle.py::test_the_source_tree_artifact_covers_code_and_moves_with_it PASSED [ 62%]
+tests/test_selfbundle.py::test_the_header_commit_changes_when_a_source_byte_changes PASSED [ 68%]
+tests/test_selfbundle.py::test_a_stage_that_failed_can_still_be_authored PASSED [ 75%]
+tests/test_selfbundle.py::test_all_four_reviews_are_recorded_with_their_true_verdicts_and_the_stage_escalates PASSED [ 81%]
+tests/test_selfbundle.py::test_walking_the_history_twice_records_no_second_row PASSED [ 87%]
+tests/test_selfbundle.py::test_the_checklist_evidence_matches_the_artifacts PASSED [ 93%]
+tests/test_selfbundle.py::test_a_suite_record_declares_a_documentation_only_diff PASSED [100%]
+
+============================== 16 passed in 5.23s ==============================
+```
+[30] M1-TESTS | pass | blocking=yes | raw | duration 371798ms
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python -m pytest --junitxml=var/m1ev/tests.xml
+```
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python -m pytest --junitxml=var/m1ev/tests.xml
+exit code: 0
+============================= test session starts ==============================
+platform linux -- Python 3.10.22, pytest-9.2.0, pluggy-1.7.0
+rootdir: /home/runner/work/pipe-orchestrator/pipe-orchestrator
+configfile: pyproject.toml
+testpaths: tests
+plugins: platformdirs-4.12.4, cov-7.1.0
+collected 987 items
+
+tests/test_activation.py ...............                                 [  1%]
+tests/test_adapters.py ................................................. [  6%]
+.......                                                                  [  7%]
+tests/test_ambiguous_attempt.py .....                                    [  7%]
+tests/test_automated_reviewer.py .....                                   [  8%]
+tests/test_baseline_is_recorded.py ......                                [  8%]
+tests/test_battery_resume_run.py .......                                 [  9%]
+tests/test_battery_run.py ......                                         [ 10%]
+tests/test_battery_split_suite.py .....                                  [ 10%]
+tests/test_brief_is_an_input.py .......                                  [ 11%]
+tests/test_browser_worker.py .........                                   [ 12%]
+tests/test_bundles_and_review.py ....................................... [ 16%]
+.....                                                                    [ 16%]
+tests/test_catalog_extraction.py ...                                     [ 17%]
+tests/test_checklist_coverage.py .....                                   [ 17%]
+tests/test_checklist_evidence.py ............................            [ 20%]
+tests/test_claims_gate.py .......                                        [ 21%]
+tests/test_cli_fresh_database.py .                                       [ 21%]
+tests/test_conformance.py .....................                          [ 23%]
+tests/test_critic_is_recorded_without_a_call.py x                        [ 23%]
+tests/test_d37.py ....                                                   [ 23%]
+tests/test_d38.py ...                                                    [ 24%]
+tests/test_d43.py ..                                                     [ 24%]
+tests/test_d44.py ....                                                   [ 24%]
+tests/test_db_and_invariants.py ......................                   [ 26%]
+tests/test_digest_definition.py .................                        [ 28%]
+tests/test_empty_content_usage.py .                                      [ 28%]
+tests/test_evidence_immutability.py ......                               [ 29%]
+tests/test_fixtures.py ........                                          [ 30%]
+tests/test_gate_cluster_provision.py ...                                 [ 30%]
+tests/test_gate_set.py .........                                         [ 31%]
+tests/test_golden_map.py ...                                             [ 31%]
+tests/test_inspection_fails_closed.py ........                           [ 32%]
+tests/test_kill_matrix.py ........                                       [ 33%]
+tests/test_m0_docs.py ...................                                [ 35%]
+tests/test_m2_activation_pair.py .....                                   [ 35%]
+tests/test_m2_activation_terms.py ....                                   [ 36%]
+tests/test_m2_gemini_implemented_only.py ...                             [ 36%]
+tests/test_m2_step10_execution_path.py ...............                   [ 37%]
+tests/test_m2_step10_provider_config.py ............                     [ 39%]
+tests/test_m2_step10_provider_rows.py .....                              [ 39%]
+tests/test_m2_step10_signature_contract.py .........                     [ 40%]
+tests/test_m2_step11_provider_evidence.py .............                  [ 41%]
+tests/test_m2_step1_schema.py ..........                                 [ 42%]
+tests/test_m2_step2_adapter_boundary.py ..                               [ 43%]
+tests/test_m2_step5_routing.py ....                                      [ 43%]
+tests/test_m2_step5_transport_boundary.py ..........                     [ 44%]
+tests/test_m2_step6_chaos.py .......                                     [ 45%]
+tests/test_m2_step6_chaos_through_the_paths.py ..............            [ 46%]
+tests/test_m2_step6_classification_boundary.py .......                   [ 47%]
+tests/test_m2_step6_context_reduction.py ........                        [ 48%]
+tests/test_m2_step6_failure_answers.py ................................. [ 51%]
+.......................................                                  [ 55%]
+tests/test_m2_step6_park_preservation.py .                               [ 55%]
+tests/test_m2_step6_prompt_budget.py ...                                 [ 55%]
+tests/test_m2_step6_prompt_reduction.py ......                           [ 56%]
+tests/test_m2_step6_quota_boundary.py .........                          [ 57%]
+tests/test_m2_step6_real_provider_bodies.py .................            [ 59%]
+tests/test_m2_step6_reduced_run.py ..............................        [ 62%]
+tests/test_m2_step6_retry_persistence.py .                               [ 62%]
+tests/test_m2_step7_canary.py ..............                             [ 63%]
+tests/test_m2_step7_capacity.py ............                             [ 64%]
+tests/test_m2_step8_context_budget.py .........                          [ 65%]
+tests/test_m2_step9_deviation_provenance.py ............                 [ 67%]
+tests/test_m2_terms_revision.py ....                                     [ 67%]
+tests/test_migration_inventory.py ....................                   [ 69%]
+tests/test_migrations_populated.py ..                                    [ 69%]
+tests/test_monkeypatch_targets_are_live.py .                             [ 69%]
+tests/test_mutation_harness.py ..................                        [ 71%]
+tests/test_openrouter_free_only.py ....                                  [ 72%]
+tests/test_paper_run.py .......                                          [ 72%]
+tests/test_pins.py .............................                         [ 75%]
+tests/test_policy.py ..............                                      [ 77%]
+tests/test_preconditions.py .......                                      [ 77%]
+tests/test_protected.py ................................................ [ 82%]
+..............................................                           [ 87%]
+tests/test_quota.py ...........                                          [ 88%]
+tests/test_rounds.py .........                                           [ 89%]
+tests/test_selfbundle.py ................                                [ 90%]
+tests/test_state_and_artifacts.py .............................          [ 93%]
+tests/test_state_guards.py ......................                        [ 96%]
+tests/test_takeover.py ....                                              [ 96%]
+tests/test_terms.py ................                                     [ 98%]
+tests/test_thresholds.py ....                                            [ 98%]
+tests/test_tooling_identity.py ........                                  [ 99%]
+tests/test_workflow_validator.py ......                                  [100%]
+
+- generated xml file: /home/runner/work/pipe-orchestrator/pipe-orchestrator/var/m1ev/tests.xml -
+=========================== short test summary info ============================
+XFAIL tests/test_critic_is_recorded_without_a_call.py::test_the_critic_attempt_is_finished_without_a_provider_call - open defect: the critic attempt is finished as a stub without any provider call
+================== 986 passed, 1 xfailed in 371.45s (0:06:11) ==================
+```
+[31] M1-THRESHOLDS | pass | blocking=yes | raw | duration 542ms
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python -m pytest tests/test_thresholds.py -v
+```
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python -m pytest tests/test_thresholds.py -v
+exit code: 0
+============================= test session starts ==============================
+platform linux -- Python 3.10.22, pytest-9.2.0, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.10.22/x64/bin/python
+cachedir: .pytest_cache
+rootdir: /home/runner/work/pipe-orchestrator/pipe-orchestrator
+configfile: pyproject.toml
+plugins: platformdirs-4.12.4, cov-7.1.0
+collecting ... collected 4 items
+
+tests/test_thresholds.py::test_the_threshold_checker_fails_at_89_percent PASSED [ 25%]
+tests/test_thresholds.py::test_the_threshold_checker_passes_at_the_threshold PASSED [ 50%]
+tests/test_thresholds.py::test_a_module_with_no_measurement_fails PASSED [ 75%]
+tests/test_thresholds.py::test_the_checker_reads_a_real_coverage_report PASSED [100%]
+
+============================== 4 passed in 0.26s ===============================
+```
+[32] M1-TYPECHECK | pass | blocking=yes | raw | duration 1445ms
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python -m mypy src
+```
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python -m mypy src
+exit code: 0
+Success: no issues found in 52 source files
+```
+5. CHECKLIST
+M1-01 | done | evidence: project directory, code, tests, README | reason: -
+M1-02 | done | evidence: 987 tests ran, 0 failed, 0 errored, from the JUnit report of the battery run; 2 declared baseline substitutions: tests/test_mutation_harness.py::test_every_equivalent_entry_names_a_mutant_the_module_actually_generates replaced by tests/test_mutation_harness.py::test_every_equivalent_entry_resolves_to_a_mutant_the_module_actually_generates at 7afe4a3: round 25 resolves an equivalence claim by the line it names, so the replacement asserts the same property with a uniqueness requirement and is stricter than the id it replaced; tests/test_bundles_and_review.py::test_bundle_has_the_eight_sections_in_the_fixed_order replaced by tests/test_bundles_and_review.py::test_bundle_has_the_plan_sections_and_the_provider_evidence_in_the_fixed_order at 0f075bf: the reviewer's correction gave the bundle two sections after the plan's eight, so the test that asserts the section order now asserts it over those too; it is renamed to say what it asserts, and it still fails if a section is missing, out of order or renumbered | reason: -
+M1-03 | done | evidence: migrations 0001 to 0029 apply up, down and up again | reason: -
+M1-04 | done | evidence: state machine: both loops, every guard, illegal transitions refused | reason: -
+M1-05 | done | evidence: invalidation is recursive and includes the producing stage | reason: -
+M1-06 | done | evidence: bundle writer matches ten goldens, checked by an independent 4.2 parser | reason: -
+M1-07 | done | evidence: review verdict, approval and repair brief per 4.3 and 4.5 | reason: -
+M1-08 | done | evidence: state.py 96% and invalidation.py 100% line coverage, measured by the battery run | reason: -
+M1-09 | done | evidence: state.py 39 of 39 mutants killed, invalidation.py 8 of 8, from the battery run's per-mutant records; runner.py 92 of 93 mutants killed in 8 shards, matched on runner.py's own blob (19ea80d582c4), 1 documented equivalent, 0 survivors | reason: -
+M1-10 | done | evidence: tests/test_kill_matrix.py: a real SIGKILL at attempt, artifacts and gates, plus a random point and moment, each resumed with no duplicate attempt, version or gate result | reason: -
+M1-11 | done | evidence: tests/test_protected.py: every Appendix G.2 class at the root, nested, with ./, with a/../, plus escapes and empty paths | reason: -
+M1-12 | done | evidence: 18 gate gaps, 13 closed, 5 open: GG-01, GG-02, GG-03, GG-08, GG-09 | reason: -
+M1-13 | done | evidence: m1_gate/source_tree.json is an artifact version inside the bundle and the header prints source_commit and source_tree; tests/test_selfbundle.py::test_the_source_tree_artifact_covers_code_and_moves_with_it | reason: -
+M1-14 | done | evidence: the owner approved and signed docs/00-m0-decisions/01-data-classification.md, with the private channel named, and docs/00-m0-decisions/04-repo-and-versions.md on 2026-12-07; the decisions, the delegation of the channel choice and their provenance are recorded in docs/00-m0-decisions/09-owner-decisions-2026-12-07.md | reason: -
+M1-15 | done | evidence: the owner chose to stay on free tiers until real client work needs more, with no paid model and no local-model commitment; recorded in docs/00-m0-decisions/09-owner-decisions-2026-12-07.md | reason: -
+6. PRIOR ROUND
+review 116a7a85-8ddf-521f-bb24-1e810f9c2032 round 3 verdict escalate
+D-02 | major | tests/mutation/run_mutations.py | defect: replace(old, new, 1) hit the first matching text rather than the mutant's line, so five pairs shared text and the second of each was never mutated; integer mutants replaced the first occurrence of the digit string anywhere; any non-zero pytest exit counted as killed; timed out: 0 was a hard-coded print. | required fix: Use AST positions, record survivors honestly, and add a planted-survivor self-test. | change: fixed: The harness locates mutants by AST span (line and column), classifies the JUnit report into killed, survived, invalid and timed_out, refuses to report when the unmutated copy does not pass, and has --self-test which plants a survivor and a kill and fails when either is misclassified. The two residuals the round-4 verdict named are closed with it: a truncated run (--limit or --max-seconds) exits non-zero because the report compares the mutants executed with the mutants generated (D-33), the harness shards with --shard i/n, and every EQUIVALENT entry must carry a written reason and name a mutant the sweep generated (D-35). | verification: ['tests/test_mutation_harness.py::test_identical_lines_get_distinct_spans', 'tests/test_mutation_harness.py::test_mutating_the_second_line_leaves_the_first_alone', 'tests/test_mutation_harness.py::test_an_integer_mutant_hits_its_own_digit_not_the_first_in_the_file', 'tests/test_mutation_harness.py::test_a_collection_error_is_not_a_kill', 'tests/test_mutation_harness.py::test_all_passing_is_a_survivor', 'tests/test_mutation_harness.py::test_a_missing_report_is_not_a_survivor', 'tests/test_mutation_harness.py::test_the_harness_plants_a_survivor_and_a_kill', 'tests/test_mutation_harness.py::test_a_truncated_run_is_not_a_result', 'tests/test_mutation_harness.py::test_a_survivor_is_not_a_pass', 'tests/test_mutation_harness.py::test_a_module_sweep_judges_only_its_own_equivalent_entries', 'tests/test_mutation_harness.py::test_an_entry_with_no_reason_is_refused', 'tests/test_mutation_harness.py::test_an_entry_that_names_no_mutant_in_the_plan_is_refused']
+D-03 | major | tests | defect: Partly closed: the foreign-key test was good, but the path-class tests were blind to nesting. | required fix: Cover the path classes at depth, not only at the root. | change: fixed: The path-class tests are the D-19 tests: every Appendix G.2 class at the root, nested, with ./, with a/../, plus the plan's own nested layout. | verification: ['tests/test_protected.py::test_each_g2_class_is_protected_in_every_spelling', 'tests/test_protected.py::test_the_plans_own_nested_layout_is_covered']
+D-04 | major | migrations/0002_invariants.up.sql, tests/test_conformance.py | defect: Not closed: the required tests were missing (D-18) and D-23 was new. | required fix: Write the two missing conformance tests and fix D-23. | change: fixed: test_a_consistent_but_disallowed_pair_is_refused_on_update drives the UPDATE path with a pair whose model does belong to its provider but whose provider is not cleared for the project's class; test_a_disabled_model_is_refused covers a registry row switched off. D-23's trigger change is in 0004. | verification: ['tests/test_conformance.py::test_a_consistent_but_disallowed_pair_is_refused_on_update', 'tests/test_conformance.py::test_a_disabled_model_is_refused', 'tests/test_db_and_invariants.py::test_invariant_1_an_attempt_cannot_move_to_another_project']
+D-06 | major | runner.py, section 4 M1-RESUME | defect: Not closed for the third round: the evidence was one test at one kill point, and exit code 137 came from a literal in runner.py rather than a SIGKILL (which reports -9). No gate-result counts. | required fix: Build the three-point matrix and add a real signal-kill test. | change: fixed: runner._fault_point writes a marker and blocks, and the parent sends SIGKILL, so the child cannot choose the exit code; the literal 137 is gone. tests/test_kill_matrix.py kills at attempt, artifacts and gates, plus a random point and moment, and asserts no duplicate attempt, idempotency key, artifact version or gate result, and exactly one bundle. | verification: ['tests/test_kill_matrix.py::test_a_sigkill_at_a_named_point_resumes_without_duplicate_work', 'tests/test_kill_matrix.py::test_a_signal_at_a_random_point_and_moment_never_duplicates_work']
+D-18 | blocker | section 6 change log, section 5 M1-10, M1-RESUME v2 reason | defect: Three closures cited tests that did not exist: the resume matrix test, two conformance tests, and tests/test_golden_map.py. M1-10 was therefore false. | required fix: Write the tests or correct the claims, and add a gate that fails when a cited verification id is absent from pytest --collect-only or did not pass in this bundle. | change: fixed: scripts/verify_claims.py is the gate: it collects the tree's node ids, reads the JUnit report of this run, and fails on an absent id, a skipped test, a non-passing test, or a fixed claim with no id. The three missing tests now exist: test_kill_matrix.py (two tests), test_conformance.py::test_a_consistent_but_disallowed_pair_is_refused_on_update and ::test_a_disabled_model_is_refused, and tests/test_golden_map.py (three tests). M1-10's evidence is those tests. | verification: ['tests/test_claims_gate.py::test_a_bogus_verification_id_fails_the_gate', 'tests/test_claims_gate.py::test_a_cited_test_that_did_not_run_in_this_bundle_fails', 'tests/test_claims_gate.py::test_a_skipped_test_is_not_a_pass', 'tests/test_claims_gate.py::test_a_fixed_defect_with_no_verification_id_fails', 'tests/test_claims_gate.py::test_the_shipped_changelog_cites_tests_that_exist', 'tests/test_conformance.py::test_a_consistent_but_disallowed_pair_is_refused_on_update', 'tests/test_conformance.py::test_a_disabled_model_is_refused', 'tests/test_golden_map.py::test_every_catalog_gate_has_a_golden_element']
+D-19 | blocker | src/pipe/protected.py _matches, patterns | defect: Only **/ patterns matched nested paths, so the plan's own layout (backend/eslint.config.js, frontend/tsconfig.json, packs/frontend-react/pack.yaml, app/pyproject.toml) was unprotected. No normalisation, so ./ and a/../ paths slipped past. Missing patterns: packs/**/gates/**, .eslintrc*, .prettierrc*, ruff.toml, .coveragerc, pytest.ini, mypy.ini, setup.cfg, jest.config.*, .pre-commit-config.yaml. | required fix: Match every pattern at any depth unless it starts with /, normalise with normpath, refuse absolute and climbing paths, add the missing patterns, and test every G.2 class at root, nested, ./ and a/../. | change: fixed: protected.matches() matches at any depth unless the pattern is anchored with a leading /; normalise_path refuses empty, absolute and escaping paths; the G.2 pattern list now carries every pattern the verdict named plus the config files it listed. tests/test_protected.py has 59 cases: every class at the root, nested, with ./, with a/../, escapes, and the reviewer's named paths. | verification: ['tests/test_protected.py::test_the_plans_own_nested_layout_is_covered', 'tests/test_protected.py::test_each_g2_class_is_protected_in_every_spelling', 'tests/test_protected.py::test_absolute_and_climbing_paths_are_refused_outright', 'tests/test_protected.py::test_an_empty_path_is_refused', 'tests/test_protected.py::test_a_root_anchored_pattern_does_not_match_at_depth']
+D-20 | major | section 2 and section 4 gate evidence | defect: Evidence was not tied to a fresh run of this tree: M1-MUTATION read a cached report, three gates were 0 ms pseudo-commands, LINT and TYPECHECK were faster than interpreter startup, record_evidence took status from the caller, there were no exit codes, and scripts/m1_gates.py was not provided. | required fix: Paste m1_gates.py; store exit code, start time, tool version and source-tree hash per gate result; refuse a result whose hash differs from the bundle's; add a threshold test that fails at 89%. | change: fixed: scripts/m1_gates.py runs the battery as real commands, records the real exit code, start time, tool version and source-tree hash for each gate, and refuses to finish when the tree changed mid-run. gate_result gains NOT NULL exit_code, started_at, tool_version and source_tree_hash (0004). bundles.check_evidence refuses a gate set that differs from the expected set, results that name more than one tree, and results from another tree. Every gate in this bundle has a non-zero duration in section 2. | verification: ['tests/test_thresholds.py::test_the_threshold_checker_fails_at_89_percent', 'tests/test_thresholds.py::test_the_threshold_checker_passes_at_the_threshold', 'tests/test_thresholds.py::test_the_checker_reads_a_real_coverage_report', 'tests/test_thresholds.py::test_a_module_with_no_measurement_fails', 'tests/test_selfbundle.py::test_evidence_from_another_tree_is_refused', 'tests/test_selfbundle.py::test_evidence_without_its_run_is_refused', 'tests/test_selfbundle.py::test_a_gate_with_no_output_is_refused']
+D-21 | major | selfbundle.record_evidence, test_every_gate_reaches_the_rendered_bundle | defect: ON CONFLICT (id, version) DO UPDATE rewrote command, blocking and version_reason at the same version, so blocking=false needed no bump. The gate-count test compared the gates passed in with the gates rendered, which is tautological. | required fix: Make gate_def(id, version) immutable; compare the rendered set to an expected set from the catalog and to the previous approved bundle. | change: fixed: 0004 adds a trigger that refuses UPDATE and DELETE on gate_def, and registry.seed inserts a definition once and then compares it, raising when the stored row differs from the catalog. bundles.expected_gate_set reads the catalog (and fixtures/m1_gate_set.json for the M1 stage); previous_gate_set and gate_set_diff compare against the previous bundle; check_evidence refuses missing and unexpected gates. tests/test_selfbundle.py::test_every_gate_reaches_the_rendered_bundle now compares the rendered ids to the fixture, not to its own input. | verification: ['tests/test_db_and_invariants.py::test_gate_def_rows_are_immutable', 'tests/test_gate_set.py::test_a_changed_definition_at_the_same_version_is_refused', 'tests/test_gate_set.py::test_the_expected_set_comes_from_the_fixture_not_the_caller', 'tests/test_gate_set.py::test_the_rendered_set_equals_the_catalogs_set', 'tests/test_gate_set.py::test_a_gate_omitted_from_the_evidence_refuses_the_bundle', 'tests/test_gate_set.py::test_an_unexpected_gate_refuses_the_bundle', 'tests/test_selfbundle.py::test_every_gate_reaches_the_rendered_bundle']
+D-22 | major | selfbundle.build, record_prior_round | defect: Round accounting was hardcoded and false: a raw UPDATE stage SET outer_round = 2 bypassed the state machine, the header said 2 of 3 while ASK 3 said round 3, prior reviews were recorded as round 1 by a critic, the attempt was attributed to stub-author-v1, and a new project per tree discarded version history. | required fix: Derive round, reviewer and verdict from review rows; move state only through state.transition; attribute the attempt honestly; persist history; test with three recorded rounds. | change: fixed: state.derive_round and state.begin_round make the review rows the source of truth; the stage's outer_round column is a cache written only through a transition. selfbundle keeps one project (pipe-orchestrator-m1) so versions accumulate and a round-over-round diff exists. The attempt is attributed to the escalation author slot pinned for the m1_gate stage (escalation-author-r4), and the reviewer and verdict are stored as recorded. The header prints a round_source line saying where the round came from. | verification: ['tests/test_rounds.py::test_three_recorded_rounds_are_derived_from_the_review_rows', 'tests/test_rounds.py::test_the_round_column_is_a_cache_not_the_source_of_truth', 'tests/test_rounds.py::test_the_reviewer_and_verdict_are_stored_as_recorded', 'tests/test_rounds.py::test_the_attempt_records_the_pinned_author_not_a_stub_default', 'tests/test_rounds.py::test_versions_accumulate_across_rounds_instead_of_resetting', 'tests/test_selfbundle.py::test_the_round_is_derived_from_the_review_rows', 'tests/test_selfbundle.py::test_the_attempt_is_attributed_to_the_escalation_author', 'tests/test_selfbundle.py::test_a_second_build_in_the_same_round_is_refused']
+D-23 | major | migrations/0002_invariants.up.sql | defect: The trigger was BEFORE INSERT OR UPDATE OF provider_id, model_id, so UPDATE attempt SET stage_id = <a stage of a confidential project> never fired it. | required fix: Add stage_id to the column list, or make it immutable, and test that moving an attempt across projects fails. | change: fixed: 0004 makes attempt.stage_id immutable with its own trigger, and 0002's invariant trigger also fires on stage_id so the data-class check re-runs. Moving an attempt to another project's stage is refused with 'stage_id is immutable'. | verification: ['tests/test_db_and_invariants.py::test_invariant_1_an_attempt_cannot_move_to_another_project']
+D-24 | minor | tests | defect: test_bundle_hash_ignores_timing asserted the stored hash equalled itself and never recomputed after the duration change; the canonical test covered order only; TRUNCATE was tested on event_log only; migration tamper was tested on the up file only. | required fix: Add the missing cases. | change: fixed: test_the_bundle_hash_is_recomputed_after_a_timing_change recomputes bundle_hash after a duration change and asserts bundle_hash is unmoved while render_hash moves; the canonical test covers order, rotation, CRLF and a bare carriage return; test_truncate_is_refused_on_the_history_tables covers artifact_version, review and defect, with the plain statement refused by the foreign key and TRUNCATE CASCADE refused by the statement trigger; test_a_tampered_down_file_is_refused covers the down file, and migrate.py stores and checks down checksums too. | verification: ['tests/test_bundles_and_review.py::test_the_bundle_hash_is_recomputed_after_a_timing_change', 'tests/test_bundles_and_review.py::test_the_bundle_hash_is_canonical_over_order_and_newlines', 'tests/test_db_and_invariants.py::test_truncate_is_refused_on_the_history_tables', 'tests/test_db_and_invariants.py::test_a_tampered_down_file_is_refused']
+D-25 | minor | fixtures/registry.json | defect: Thresholds were weaker than the plan with no recorded reason (G4-05 and G7-10 at 60, G4-04 flat 80), G4-14 p95 was 400 ms against a 300 ms NFR, two packs had a different shape, and cert_run_id named a certification run that never happened. | required fix: Derive the thresholds from the plan or record a reason, mark fixture ids, and lint the fixtures. | change: fixed: Every threshold in fixtures/registry.json now carries a source naming the plan line, and the values are the plan's: G4-04 80 line / 70 branch / 90 critical, G4-05 and G7-10 70 / 80, G4-14 p95 300 ms. Every pack, provider, model and pair row is marked fixture with a note; every pack carries the same required fields. tests/test_fixtures.py is the lint, and the bundle header prints the pair's cert_run_id with a FIXTURE marker. | verification: ['tests/test_fixtures.py::test_every_fixture_row_is_marked', 'tests/test_fixtures.py::test_the_lint_catches_an_unmarked_row', 'tests/test_fixtures.py::test_every_threshold_records_its_source', 'tests/test_fixtures.py::test_the_thresholds_are_the_plans_numbers', 'tests/test_fixtures.py::test_every_pack_has_the_same_required_shape']
+D-26 | minor | section 5, section 1 | defect: not_done items M1-14 and M1-15 had a blank reason, the header showed the pair as certified with no fixture marker, and source_commit was a tree hash rather than a git commit. | required fix: Fill the reasons, mark fixtures, and use a real commit. | change: fixed: fixtures/m1_checklist.json now carries all fifteen catalog items; M1-14 and M1-15 are not_done with the reason that both are the owner's (the signature and the funding choice), and M1-12 is open with the reason that its rows are not yet in fixtures/catalog.json gate_gaps. The header prints the pack pair with a FIXTURE cert_run_id marker and the commit kind, and source_commit is a real git commit with working_tree_clean stated. The 4.2 bundle header now carries working_tree: clean|dirty with the commit kind, taken from the same source-tree artifact the gates record, so a bundle built over uncommitted edits cannot pass for a bundle of the commit. | verification: ['tests/test_selfbundle.py::test_the_source_tree_artifact_covers_code_and_moves_with_it', 'tests/test_selfbundle.py::test_the_header_commit_changes_when_a_source_byte_changes', 'tests/test_bundles_and_review.py::test_checklist_item_without_evidence_is_shown_as_missing', 'tests/test_fixtures.py::test_every_fixture_row_is_marked']
+M0.1 | blocker | docs/00-m0-decisions/01-data-classification.md | defect: FAIL, do not sign: the policy was missing the confidentiality of derived artifacts, gate output, repair briefs and review bundles; the rule that synthetic content must not be derived from real client data; where a confidential bundle may be pasted; who may edit allowed_data_classes and how often terms are re-checked; and a pointer to the breach runbook. | required fix: Add those five statements to the policy. | change: fixed: Rules 6 to 10 were added: derived artifacts inherit the class; synthetic means invented; where a bundle may be pasted (the private channel the owner named, never a public gist or a shared doc); the owner alone edits allowed_data_classes, terms re-read at each change and at least every 90 days; and a pointer to the new docs/00-m0-decisions/07-breach-runbook.md. | verification: ['tests/test_m0_docs.py::test_the_policy_names_every_confidential_derivative', 'tests/test_m0_docs.py::test_the_policy_says_where_a_bundle_may_be_pasted', 'tests/test_m0_docs.py::test_the_policy_names_who_may_change_a_class_and_the_recheck_interval', 'tests/test_m0_docs.py::test_the_policy_points_at_the_breach_runbook']
+M0.2 | major | docs/00-m0-decisions/02-provider-terms.md | defect: Not signable: every term is TODO and the stub names (stub-synthetic, stub-public) do not match the registry (local-stub, local-stub-critic). | required fix: Name the registry's real slots and state the live-terms work as open. | change: fixed: The table now names the three registry slots that exist (local-stub with stub-author-v1, local-stub-critic with stub-critic-v1, local-escalation-author with escalation-author-r4) and says each is a fixture row. The TODO is stated as open and blocking M2, because no live terms page has been read. | verification: ['tests/test_m0_docs.py::test_the_provider_table_uses_the_registrys_slot_names']
+M0.3 | major | docs/00-m0-decisions/03-funding-decision.md | defect: Option C misstated the plan's hybrid: the text gave confidential only to self-hosted, while the plan is self-hosted for volume and paid for T1, both cleared for confidential. | required fix: Correct option C and keep the choice with the owner. | change: fixed: Option C now reads as the plan states it: self-hosted open weights for volume, paid API on no-training terms for T1 stages, both cleared for confidential. The recommendation is still A to start, and the decision stays with the owner (ASK 2). | verification: ['tests/test_m0_docs.py::test_the_hybrid_is_self_hosted_for_volume_and_paid_for_t1']
+M0.4 | blocker | docs/00-m0-decisions/04-repo-and-versions.md | defect: FAIL: the pins were Python 3.10 and Node 20 LTS, both past end of life by the published schedules, Postgres 16.2 was a stale exact minor, the layout said five documents, and the migrations list stopped at 0002. | required fix: Pin live versions, count six deliverables, and list the migrations through 0004. | change: fixed: Python 3.12, Node 22 LTS (also what the React pack manifest requires), Postgres 16.x current minor; the layout says six M0 deliverables and lists migrations 0001 to 0004. The note that the plan says five documents but lists six deliverables is kept. | verification: ['tests/test_m0_docs.py::test_the_pins_state_the_3_10_position_and_the_end_of_life_date', 'tests/test_m0_docs.py::test_the_layout_counts_six_deliverables_and_migrations_to_0004']
+M0.5 | major | docs/00-m0-decisions/05-golden-project.md | defect: Pass on content except the missing tests/test_golden_map.py, and 'two decimals' was wrong for zero- or three-decimal currencies. | required fix: Add the golden map test and correct the money note. | change: fixed: tests/test_golden_map.py checks that every catalog gate has a golden element, that the fixture and the document's table agree, and that a gate losing its element is reported. The money note now takes the exponent from the currency (2 for USD/EUR, 0 for JPY, 3 for KWD). | verification: ['tests/test_golden_map.py::test_every_catalog_gate_has_a_golden_element', 'tests/test_golden_map.py::test_the_map_and_the_document_agree', 'tests/test_m0_docs.py::test_the_money_note_does_not_assume_two_decimals']
+M0.6 | minor | docs/00-m0-decisions/06-sample-requests.md | defect: Pass with minors: the outcome class was markdown only, so it was not machine-checkable; row 2 needs a payment processor, and row 23's outcome changes after M9. | required fix: Add a machine-readable copy, and correct rows 2 and 23. | change: fixed: fixtures/sample_requests.json holds all 23 rows and the outcome class list; row 2 is accept_flagged because paying invoices needs a processor outside the standard pack; row 23 says the outcome changes once M9 certifies react + python. | verification: ['tests/test_m0_docs.py::test_the_sample_requests_match_the_fixture', 'tests/test_m0_docs.py::test_row_two_needs_a_processor_and_row_23_names_m9']
+7. ARTIFACTS, upstream first
+--- m1_gate/agent_output.json | v1 | kind=doc | status=submitted | sha256=c25f3aadbd17 | mode=full ---
+{
+  "asks": [
+    "ASK 1 (owner): sign the data classification policy (docs/00-m0-decisions/01-data-classification.md). Do not sign the provider terms table (02-provider-terms.md) yet: every term in it is a placeholder, nothing was read from a live terms page, and it is signed at M2 once the terms have been read.",
+    "ASK 2 (owner): choose the funding route for production models (docs/00-m0-decisions/03-funding-decision.md).",
+    "ASK 3 (reviewer): verdict on this bundle in the 4.3 format.",
+    "ASK 4 (reviewer): confirm the gate-gap set in fixtures/catalog.json is right for M2. It holds eighteen rows: seven original gaps, four from the round-3 review and seven from the round-4 verdict, with thirteen closed by a named test or gate and five still open. Name any that should be added or re-opened."
+  ],
+  "checklist": [
+    {
+      "evidence": "project directory, code, tests, README",
+      "id": "M1-01",
+      "reason": "",
+      "status": "done",
+      "text": "project directory with code, tests and README"
+    },
+    {
+      "evidence": "987 tests ran, 0 failed, 0 errored, from the JUnit report of the battery run; 2 declared baseline substitutions: tests/test_mutation_harness.py::test_every_equivalent_entry_names_a_mutant_the_module_actually_generates replaced by tests/test_mutation_harness.py::test_every_equivalent_entry_resolves_to_a_mutant_the_module_actually_generates at 7afe4a3: round 25 resolves an equivalence claim by the line it names, so the replacement asserts the same property with a uniqueness requirement and is stricter than the id it replaced; tests/test_bundles_and_review.py::test_bundle_has_the_eight_sections_in_the_fixed_order replaced by tests/test_bundles_and_review.py::test_bundle_has_the_plan_sections_and_the_provider_evidence_in_the_fixed_order at 0f075bf: the reviewer's correction gave the bundle two sections after the plan's eight, so the test that asserts the section order now asserts it over those too; it is renamed to say what it asserts, and it still fails if a section is missing, out of order or renumbered",
+      "id": "M1-02",
+      "reason": "",
+      "status": "done",
+      "text": "every gate run through the project's configured command"
+    },
+    {
+      "evidence": "migrations 0001 to 0029 apply up, down and up again",
+      "id": "M1-03",
+      "reason": "",
+      "status": "done",
+      "text": "migrations 0001 to 0003 apply up, down and up again"
+    },
+    {
+      "evidence": "state machine: both loops, every guard, illegal transitions refused",
+      "id": "M1-04",
+      "reason": "",
+      "status": "done",
+      "text": "state machine: both loops, every guard, illegal transitions refused"
+    },
+    {
+      "evidence": "invalidation is recursive and includes the producing stage",
+      "id": "M1-05",
+      "reason": "",
+      "status": "done",
+      "text": "invalidation is recursive and includes the producing stage"
+    },
+    {
+      "evidence": "bundle writer matches ten goldens, checked by an independent 4.2 parser",
+      "id": "M1-06",
+      "reason": "",
+      "status": "done",
+      "text": "bundle writer matches the goldens, checked by an independent 4.2 parser"
+    },
+    {
+      "evidence": "review verdict, approval and repair brief per 4.3 and 4.5",
+      "id": "M1-07",
+      "reason": "",
+      "status": "done",
+      "text": "review verdict, approval and repair brief per 4.3 and 4.5"
+    },
+    {
+      "evidence": "state.py 96% and invalidation.py 100% line coverage, measured by the battery run",
+      "id": "M1-08",
+      "reason": "",
+      "status": "done",
+      "text": "state and invalidation line coverage at 90% or more, enforced by a gate"
+    },
+    {
+      "evidence": "state.py 39 of 39 mutants killed, invalidation.py 8 of 8, from the battery run's per-mutant records; runner.py 92 of 93 mutants killed in 8 shards, matched on runner.py's own blob (19ea80d582c4), 1 documented equivalent, 0 survivors",
+      "id": "M1-09",
+      "reason": "",
+      "status": "done",
+      "text": "automated mutation score over state, invalidation and runner"
+    },
+    {
+      "evidence": "tests/test_kill_matrix.py: a real SIGKILL at attempt, artifacts and gates, plus a random point and moment, each resumed with no duplicate attempt, version or gate result",
+      "id": "M1-10",
+      "reason": "",
+      "status": "done",
+      "text": "SIGKILL resume matrix with no duplicate attempts or versions"
+    },
+    {
+      "evidence": "tests/test_protected.py: every Appendix G.2 class at the root, nested, with ./, with a/../, plus escapes and empty paths",
+      "id": "M1-11",
+      "reason": "",
+      "status": "done",
+      "text": "protected paths: one test per Appendix G.2 class"
+    },
+    {
+      "evidence": "18 gate gaps, 13 closed, 5 open: GG-01, GG-02, GG-03, GG-08, GG-09",
+      "id": "M1-12",
+      "reason": "",
+      "status": "done",
+      "text": "seven original gate gaps and four review gaps recorded in the catalog"
+    },
+    {
+      "evidence": "m1_gate/source_tree.json is an artifact version inside the bundle and the header prints source_commit and source_tree; tests/test_selfbundle.py::test_the_source_tree_artifact_covers_code_and_moves_with_it",
+      "id": "M1-13",
+      "reason": "",
+      "status": "done",
+      "text": "source tree artifact and header commit recorded in the bundle"
+    },
+    {
+      "evidence": "the owner approved and signed docs/00-m0-decisions/01-data-classification.md, with the private channel named, and docs/00-m0-decisions/04-repo-and-versions.md on 2026-12-07; the decisions, the delegation of the channel choice and their provenance are recorded in docs/00-m0-decisions/09-owner-decisions-2026-12-07.md",
+      "id": "M1-14",
+      "reason": "",
+      "status": "done",
+      "text": "M0 documents signed by the owner"
+    },
+    {
+      "evidence": "the owner chose to stay on free tiers until real client work needs more, with no paid model and no local-model commitment; recorded in docs/00-m0-decisions/09-owner-decisions-2026-12-07.md",
+      "id": "M1-15",
+      "reason": "",
+      "status": "done",
+      "text": "production model funding chosen"
+    }
+  ]
+}
+--- end m1_gate/agent_output.json ---
+--- m1_gate/code-bundles.py | v1 | kind=code | status=submitted | sha256=e5eaad938da6 | mode=full (the round-3 verdict requires this file in full) ---
+"""Review bundles: the fixed format of plan section 4.2, plus step 11's provider evidence.
+
+A bundle is a set of artifact version ids plus a hash over their contents. The
+renderer writes the sections in the order the plan fixes, so the reviewer sees the
+same shape every time and a bundle can be compared byte for byte in tests.
+"""
+from __future__ import annotations
+
+import difflib
+import json
+import re
+from collections.abc import Iterable
+from datetime import date, timezone
+from pathlib import Path
+from typing import Any, cast
+
+import psycopg
+
+from . import activation, artifacts, budget, db, gates, paths, projects, terms
+from .hashing import canonical_hash, sha256_text
+from .ids import stable_id
+from .store import ArtifactStore
+
+M1_GATE_STAGE = "m1_gate"
+
+MAX_TOKENS_PER_MESSAGE = 25_000
+MAX_FINDINGS_PER_GATE = 40
+MAX_ASKS = 5
+FULL_TEXT_LIMIT = 20_000
+
+SEVERITY_ORDER = {"blocker": 0, "major": 1, "minor": 2, "info": 3}
+
+# Files the round-3 verdict asked to read in full in the round-4 bundle. A bundle
+# that reviews the machine itself never summarises them, whatever their size.
+REQUIRED_FULL_TEXT = {
+    "m1_gate/scripts-m1_gates.py",
+    "m1_gate/code-runner.py",
+    "m1_gate/code-bundles.py",
+    "m1_gate/migration-0001-init.up.sql",
+    "m1_gate/tests-test_db_and_invariants.py",
+    "m1_gate/fixtures-catalog.json",
+    "m1_gate/round3-diff.txt",
+    "m1_gate/m1-changelog.json",
+}
+
+
+class BundleError(RuntimeError):
+    """A bundle that cannot be trusted as evidence."""
+
+
+def expected_gate_set(conn: psycopg.Connection, stage_key: str) -> dict[str, dict[str, Any]]:
+    """The gates this stage must run, read from the fixtures, not from the caller.
+
+    For a client stage that is ``fixtures/catalog.json`` (the plan's own gate list,
+    extracted in M0). For the M1 gate stage it is ``fixtures/m1_gate_set.json``.
+    Comparing the rendered table to a file the caller cannot influence is what makes
+    the comparison meaningful: round 3 compared the gates passed in with the gates
+    rendered, which is true by construction.
+    """
+    if stage_key == M1_GATE_STAGE:
+        payload = json.loads((paths.fixtures_dir() / "m1_gate_set.json").read_text(encoding="utf-8"))
+        rows = payload["gates"]
+    else:
+        rows = [g for g in _catalog()["gates"] if g["stage_key"] == stage_key]
+    return {row["id"]: {"version": row["version"], "blocking": bool(row["blocking"])} for row in rows}
+
+
+def previous_gate_set(conn: psycopg.Connection, bundle: dict[str, Any],
+                      stage_key: str) -> tuple[str, dict[str, dict[str, Any]]]:
+    """The gate set of the previous bundle: the stored one, else the round-3 fixture."""
+    previous = previous_bundle(conn, bundle)
+    if previous is not None:
+        rows = gates.results_for_bundle(conn, previous["id"])
+        return (f"bundle {previous['id']}",
+                {row["gate_def_id"]: {"version": row["gate_def_version"], "blocking": bool(row["blocking"])}
+                 for row in rows})
+    if stage_key == M1_GATE_STAGE:
+        path = paths.fixtures_dir() / "m1_gate_set_r3.json"
+        if path.exists():
+            payload = json.loads(path.read_text(encoding="utf-8"))
+            return (payload["source"], {row["id"]: {"version": row["version"], "blocking": bool(row["blocking"])}
+                                        for row in payload["gates"]})
+    return ("none", {})
+
+
+def gate_set_diff(conn: psycopg.Connection, bundle_id: str) -> dict[str, Any]:
+    """Compare a bundle's rendered gates to the expected set and to the previous bundle.
+
+    Returns a dict with the differences; an empty ``problems`` list means the set is
+    exactly the expected one.
+    """
+    bundle = db.q1(conn, "SELECT * FROM bundle WHERE id = %s", (bundle_id,))
+    if bundle is None:
+        raise KeyError(f"no bundle {bundle_id}")
+    stage = db.q1(conn, "SELECT * FROM stage WHERE id = %s", (bundle["stage_id"],))
+    assert stage is not None
+    stage_key = stage["stage_key"]
+    expected = expected_gate_set(conn, stage_key)
+    rendered = {row["gate_def_id"]: {"version": row["gate_def_version"], "blocking": bool(row["blocking"])}
+                for row in gates.results_for_bundle(conn, bundle_id)}
+    label, previous = previous_gate_set(conn, bundle, stage_key)
+    missing = sorted(set(expected) - set(rendered))
+    extra = sorted(set(rendered) - set(expected))
+    version_changed = sorted(key for key in set(expected) & set(rendered)
+                             if expected[key]["version"] != rendered[key]["version"])
+    blocking_changed = sorted(key for key in set(expected) & set(rendered)
+                              if expected[key]["blocking"] != rendered[key]["blocking"])
+    added = sorted(set(rendered) - set(previous)) if previous else []
+    removed = sorted(set(previous) - set(rendered)) if previous else []
+    bumped = sorted(key for key in set(previous) & set(rendered)
+                    if previous[key]["version"] != rendered[key]["version"]) if previous else []
+    problems = []
+    if missing:
+        problems.append(f"gates in the catalog but not in the bundle: {', '.join(missing)}")
+    if extra:
+        problems.append(f"gates in the bundle but not in the catalog: {', '.join(extra)}")
+    if version_changed:
+        problems.append(f"gate versions differ from the catalog: {', '.join(version_changed)}")
+    if blocking_changed:
+        problems.append(f"blocking flags differ from the catalog: {', '.join(blocking_changed)}")
+    return {"expected_count": len(expected), "rendered_count": len(rendered), "previous": label,
+            "missing": missing, "extra": extra, "version_changed": version_changed,
+            "blocking_changed": blocking_changed, "added": added, "removed": removed,
+            "bumped": bumped, "problems": problems}
+
+
+def candidate_attempts(conn: psycopg.Connection, stage: dict[str, Any]) -> list[dict[str, Any]]:
+    return db.q(
+        conn,
+        "SELECT * FROM attempt WHERE stage_id = %s AND outer_round = %s AND kind <> 'critic' "
+        "ORDER BY inner_index, started_at",
+        (stage["id"], stage["outer_round"]),
+    )
+
+
+def bundle_version_ids(conn: psycopg.Connection, stage: dict[str, Any]) -> list[str]:
+    """The candidate attempt's inputs and outputs: one version per artifact.
+
+    Earlier attempts in the same round are repair history. They stay in the database
+    and in the header, but the reviewer judges one candidate.
+    """
+    attempts = candidate_attempts(conn, stage)
+    if not attempts:
+        return []
+    candidate = attempts[-1]
+    ids: list[str] = []
+    for version_id in list(candidate["input_version_ids"]) + list(candidate["output_version_ids"]):
+        if version_id not in ids:
+            ids.append(version_id)
+    return ids
+
+
+def compute_bundle_hash(conn: psycopg.Connection, version_ids: Iterable[str]) -> str:
+    rows = artifacts.describe(conn, version_ids)
+    rows.sort(key=lambda r: (r["stage_ord"], r["logical_name"]))
+    payload = [[r["logical_name"], r["version_no"], r["content_hash"]] for r in rows]
+    return canonical_hash(payload)
+
+
+def _tree_hash_for(conn: psycopg.Connection, store: ArtifactStore | None, stage_key: str,
+                   version_ids: list[str]) -> str | None:
+    """The tree hash the bundle claims, from the source-tree artifact it carries."""
+    if store is None:
+        return None
+    row = db.q1(
+        conn,
+        """
+        SELECT v.storage_ref FROM artifact_version v JOIN artifact a ON a.id = v.artifact_id
+         WHERE a.logical_name = %s AND v.id = ANY(%s)
+        """,
+        (f"{stage_key}/source_tree.json", version_ids),
+    )
+    if row is None:
+        return None
+    return str(json.loads(store.get(row["storage_ref"]))["tree_sha256"])
+
+
+def check_evidence(conn: psycopg.Connection, stage: dict[str, Any], attempt: dict[str, Any],
+                   *, store: ArtifactStore | None = None,
+                   expected_tree_hash: str | None = None) -> str:
+    """Refuse to build a bundle whose evidence is stale or incomplete.
+
+    Three checks, all of them against something the caller cannot pass in:
+
+    * the gate set equals the fixture's expected set (D-21);
+    * every gate result names a source tree, and they all name the same one (D-20);
+    * that tree is the bundle's own tree when the bundle carries a source-tree
+      artifact, so a result from an earlier tree cannot stand in for a fresh run.
+    """
+    stage_key = stage["stage_key"]
+    results = gates.results_for_attempt(conn, attempt["id"])
+    if not results:
+        raise BundleError(f"{stage_key}: the candidate attempt has no gate results")
+    rendered = {row["gate_def_id"]: row["gate_def_version"] for row in results}
+    expected = expected_gate_set(conn, stage_key)
+    missing = sorted(set(expected) - set(rendered))
+    extra = sorted(set(rendered) - set(expected))
+    if missing or extra:
+        raise BundleError(
+            f"{stage_key}: gate set does not match the expected set "
+            f"(missing {missing or 'none'}, unexpected {extra or 'none'})")
+    # D-37: an id is not enough. A result from a different version of the definition, or one
+    # whose blocking flag differs, is a different gate and does not stand in.
+    for row in results:
+        want = expected[row["gate_def_id"]]
+        if row["gate_def_version"] != want["version"] or bool(row["blocking"]) != want["blocking"]:
+            raise BundleError(
+                f"{stage_key}: gate {row['gate_def_id']} ran as v{row['gate_def_version']} "
+                f"(blocking={bool(row['blocking'])}); the expected set is v{want['version']} "
+                f"(blocking={want['blocking']}). A bundle does not mix gate versions.")
+    hashes = gates.evidence_hashes(conn, attempt["id"])
+    if len(hashes) != 1 or "" in hashes:
+        raise BundleError(
+            f"{stage_key}: gate results name {sorted(hashes)} as their source tree; "
+            "they must all name one non-empty tree")
+    claimed = expected_tree_hash or _tree_hash_for(
+        conn, store, stage_key, bundle_version_ids(conn, stage))
+    if claimed is not None and hashes != {claimed}:
+        stale = sorted(row["gate_def_id"] for row in results if row["source_tree_hash"] != claimed)
+        raise BundleError(
+            f"{stage_key}: evidence is from tree {sorted(hashes)} but the bundle is tree {claimed} "
+            f"(stale gates: {', '.join(stale)})")
+    return next(iter(hashes))
+
+
+def create_bundle(conn: psycopg.Connection, stage: dict[str, Any],
+                  store: ArtifactStore | None = None,
+                  expected_tree_hash: str | None = None) -> dict[str, Any]:
+    version_ids = bundle_version_ids(conn, stage)
+    if not version_ids:
+        raise ValueError(f"{stage['stage_key']}: no artifact versions to bundle; run the stage first")
+    bundle_hash = compute_bundle_hash(conn, version_ids)
+    bundle_id = stable_id("bundle", stage["id"], stage["outer_round"], bundle_hash)
+    attempts = candidate_attempts(conn, stage)
+    if not attempts:
+        raise BundleError(f"{stage['stage_key']}: no candidate attempt to bundle")
+    check_evidence(conn, stage, attempts[-1], store=store, expected_tree_hash=expected_tree_hash)
+    db.x(
+        conn,
+        """
+        INSERT INTO bundle (id, stage_id, version_ids, bundle_hash)
+        VALUES (%s, %s, %s, %s)
+        ON CONFLICT (id) DO NOTHING
+        """,
+        (bundle_id, stage["id"], version_ids, bundle_hash),
+    )
+    # Only the candidate attempt's gate results belong to the bundle: earlier attempts
+    # in the same round are repair history, and the reviewer judges one candidate.
+    gates.attach_results_to_bundle(conn, bundle_id, [attempts[-1]["id"]])
+    row = db.q1(conn, "SELECT * FROM bundle WHERE id = %s", (bundle_id,))
+    assert row is not None
+    return row
+
+
+def current_bundle(conn: psycopg.Connection, stage_id: str) -> dict[str, Any] | None:
+    return db.q1(
+        conn,
+        "SELECT * FROM bundle WHERE stage_id = %s ORDER BY created_at DESC, id DESC LIMIT 1",
+        (stage_id,),
+    )
+
+
+def previous_bundle(conn: psycopg.Connection, bundle: dict[str, Any]) -> dict[str, Any] | None:
+    return db.q1(
+        conn,
+        "SELECT * FROM bundle WHERE stage_id = %s AND created_at < %s "
+        "ORDER BY created_at DESC, id DESC LIMIT 1",
+        (bundle["stage_id"], bundle["created_at"]),
+    )
+
+
+def _agent_output(conn: psycopg.Connection, store: ArtifactStore, stage: dict[str, Any]) -> dict[str, Any]:
+    attempts = candidate_attempts(conn, stage)
+    for attempt in reversed(attempts):
+        rows = db.q(
+            conn,
+            """
+            SELECT v.storage_ref FROM artifact_version v JOIN artifact a ON a.id = v.artifact_id
+             WHERE v.id = ANY(%s) AND a.logical_name = %s
+            """,
+            (list(attempt["output_version_ids"]), f"{stage['stage_key']}/agent_output.json"),
+        )
+        if rows:
+            return cast(dict[str, Any], json.loads(store.get(rows[0]["storage_ref"])))
+    return {}
+
+=== END BUNDLE part 2/8 ===

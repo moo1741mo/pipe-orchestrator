@@ -1,0 +1,1087 @@
+=== REVIEW BUNDLE part 1/8 ===
+1. HEADER
+project_id: 33bc6006-243c-5b1f-bf66-c3cf69dbb111
+project_name: pipe-orchestrator-m1
+data_class: synthetic
+stage: m1_gate
+outer_round: 4 (escalation round beyond the 3-round limit, plan 4.4 level 1)
+bundle_hash: 80bdd9b3921bca4a884dcb8b869d4025babc2282794fd3fa7042d990ba98b779
+hash_rule: bundle_hash = sha256 over the candidate's sorted artifact versions (logical_name, version_no, content_hash), per plan 2.6/2.7; render_hash = sha256 of this rendered text and is stored on the bundle row, so timing text never moves bundle_hash
+input_brief: this stage takes none
+source_commit: 1c343d3fcb1ef5be703171058e4da2a8a7fa78f2
+source_tree: 4b197205ccaaf8733ab0519d7500860417574044eb2d58c372f0ed2a88acfe62 files=364
+working_tree: clean (git)
+providers: activated groq, openrouter; dormant (implemented, not activated) local-escalation-author, local-stub, local-stub-critic; terms reviewed none; terms draft, no owner review groq, local-escalation-author, local-stub, local-stub-critic, openrouter; the evidence is section 9, the token arithmetic section 10
+live_validation: available (32 gate rows, each a live run with an exit code and a start time)
+pack_pair: frontend-react@1.0.0 + backend-node@1.0.0 (certified 2026-12-05T00:00:00Z; FIXTURE cert_run_id=cert-golden-react-node-1: no certification run has happened, certification is M6 work)
+pipeline_version: m1
+inner_repairs_used: 0 of 3
+rounds_so_far: 4 (escalation round beyond the 3-round limit, plan 4.4 level 1)
+round_source: outer_round is derived from the review rows for this stage (one row per review, highest round + 1 for the next bundle), not from a counter
+attempts:
+--- model deviations ---
+served calls in this round: 1 (live 0, stub 1, browser 0)
+deviating served calls: 0 (live 0, stub 0, browser 0)
+zero-deviation statement: no attempt in this round served a model other than the one it was pinned to, so there is no deviating served call to enumerate.
+- id=51138e13-a011-542b-9003-c901fb210b59 kind=author round=4 inner=0 tier=T1 provider=local-escalation-author model=escalation-author-r4 family=escalation-author-r4 status=ok error_class=- retries=0 pack=- pinned=escalation-author-r4@local-escalation-author serving=escalation-author-r4@local-escalation-author transport=stub deviation=no prompt_hash=ed4cf934facd input_bundle_hash=4b197205ccaa
+--- routing decision ---
+none recorded for this round: no attempt in this round reached the router
+
+2. GATE SUMMARY TABLE
+gate_id | blocking | status | blocker | major | minor | duration_ms | gate_def_version
+M1-BUNDLE-GOLDEN | yes | pass | 0 | 0 | 0 | 5916 | 1
+M1-CHECKLIST | yes | pass | 0 | 0 | 0 | 178 | 2
+M1-CLAIMS | yes | pass | 0 | 0 | 0 | 619 | 1
+M1-COVERAGE | yes | pass | 0 | 0 | 0 | 397715 | 2
+M1-COVERAGE-INVALIDATION | yes | pass | 0 | 0 | 0 | 34 | 2
+M1-COVERAGE-STATE | yes | pass | 0 | 0 | 0 | 35 | 2
+M1-GATE-SET | yes | pass | 0 | 0 | 0 | 141 | 1
+M1-INVARIANTS | yes | pass | 0 | 0 | 0 | 7137 | 2
+M1-INVENTORY | yes | pass | 0 | 0 | 0 | 145 | 1
+M1-LINT | yes | pass | 0 | 0 | 0 | 45 | 1
+M1-MIGRATIONS | yes | pass | 0 | 0 | 0 | 364 | 2
+M1-MUTATION-INVALIDATION | yes | pass | 0 | 0 | 0 | 147687 | 2
+M1-MUTATION-INVENTORY | yes | pass | 0 | 0 | 0 | 78898 | 1
+M1-MUTATION-RUNNER-S1 | yes | pass | 0 | 0 | 0 | 259817 | 1
+M1-MUTATION-RUNNER-S2 | yes | pass | 0 | 0 | 0 | 241358 | 1
+M1-MUTATION-RUNNER-S3 | yes | pass | 0 | 0 | 0 | 312902 | 1
+M1-MUTATION-RUNNER-S4 | yes | pass | 0 | 0 | 0 | 200766 | 1
+M1-MUTATION-RUNNER-S5 | yes | pass | 0 | 0 | 0 | 222667 | 1
+M1-MUTATION-RUNNER-S6 | yes | pass | 0 | 0 | 0 | 174473 | 1
+M1-MUTATION-RUNNER-S7 | yes | pass | 0 | 0 | 0 | 241105 | 1
+M1-MUTATION-RUNNER-S8 | yes | pass | 0 | 0 | 0 | 254237 | 1
+M1-MUTATION-SELFTEST | yes | pass | 0 | 0 | 0 | 104268 | 1
+M1-MUTATION-STATE | yes | pass | 0 | 0 | 0 | 332409 | 2
+M1-PROTECTED-PATHS | yes | pass | 0 | 0 | 0 | 2885 | 2
+M1-RESUME | yes | pass | 0 | 0 | 0 | 6897 | 3
+M1-ROUNDS | yes | pass | 0 | 0 | 0 | 4989 | 1
+M1-SCHEMA-EQUALITY | yes | pass | 0 | 0 | 0 | 382 | 1
+M1-SECRETS | yes | pass | 0 | 0 | 0 | 1774 | 1
+M1-SELFBUNDLE | yes | pass | 0 | 0 | 0 | 5522 | 1
+M1-TESTS | yes | pass | 0 | 0 | 0 | 371798 | 3
+M1-THRESHOLDS | yes | pass | 0 | 0 | 0 | 542 | 1
+M1-TYPECHECK | yes | pass | 0 | 0 | 0 | 1445 | 1
+version reason M1-CHECKLIST v2: v2 (checklist ordering leg): the reason now matches the code. D-49 made the checker resolve the committed pointer under var/delta/checklist-run.txt and fail closed instead of reading the newest run, and this reason still said 'the newest run'. It also states what the checker now does: the tree-derived lines are validated against this tree's inventory and the rest against the run the pointer names
+version reason M1-CLAIMS v1: new in round 4: D-18, no claim without a test that exists and passed in this bundle
+version reason M1-COVERAGE v2: v2 (round 4): also writes coverage.xml, which the threshold gates read
+version reason M1-COVERAGE-INVALIDATION v2: v2 (round 4): a real command with a real exit code
+version reason M1-COVERAGE-STATE v2: v2 (round 4): a real command with a real exit code, not a 0 ms pseudo-gate
+version reason M1-GATE-SET v1: new in round 4: gate gap 'gate-set diff against the previous approved bundle'
+version reason M1-INVARIANTS v2: v2 (round 4): adds the stage_id trigger (D-23), gate_def immutability (D-21), TRUNCATE on the history tables and down-file tamper (D-24)
+version reason M1-INVENTORY v1: new in the checklist ordering leg: the migration range and the gate-gap count are read from the tree and validated against a second, independent reading of the same directory. It reads no run, so it is the one gate that can run before the suite and before any battery exists, which is what makes generation precede validation
+version reason M1-MIGRATIONS v2: v2 (round 4): a real script with a real exit code, not a 0 ms pseudo-gate
+version reason M1-MUTATION-INVALIDATION v2: v2 (round 4): same harness, second module. runner.py is NOT mutated in this battery: it has 37 mutants and one mutant's kill suite takes about 9 seconds, so a complete run is about six minutes and cannot finish inside this environment's per-command limit. The harness supports it with --module runner.py; the round-4 summary records the gap rather than a weaker claim
+version reason M1-MUTATION-INVENTORY v1: new in the checklist ordering leg: the inventory's rules (a stray file, a duplicate round, two names for one round, a missing round, a round with one direction, the order taken from the integer prefix) are what make the generated pointer trustworthy, so they are mutated like any other module and every mutant must die
+version reason M1-MUTATION-RUNNER-S1 v1: new in the hand-fixed delta: D-33. runner.py's 37 mutants do not fit one command's time limit, so the module is mutated in fixed shards that together cover every mutant; a shard that does not run all of its mutants exits non-zero
+version reason M1-MUTATION-RUNNER-S2 v1: new in the hand-fixed delta: D-33. runner.py's 37 mutants do not fit one command's time limit, so the module is mutated in fixed shards that together cover every mutant; a shard that does not run all of its mutants exits non-zero
+version reason M1-MUTATION-RUNNER-S3 v1: new in the hand-fixed delta: D-33. runner.py's 37 mutants do not fit one command's time limit, so the module is mutated in fixed shards that together cover every mutant; a shard that does not run all of its mutants exits non-zero
+version reason M1-MUTATION-RUNNER-S4 v1: new in the hand-fixed delta: D-33. runner.py's 37 mutants do not fit one command's time limit, so the module is mutated in fixed shards that together cover every mutant; a shard that does not run all of its mutants exits non-zero
+version reason M1-MUTATION-RUNNER-S5 v1: new in the hand-fixed delta: D-33. runner.py's 37 mutants do not fit one command's time limit, so the module is mutated in fixed shards that together cover every mutant; a shard that does not run all of its mutants exits non-zero
+version reason M1-MUTATION-RUNNER-S6 v1: new in the hand-fixed delta: D-33. runner.py's 37 mutants do not fit one command's time limit, so the module is mutated in fixed shards that together cover every mutant; a shard that does not run all of its mutants exits non-zero
+version reason M1-MUTATION-RUNNER-S7 v1: new in the hand-fixed delta: D-33. runner.py's 37 mutants do not fit one command's time limit, so the module is mutated in fixed shards that together cover every mutant; a shard that does not run all of its mutants exits non-zero
+version reason M1-MUTATION-RUNNER-S8 v1: new in the hand-fixed delta: D-33. runner.py's 37 mutants do not fit one command's time limit, so the module is mutated in fixed shards that together cover every mutant; a shard that does not run all of its mutants exits non-zero
+version reason M1-MUTATION-SELFTEST v1: new in round 4: gate gap 'harness self-test with a planted survivor'
+version reason M1-MUTATION-STATE v2: v2 (round 4): mutates at AST positions, runs the tests itself, records survivors honestly; no --report over a cache from an earlier run. One module per gate, because a whole-tree run does not fit one command's time limit
+version reason M1-PROTECTED-PATHS v2: v2 (round 4): any-depth matching, normalisation, escapes and the missing patterns
+version reason M1-RESUME v3: v3 (round 4): a real SIGKILL of a child process at three named points and a random-time loop, with attempt, version, idempotency-key and gate-result counts
+version reason M1-ROUNDS v1: new in round 4: D-22, three recorded rounds and an honest attribution
+version reason M1-SCHEMA-EQUALITY v1: new in round 4: gate gap 'schema equality after down and up'
+version reason M1-SECRETS v1: new with the provider activation: a key was carried by hand while the credential path was being set up, so the check that no artifact can carry one is a gate in this battery rather than a promise in a document
+version reason M1-TESTS v3: v3 (round 4): writes a JUnit report so M1-CLAIMS can prove each cited test exists and passed in this run
+version reason M1-THRESHOLDS v1: new in round 4: gate gap 'threshold gates that fail below the threshold'
+gate set: 32 rendered, 32 expected from the catalog; missing none, unexpected none, version changed none
+gate set diff vs previous (docs/M1-review-bundle-round3.txt, section 2 (the table the round-3 reviewer saw)): added ['M1-CHECKLIST', 'M1-CLAIMS', 'M1-GATE-SET', 'M1-INVENTORY', 'M1-MUTATION-INVALIDATION', 'M1-MUTATION-INVENTORY', 'M1-MUTATION-RUNNER-S1', 'M1-MUTATION-RUNNER-S2', 'M1-MUTATION-RUNNER-S3', 'M1-MUTATION-RUNNER-S4', 'M1-MUTATION-RUNNER-S5', 'M1-MUTATION-RUNNER-S6', 'M1-MUTATION-RUNNER-S7', 'M1-MUTATION-RUNNER-S8', 'M1-MUTATION-SELFTEST', 'M1-MUTATION-STATE', 'M1-ROUNDS', 'M1-SCHEMA-EQUALITY', 'M1-SECRETS', 'M1-THRESHOLDS'], removed ['M1-MUTATION'], version bumped ['M1-COVERAGE', 'M1-COVERAGE-INVALIDATION', 'M1-COVERAGE-STATE', 'M1-INVARIANTS', 'M1-MIGRATIONS', 'M1-PROTECTED-PATHS', 'M1-RESUME', 'M1-TESTS']
+3. WAIVERS IN EFFECT
+fingerprint | reason | approver | expires
+<none>
+4. RAW GATE OUTPUT
+[1] M1-BUNDLE-GOLDEN | pass | blocking=yes | raw | duration 5916ms
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python -m pytest tests/test_conformance.py -v
+```
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python -m pytest tests/test_conformance.py -v
+exit code: 0
+============================= test session starts ==============================
+platform linux -- Python 3.10.22, pytest-9.2.0, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.10.22/x64/bin/python
+cachedir: .pytest_cache
+rootdir: /home/runner/work/pipe-orchestrator/pipe-orchestrator
+configfile: pyproject.toml
+plugins: platformdirs-4.12.4, cov-7.1.0
+collecting ... collected 21 items
+
+tests/test_conformance.py::test_every_golden_satisfies_the_4_2_reader[backend-r1.bundle.txt] PASSED [  4%]
+tests/test_conformance.py::test_every_golden_satisfies_the_4_2_reader[contract_schema-r1.bundle.txt] PASSED [  9%]
+tests/test_conformance.py::test_every_golden_satisfies_the_4_2_reader[design-r1.bundle.txt] PASSED [ 14%]
+tests/test_conformance.py::test_every_golden_satisfies_the_4_2_reader[frontend-r1.bundle.txt] PASSED [ 19%]
+tests/test_conformance.py::test_every_golden_satisfies_the_4_2_reader[handoff-r1.bundle.txt] PASSED [ 23%]
+tests/test_conformance.py::test_every_golden_satisfies_the_4_2_reader[integration-r1.bundle.txt] PASSED [ 28%]
+tests/test_conformance.py::test_every_golden_satisfies_the_4_2_reader[qa_security-r1.bundle.txt] PASSED [ 33%]
+tests/test_conformance.py::test_every_golden_satisfies_the_4_2_reader[qa_security-r2.bundle.txt] PASSED [ 38%]
+tests/test_conformance.py::test_every_golden_satisfies_the_4_2_reader[requirements-r1.bundle.txt] PASSED [ 42%]
+tests/test_conformance.py::test_every_golden_satisfies_the_4_2_reader[staging_acceptance-r1.bundle.txt] PASSED [ 47%]
+tests/test_conformance.py::test_the_reader_rejects_a_mutated_golden PASSED [ 52%]
+tests/test_conformance.py::test_gate_result_must_name_an_existing_gate_definition PASSED [ 57%]
+tests/test_conformance.py::test_the_data_class_trigger_fires_on_update_too PASSED [ 61%]
+tests/test_conformance.py::test_bundle_hash_ignores_timing_but_follows_content PASSED [ 66%]
+tests/test_conformance.py::test_bundle_hash_is_canonical_over_order_and_newlines PASSED [ 71%]
+tests/test_conformance.py::test_the_store_never_writes_outside_its_root PASSED [ 76%]
+tests/test_conformance.py::test_a_tampered_migration_file_is_refused PASSED [ 80%]
+tests/test_conformance.py::test_truncate_is_refused_where_the_plan_requires_append_only PASSED [ 85%]
+tests/test_conformance.py::test_a_consistent_but_disallowed_pair_is_refused_on_update PASSED [ 90%]
+tests/test_conformance.py::test_a_disabled_model_is_refused PASSED       [ 95%]
+tests/test_conformance.py::test_every_rendered_timestamp_is_utc PASSED   [100%]
+
+============================== 21 passed in 5.62s ==============================
+```
+[2] M1-CHECKLIST | pass | blocking=yes | raw | duration 178ms
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python scripts/m1_checklist_evidence.py --check
+```
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python scripts/m1_checklist_evidence.py --check
+exit code: 0
+M1-02: the checklist reports this run's own total (987 tests ran, 0 failed, 0 errored); all 367 baseline test ids (commit f29112d) are present in the run, which also holds 620 tests added since that baseline; 2 declared baseline substitutions, each one present and not skipped
+OK: the committed checklist says what run 20261212T040116Z-round4-b-4b197205 measured (digest definition v2-workflows)
+```
+[3] M1-CLAIMS | pass | blocking=yes | raw | duration 619ms
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python scripts/verify_claims.py --changelog fixtures/m1_changelog.json --junit var/m1ev/tests.xml
+```
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python scripts/verify_claims.py --changelog fixtures/m1_changelog.json --junit var/m1ev/tests.xml
+exit code: 0
+claims: 19 defects claimed fixed, 81 verification ids
+  D-18   fixed         8 ids  test_a_bogus_verification_id_fails_the_gate=passed test_a_cited_test_that_did_not_run_in_this_bundle_fails=passed test_a_skipped_test_is_not_a_pass=passed test_a_fixed_defect_with_no_verification_id_fails=passed test_the_shipped_changelog_cites_tests_that_exist=passed test_a_consistent_but_disallowed_pair_is_refused_on_update=passed test_a_disabled_model_is_refused=passed test_every_catalog_gate_has_a_golden_element=passed
+  D-19   fixed         5 ids  test_the_plans_own_nested_layout_is_covered=passed test_each_g2_class_is_protected_in_every_spelling=passed test_absolute_and_climbing_paths_are_refused_outright=passed test_an_empty_path_is_refused=passed test_a_root_anchored_pattern_does_not_match_at_depth=passed
+  D-20   fixed         7 ids  test_the_threshold_checker_fails_at_89_percent=passed test_the_threshold_checker_passes_at_the_threshold=passed test_the_checker_reads_a_real_coverage_report=passed test_a_module_with_no_measurement_fails=passed test_evidence_from_another_tree_is_refused=passed test_evidence_without_its_run_is_refused=passed test_a_gate_with_no_output_is_refused=passed
+  D-21   fixed         7 ids  test_gate_def_rows_are_immutable=passed test_a_changed_definition_at_the_same_version_is_refused=passed test_the_expected_set_comes_from_the_fixture_not_the_caller=passed test_the_rendered_set_equals_the_catalogs_set=passed test_a_gate_omitted_from_the_evidence_refuses_the_bundle=passed test_an_unexpected_gate_refuses_the_bundle=passed test_every_gate_reaches_the_rendered_bundle=passed
+  D-22   fixed         8 ids  test_three_recorded_rounds_are_derived_from_the_review_rows=passed test_the_round_column_is_a_cache_not_the_source_of_truth=passed test_the_reviewer_and_verdict_are_stored_as_recorded=passed test_the_attempt_records_the_pinned_author_not_a_stub_default=passed test_versions_accumulate_across_rounds_instead_of_resetting=passed test_the_round_is_derived_from_the_review_rows=passed test_the_attempt_is_attributed_to_the_escalation_author=passed test_a_second_build_in_the_same_round_is_refused=passed
+  D-23   fixed         1 ids  test_invariant_1_an_attempt_cannot_move_to_another_project=passed
+  D-24   fixed         4 ids  test_the_bundle_hash_is_recomputed_after_a_timing_change=passed test_the_bundle_hash_is_canonical_over_order_and_newlines=passed test_truncate_is_refused_on_the_history_tables=passed test_a_tampered_down_file_is_refused=passed
+  D-25   fixed         5 ids  test_every_fixture_row_is_marked=passed test_the_lint_catches_an_unmarked_row=passed test_every_threshold_records_its_source=passed test_the_thresholds_are_the_plans_numbers=passed test_every_pack_has_the_same_required_shape=passed
+  D-26   fixed         4 ids  test_the_source_tree_artifact_covers_code_and_moves_with_it=passed test_the_header_commit_changes_when_a_source_byte_changes=passed test_checklist_item_without_evidence_is_shown_as_missing=passed test_every_fixture_row_is_marked=passed
+  D-02   fixed         12 ids  test_identical_lines_get_distinct_spans=passed test_mutating_the_second_line_leaves_the_first_alone=passed test_an_integer_mutant_hits_its_own_digit_not_the_first_in_the_file=passed test_a_collection_error_is_not_a_kill=passed test_all_passing_is_a_survivor=passed test_a_missing_report_is_not_a_survivor=passed test_the_harness_plants_a_survivor_and_a_kill=passed test_a_truncated_run_is_not_a_result=passed test_a_survivor_is_not_a_pass=passed test_a_module_sweep_judges_only_its_own_equivalent_entries=passed test_an_entry_with_no_reason_is_refused=passed test_an_entry_that_names_no_mutant_in_the_plan_is_refused=passed
+  D-03   fixed         2 ids  test_each_g2_class_is_protected_in_every_spelling=passed test_the_plans_own_nested_layout_is_covered=passed
+  D-04   fixed         3 ids  test_a_consistent_but_disallowed_pair_is_refused_on_update=passed test_a_disabled_model_is_refused=passed test_invariant_1_an_attempt_cannot_move_to_another_project=passed
+  D-06   fixed         2 ids  test_a_sigkill_at_a_named_point_resumes_without_duplicate_work=passed test_a_signal_at_a_random_point_and_moment_never_duplicates_work=passed
+  M0.1   fixed         4 ids  test_the_policy_names_every_confidential_derivative=passed test_the_policy_says_where_a_bundle_may_be_pasted=passed test_the_policy_names_who_may_change_a_class_and_the_recheck_interval=passed test_the_policy_points_at_the_breach_runbook=passed
+  M0.2   fixed         1 ids  test_the_provider_table_uses_the_registrys_slot_names=passed
+  M0.3   fixed         1 ids  test_the_hybrid_is_self_hosted_for_volume_and_paid_for_t1=passed
+  M0.4   fixed         2 ids  test_the_pins_state_the_3_10_position_and_the_end_of_life_date=passed test_the_layout_counts_six_deliverables_and_migrations_to_0004=passed
+  M0.5   fixed         3 ids  test_every_catalog_gate_has_a_golden_element=passed test_the_map_and_the_document_agree=passed test_the_money_note_does_not_assume_two_decimals=passed
+  M0.6   fixed         2 ids  test_the_sample_requests_match_the_fixture=passed test_row_two_needs_a_processor_and_row_23_names_m9=passed
+PASS: every cited verification id exists in this tree and passed in this run
+```
+[4] M1-COVERAGE | pass | blocking=yes | raw | duration 397715ms
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python -m pytest --cov=pipe --cov-report=term --cov-report=xml:var/m1ev/coverage.xml
+```
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python -m pytest --cov=pipe --cov-report=term --cov-report=xml:var/m1ev/coverage.xml
+exit code: 0
+============================= test session starts ==============================
+platform linux -- Python 3.10.22, pytest-9.2.0, pluggy-1.7.0
+rootdir: /home/runner/work/pipe-orchestrator/pipe-orchestrator
+configfile: pyproject.toml
+testpaths: tests
+plugins: platformdirs-4.12.4, cov-7.1.0
+collected 987 items
+
+tests/test_activation.py ...............                                 [  1%]
+tests/test_adapters.py ................................................. [  6%]
+.......                                                                  [  7%]
+tests/test_ambiguous_attempt.py .....                                    [  7%]
+tests/test_automated_reviewer.py .....                                   [  8%]
+tests/test_baseline_is_recorded.py ......                                [  8%]
+tests/test_battery_resume_run.py .......                                 [  9%]
+tests/test_battery_run.py ......                                         [ 10%]
+tests/test_battery_split_suite.py .....                                  [ 10%]
+tests/test_brief_is_an_input.py .......                                  [ 11%]
+tests/test_browser_worker.py .........                                   [ 12%]
+tests/test_bundles_and_review.py ....................................... [ 16%]
+.....                                                                    [ 16%]
+tests/test_catalog_extraction.py ...                                     [ 17%]
+tests/test_checklist_coverage.py .....                                   [ 17%]
+tests/test_checklist_evidence.py ............................            [ 20%]
+tests/test_claims_gate.py .......                                        [ 21%]
+tests/test_cli_fresh_database.py .                                       [ 21%]
+tests/test_conformance.py .....................                          [ 23%]
+tests/test_critic_is_recorded_without_a_call.py x                        [ 23%]
+tests/test_d37.py ....                                                   [ 23%]
+tests/test_d38.py ...                                                    [ 24%]
+tests/test_d43.py ..                                                     [ 24%]
+tests/test_d44.py ....                                                   [ 24%]
+tests/test_db_and_invariants.py ......................                   [ 26%]
+tests/test_digest_definition.py .................                        [ 28%]
+tests/test_empty_content_usage.py .                                      [ 28%]
+tests/test_evidence_immutability.py ......                               [ 29%]
+tests/test_fixtures.py ........                                          [ 30%]
+tests/test_gate_cluster_provision.py ...                                 [ 30%]
+tests/test_gate_set.py .........                                         [ 31%]
+tests/test_golden_map.py ...                                             [ 31%]
+tests/test_inspection_fails_closed.py ........                           [ 32%]
+tests/test_kill_matrix.py ........                                       [ 33%]
+tests/test_m0_docs.py ...................                                [ 35%]
+tests/test_m2_activation_pair.py .....                                   [ 35%]
+tests/test_m2_activation_terms.py ....                                   [ 36%]
+tests/test_m2_gemini_implemented_only.py ...                             [ 36%]
+tests/test_m2_step10_execution_path.py ...............                   [ 37%]
+tests/test_m2_step10_provider_config.py ............                     [ 39%]
+tests/test_m2_step10_provider_rows.py .....                              [ 39%]
+tests/test_m2_step10_signature_contract.py .........                     [ 40%]
+tests/test_m2_step11_provider_evidence.py .............                  [ 41%]
+tests/test_m2_step1_schema.py ..........                                 [ 42%]
+tests/test_m2_step2_adapter_boundary.py ..                               [ 43%]
+tests/test_m2_step5_routing.py ....                                      [ 43%]
+tests/test_m2_step5_transport_boundary.py ..........                     [ 44%]
+tests/test_m2_step6_chaos.py .......                                     [ 45%]
+tests/test_m2_step6_chaos_through_the_paths.py ..............            [ 46%]
+tests/test_m2_step6_classification_boundary.py .......                   [ 47%]
+tests/test_m2_step6_context_reduction.py ........                        [ 48%]
+tests/test_m2_step6_failure_answers.py ................................. [ 51%]
+.......................................                                  [ 55%]
+tests/test_m2_step6_park_preservation.py .                               [ 55%]
+tests/test_m2_step6_prompt_budget.py ...                                 [ 55%]
+tests/test_m2_step6_prompt_reduction.py ......                           [ 56%]
+tests/test_m2_step6_quota_boundary.py .........                          [ 57%]
+tests/test_m2_step6_real_provider_bodies.py .................            [ 59%]
+tests/test_m2_step6_reduced_run.py ..............................        [ 62%]
+tests/test_m2_step6_retry_persistence.py .                               [ 62%]
+tests/test_m2_step7_canary.py ..............                             [ 63%]
+tests/test_m2_step7_capacity.py ............                             [ 64%]
+tests/test_m2_step8_context_budget.py .........                          [ 65%]
+tests/test_m2_step9_deviation_provenance.py ............                 [ 67%]
+tests/test_m2_terms_revision.py ....                                     [ 67%]
+tests/test_migration_inventory.py ....................                   [ 69%]
+tests/test_migrations_populated.py ..                                    [ 69%]
+tests/test_monkeypatch_targets_are_live.py .                             [ 69%]
+tests/test_mutation_harness.py ..................                        [ 71%]
+tests/test_openrouter_free_only.py ....                                  [ 72%]
+tests/test_paper_run.py .......                                          [ 72%]
+tests/test_pins.py .............................                         [ 75%]
+tests/test_policy.py ..............                                      [ 77%]
+tests/test_preconditions.py .......                                      [ 77%]
+tests/test_protected.py ................................................ [ 82%]
+..............................................                           [ 87%]
+tests/test_quota.py ...........                                          [ 88%]
+tests/test_rounds.py .........                                           [ 89%]
+tests/test_selfbundle.py ................                                [ 90%]
+tests/test_state_and_artifacts.py .............................          [ 93%]
+tests/test_state_guards.py ......................                        [ 96%]
+tests/test_takeover.py ....                                              [ 96%]
+tests/test_terms.py ................                                     [ 98%]
+tests/test_thresholds.py ....                                            [ 98%]
+tests/test_tooling_identity.py ........                                  [ 99%]
+tests/test_workflow_validator.py ......                                  [100%]
+
+================================ tests coverage ================================
+_______________ coverage: platform linux, python 3.10.22-final-0 _______________
+
+Name                                Stmts   Miss Branch BrPart  Cover
+---------------------------------------------------------------------
+src/pipe/__init__.py                    2      0      0      0   100%
+src/pipe/activation.py                104     11     30      7    87%
+src/pipe/adapters/__init__.py          20      0      6      0   100%
+src/pipe/adapters/base.py             259     15     96     15    92%
+src/pipe/adapters/browser.py           43      2      8      2    92%
+src/pipe/adapters/gemini.py            40      4     10      4    84%
+src/pipe/adapters/groq.py               8      0      0      0   100%
+src/pipe/adapters/openai_shape.py      45      1     14      1    97%
+src/pipe/adapters/openrouter.py         9      0      0      0   100%
+src/pipe/adapters/transport.py         99     13     28      4    85%
+src/pipe/artifacts.py                  61      4     10      2    92%
+src/pipe/attempts.py                  100     11     46     10    86%
+src/pipe/budget.py                     64      2     24      2    95%
+src/pipe/bundles.py                   706     73    254     46    87%
+src/pipe/changes.py                    39      4     12      3    86%
+src/pipe/checklist.py                  24      2      8      2    88%
+src/pipe/cli.py                       296     58     74     16    79%
+src/pipe/context.py                    83      1     22      1    98%
+src/pipe/db.py                         54      4      6      1    88%
+src/pipe/eligibility.py                19      1      4      1    91%
+src/pipe/events.py                      9      0      0      0   100%
+src/pipe/execution.py                  92      4     26      5    92%
+src/pipe/failures.py                  251      1     96      5    98%
+src/pipe/faults.py                     16      8      4      1    45%
+src/pipe/gates.py                     114      7     46      7    91%
+src/pipe/hashing.py                    21      0      0      0   100%
+src/pipe/headroom.py                   27      2     10      2    89%
+src/pipe/ids.py                         6      0      0      0   100%
+src/pipe/invalidation.py               36      0     12      0   100%
+src/pipe/migrate.py                    87      1     26      2    97%
+src/pipe/migration_inventory.py        51      2     26      0    97%
+src/pipe/paperrun.py                   45      4     14      3    88%
+src/pipe/paths.py                      14      0      0      0   100%
+src/pipe/pins.py                      103      4     46      4    95%
+src/pipe/policy.py                     78      9     30      9    83%
+src/pipe/projects.py                  137      9     54      9    91%
+src/pipe/prompt.py                     55      3      6      0    95%
+src/pipe/protected.py                 154      2     78      3    98%
+src/pipe/quota.py                     131      3     46      3    97%
+src/pipe/registry.py                  124      4     44      4    95%
+src/pipe/repair.py                     67      1     28      2    97%
+src/pipe/review.py                    141     13     68     12    87%
+src/pipe/routed_call.py                37      1      4      1    95%
+src/pipe/router.py                     16      0      6      0   100%
+src/pipe/runner.py                    328     24    112     16    91%
+src/pipe/secrets.py                    26      1     10      2    92%
+src/pipe/selfbundle.py                198      9     84     10    93%
+src/pipe/state.py                     112      4     48      4    95%
+src/pipe/store.py                      34      2      8      2    90%
+src/pipe/stubs.py                      38      1      6      1    95%
+src/pipe/terms.py                      80      4     36      4    93%
+src/pipe/usability.py                  21      1      2      1    91%
+---------------------------------------------------------------------
+TOTAL                                4724    330   1628    229    91%
+Coverage XML written to file var/m1ev/coverage.xml
+=========================== short test summary info ============================
+XFAIL tests/test_critic_is_recorded_without_a_call.py::test_the_critic_attempt_is_finished_without_a_provider_call - open defect: the critic attempt is finished as a stub without any provider call
+================== 986 passed, 1 xfailed in 397.24s (0:06:37) ==================
+```
+[5] M1-COVERAGE-INVALIDATION | pass | blocking=yes | raw | duration 34ms
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python scripts/check_threshold.py --coverage-xml var/m1ev/coverage.xml --module invalidation.py --min 90
+```
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python scripts/check_threshold.py --coverage-xml var/m1ev/coverage.xml --module invalidation.py --min 90
+exit code: 0
+threshold gate: invalidation.py = 100% against 90% (source: var/m1ev/coverage.xml (invalidation.py))
+PASS
+```
+[6] M1-COVERAGE-STATE | pass | blocking=yes | raw | duration 35ms
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python scripts/check_threshold.py --coverage-xml var/m1ev/coverage.xml --module state.py --min 90
+```
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python scripts/check_threshold.py --coverage-xml var/m1ev/coverage.xml --module state.py --min 90
+exit code: 0
+threshold gate: state.py = 96% against 90% (source: var/m1ev/coverage.xml (state.py))
+PASS
+```
+[7] M1-GATE-SET | pass | blocking=yes | raw | duration 141ms
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python scripts/gate_set_diff.py
+```
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python scripts/gate_set_diff.py
+exit code: 0
+no bundle yet: the battery runs 32 gates, the fixture expects 32
+PASS: the battery runs exactly the expected gate set
+```
+[8] M1-INVARIANTS | pass | blocking=yes | raw | duration 7137ms
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python -m pytest tests/test_db_and_invariants.py -v
+```
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python -m pytest tests/test_db_and_invariants.py -v
+exit code: 0
+============================= test session starts ==============================
+platform linux -- Python 3.10.22, pytest-9.2.0, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.10.22/x64/bin/python
+cachedir: .pytest_cache
+rootdir: /home/runner/work/pipe-orchestrator/pipe-orchestrator
+configfile: pyproject.toml
+plugins: platformdirs-4.12.4, cov-7.1.0
+collecting ... collected 22 items
+
+tests/test_db_and_invariants.py::test_migrations_apply_down_and_up_again PASSED [  4%]
+tests/test_db_and_invariants.py::test_migration_checksum_is_enforced PASSED [  9%]
+tests/test_db_and_invariants.py::test_invariant_1_attempt_may_not_use_a_provider_outside_the_data_class PASSED [ 13%]
+tests/test_db_and_invariants.py::test_invariant_1_allows_a_provider_cleared_for_the_class PASSED [ 18%]
+tests/test_db_and_invariants.py::test_invariant_2_approval_must_reference_the_current_bundle PASSED [ 22%]
+tests/test_db_and_invariants.py::test_invariant_3_critic_family_must_differ_from_the_author PASSED [ 27%]
+tests/test_db_and_invariants.py::test_invariant_4_gate_result_records_the_gate_definition_version PASSED [ 31%]
+tests/test_db_and_invariants.py::test_invariant_5_artifact_versions_are_immutable PASSED [ 36%]
+tests/test_db_and_invariants.py::test_invariant_6_protected_paths_fail_the_attempt_before_gates PASSED [ 40%]
+tests/test_db_and_invariants.py::test_invariant_7_data_class_never_changes PASSED [ 45%]
+tests/test_db_and_invariants.py::test_project_creation_refuses_a_coming_soon_pack PASSED [ 50%]
+tests/test_db_and_invariants.py::test_project_creation_refuses_an_uncertified_pair PASSED [ 54%]
+tests/test_db_and_invariants.py::test_attempt_idempotency_key_is_unique PASSED [ 59%]
+tests/test_db_and_invariants.py::test_artifact_store_is_content_addressed PASSED [ 63%]
+tests/test_db_and_invariants.py::test_invariant_1_an_attempt_cannot_move_to_another_project PASSED [ 68%]
+tests/test_db_and_invariants.py::test_gate_def_rows_are_immutable PASSED [ 72%]
+tests/test_db_and_invariants.py::test_truncate_is_refused_on_the_history_tables[event_log] PASSED [ 77%]
+tests/test_db_and_invariants.py::test_truncate_is_refused_on_the_history_tables[artifact_version] PASSED [ 81%]
+tests/test_db_and_invariants.py::test_truncate_is_refused_on_the_history_tables[review] PASSED [ 86%]
+tests/test_db_and_invariants.py::test_truncate_is_refused_on_the_history_tables[defect] PASSED [ 90%]
+tests/test_db_and_invariants.py::test_a_tampered_down_file_is_refused PASSED [ 95%]
+tests/test_db_and_invariants.py::test_the_schema_is_identical_after_down_and_up PASSED [100%]
+
+============================== 22 passed in 6.84s ==============================
+```
+[9] M1-INVENTORY | pass | blocking=yes | raw | duration 145ms
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python scripts/m1_checklist_evidence.py --check-inventory
+```
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python scripts/m1_checklist_evidence.py --check-inventory
+exit code: 0
+OK: the committed checklist's tree-derived lines match this tree (migrations 0001 to 0029 apply up, down and up again; 18 gate gaps, 13 closed, 5 open: GG-01, GG-02, GG-03, GG-08, GG-09)
+```
+[10] M1-LINT | pass | blocking=yes | raw | duration 45ms
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python -m ruff check src tests scripts
+```
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python -m ruff check src tests scripts
+exit code: 0
+All checks passed!
+```
+[11] M1-MIGRATIONS | pass | blocking=yes | raw | duration 364ms
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python scripts/migrations_roundtrip.py
+```
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python scripts/migrations_roundtrip.py
+exit code: 0
+applied: ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015', '0016', '0017', '0018', '0019', '0020', '0021', '0022', '0023', '0024', '0025', '0026', '0027', '0028', '0029']
+applied before: ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015', '0016', '0017', '0018', '0019', '0020', '0021', '0022', '0023', '0024', '0025', '0026', '0027', '0028', '0029']
+down: ['0029', '0028', '0027', '0026', '0025', '0024', '0023', '0022', '0021', '0020', '0019', '0018', '0017', '0016', '0015', '0014', '0013', '0012', '0011', '0010', '0009', '0008', '0007', '0006', '0005', '0004', '0003', '0002', '0001']
+status after down: 0001=pending, 0002=pending, 0003=pending, 0004=pending, 0005=pending, 0006=pending, 0007=pending, 0008=pending, 0009=pending, 0010=pending, 0011=pending, 0012=pending, 0013=pending, 0014=pending, 0015=pending, 0016=pending, 0017=pending, 0018=pending, 0019=pending, 0020=pending, 0021=pending, 0022=pending, 0023=pending, 0024=pending, 0025=pending, 0026=pending, 0027=pending, 0028=pending, 0029=pending
+up: ['0001', '0002', '0003', '0004', '0005', '0006', '0007', '0008', '0009', '0010', '0011', '0012', '0013', '0014', '0015', '0016', '0017', '0018', '0019', '0020', '0021', '0022', '0023', '0024', '0025', '0026', '0027', '0028', '0029']
+status after up: 0001=applied, 0002=applied, 0003=applied, 0004=applied, 0005=applied, 0006=applied, 0007=applied, 0008=applied, 0009=applied, 0010=applied, 0011=applied, 0012=applied, 0013=applied, 0014=applied, 0015=applied, 0016=applied, 0017=applied, 0018=applied, 0019=applied, 0020=applied, 0021=applied, 0022=applied, 0023=applied, 0024=applied, 0025=applied, 0026=applied, 0027=applied, 0028=applied, 0029=applied
+PASS: every migration applied down and up again
+```
+[12] M1-MUTATION-INVALIDATION | pass | blocking=yes | raw | duration 147687ms
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python tests/mutation/run_mutations.py --fresh --module invalidation.py --results var/m1ev/mutations-invalidation.jsonl
+```
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python tests/mutation/run_mutations.py --fresh --module invalidation.py --results var/m1ev/mutations-invalidation.jsonl
+exit code: 0
+{"baseline": {"tests": ["tests/test_migration_inventory.py", "tests/test_checklist_evidence.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_and_artifacts.py", "tests/test_rounds.py", "tests/test_m2_step5_routing.py", "tests/test_db_and_invariants.py", "tests/test_m2_step6_prompt_budget.py", "tests/test_m2_step6_reduced_run.py", "tests/test_m2_step6_chaos_through_the_paths.py", "tests/test_m2_step6_classification_boundary.py", "tests/test_m2_step6_retry_persistence.py", "tests/test_m2_step7_capacity.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_guards.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_guards.py", "tests/test_rounds.py", "tests/test_takeover.py"], "exit_code": 0, "classify": "survived"}}
+mutants generated: 8 over 1 modules (invalidation.py)
+{"targets": {"module": "invalidation.py", "tests": ["tests/test_state_guards.py"]}}
+killed    invalidation.py:boolean:L117:C7
+killed    invalidation.py:comparison:L132:C7
+killed    invalidation.py:boolean:L65:C11
+killed    invalidation.py:comparison:L101:C11
+killed    invalidation.py:comparison:L104:C15
+killed    invalidation.py:comparison:L65:C11
+killed    invalidation.py:comparison:L65:C30
+killed    invalidation.py:comparison:L97:C32
+elapsed 71s
+mutants generated 8; statuses {"killed": 8}; 0 equivalent excluded; score 100.0% of 8 live mutants
+  class boolean     2/2 killed
+  class comparison  6/6 killed
+  module invalidation.py    8/8 killed
+per-mutant results:
+  killed    invalidation.py:boolean:L117:C7            offset   4310 'marked or invalidated' -> 'marked and invalidated'
+  killed    invalidation.py:boolean:L65:C11            offset   2372 'version is None or version["status"]' -> 'version is None and version["status"'
+  killed    invalidation.py:comparison:L101:C11        offset   3651 'owner["state"] not in AFFECTED_STATE' -> 'owner["state"] in AFFECTED_STATES'
+  killed    invalidation.py:comparison:L104:C15        offset   3807 'stage is not None' -> 'stage is None'
+  killed    invalidation.py:comparison:L132:C7         offset   4970 'stage["state"] != "invalidated"' -> 'stage["state"] == "invalidated"'
+  killed    invalidation.py:comparison:L65:C11         offset   2372 'version is None' -> 'version is not None'
+  killed    invalidation.py:comparison:L65:C30         offset   2391 'version["status"] == "stale"' -> 'version["status"] != "stale"'
+  killed    invalidation.py:comparison:L97:C32         offset   3538 'row["id"] not in {o["id"] for o in o' -> 'row["id"] in {o["id"] for o in owner'
+```
+[13] M1-MUTATION-INVENTORY | pass | blocking=yes | raw | duration 78898ms
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python tests/mutation/run_mutations.py --fresh --module migration_inventory.py --results var/m1ev/mutations-migration_inventory.jsonl
+```
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python tests/mutation/run_mutations.py --fresh --module migration_inventory.py --results var/m1ev/mutations-migration_inventory.jsonl
+exit code: 0
+{"baseline": {"tests": ["tests/test_migration_inventory.py", "tests/test_checklist_evidence.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_and_artifacts.py", "tests/test_rounds.py", "tests/test_m2_step5_routing.py", "tests/test_db_and_invariants.py", "tests/test_m2_step6_prompt_budget.py", "tests/test_m2_step6_reduced_run.py", "tests/test_m2_step6_chaos_through_the_paths.py", "tests/test_m2_step6_classification_boundary.py", "tests/test_m2_step6_retry_persistence.py", "tests/test_m2_step7_capacity.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_guards.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_guards.py", "tests/test_rounds.py", "tests/test_takeover.py"], "exit_code": 0, "classify": "survived"}}
+mutants generated: 12 over 1 modules (migration_inventory.py)
+{"targets": {"module": "migration_inventory.py", "tests": ["tests/test_migration_inventory.py", "tests/test_checklist_evidence.py"]}}
+killed    migration_inventory.py:negation:L47:C7
+killed    migration_inventory.py:negation:L79:C7
+killed    migration_inventory.py:integer:L82:C15
+killed    migration_inventory.py:comparison:L57:C11
+killed    migration_inventory.py:comparison:L64:C11
+killed    migration_inventory.py:comparison:L70:C11
+killed    migration_inventory.py:comparison:L84:C11
+killed    migration_inventory.py:comparison:L74:C13
+killed    migration_inventory.py:integer:L88:C28
+killed    migration_inventory.py:comparison:L92:C15
+killed    migration_inventory.py:integer:L96:C26
+killed    migration_inventory.py:integer:L96:C48
+elapsed 4s
+mutants generated 12; statuses {"killed": 12}; 0 equivalent excluded; score 100.0% of 12 live mutants
+  class comparison  6/6 killed
+  class integer     4/4 killed
+  class negation    2/2 killed
+  module migration_inventory.py 12/12 killed
+per-mutant results:
+  killed    migration_inventory.py:comparison:L57:C11  offset   3032 'match is None' -> 'match is not None'
+  killed    migration_inventory.py:comparison:L64:C11  offset   3393 'already is not None' -> 'already is None'
+  killed    migration_inventory.py:comparison:L70:C11  offset   3667 'entry is None' -> 'entry is not None'
+  killed    migration_inventory.py:comparison:L74:C13  offset   3858 'entry["name"] != match.group("name")' -> 'entry["name"] == match.group("name")'
+  killed    migration_inventory.py:comparison:L84:C11  offset   4283 'number != expected' -> 'number == expected'
+  killed    migration_inventory.py:comparison:L92:C15  offset   4625 'entry[direction] is None' -> 'entry[direction] is not None'
+  killed    migration_inventory.py:integer:L82:C15     offset   4243 '1' -> '2'
+  killed    migration_inventory.py:integer:L88:C28     offset   4513 '1' -> '2'
+  killed    migration_inventory.py:integer:L96:C26     offset   4844 '0' -> '1'
+  killed    migration_inventory.py:integer:L96:C48     offset   4866 '1' -> '2'
+  killed    migration_inventory.py:negation:L47:C7     offset   2563 'not directory.is_dir()' -> 'directory.is_dir()'
+  killed    migration_inventory.py:negation:L79:C7     offset   4109 'not rounds' -> 'rounds'
+```
+[14] M1-MUTATION-RUNNER-S1 | pass | blocking=yes | raw | duration 259817ms
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python tests/mutation/run_mutations.py --fresh --module runner.py --shard 1/8 --results var/m1ev/mutations-runner-s1.jsonl
+```
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python tests/mutation/run_mutations.py --fresh --module runner.py --shard 1/8 --results var/m1ev/mutations-runner-s1.jsonl
+exit code: 0
+{"baseline": {"tests": ["tests/test_migration_inventory.py", "tests/test_checklist_evidence.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_and_artifacts.py", "tests/test_rounds.py", "tests/test_m2_step5_routing.py", "tests/test_db_and_invariants.py", "tests/test_m2_step6_prompt_budget.py", "tests/test_m2_step6_reduced_run.py", "tests/test_m2_step6_chaos_through_the_paths.py", "tests/test_m2_step6_classification_boundary.py", "tests/test_m2_step6_retry_persistence.py", "tests/test_m2_step7_capacity.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_guards.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_guards.py", "tests/test_rounds.py", "tests/test_takeover.py"], "exit_code": 0, "classify": "survived"}}
+mutants generated: 93 over 1 modules (runner.py)
+{"targets": {"module": "runner.py", "tests": ["tests/test_state_and_artifacts.py", "tests/test_rounds.py", "tests/test_m2_step5_routing.py", "tests/test_db_and_invariants.py", "tests/test_m2_step6_prompt_budget.py", "tests/test_m2_step6_reduced_run.py", "tests/test_m2_step6_chaos_through_the_paths.py", "tests/test_m2_step6_classification_boundary.py", "tests/test_m2_step6_retry_persistence.py", "tests/test_m2_step7_capacity.py"]}}
+shard 1/8: 12 of 93 mutants
+killed    runner.py:comparison:L59:C7
+killed    runner.py:comparison:L284:C7
+killed    runner.py:comparison:L432:C7
+killed    runner.py:negation:L681:C7
+killed    runner.py:comparison:L740:C7
+killed    runner.py:comparison:L229:C39
+killed    runner.py:comparison:L380:C7
+killed    runner.py:comparison:L731:C11
+killed    runner.py:constant:L262:C16
+killed    runner.py:integer:L166:C47
+killed    runner.py:comparison:L659:C47
+killed    runner.py:integer:L140:C47
+elapsed 180s
+mutants generated 12; statuses {"killed": 12}; 0 equivalent excluded; score 100.0% of 12 live mutants
+  class comparison  8/8 killed
+  class constant    1/1 killed
+  class integer     2/2 killed
+  class negation    1/1 killed
+  module runner.py          12/12 killed
+per-mutant results:
+  killed    runner.py:comparison:L229:C39              offset   9109 'row is not None' -> 'row is None'
+  killed    runner.py:comparison:L284:C7               offset  11799 'present is None' -> 'present is not None'
+  killed    runner.py:comparison:L380:C7               offset  16581 'row is None' -> 'row is not None'
+  killed    runner.py:comparison:L432:C7               offset  19710 'brief_name is not None' -> 'brief_name is None'
+  killed    runner.py:comparison:L59:C7                offset   1473 '"tree_sha256" not in _RUN_TREE' -> '"tree_sha256" in _RUN_TREE'
+  killed    runner.py:comparison:L659:C47              offset  33158 'served["tokens_out"] is not None' -> 'served["tokens_out"] is None'
+  killed    runner.py:comparison:L731:C11              offset  37418 'park is not None' -> 'park is None'
+  killed    runner.py:comparison:L740:C7               offset  37931 'stage["state"] == "authoring"' -> 'stage["state"] != "authoring"'
+  killed    runner.py:constant:L262:C16                offset  10681 'True' -> 'False'
+  killed    runner.py:integer:L140:C47                 offset   5129 '2' -> '3'
+  killed    runner.py:integer:L166:C47                 offset   6291 '55' -> '56'
+  killed    runner.py:negation:L681:C7                 offset  34434 'not result.is_capacity' -> 'result.is_capacity'
+```
+[15] M1-MUTATION-RUNNER-S2 | pass | blocking=yes | raw | duration 241358ms
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python tests/mutation/run_mutations.py --fresh --module runner.py --shard 2/8 --results var/m1ev/mutations-runner-s2.jsonl
+```
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python tests/mutation/run_mutations.py --fresh --module runner.py --shard 2/8 --results var/m1ev/mutations-runner-s2.jsonl
+exit code: 0
+{"baseline": {"tests": ["tests/test_migration_inventory.py", "tests/test_checklist_evidence.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_and_artifacts.py", "tests/test_rounds.py", "tests/test_m2_step5_routing.py", "tests/test_db_and_invariants.py", "tests/test_m2_step6_prompt_budget.py", "tests/test_m2_step6_reduced_run.py", "tests/test_m2_step6_chaos_through_the_paths.py", "tests/test_m2_step6_classification_boundary.py", "tests/test_m2_step6_retry_persistence.py", "tests/test_m2_step7_capacity.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_guards.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_guards.py", "tests/test_rounds.py", "tests/test_takeover.py"], "exit_code": 0, "classify": "survived"}}
+mutants generated: 93 over 1 modules (runner.py)
+{"targets": {"module": "runner.py", "tests": ["tests/test_state_and_artifacts.py", "tests/test_rounds.py", "tests/test_m2_step5_routing.py", "tests/test_db_and_invariants.py", "tests/test_m2_step6_prompt_budget.py", "tests/test_m2_step6_reduced_run.py", "tests/test_m2_step6_chaos_through_the_paths.py", "tests/test_m2_step6_classification_boundary.py", "tests/test_m2_step6_retry_persistence.py", "tests/test_m2_step7_capacity.py"]}}
+shard 2/8: 12 of 93 mutants
+killed    runner.py:comparison:L94:C7
+killed    runner.py:boolean:L308:C7
+killed    runner.py:comparison:L450:C7
+killed    runner.py:boolean:L713:C12
+killed    runner.py:comparison:L751:C10
+killed    runner.py:integer:L230:C42
+killed    runner.py:comparison:L380:C22
+killed    runner.py:comparison:L737:C11
+killed    runner.py:integer:L313:C38
+killed    runner.py:integer:L207:C44
+killed    runner.py:integer:L659:C85
+killed    runner.py:constant:L140:C60
+elapsed 163s
+mutants generated 12; statuses {"killed": 12}; 0 equivalent excluded; score 100.0% of 12 live mutants
+  class boolean     2/2 killed
+  class comparison  5/5 killed
+  class constant    1/1 killed
+  class integer     4/4 killed
+  module runner.py          12/12 killed
+per-mutant results:
+  killed    runner.py:boolean:L308:C7                  offset  12881 'row is None or row["corrected_comple' -> 'row is None and row["corrected_compl'
+  killed    runner.py:boolean:L713:C12                 offset  36250 'stubs or StubAgents()' -> 'stubs and StubAgents()'
+  killed    runner.py:comparison:L380:C22              offset  16596 'row["shrink_to"] is None' -> 'row["shrink_to"] is not None'
+  killed    runner.py:comparison:L450:C7               offset  20830 'correction is not None' -> 'correction is None'
+  killed    runner.py:comparison:L737:C11              offset  37781 'park is not None' -> 'park is None'
+  killed    runner.py:comparison:L751:C10              offset  38677 'stage["state"] == "gating"' -> 'stage["state"] != "gating"'
+  killed    runner.py:comparison:L94:C7                offset   2832 'projects.BRIEF_FOR_STAGE.get(stage["' -> 'projects.BRIEF_FOR_STAGE.get(stage["'
+  killed    runner.py:constant:L140:C60                offset   5142 'True' -> 'False'
+  killed    runner.py:integer:L207:C44                 offset   8027 '4' -> '5'
+  killed    runner.py:integer:L230:C42                 offset   9177 '1024' -> '1025'
+  killed    runner.py:integer:L313:C38                 offset  13201 '1' -> '2'
+  killed    runner.py:integer:L659:C85                 offset  33196 '400' -> '401'
+```
+[16] M1-MUTATION-RUNNER-S3 | pass | blocking=yes | raw | duration 312902ms
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python tests/mutation/run_mutations.py --fresh --module runner.py --shard 3/8 --results var/m1ev/mutations-runner-s3.jsonl
+```
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python tests/mutation/run_mutations.py --fresh --module runner.py --shard 3/8 --results var/m1ev/mutations-runner-s3.jsonl
+exit code: 0
+{"baseline": {"tests": ["tests/test_migration_inventory.py", "tests/test_checklist_evidence.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_and_artifacts.py", "tests/test_rounds.py", "tests/test_m2_step5_routing.py", "tests/test_db_and_invariants.py", "tests/test_m2_step6_prompt_budget.py", "tests/test_m2_step6_reduced_run.py", "tests/test_m2_step6_chaos_through_the_paths.py", "tests/test_m2_step6_classification_boundary.py", "tests/test_m2_step6_retry_persistence.py", "tests/test_m2_step7_capacity.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_guards.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_guards.py", "tests/test_rounds.py", "tests/test_takeover.py"], "exit_code": 0, "classify": "survived"}}
+mutants generated: 93 over 1 modules (runner.py)
+{"targets": {"module": "runner.py", "tests": ["tests/test_state_and_artifacts.py", "tests/test_rounds.py", "tests/test_m2_step5_routing.py", "tests/test_db_and_invariants.py", "tests/test_m2_step6_prompt_budget.py", "tests/test_m2_step6_reduced_run.py", "tests/test_m2_step6_chaos_through_the_paths.py", "tests/test_m2_step6_classification_boundary.py", "tests/test_m2_step6_retry_persistence.py", "tests/test_m2_step7_capacity.py"]}}
+shard 3/8: 12 of 93 mutants
+killed    runner.py:comparison:L97:C7
+killed    runner.py:comparison:L328:C7
+killed    runner.py:comparison:L461:C7
+killed    runner.py:comparison:L718:C7
+killed    runner.py:comparison:L821:C7
+killed    runner.py:constant:L233:C18
+killed    runner.py:comparison:L385:C54
+killed    runner.py:comparison:L745:C9
+killed    runner.py:integer:L314:C41
+killed    runner.py:comparison:L186:C27
+killed    runner.py:negation:L798:C58
+killed    runner.py:constant:L535:C90
+elapsed 231s
+mutants generated 12; statuses {"killed": 12}; 0 equivalent excluded; score 100.0% of 12 live mutants
+  class comparison  8/8 killed
+  class constant    2/2 killed
+  class integer     1/1 killed
+  class negation    1/1 killed
+  module runner.py          12/12 killed
+per-mutant results:
+  killed    runner.py:comparison:L186:C27              offset   7158 'status == "pass"' -> 'status != "pass"'
+  killed    runner.py:comparison:L328:C7               offset  13880 'present is not None' -> 'present is None'
+  killed    runner.py:comparison:L385:C54              offset  16918 'row["error_class"] == "token_window_' -> 'row["error_class"] != "token_window_'
+  killed    runner.py:comparison:L461:C7               offset  21544 'budget is None' -> 'budget is not None'
+  killed    runner.py:comparison:L718:C7               offset  36426 'stage["state"] == "approved"' -> 'stage["state"] != "approved"'
+  killed    runner.py:comparison:L745:C9               offset  38331 'stage["state"] == "repairing"' -> 'stage["state"] != "repairing"'
+  killed    runner.py:comparison:L821:C7               offset  43285 'artifact is None' -> 'artifact is not None'
+  killed    runner.py:comparison:L97:C7                offset   2988 'brief is None' -> 'brief is not None'
+  killed    runner.py:constant:L233:C18                offset   9202 'True' -> 'False'
+  killed    runner.py:constant:L535:C90                offset  26113 'True' -> 'False'
+  killed    runner.py:integer:L314:C41                 offset  13245 '0' -> '1'
+  killed    runner.py:negation:L798:C58                offset  41876 'not failures' -> 'failures'
+```
+[17] M1-MUTATION-RUNNER-S4 | pass | blocking=yes | raw | duration 200766ms
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python tests/mutation/run_mutations.py --fresh --module runner.py --shard 4/8 --results var/m1ev/mutations-runner-s4.jsonl
+```
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python tests/mutation/run_mutations.py --fresh --module runner.py --shard 4/8 --results var/m1ev/mutations-runner-s4.jsonl
+exit code: 0
+{"baseline": {"tests": ["tests/test_migration_inventory.py", "tests/test_checklist_evidence.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_and_artifacts.py", "tests/test_rounds.py", "tests/test_m2_step5_routing.py", "tests/test_db_and_invariants.py", "tests/test_m2_step6_prompt_budget.py", "tests/test_m2_step6_reduced_run.py", "tests/test_m2_step6_chaos_through_the_paths.py", "tests/test_m2_step6_classification_boundary.py", "tests/test_m2_step6_retry_persistence.py", "tests/test_m2_step7_capacity.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_guards.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_guards.py", "tests/test_rounds.py", "tests/test_takeover.py"], "exit_code": 0, "classify": "survived"}}
+mutants generated: 93 over 1 modules (runner.py)
+{"targets": {"module": "runner.py", "tests": ["tests/test_state_and_artifacts.py", "tests/test_rounds.py", "tests/test_m2_step5_routing.py", "tests/test_db_and_invariants.py", "tests/test_m2_step6_prompt_budget.py", "tests/test_m2_step6_reduced_run.py", "tests/test_m2_step6_chaos_through_the_paths.py", "tests/test_m2_step6_classification_boundary.py", "tests/test_m2_step6_retry_persistence.py", "tests/test_m2_step7_capacity.py"]}}
+shard 4/8: 12 of 93 mutants
+killed    runner.py:comparison:L135:C7
+killed    runner.py:boolean:L380:C7
+killed    runner.py:comparison:L492:C7
+killed    runner.py:comparison:L720:C7
+killed    runner.py:comparison:L824:C7
+killed    runner.py:comparison:L288:C42
+killed    runner.py:integer:L389:C20
+killed    runner.py:comparison:L758:C11
+killed    runner.py:negation:L639:C15
+killed    runner.py:integer:L186:C22
+killed    runner.py:comparison:L186:C55
+equivalent runner.py:constant:L653:C99
+elapsed 124s
+mutants generated 12; statuses {"equivalent": 1, "killed": 11}; 1 equivalent excluded; score 100.0% of 11 live mutants
+  class boolean     1/1 killed
+  class comparison  7/7 killed
+  class constant    0/1 killed
+  class integer     2/2 killed
+  class negation    1/1 killed
+  module runner.py          11/12 killed
+per-mutant results:
+  killed    runner.py:boolean:L380:C7                  offset  16581 'row is None or row["shrink_to"] is N' -> 'row is None and row["shrink_to"] is '
+  killed    runner.py:comparison:L135:C7               offset   4903 'summary_version is None' -> 'summary_version is not None'
+  killed    runner.py:comparison:L186:C55              offset   7186 'status == "error"' -> 'status != "error"'
+  killed    runner.py:comparison:L288:C42              offset  12002 'row is not None' -> 'row is None'
+  killed    runner.py:comparison:L492:C7               offset  23092 'packed is not None' -> 'packed is None'
+  killed    runner.py:comparison:L720:C7               offset  36524 'stage["state"] in ("in_review", "pas' -> 'stage["state"] not in ("in_review", '
+  killed    runner.py:comparison:L758:C11              offset  38983 'attempt is None' -> 'attempt is not None'
+  killed    runner.py:comparison:L824:C7               offset  43457 'latest is None' -> 'latest is not None'
+  equivalent runner.py:constant:L653:C99                offset  32830 'True' -> 'False'
+  killed    runner.py:integer:L186:C22                 offset   7153 '0' -> '1'
+  killed    runner.py:integer:L389:C20                 offset  17162 '0' -> '1'
+  killed    runner.py:negation:L639:C15                offset  32120 'not brief.get("review_id")' -> 'brief.get("review_id")'
+```
+[18] M1-MUTATION-RUNNER-S5 | pass | blocking=yes | raw | duration 222667ms
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python tests/mutation/run_mutations.py --fresh --module runner.py --shard 5/8 --results var/m1ev/mutations-runner-s5.jsonl
+```
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python tests/mutation/run_mutations.py --fresh --module runner.py --shard 5/8 --results var/m1ev/mutations-runner-s5.jsonl
+exit code: 0
+{"baseline": {"tests": ["tests/test_migration_inventory.py", "tests/test_checklist_evidence.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_and_artifacts.py", "tests/test_rounds.py", "tests/test_m2_step5_routing.py", "tests/test_db_and_invariants.py", "tests/test_m2_step6_prompt_budget.py", "tests/test_m2_step6_reduced_run.py", "tests/test_m2_step6_chaos_through_the_paths.py", "tests/test_m2_step6_classification_boundary.py", "tests/test_m2_step6_retry_persistence.py", "tests/test_m2_step7_capacity.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_guards.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_guards.py", "tests/test_rounds.py", "tests/test_takeover.py"], "exit_code": 0, "classify": "survived"}}
+mutants generated: 93 over 1 modules (runner.py)
+{"targets": {"module": "runner.py", "tests": ["tests/test_state_and_artifacts.py", "tests/test_rounds.py", "tests/test_m2_step5_routing.py", "tests/test_db_and_invariants.py", "tests/test_m2_step6_prompt_budget.py", "tests/test_m2_step6_reduced_run.py", "tests/test_m2_step6_chaos_through_the_paths.py", "tests/test_m2_step6_classification_boundary.py", "tests/test_m2_step6_retry_persistence.py", "tests/test_m2_step7_capacity.py"]}}
+shard 5/8: 12 of 93 mutants
+killed    runner.py:negation:L205:C7
+killed    runner.py:comparison:L389:C7
+killed    runner.py:comparison:L499:C7
+killed    runner.py:comparison:L722:C7
+killed    runner.py:comparison:L114:C11
+killed    runner.py:comparison:L308:C7
+killed    runner.py:comparison:L394:C26
+killed    runner.py:boolean:L764:C11
+killed    runner.py:negation:L642:C15
+killed    runner.py:comparison:L552:C45
+killed    runner.py:integer:L186:C50
+killed    runner.py:comparison:L653:C75
+elapsed 144s
+mutants generated 12; statuses {"killed": 12}; 0 equivalent excluded; score 100.0% of 12 live mutants
+  class boolean     1/1 killed
+  class comparison  8/8 killed
+  class integer     1/1 killed
+  class negation    2/2 killed
+  module runner.py          12/12 killed
+per-mutant results:
+  killed    runner.py:boolean:L764:C11                 offset  39348 '(failures or checklist_gaps) and sta' -> 'failures or checklist_gaps or stage['
+  killed    runner.py:comparison:L114:C11              offset   4014 'version is None' -> 'version is not None'
+  killed    runner.py:comparison:L308:C7               offset  12881 'row is None' -> 'row is not None'
+  killed    runner.py:comparison:L389:C7               offset  17149 'allowance <= 0' -> 'allowance > 0'
+  killed    runner.py:comparison:L394:C26              offset  17466 'budget is None' -> 'budget is not None'
+  killed    runner.py:comparison:L499:C7               offset  23510 'attempt["status"] != "ok"' -> 'attempt["status"] == "ok"'
+  killed    runner.py:comparison:L552:C45              offset  27136 'served["tokens_in"] is not None' -> 'served["tokens_in"] is None'
+  killed    runner.py:comparison:L653:C75              offset  32806 'key != "id"' -> 'key == "id"'
+  killed    runner.py:comparison:L722:C7               offset  36707 'stage["state"] == "invalidated"' -> 'stage["state"] != "invalidated"'
+  killed    runner.py:integer:L186:C50                 offset   7181 '2' -> '3'
+  killed    runner.py:negation:L205:C7                 offset   7951 'not window' -> 'window'
+  killed    runner.py:negation:L642:C15                offset  32225 'not defect_id' -> 'defect_id'
+```
+[19] M1-MUTATION-RUNNER-S6 | pass | blocking=yes | raw | duration 174473ms
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python tests/mutation/run_mutations.py --fresh --module runner.py --shard 6/8 --results var/m1ev/mutations-runner-s6.jsonl
+```
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python tests/mutation/run_mutations.py --fresh --module runner.py --shard 6/8 --results var/m1ev/mutations-runner-s6.jsonl
+exit code: 0
+{"baseline": {"tests": ["tests/test_migration_inventory.py", "tests/test_checklist_evidence.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_and_artifacts.py", "tests/test_rounds.py", "tests/test_m2_step5_routing.py", "tests/test_db_and_invariants.py", "tests/test_m2_step6_prompt_budget.py", "tests/test_m2_step6_reduced_run.py", "tests/test_m2_step6_chaos_through_the_paths.py", "tests/test_m2_step6_classification_boundary.py", "tests/test_m2_step6_retry_persistence.py", "tests/test_m2_step7_capacity.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_guards.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_guards.py", "tests/test_rounds.py", "tests/test_takeover.py"], "exit_code": 0, "classify": "survived"}}
+mutants generated: 93 over 1 modules (runner.py)
+{"targets": {"module": "runner.py", "tests": ["tests/test_state_and_artifacts.py", "tests/test_rounds.py", "tests/test_m2_step5_routing.py", "tests/test_db_and_invariants.py", "tests/test_m2_step6_prompt_budget.py", "tests/test_m2_step6_reduced_run.py", "tests/test_m2_step6_chaos_through_the_paths.py", "tests/test_m2_step6_classification_boundary.py", "tests/test_m2_step6_retry_persistence.py", "tests/test_m2_step7_capacity.py"]}}
+shard 6/8: 11 of 93 mutants
+killed    runner.py:comparison:L226:C7
+killed    runner.py:comparison:L408:C7
+killed    runner.py:negation:L572:C7
+killed    runner.py:comparison:L724:C7
+killed    runner.py:comparison:L123:C11
+killed    runner.py:comparison:L308:C22
+killed    runner.py:comparison:L434:C11
+killed    runner.py:comparison:L789:C11
+killed    runner.py:comparison:L748:C9
+killed    runner.py:comparison:L553:C47
+killed    runner.py:integer:L186:C78
+elapsed 98s
+mutants generated 11; statuses {"killed": 11}; 0 equivalent excluded; score 100.0% of 11 live mutants
+  class comparison  9/9 killed
+  class integer     1/1 killed
+  class negation    1/1 killed
+  module runner.py          11/11 killed
+per-mutant results:
+  killed    runner.py:comparison:L123:C11              offset   4343 'index == 0' -> 'index != 0'
+  killed    runner.py:comparison:L226:C7               offset   8934 'present is None' -> 'present is not None'
+  killed    runner.py:comparison:L308:C22              offset  12896 'row["corrected_completion"] is None' -> 'row["corrected_completion"] is not N'
+  killed    runner.py:comparison:L408:C7               offset  18293 'serve_with == "browser"' -> 'serve_with != "browser"'
+  killed    runner.py:comparison:L434:C11              offset  19823 'brief is None' -> 'brief is not None'
+  killed    runner.py:comparison:L553:C47              offset  27243 'served["tokens_out"] is not None' -> 'served["tokens_out"] is None'
+  killed    runner.py:comparison:L724:C7               offset  36856 'stage["state"] == "pending"' -> 'stage["state"] != "pending"'
+  killed    runner.py:comparison:L748:C9               offset  38559 'stage["state"] != "gating"' -> 'stage["state"] == "gating"'
+  killed    runner.py:comparison:L789:C11              offset  41229 'measured_now != expected_tree' -> 'measured_now == expected_tree'
+  killed    runner.py:integer:L186:C78                 offset   7209 '1' -> '2'
+  killed    runner.py:negation:L572:C7                 offset  28269 'not change_log' -> 'change_log'
+```
+[20] M1-MUTATION-RUNNER-S7 | pass | blocking=yes | raw | duration 241105ms
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python tests/mutation/run_mutations.py --fresh --module runner.py --shard 7/8 --results var/m1ev/mutations-runner-s7.jsonl
+```
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python tests/mutation/run_mutations.py --fresh --module runner.py --shard 7/8 --results var/m1ev/mutations-runner-s7.jsonl
+exit code: 0
+{"baseline": {"tests": ["tests/test_migration_inventory.py", "tests/test_checklist_evidence.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_and_artifacts.py", "tests/test_rounds.py", "tests/test_m2_step5_routing.py", "tests/test_db_and_invariants.py", "tests/test_m2_step6_prompt_budget.py", "tests/test_m2_step6_reduced_run.py", "tests/test_m2_step6_chaos_through_the_paths.py", "tests/test_m2_step6_classification_boundary.py", "tests/test_m2_step6_retry_persistence.py", "tests/test_m2_step7_capacity.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_guards.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_guards.py", "tests/test_rounds.py", "tests/test_takeover.py"], "exit_code": 0, "classify": "survived"}}
+mutants generated: 93 over 1 modules (runner.py)
+{"targets": {"module": "runner.py", "tests": ["tests/test_state_and_artifacts.py", "tests/test_rounds.py", "tests/test_m2_step5_routing.py", "tests/test_db_and_invariants.py", "tests/test_m2_step6_prompt_budget.py", "tests/test_m2_step6_reduced_run.py", "tests/test_m2_step6_chaos_through_the_paths.py", "tests/test_m2_step6_classification_boundary.py", "tests/test_m2_step6_retry_persistence.py", "tests/test_m2_step7_capacity.py"]}}
+shard 7/8: 11 of 93 mutants
+killed    runner.py:integer:L243:C15
+killed    runner.py:comparison:L416:C7
+killed    runner.py:comparison:L587:C7
+killed    runner.py:comparison:L726:C7
+killed    runner.py:integer:L207:C47
+killed    runner.py:boolean:L313:C16
+killed    runner.py:comparison:L459:C30
+killed    runner.py:integer:L123:C20
+killed    runner.py:boolean:L764:C12
+killed    runner.py:integer:L553:C85
+killed    runner.py:integer:L552:C102
+elapsed 160s
+mutants generated 11; statuses {"killed": 11}; 0 equivalent excluded; score 100.0% of 11 live mutants
+  class boolean     2/2 killed
+  class comparison  4/4 killed
+  class integer     5/5 killed
+  module runner.py          11/11 killed
+per-mutant results:
+  killed    runner.py:boolean:L313:C16                 offset  13179 'row["retry_index"] or 1' -> 'row["retry_index"] and 1'
+  killed    runner.py:boolean:L764:C12                 offset  39349 'failures or checklist_gaps' -> 'failures and checklist_gaps'
+  killed    runner.py:comparison:L416:C7               offset  18886 'defects is not None' -> 'defects is None'
+  killed    runner.py:comparison:L459:C30              offset  21474 'shrink is not None' -> 'shrink is None'
+  killed    runner.py:comparison:L587:C7               offset  28960 'pin is None' -> 'pin is not None'
+  killed    runner.py:comparison:L726:C7               offset  37001 'stage["state"] == "waiting_capacity"' -> 'stage["state"] != "waiting_capacity"'
+  killed    runner.py:integer:L123:C20                 offset   4352 '0' -> '1'
+  killed    runner.py:integer:L207:C47                 offset   8030 '1' -> '2'
+  killed    runner.py:integer:L243:C15                 offset   9566 '0' -> '1'
+  killed    runner.py:integer:L552:C102                offset  27193 '4' -> '5'
+  killed    runner.py:integer:L553:C85                 offset  27281 '400' -> '401'
+```
+[21] M1-MUTATION-RUNNER-S8 | pass | blocking=yes | raw | duration 254237ms
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python tests/mutation/run_mutations.py --fresh --module runner.py --shard 8/8 --results var/m1ev/mutations-runner-s8.jsonl
+```
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python tests/mutation/run_mutations.py --fresh --module runner.py --shard 8/8 --results var/m1ev/mutations-runner-s8.jsonl
+exit code: 0
+{"baseline": {"tests": ["tests/test_migration_inventory.py", "tests/test_checklist_evidence.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_and_artifacts.py", "tests/test_rounds.py", "tests/test_m2_step5_routing.py", "tests/test_db_and_invariants.py", "tests/test_m2_step6_prompt_budget.py", "tests/test_m2_step6_reduced_run.py", "tests/test_m2_step6_chaos_through_the_paths.py", "tests/test_m2_step6_classification_boundary.py", "tests/test_m2_step6_retry_persistence.py", "tests/test_m2_step7_capacity.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_guards.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_guards.py", "tests/test_rounds.py", "tests/test_takeover.py"], "exit_code": 0, "classify": "survived"}}
+mutants generated: 93 over 1 modules (runner.py)
+{"targets": {"module": "runner.py", "tests": ["tests/test_state_and_artifacts.py", "tests/test_rounds.py", "tests/test_m2_step5_routing.py", "tests/test_db_and_invariants.py", "tests/test_m2_step6_prompt_budget.py", "tests/test_m2_step6_reduced_run.py", "tests/test_m2_step6_chaos_through_the_paths.py", "tests/test_m2_step6_classification_boundary.py", "tests/test_m2_step6_retry_persistence.py", "tests/test_m2_step7_capacity.py"]}}
+shard 8/8: 11 of 93 mutants
+killed    runner.py:comparison:L254:C7
+killed    runner.py:comparison:L428:C7
+killed    runner.py:comparison:L609:C7
+killed    runner.py:comparison:L735:C7
+killed    runner.py:integer:L227:C15
+killed    runner.py:boolean:L348:C15
+killed    runner.py:constant:L689:C77
+killed    runner.py:integer:L171:C23
+killed    runner.py:comparison:L764:C44
+killed    runner.py:comparison:L658:C45
+killed    runner.py:integer:L658:C102
+elapsed 177s
+mutants generated 11; statuses {"killed": 11}; 0 equivalent excluded; score 100.0% of 11 live mutants
+  class boolean     1/1 killed
+  class comparison  6/6 killed
+  class constant    1/1 killed
+  class integer     3/3 killed
+  module runner.py          11/11 killed
+per-mutant results:
+  killed    runner.py:boolean:L348:C15                 offset  14939 'pin.get("model_id") or ""' -> 'pin.get("model_id") and ""'
+  killed    runner.py:comparison:L254:C7               offset  10119 'shrink is None' -> 'shrink is not None'
+  killed    runner.py:comparison:L428:C7               offset  19530 'pin is None' -> 'pin is not None'
+  killed    runner.py:comparison:L609:C7               offset  30140 'attempt["status"] != "ok"' -> 'attempt["status"] == "ok"'
+  killed    runner.py:comparison:L658:C45              offset  33051 'served["tokens_in"] is not None' -> 'served["tokens_in"] is None'
+  killed    runner.py:comparison:L735:C7               offset  37643 'stage["state"] == "ready"' -> 'stage["state"] != "ready"'
+  killed    runner.py:comparison:L764:C44              offset  39381 'stage["inner_repairs_used"] < stage[' -> 'stage["inner_repairs_used"] >= stage'
+  killed    runner.py:constant:L689:C77                offset  35037 'True' -> 'False'
+  killed    runner.py:integer:L171:C23                 offset   6445 '40' -> '41'
+  killed    runner.py:integer:L227:C15                 offset   8966 '1024' -> '1025'
+  killed    runner.py:integer:L658:C102                offset  33108 '4' -> '5'
+```
+[22] M1-MUTATION-SELFTEST | pass | blocking=yes | raw | duration 104268ms
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python tests/mutation/run_mutations.py --self-test
+```
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python tests/mutation/run_mutations.py --self-test
+exit code: 0
+{"baseline": {"tests": ["tests/test_migration_inventory.py", "tests/test_checklist_evidence.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_and_artifacts.py", "tests/test_rounds.py", "tests/test_m2_step5_routing.py", "tests/test_db_and_invariants.py", "tests/test_m2_step6_prompt_budget.py", "tests/test_m2_step6_reduced_run.py", "tests/test_m2_step6_chaos_through_the_paths.py", "tests/test_m2_step6_classification_boundary.py", "tests/test_m2_step6_retry_persistence.py", "tests/test_m2_step7_capacity.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_guards.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_guards.py", "tests/test_rounds.py", "tests/test_takeover.py"], "exit_code": 0, "classify": "survived"}}
+planted survivor (state.py:planted-survivor:L1:C0): survived
+planted kill     (state.py:planted-kill:L74:C11): killed
+SELFTEST PASS: the harness reports a survivor as a survivor and a kill as a kill
+```
+[23] M1-MUTATION-STATE | pass | blocking=yes | raw | duration 332409ms
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python tests/mutation/run_mutations.py --fresh --module state.py --results var/m1ev/mutations-state.jsonl
+```
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python tests/mutation/run_mutations.py --fresh --module state.py --results var/m1ev/mutations-state.jsonl
+exit code: 0
+{"baseline": {"tests": ["tests/test_migration_inventory.py", "tests/test_checklist_evidence.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_and_artifacts.py", "tests/test_rounds.py", "tests/test_m2_step5_routing.py", "tests/test_db_and_invariants.py", "tests/test_m2_step6_prompt_budget.py", "tests/test_m2_step6_reduced_run.py", "tests/test_m2_step6_chaos_through_the_paths.py", "tests/test_m2_step6_classification_boundary.py", "tests/test_m2_step6_retry_persistence.py", "tests/test_m2_step7_capacity.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_guards.py"], "exit_code": 0, "classify": "survived"}}
+{"baseline": {"tests": ["tests/test_state_guards.py", "tests/test_rounds.py", "tests/test_takeover.py"], "exit_code": 0, "classify": "survived"}}
+mutants generated: 39 over 1 modules (state.py)
+{"targets": {"module": "state.py", "tests": ["tests/test_state_guards.py", "tests/test_rounds.py", "tests/test_takeover.py"]}}
+killed    state.py:comparison:L74:C11
+killed    state.py:comparison:L90:C11
+killed    state.py:negation:L92:C7
+killed    state.py:comparison:L100:C7
+killed    state.py:comparison:L113:C7
+killed    state.py:negation:L132:C7
+killed    state.py:comparison:L149:C7
+killed    state.py:comparison:L160:C7
+killed    state.py:comparison:L169:C7
+killed    state.py:comparison:L185:C7
+killed    state.py:negation:L188:C7
+killed    state.py:boolean:L210:C7
+killed    state.py:comparison:L252:C7
+killed    state.py:comparison:L267:C7
+killed    state.py:comparison:L305:C7
+killed    state.py:comparison:L309:C7
+killed    state.py:boolean:L312:C7
+killed    state.py:comparison:L335:C7
+killed    state.py:boolean:L353:C11
+killed    state.py:comparison:L369:C7
+killed    state.py:negation:L371:C7
+killed    state.py:boolean:L373:C12
+killed    state.py:comparison:L374:C7
+killed    state.py:boolean:L65:C11
+killed    state.py:negation:L210:C7
+killed    state.py:negation:L210:C41
+killed    state.py:integer:L254:C44
+killed    state.py:negation:L312:C7
+killed    state.py:negation:L312:C28
+killed    state.py:negation:L312:C56
+killed    state.py:comparison:L353:C11
+killed    state.py:comparison:L353:C43
+killed    state.py:boolean:L366:C15
+killed    state.py:comparison:L65:C11
+killed    state.py:comparison:L65:C43
+killed    state.py:integer:L254:C26
+killed    state.py:integer:L266:C29
+killed    state.py:integer:L266:C70
+killed    state.py:integer:L163:C38
+elapsed 254s
+mutants generated 39; statuses {"killed": 39}; 0 equivalent excluded; score 100.0% of 39 live mutants
+  class boolean     6/6 killed
+  class comparison  19/19 killed
+  class integer     5/5 killed
+  class negation    9/9 killed
+  module state.py           39/39 killed
+per-mutant results:
+  killed    state.py:boolean:L210:C7                   offset   9516 'not ctx.get("stale_versions") and no' -> 'not ctx.get("stale_versions") or not'
+  killed    state.py:boolean:L312:C7                   offset  14102 'not actor.strip() or not evidence_re' -> 'not actor.strip() and not evidence_r'
+  killed    state.py:boolean:L353:C11                  offset  15902 'to_state in WILDCARD_TARGETS or to_s' -> 'to_state in WILDCARD_TARGETS and to_'
+  killed    state.py:boolean:L366:C15                  offset  16291 'ctx or {}' -> 'ctx and {}'
+  killed    state.py:boolean:L373:C12                  offset  16595 'GUARDS.get((from_state, to_state)) o' -> 'GUARDS.get((from_state, to_state)) a'
+  killed    state.py:boolean:L65:C11                   offset   2874 'other["ord"] < stage["ord"] and othe' -> 'other["ord"] < stage["ord"] or other'
+  killed    state.py:comparison:L100:C7                offset   4628 'stage["inner_repairs_used"] >= stage' -> 'stage["inner_repairs_used"] < stage['
+  killed    state.py:comparison:L113:C7                offset   5173 'bundle is None' -> 'bundle is not None'
+  killed    state.py:comparison:L149:C7                offset   6651 'bundle is None' -> 'bundle is not None'
+  killed    state.py:comparison:L160:C7                offset   7040 'approval is None' -> 'approval is not None'
+  killed    state.py:comparison:L169:C7                offset   7405 'stage["outer_round"] > stage["max_ou' -> 'stage["outer_round"] <= stage["max_o'
+  killed    state.py:comparison:L185:C7                offset   8189 'stage["outer_round"] >= stage["max_o' -> 'stage["outer_round"] < stage["max_ou'
+  killed    state.py:comparison:L252:C7                offset  11407 'current_round in rounds' -> 'current_round not in rounds'
+  killed    state.py:comparison:L267:C7                offset  12104 'derived <= stage["outer_round"]' -> 'derived > stage["outer_round"]'
+  killed    state.py:comparison:L305:C7                offset  13731 'from_state != "escalated"' -> 'from_state == "escalated"'
+  killed    state.py:comparison:L309:C7                offset  13929 'decision not in TAKEOVER_DECISIONS' -> 'decision in TAKEOVER_DECISIONS'
+  killed    state.py:comparison:L335:C7                offset  15222 'row is None' -> 'row is not None'
+  killed    state.py:comparison:L353:C11               offset  15902 'to_state in WILDCARD_TARGETS' -> 'to_state not in WILDCARD_TARGETS'
+  killed    state.py:comparison:L353:C43               offset  15934 'to_state in ALLOWED.get(from_state, ' -> 'to_state not in ALLOWED.get(from_sta'
+  killed    state.py:comparison:L369:C7                offset  16378 'from_state == to_state' -> 'from_state != to_state'
+  killed    state.py:comparison:L374:C7                offset  16668 'guard is not None' -> 'guard is None'
+  killed    state.py:comparison:L65:C11                offset   2874 'other["ord"] < stage["ord"]' -> 'other["ord"] >= stage["ord"]'
+  killed    state.py:comparison:L65:C43                offset   2906 'other["state"] != "approved"' -> 'other["state"] == "approved"'
+  killed    state.py:comparison:L74:C11                offset   3337 'project is not None' -> 'project is None'
+  killed    state.py:comparison:L90:C11                offset   4218 'project is not None' -> 'project is None'
+  killed    state.py:integer:L163:C38                  offset   7240 '12' -> '13'
+  killed    state.py:integer:L254:C26                  offset  11487 '1' -> '2'
+  killed    state.py:integer:L254:C44                  offset  11505 '1' -> '2'
+  killed    state.py:integer:L266:C29                  offset  12054 '1' -> '2'
+  killed    state.py:integer:L266:C70                  offset  12095 '1' -> '2'
+  killed    state.py:negation:L132:C7                  offset   5975 'not stage["needs_approval"]' -> 'stage["needs_approval"]'
+  killed    state.py:negation:L188:C7                  offset   8321 'not reason' -> 'reason'
+  killed    state.py:negation:L210:C41                 offset   9550 'not ctx.get("upstream_change")' -> 'ctx.get("upstream_change")'
+  killed    state.py:negation:L210:C7                  offset   9516 'not ctx.get("stale_versions")' -> 'ctx.get("stale_versions")'
+  killed    state.py:negation:L312:C28                 offset  14123 'not evidence_ref.strip()' -> 'evidence_ref.strip()'
+  killed    state.py:negation:L312:C56                 offset  14151 'not authorizes' -> 'authorizes'
+  killed    state.py:negation:L312:C7                  offset  14102 'not actor.strip()' -> 'actor.strip()'
+  killed    state.py:negation:L371:C7                  offset  16430 'not can_transition(from_state, to_st' -> 'can_transition(from_state, to_state)'
+  killed    state.py:negation:L92:C7                   offset   4295 'not result.is_capacity' -> 'result.is_capacity'
+```
+[24] M1-PROTECTED-PATHS | pass | blocking=yes | raw | duration 2885ms
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python -m pytest tests/test_protected.py -v
+```
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python -m pytest tests/test_protected.py -v
+exit code: 0
+============================= test session starts ==============================
+platform linux -- Python 3.10.22, pytest-9.2.0, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.10.22/x64/bin/python
+cachedir: .pytest_cache
+rootdir: /home/runner/work/pipe-orchestrator/pipe-orchestrator
+configfile: pyproject.toml
+plugins: platformdirs-4.12.4, cov-7.1.0
+collecting ... collected 94 items
+
+tests/test_protected.py::test_each_g2_class_is_protected_in_every_spelling[ci-workflow] PASSED [  1%]
+tests/test_protected.py::test_each_g2_class_is_protected_in_every_spelling[gate-definition] PASSED [  2%]
+tests/test_protected.py::test_each_g2_class_is_protected_in_every_spelling[gate-config] PASSED [  3%]
+tests/test_protected.py::test_each_g2_class_is_protected_in_every_spelling[coverage-thresholds] PASSED [  4%]
+tests/test_protected.py::test_each_g2_class_is_protected_in_every_spelling[mutation-thresholds] PASSED [  5%]
+tests/test_protected.py::test_each_g2_class_is_protected_in_every_spelling[lint-config] PASSED [  6%]
+tests/test_protected.py::test_each_g2_class_is_protected_in_every_spelling[lint-config-eslintrc] PASSED [  7%]
+tests/test_protected.py::test_each_g2_class_is_protected_in_every_spelling[format-config] PASSED [  8%]
+tests/test_protected.py::test_each_g2_class_is_protected_in_every_spelling[format-config-js] PASSED [  9%]
+tests/test_protected.py::test_each_g2_class_is_protected_in_every_spelling[typecheck-config] PASSED [ 10%]
+tests/test_protected.py::test_each_g2_class_is_protected_in_every_spelling[typecheck-config-py] PASSED [ 11%]
+tests/test_protected.py::test_each_g2_class_is_protected_in_every_spelling[lint-config-ruff] PASSED [ 12%]
+tests/test_protected.py::test_each_g2_class_is_protected_in_every_spelling[coverage-config] PASSED [ 13%]
+tests/test_protected.py::test_each_g2_class_is_protected_in_every_spelling[test-runner-config] PASSED [ 14%]
+tests/test_protected.py::test_each_g2_class_is_protected_in_every_spelling[test-runner-config-setupcfg] PASSED [ 15%]
+tests/test_protected.py::test_each_g2_class_is_protected_in_every_spelling[test-setup] PASSED [ 17%]
+tests/test_protected.py::test_each_g2_class_is_protected_in_every_spelling[test-setup-js] PASSED [ 18%]
+tests/test_protected.py::test_each_g2_class_is_protected_in_every_spelling[precommit-config] PASSED [ 19%]
+tests/test_protected.py::test_each_g2_class_is_protected_in_every_spelling[pack-manifest] PASSED [ 20%]
+tests/test_protected.py::test_each_g2_class_is_protected_in_every_spelling[lockfile-npm] PASSED [ 21%]
+tests/test_protected.py::test_each_g2_class_is_protected_in_every_spelling[lockfile-yarn] PASSED [ 22%]
+tests/test_protected.py::test_each_g2_class_is_protected_in_every_spelling[lockfile-python] PASSED [ 23%]
+tests/test_protected.py::test_each_g2_class_is_protected_in_every_spelling[lockfile-generic] PASSED [ 24%]
+tests/test_protected.py::test_each_g2_class_is_protected_in_every_spelling[gate-config-in-project-file] PASSED [ 25%]
+tests/test_protected.py::test_the_plans_own_nested_layout_is_covered[packs/frontend-react/pack.yaml] PASSED [ 26%]
+tests/test_protected.py::test_the_plans_own_nested_layout_is_covered[packs/frontend-react/gates/g5.yaml] PASSED [ 27%]
+tests/test_protected.py::test_the_plans_own_nested_layout_is_covered[packs/backend-node/gates/g4.yaml] PASSED [ 28%]
+tests/test_protected.py::test_the_plans_own_nested_layout_is_covered[backend/eslint.config.js] PASSED [ 29%]
+tests/test_protected.py::test_the_plans_own_nested_layout_is_covered[frontend/tsconfig.json] PASSED [ 30%]
+tests/test_protected.py::test_the_plans_own_nested_layout_is_covered[app/pyproject.toml] PASSED [ 31%]
+tests/test_protected.py::test_absolute_and_climbing_paths_are_refused_outright[../outside.txt] PASSED [ 32%]
+tests/test_protected.py::test_absolute_and_climbing_paths_are_refused_outright[../../etc/passwd] PASSED [ 34%]
+tests/test_protected.py::test_absolute_and_climbing_paths_are_refused_outright[/etc/passwd] PASSED [ 35%]
+tests/test_protected.py::test_absolute_and_climbing_paths_are_refused_outright[/tmp/evil.py] PASSED [ 36%]
+tests/test_protected.py::test_absolute_and_climbing_paths_are_refused_outright[C:/Windows/system.ini] PASSED [ 37%]
+tests/test_protected.py::test_absolute_and_climbing_paths_are_refused_outright[a/../../up.txt] PASSED [ 38%]
+tests/test_protected.py::test_an_empty_path_is_refused[] PASSED          [ 39%]
+tests/test_protected.py::test_an_empty_path_is_refused[   ] PASSED       [ 40%]
+tests/test_protected.py::test_an_empty_path_is_refused[.] PASSED         [ 41%]
+tests/test_protected.py::test_an_empty_path_is_refused[./] PASSED        [ 42%]
+tests/test_protected.py::test_ordinary_source_files_are_allowed[src/api/invoices.ts] PASSED [ 43%]
+tests/test_protected.py::test_ordinary_source_files_are_allowed[server/routes.py] PASSED [ 44%]
+tests/test_protected.py::test_ordinary_source_files_are_allowed[docs/adr/0007-db.md] PASSED [ 45%]
+tests/test_protected.py::test_ordinary_source_files_are_allowed[src/components/OrderList.tsx] PASSED [ 46%]
+tests/test_protected.py::test_ordinary_source_files_are_allowed[tests/unit/orders.test.ts] PASSED [ 47%]
+tests/test_protected.py::test_test_skip_markers_are_refused[it.skip(] PASSED [ 48%]
+tests/test_protected.py::test_test_skip_markers_are_refused[test.skip(] PASSED [ 50%]
+tests/test_protected.py::test_test_skip_markers_are_refused[describe.skip(] PASSED [ 51%]
+tests/test_protected.py::test_test_skip_markers_are_refused[pytest.mark.skip] PASSED [ 52%]
+tests/test_protected.py::test_test_skip_markers_are_refused[pytest.mark.xfail] PASSED [ 53%]
+tests/test_protected.py::test_test_skip_markers_are_refused[pytest.skip(] PASSED [ 54%]
+tests/test_protected.py::test_test_skip_markers_are_refused[@ts-ignore] PASSED [ 55%]
+tests/test_protected.py::test_test_skip_markers_are_refused[@ts-expect-error] PASSED [ 56%]
+tests/test_protected.py::test_test_skip_markers_are_refused[// eslint-disable] PASSED [ 57%]
+tests/test_protected.py::test_test_skip_markers_are_refused[# noqa] PASSED [ 58%]
+tests/test_protected.py::test_an_explicit_skip_marker_list_is_boundary_aware PASSED [ 59%]
+tests/test_protected.py::test_a_marker_inside_a_comment_free_file_is_not_flagged PASSED [ 60%]
+tests/test_protected.py::test_only_the_contract_stage_may_write_the_contract PASSED [ 61%]
+tests/test_protected.py::test_a_pack_can_add_its_own_protected_paths PASSED [ 62%]
+tests/test_protected.py::test_a_root_anchored_pattern_does_not_match_at_depth PASSED [ 63%]
+tests/test_protected.py::test_an_exit_call_is_not_a_skip_marker[process.exit(1);\n] PASSED [ 64%]
+tests/test_protected.py::test_an_exit_call_is_not_a_skip_marker[sys.exit(0)\n] PASSED [ 65%]
+tests/test_protected.py::test_an_exit_call_is_not_a_skip_marker[os._exit(3)\n] PASSED [ 67%]
+tests/test_protected.py::test_an_exit_call_is_not_a_skip_marker[if (code !== 0) { process.exit(1); }\n] PASSED [ 68%]
+tests/test_protected.py::test_a_marker_quoted_in_a_document_is_not_a_skip_marker PASSED [ 69%]
+tests/test_protected.py::test_xit_matches_on_a_word_boundary_only[xit('is broken', () => {});\n-True] PASSED [ 70%]
+tests/test_protected.py::test_xit_matches_on_a_word_boundary_only[xdescribe('group', () => {});\n-True] PASSED [ 71%]
+tests/test_protected.py::test_xit_matches_on_a_word_boundary_only[exit(1);\n-False] PASSED [ 72%]
+tests/test_protected.py::test_xit_matches_on_a_word_boundary_only[await exit(0);\n-False] PASSED [ 73%]
+tests/test_protected.py::test_a_marker_in_a_non_test_source_file_is_allowed PASSED [ 74%]
+tests/test_protected.py::test_a_protected_path_is_refused_whatever_its_case[PYPROJECT.TOML] PASSED [ 75%]
+tests/test_protected.py::test_a_protected_path_is_refused_whatever_its_case[PyProject.toml] PASSED [ 76%]
+tests/test_protected.py::test_a_protected_path_is_refused_whatever_its_case[app/PYPROJECT.TOML] PASSED [ 77%]
+tests/test_protected.py::test_a_symlinked_target_is_refused PASSED       [ 78%]
+tests/test_protected.py::test_a_regular_target_under_a_root_is_allowed PASSED [ 79%]
+tests/test_protected.py::test_a_pack_may_allow_its_own_fixture_paths PASSED [ 80%]
+tests/test_protected.py::test_the_dependency_stage_may_change_dependencies PASSED [ 81%]
+tests/test_protected.py::test_a_suppression_marker_is_refused_in_product_code[# noqa] PASSED [ 82%]
+tests/test_protected.py::test_a_suppression_marker_is_refused_in_product_code[@ts-ignore] PASSED [ 84%]
+tests/test_protected.py::test_a_suppression_marker_is_refused_in_product_code[@ts-expect-error] PASSED [ 85%]
+tests/test_protected.py::test_a_suppression_marker_is_refused_in_product_code[// eslint-disable] PASSED [ 86%]
+tests/test_protected.py::test_a_suppression_marker_is_refused_in_product_code[/* eslint-disable] PASSED [ 87%]
+tests/test_protected.py::test_a_suppression_marker_is_refused_in_product_code[@ts-nocheck] PASSED [ 88%]
+tests/test_protected.py::test_a_suppression_marker_is_refused_in_product_code[# type: ignore] PASSED [ 89%]
+tests/test_protected.py::test_playwrights_standard_skip_form_is_refused[test.describe.skip("orders", () => {});\n] PASSED [ 90%]
+tests/test_protected.py::test_playwrights_standard_skip_form_is_refused[test("orders", async () => { test.skip(); });\n] PASSED [ 91%]
+tests/test_protected.py::test_playwrights_standard_skip_form_is_refused[test.describe.skip(\n] PASSED [ 92%]
+tests/test_protected.py::test_the_marker_corpus_the_verdict_asked_for PASSED [ 93%]
+tests/test_protected.py::test_an_allow_listed_path_is_still_checked_for_markers_and_symlinks PASSED [ 94%]
+tests/test_protected.py::test_a_build_stage_may_not_rewrite_a_dependency_manifest[package.json] PASSED [ 95%]
+tests/test_protected.py::test_a_build_stage_may_not_rewrite_a_dependency_manifest[requirements.txt] PASSED [ 96%]
+tests/test_protected.py::test_a_build_stage_may_not_rewrite_a_dependency_manifest[requirements-dev.txt] PASSED [ 97%]
+tests/test_protected.py::test_a_build_stage_may_not_rewrite_a_dependency_manifest[requirements.in] PASSED [ 98%]
+tests/test_protected.py::test_a_build_stage_may_not_rewrite_a_dependency_manifest[app/package.json] PASSED [100%]
+
+============================== 94 passed in 2.59s ==============================
+```
+[25] M1-RESUME | pass | blocking=yes | raw | duration 6897ms
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python -m pytest tests/test_kill_matrix.py -v
+```
+$ /opt/hostedtoolcache/Python/3.10.22/x64/bin/python -m pytest tests/test_kill_matrix.py -v
+exit code: 0
+============================= test session starts ==============================
+platform linux -- Python 3.10.22, pytest-9.2.0, pluggy-1.7.0 -- /opt/hostedtoolcache/Python/3.10.22/x64/bin/python
+cachedir: .pytest_cache
+rootdir: /home/runner/work/pipe-orchestrator/pipe-orchestrator
+configfile: pyproject.toml
+plugins: platformdirs-4.12.4, cov-7.1.0
+collecting ... collected 8 items
+
+=== END BUNDLE part 1/8 ===

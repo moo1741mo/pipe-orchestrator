@@ -1,0 +1,1955 @@
+=== REVIEW BUNDLE part 4/8 ===
+1. HEADER
+project_id: 33bc6006-243c-5b1f-bf66-c3cf69dbb111
+project_name: pipe-orchestrator-m1
+data_class: synthetic
+stage: m1_gate
+outer_round: 4 (escalation round beyond the 3-round limit, plan 4.4 level 1)
+bundle_hash: 80bdd9b3921bca4a884dcb8b869d4025babc2282794fd3fa7042d990ba98b779
+hash_rule: bundle_hash = sha256 over the candidate's sorted artifact versions (logical_name, version_no, content_hash), per plan 2.6/2.7; render_hash = sha256 of this rendered text and is stored on the bundle row, so timing text never moves bundle_hash
+input_brief: this stage takes none
+source_commit: 1c343d3fcb1ef5be703171058e4da2a8a7fa78f2
+source_tree: 4b197205ccaaf8733ab0519d7500860417574044eb2d58c372f0ed2a88acfe62 files=364
+working_tree: clean (git)
+providers: activated groq, openrouter; dormant (implemented, not activated) local-escalation-author, local-stub, local-stub-critic; terms reviewed none; terms draft, no owner review groq, local-escalation-author, local-stub, local-stub-critic, openrouter; the evidence is section 9, the token arithmetic section 10
+live_validation: available (32 gate rows, each a live run with an exit code and a start time)
+pack_pair: frontend-react@1.0.0 + backend-node@1.0.0 (certified 2026-12-05T00:00:00Z; FIXTURE cert_run_id=cert-golden-react-node-1: no certification run has happened, certification is M6 work)
+pipeline_version: m1
+inner_repairs_used: 0 of 3
+rounds_so_far: 4 (escalation round beyond the 3-round limit, plan 4.4 level 1)
+round_source: outer_round is derived from the review rows for this stage (one row per review, highest round + 1 for the next bundle), not from a counter
+attempts:
+--- model deviations ---
+served calls in this round: 1 (live 0, stub 1, browser 0)
+deviating served calls: 0 (live 0, stub 0, browser 0)
+zero-deviation statement: no attempt in this round served a model other than the one it was pinned to, so there is no deviating served call to enumerate.
+- id=51138e13-a011-542b-9003-c901fb210b59 kind=author round=4 inner=0 tier=T1 provider=local-escalation-author model=escalation-author-r4 family=escalation-author-r4 status=ok error_class=- retries=0 pack=- pinned=escalation-author-r4@local-escalation-author serving=escalation-author-r4@local-escalation-author transport=stub deviation=no prompt_hash=ed4cf934facd input_bundle_hash=4b197205ccaa
+--- routing decision ---
+none recorded for this round: no attempt in this round reached the router
+
+# Adding a dependency is a step of its own, not something a build stage does (D-38: the
+# blanket list stopped normal work such as adding a dependency). The carve-out below lifts
+# the dependency manifests for that step and nothing else: test configuration and the
+# checker settings stay protected in every stage, because a dependency step that could
+# edit conftest.py or pytest.ini could switch a test off while adding a package.
+#
+# The stage name is not in the catalog yet, so in release 1 no stage can reach the
+# carve-out at all; the test that says so fails the day the stage is added, which is when
+# the carve-out has to be reviewed rather than inherited.
+DEPENDENCY_OWNER_STAGE = "dependency_update"
+DEPENDENCY_PROTECTED_PATHS = [
+    "pyproject.toml",
+    "requirements*.txt",
+    "requirements*.in",
+    "Pipfile",
+    "package.json",
+    "package-lock.json",
+    "yarn.lock",
+    "pnpm-lock.yaml",
+    "npm-shrinkwrap.json",
+    "*-lock.json",
+    "*-lock.yaml",
+    "*.lock",
+    "poetry.lock",
+    "Pipfile.lock",
+    "composer.lock",
+    "Gemfile.lock",
+    "uv.lock",
+]
+
+# D-39: two classes of marker, because they mean different things.
+#
+# A skip marker disables a test, so it only means anything in a test file: ``test.skip(``
+# in product code is a string, and a marker quoted in a document is a quotation.
+SKIP_MARKERS = [
+    "it.skip(",
+    "describe.skip(",
+    "test.skip(",
+    "xit(",
+    "xdescribe(",
+    "pytest.mark.skip",
+    "pytest.mark.xfail",
+    "pytest.skip(",
+    "unittest.skip",
+    "unittest.skipIf",
+    "unittest.skipUnless",
+]
+
+# A suppression marker silences a checker in whatever file it appears in, so it is
+# refused everywhere: product code that switches off lint or type rules is what Appendix
+# G.2 and the D4 list forbid. Round 3 checked these only in test files, so a build agent
+# could have written a lint-suppression comment in the product and passed (D-39a).
+SUPPRESSION_MARKERS = [
+    "@ts-ignore",
+    "@ts-expect-error",
+    "@ts-nocheck",
+    "// eslint-disable",
+    "/* eslint-disable",
+    # spelled in two pieces so ruff does not read this line as a directive on this file
+    "# " + "noqa",
+    "# type: ignore",
+]
+
+
+def _marker_pattern(marker: str) -> re.Pattern[str]:
+    """A marker on a word boundary at each end that is a word.
+
+    D-27 kept ``xit(`` out of ``exit(``, but its lookbehind also excluded a dot, so
+    ``test.describe.skip(``, Playwright's standard form, stopped being seen (D-39b). The
+    boundary that matters is a word character in front, not a dot.
+    """
+    tail = "" if marker.endswith("(") else r"(?!\w)"
+    return re.compile(r"(?<!\w)" + re.escape(marker) + tail)
+
+
+SKIP_PATTERNS = [_marker_pattern(marker) for marker in SKIP_MARKERS]
+SUPPRESSION_PATTERNS = [_marker_pattern(marker) for marker in SUPPRESSION_MARKERS]
+
+# The names earlier rounds and their docs use, kept so a reader's grep still works.
+TEST_SKIP_MARKERS = SKIP_MARKERS
+TEST_SKIP_PATTERNS = SKIP_PATTERNS
+
+TEST_DIR_PARTS = {"tests", "test", "__tests__", "spec", "specs", "e2e"}
+
+# Extensions whose content is code: a suppression marker in one of these switches off a
+# checker. The same text in a document is prose (D-39).
+CODE_SUFFIXES = {
+    ".py", ".pyi", ".ts", ".tsx", ".js", ".jsx", ".mjs", ".cjs", ".vue", ".svelte",
+    ".go", ".rs", ".rb", ".java", ".kt", ".cs", ".php", ".sh", ".bash", ".sql",
+}
+
+_DRIVE = re.compile(r"^[A-Za-z]:")
+
+
+@dataclass(frozen=True)
+class Violation:
+    path: str
+    rule: str
+    detail: str
+
+    def as_dict(self) -> dict[str, str]:
+        return {"path": self.path, "rule": self.rule, "detail": self.detail}
+
+
+def normalise_path(path: str) -> tuple[str, str | None]:
+    """Return ``(normalised, problem)``.
+
+    ``problem`` is ``None`` for a usable relative path, ``"absolute"`` for a path that
+    names a location outside the project by being absolute, ``"escape"`` for one that
+    climbs out of the root, and ``"empty"`` for a path with nothing in it.
+    """
+    raw = path.strip().replace("\\", "/")
+    if not raw:
+        return "", "empty"
+    if raw.startswith("/") or _DRIVE.match(raw):
+        return raw, "absolute"
+    normal = posixpath.normpath(raw)
+    if normal in (".", ""):
+        return "", "empty"
+    if normal == ".." or normal.startswith("../"):
+        return normal, "escape"
+    return normal, None
+
+
+def _glob(path_parts: list[str], pattern_parts: list[str]) -> bool:
+    if not pattern_parts:
+        return not path_parts
+    head = pattern_parts[0]
+    if head == "**":
+        rest = pattern_parts[1:]
+        if not rest:
+            return True
+        return any(_glob(path_parts[start:], rest) for start in range(len(path_parts) + 1))
+    if not path_parts:
+        return False
+    # D-38: case-insensitive, because a case-insensitive filesystem would open the file.
+    if not fnmatchcase(path_parts[0].casefold(), head.casefold()):
+        return False
+    return _glob(path_parts[1:], pattern_parts[1:])
+
+
+def matches(path: str, pattern: str) -> bool:
+    """True when ``path`` is protected by ``pattern`` (see the module docstring)."""
+    normal, problem = normalise_path(path)
+    if problem is not None:
+        return False
+    raw_pattern = pattern.strip().replace("\\", "/")
+    anchored = raw_pattern.startswith("/")
+    pattern_parts = [part for part in raw_pattern.lstrip("/").split("/") if part not in ("", ".")]
+    if not pattern_parts:
+        return False
+    path_parts = [part.casefold() for part in normal.split("/")]
+    if anchored:
+        return _glob(path_parts, pattern_parts)
+    # Unanchored patterns match at any depth: a nested copy of a protected file is
+    # the same file, and the plan's layout nests every one of these classes.
+    return any(_glob(path_parts[start:], pattern_parts) for start in range(len(path_parts)))
+
+
+def protected_paths_for(conn: psycopg.Connection, project: dict[str, Any]) -> list[str]:
+    patterns: list[str] = list(DEFAULT_PROTECTED_PATHS)
+    rows = db.q(
+        conn,
+        "SELECT manifest_json FROM pack WHERE id = ANY(%s)",
+        ([project["frontend_pack_id"], project["backend_pack_id"]],),
+    )
+    for row in rows:
+        for pattern in (row["manifest_json"] or {}).get("protected_paths", []):
+            if pattern not in patterns:
+                patterns.append(pattern)
+    return patterns
+
+
+def allow_patterns_for(conn: psycopg.Connection, project: dict[str, Any]) -> list[str]:
+    """Paths a pack allows its own fixtures to use (D-38).
+
+    The default list blocks ``gates/**`` and ``conftest.py`` everywhere, which is right
+    for product code and wrong for a pack whose own test fixtures live in such a
+    directory. A pack manifest names those paths explicitly; nothing else is allowed.
+    """
+    allowed: list[str] = []
+    rows = db.q(
+        conn,
+        "SELECT manifest_json FROM pack WHERE id = ANY(%s)",
+        ([project["frontend_pack_id"], project["backend_pack_id"]],),
+    )
+    for row in rows:
+        for pattern in (row["manifest_json"] or {}).get("protected_path_allow", []):
+            if pattern not in allowed:
+                allowed.append(pattern)
+    return allowed
+
+
+def is_test_file(path: str) -> bool:
+    """True when ``path`` is a test file, the only place a skip marker means anything."""
+    parts = path.split("/")
+    if any(part.casefold() in TEST_DIR_PARTS for part in parts[:-1]):
+        return True
+    name = parts[-1].casefold()
+    return (name.startswith("test_") or name.endswith("_test.py")
+            or ".test." in name or ".spec." in name)
+
+
+def is_code_file(path: str) -> bool:
+    """True when ``path`` is code, where a suppression marker silences a checker."""
+    return Path(path).suffix.casefold() in CODE_SUFFIXES
+
+
+def marker_hit(path: str, content: str, *, skip_markers: list[str] | None = None) -> str | None:
+    """The first marker ``content`` carries for ``path``, or ``None``.
+
+    Skip markers count in test files only; suppression markers count in every code file,
+    because that is where they do their damage (D-39).
+
+    A caller-supplied list goes through the same boundary-aware pattern as the default
+    list (D-27): the earlier branch searched ``marker in content``, so an explicit list
+    reported ``xit(`` inside ``exit(``. Nothing in the tree passes one today, and the
+    keyword-only form keeps it that way: no positional argument can land here.
+    """
+    if is_test_file(path):
+        if skip_markers is None:
+            found = next((item for item in SKIP_PATTERNS if item.search(content)), None)
+            if found is not None:
+                return found.pattern
+        else:
+            for marker in skip_markers:
+                if _marker_pattern(marker).search(content):
+                    return marker
+    if is_code_file(path):
+        found = next((item for item in SUPPRESSION_PATTERNS if item.search(content)), None)
+        if found is not None:
+            return found.pattern
+    return None
+
+
+def _symlinked(root: Path, normal: str) -> bool:
+    """True when the target, or any directory on the way to it, is a symlink."""
+    current = root
+    for part in normal.split("/"):
+        current = current / part
+        if current.is_symlink():
+            return True
+    return False
+
+
+def check_files(files: Iterable[dict[str, str]], patterns: list[str],
+                *, skip_markers: list[str] | None = None,
+                root: Path | None = None,
+                allow_patterns: Iterable[str] = ()) -> list[Violation]:
+    """Check a diff. ``root`` enables the filesystem checks (a symlinked target)."""
+    allow = [pattern for pattern in allow_patterns if pattern]
+    violations: list[Violation] = []
+    for file in files:
+        path = file.get("path", "")
+        content = file.get("content", "")
+        normal, problem = normalise_path(path)
+        if problem == "absolute":
+            violations.append(Violation(
+                path, "PATH-ESCAPE",
+                "absolute path; a diff may only name files inside the project"))
+            continue
+        if problem == "escape":
+            violations.append(Violation(path, "PATH-ESCAPE", "path climbs out of the project root after normalisation"))
+            continue
+        if problem == "empty":
+            violations.append(Violation(path, "PATH-EMPTY", "empty path in a diff"))
+            continue
+        allowed = any(matches(normal, pattern) for pattern in allow)
+        # D-39c: an allow-list entry says "this path may be written", not "anything goes
+        # here". A symlinked target and a suppression marker are refused either way.
+        if root is not None and _symlinked(Path(root), normal):
+            violations.append(Violation(
+                normal, "SYMLINK-TARGET",
+                "the target is a symlink; a diff may not redirect a write outside the project"))
+            continue
+        if not allowed:
+            for pattern in patterns:
+                if matches(normal, pattern):
+                    violations.append(Violation(normal, "PROTECTED-PATH",
+                                                f"matches protected pattern {pattern!r}"))
+                    break
+        hit = marker_hit(normal, content, skip_markers=skip_markers)
+        if hit is not None:
+            violations.append(Violation(normal, "TEST-SKIP-MARKER",
+                                        f"contains the skip or suppression marker {hit!r}"))
+    return violations
+
+
+def check_project(conn: psycopg.Connection, project: dict[str, Any],
+                  files: Iterable[dict[str, str]], stage_key: str | None = None,
+                  *, root: Path | None = None) -> list[Violation]:
+    patterns = protected_paths_for(conn, project)
+    if stage_key == DEPENDENCY_OWNER_STAGE:
+        patterns = [pattern for pattern in patterns if pattern not in DEPENDENCY_PROTECTED_PATHS]
+    elif stage_key != CONTRACT_OWNER_STAGE:
+        patterns = patterns + CONTRACT_PROTECTED_PATHS
+    return check_files(files, patterns, allow_patterns=allow_patterns_for(conn, project), root=root)
+--- end m1_gate/code-protected.py ---
+--- m1_gate/code-registry.py | v1 | kind=code | status=submitted | sha256=9e6e66e61f0f | mode=full ---
+"""Registry: packs, certified pairs, stage definitions, gate definitions, models.
+
+Seeded from ``fixtures/catalog.json`` (extracted from the plan) and
+``fixtures/registry.json`` (packs, providers, stub models, stage pins). The
+orchestrator itself knows no ecosystem: it reads manifests.
+"""
+from __future__ import annotations
+
+import json
+from pathlib import Path
+from typing import Any, cast
+
+import psycopg
+
+from . import db, paths
+from . import terms as terms_mod
+from .hashing import canonical_hash
+
+
+def _as_date(value: Any) -> Any:
+    """A date fixture string as the date the database returns."""
+    if value is None or not isinstance(value, str):
+        return value
+    from datetime import date
+
+    return date.fromisoformat(value)
+
+
+def _as_datetime(value: Any) -> Any:
+    """A timestamptz fixture string as the datetime the database returns."""
+    if value is None or not isinstance(value, str):
+        return value
+    from datetime import datetime
+
+    return datetime.fromisoformat(value)
+
+
+def _as_list(value: Any) -> Any:
+    """An array column as a list of strings, whichever way the driver hands it back."""
+    if isinstance(value, str):
+        return [part for part in value.strip("{}").split(",") if part]
+    if isinstance(value, (list, tuple, set)):
+        return list(value)
+    return value
+
+
+def _verify_policy(conn: psycopg.Connection, *, table: str, key: dict[str, Any],
+                   expected: dict[str, Any], command: str) -> None:
+    """Refuse a seed that would have to overwrite an owner-only column (D-29).
+
+    The seed inserts these rows and then checks them. It never rewrites a boundary: a
+    provider's allowed data classes and status, a pack's certification, a stage's
+    approval rule and round limits are the owner's to set, by hand, through
+    ``pipe policy``, which writes an audit event. A fixture that disagrees with the
+    database is an error, not an update.
+    """
+    where = " AND ".join(f"{column} = %s" for column in key)
+    row = db.q1(conn, f"SELECT * FROM {table} WHERE {where}", tuple(key.values()))
+    assert row is not None
+    differing = sorted(column for column, value in expected.items()
+                       if _as_list(row[column]) != _as_list(value))
+    if differing:
+        raise RuntimeError(
+            f"{table} {key} differs from the fixture in {differing}; these columns are owner-only. "
+            f"Change them with `{command}` (which records an audit event and a reason), or correct "
+            f"the fixture.")
+
+
+def _has_column(conn: psycopg.Connection, table: str, column: str) -> bool:
+    row = db.q1(
+        conn,
+        "SELECT 1 AS present FROM information_schema.columns "
+        "WHERE table_name = %s AND column_name = %s",
+        (table, column),
+    )
+    return row is not None
+
+
+def load_json(path: str | Path) -> dict[str, Any]:
+    return cast(dict[str, Any], json.loads(Path(path).read_text(encoding="utf-8")))
+
+
+# The fixture a seed reads when the caller names none. A test suite points it at a copy
+# whose stage pins are the local slots, because the shipped fixture pins every stage to
+# the activated provider and a test database must never be able to build a live adapter.
+DEFAULT_REGISTRY_PATH: Path | None = None
+
+
+def _terms_row_id(row: dict[str, Any]) -> str:
+    from .ids import stable_id
+    return stable_id("terms", row["provider"], row["reviewed_on"])
+
+
+def seed(conn: psycopg.Connection, catalog_path: str | Path | None = None,
+         registry_path: str | Path | None = None) -> dict[str, int]:
+    catalog = load_json(catalog_path or paths.fixtures_dir() / "catalog.json")
+    registry = load_json(registry_path or DEFAULT_REGISTRY_PATH
+                         or paths.fixtures_dir() / "registry.json")
+    counts = {"stage_def": 0, "gate_def": 0, "pack": 0, "pack_pair": 0,
+              "provider": 0, "model_registry": 0, "stage_model_pin": 0}
+
+    for stage in catalog["stages"]:
+        db.x(
+            conn,
+            """
+            INSERT INTO stage_def (key, ord, tier, gate_set, needs_approval, approval_role,
+                                   max_inner_repairs, max_outer_rounds, title, version)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, 1)
+            ON CONFLICT (key) DO NOTHING
+            """,
+            (stage["key"], stage["ord"], stage["tier"], stage["gate_set"], stage["needs_approval"],
+             stage["approval_role"], stage["max_inner_repairs"], stage["max_outer_rounds"],
+             stage["title"]),
+        )
+        # 0018 adds answer_tokens. A test that builds a database at an older migration level and
+        # seeds it on purpose must not name a column that does not exist yet, so the declared value
+        # is written only once the column is there.
+        if _has_column(conn, "stage_def", "answer_tokens"):
+            db.x(
+                conn,
+                "UPDATE stage_def SET answer_tokens = %s WHERE key = %s",
+                (stage.get("answer_tokens"), stage["key"]),
+            )
+        if _has_column(conn, "stage_def", "reasoning_effort"):
+            db.x(
+                conn,
+                "UPDATE stage_def SET reasoning_effort = %s WHERE key = %s",
+                (stage.get("reasoning_effort"), stage["key"]),
+            )
+        # D-29 and D-40b: the seed inserts a stage once. Its approval rule and round
+        # limits are the owner's; its order, tier and gate set are what the pipeline
+        # version means, and a change to those is a new version, not a fixture rewrite.
+        _verify_policy(
+            conn, table="stage_def", key={"key": stage["key"]},
+            expected={"needs_approval": stage["needs_approval"],
+                      "approval_role": stage["approval_role"],
+                      "max_inner_repairs": stage["max_inner_repairs"],
+                      "max_outer_rounds": stage["max_outer_rounds"]},
+            command=f"pipe policy set-stage-limits {stage['key']} ...")
+        _verify_policy(
+            conn, table="stage_def", key={"key": stage["key"]},
+            expected={"ord": stage["ord"], "tier": stage["tier"],
+                      "gate_set": stage["gate_set"], "title": stage["title"]},
+            command="a new stage definition version (ord, tier, gate set and title are "
+                    "part of what the pipeline version means)")
+        counts["stage_def"] += 1
+
+    thresholds = registry.get("gate_thresholds", {})
+    for gate in catalog["gates"]:
+        # gate_def (id, version) is immutable (M1 review D-21). Seeding inserts a
+        # definition once and then checks it: a changed definition needs a new version
+        # and a reason in the catalog, not a silent rewrite of an approved one.
+        command = f"pipe-gate {gate['id']} --stage {gate['stage_key']}"
+        thresholds_json = json.dumps(thresholds.get(gate["id"], gate.get("thresholds", {})), sort_keys=True)
+        db.x(
+            conn,
+            """
+            INSERT INTO gate_def (id, version, stage_key, pack_id, name, command, parser, blocking, thresholds_json)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT (id, version) DO NOTHING
+            """,
+            (gate["id"], gate["version"], gate["stage_key"], None, gate["name"],
+             command, "json", gate["blocking"], thresholds_json),
+        )
+        stored = db.q1(conn, "SELECT * FROM gate_def WHERE id = %s AND version = %s",
+                       (gate["id"], gate["version"]))
+        assert stored is not None
+        expected = {"stage_key": gate["stage_key"], "name": gate["name"], "command": command,
+                    "parser": "json", "blocking": gate["blocking"],
+                    "thresholds_json": json.loads(thresholds_json)}
+        actual = {"stage_key": stored["stage_key"], "name": stored["name"],
+                  "command": stored["command"], "parser": stored["parser"],
+                  "blocking": stored["blocking"], "thresholds_json": stored["thresholds_json"]}
+        if actual != expected:
+            differing = sorted(key for key in expected if expected[key] != actual[key])
+            raise RuntimeError(
+                f"gate_def {gate['id']} v{gate['version']} in the database differs from the catalog "
+                f"in {differing}; definitions are immutable, so bump the version in "
+                f"fixtures/catalog.json and record the reason")
+        counts["gate_def"] += 1
+
+    for pack in registry["packs"]:
+        manifest = pack.get("manifest", {})
+        db.x(
+            conn,
+            """
+            INSERT INTO pack (id, kind, name, version, status, manifest_hash, certified_at, manifest_json)
+            VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+            ON CONFLICT (id) DO UPDATE SET
+                name = EXCLUDED.name, version = EXCLUDED.version,
+                manifest_hash = EXCLUDED.manifest_hash, manifest_json = EXCLUDED.manifest_json
+            """,
+            (pack["id"], pack["kind"], pack["name"], pack["version"], pack["status"],
+             canonical_hash(manifest), pack.get("certified_at"), json.dumps(manifest, sort_keys=True)),
+        )
+        # D-29: a pack's certification is a record of a run, not a fixture value to
+        # rewrite on every seed.
+        _verify_policy(
+            conn, table="pack", key={"id": pack["id"]},
+            expected={"kind": pack["kind"], "status": pack["status"],
+                      "certified_at": _as_datetime(pack.get("certified_at"))},
+            command=f"pipe policy set-pack-certification {pack['id']} ...")
+        counts["pack"] += 1
+
+    for pair in registry["pairs"]:
+        db.x(
+            conn,
+            """
+            INSERT INTO pack_pair (frontend_pack_id, backend_pack_id, certified_at, cert_run_id)
+            VALUES (%s, %s, %s, %s)
+            ON CONFLICT (frontend_pack_id, backend_pack_id) DO NOTHING
+            """,
+            (pair["frontend"], pair["backend"], pair["certified_at"], pair["cert_run_id"]),
+        )
+        # D-40b: a pair's certification is the record of a run. The seed inserts it once.
+        _verify_policy(
+            conn, table="pack_pair",
+            key={"frontend_pack_id": pair["frontend"], "backend_pack_id": pair["backend"]},
+            expected={"certified_at": _as_datetime(pair["certified_at"]),
+                      "cert_run_id": pair["cert_run_id"]},
+            command="a recorded pair-certification run (the fixture is the record; correct it "
+                    "rather than letting a seed rewrite a certification)")
+        counts["pack_pair"] += 1
+
+    for provider in registry["providers"]:
+        db.x(
+            conn,
+            """
+            INSERT INTO provider (id, name, allowed_data_classes, terms_url, terms_checked_on, status)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            ON CONFLICT (id) DO UPDATE SET
+                name = EXCLUDED.name, terms_url = EXCLUDED.terms_url,
+                terms_checked_on = EXCLUDED.terms_checked_on
+            """,
+            (provider["id"], provider["name"], provider["allowed_data_classes"],
+             provider["terms_url"], provider.get("terms_checked_on"), provider.get("status", "proposed")),
+        )
+        # D-29 and plan rule 9: which data a provider may see, and whether it is active,
+        # are the owner's decisions, by hand, with an audit event.
+        _verify_policy(
+            conn, table="provider", key={"id": provider["id"]},
+            expected={"allowed_data_classes": provider["allowed_data_classes"],
+                      "status": provider.get("status", "proposed")},
+            command=f"pipe policy set-provider-classes {provider['id']} ... / "
+                    f"pipe policy set-provider-status {provider['id']} ...")
+        counts["provider"] += 1
+
+    # A model's own terms arrived with migration 0026, and a seed run against an older schema
+    # cannot carry them: the columns are written when the schema has them and left out when it does
+    # not, the same way stage_def's later columns are handled. The pin-time check in src/pipe/pins.py
+    # is what refuses a model whose terms are missing, so an older schema fails there rather than
+    # passing quietly.
+    model_terms = _has_column(conn, "model_registry", "terms_reference")
+    # The terms rows: one per provider, bound to the record it cites, inserted as drafts. The gate
+    # refuses a draft, which is the point: a row exists so the questions are asked, and the owner's
+    # review is what makes it usable. Nothing here invents a review.
+    terms_fixture = paths.fixtures_dir() / "provider_terms.json"
+    if terms_fixture.exists() and _has_column(conn, "provider_terms", "owner_review_ref"):
+        for row in load_json(terms_fixture)["rows"]:
+            commit, sha = terms_mod.binding(row["record_path"])
+            db.x(
+                conn,
+                """
+                INSERT INTO provider_terms (id, provider_id, terms_url, reviewed_on, reviewed_by,
+                                            allowed_data_classes, training_terms, retention_terms,
+                                            quota_terms, record_path, record_commit, record_sha256)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                ON CONFLICT (provider_id) WHERE superseded_on IS NULL DO NOTHING
+                """,
+                (_terms_row_id(row), row["provider"],
+                 row["terms_url"], row["reviewed_on"], row["reviewed_by"],
+                 row["allowed_data_classes"], row["training_terms"], row["retention_terms"],
+                 row["quota_terms"], row["record_path"], commit, sha),
+            )
+
+    for model in registry["models"]:
+        columns = ["id", "tier", "provider_id", "model_id", "family", "context_tokens",
+                   "supports_json_schema", "enabled", "checked_on", "capabilities"]
+        values = [model["id"], model["tier"], model["provider_id"], model["model_id"],
+                             model["family"], model.get("context_tokens"),
+                             model.get("supports_json_schema", False), model.get("enabled", True),
+                             model.get("checked_on"), model.get("capabilities", ["json_schema"])]
+        if model_terms:
+            columns += ["terms_reference", "terms_source", "terms_checked_on"]
+            values += [model.get("terms_reference"), model.get("terms_source"),
+                       model.get("terms_checked_on")]
+        db.x(
+            conn,
+            f"""
+            INSERT INTO model_registry ({", ".join(columns)})
+            VALUES ({", ".join(["%s"] * len(values))})
+            ON CONFLICT (id) DO NOTHING
+            """,
+            tuple(values),
+        )
+        # D-40b: which provider a model belongs to, its family and tier, and whether it is
+        # enabled are registry facts. The seed inserts the row once and checks it: a
+        # fixture that re-parents a model to another provider, or re-enables a disabled
+        # one, is refused instead of quietly applied.
+        _verify_policy(
+            conn, table="model_registry", key={"id": model["id"]},
+            expected={"tier": model["tier"], "provider_id": model["provider_id"],
+                      "model_id": model["model_id"], "family": model["family"],
+                      "context_tokens": model.get("context_tokens"),
+                      "supports_json_schema": model.get("supports_json_schema", False),
+                      "enabled": model.get("enabled", True)},
+            command="a corrected fixtures/registry.json (a model's provider, family, tier and "
+                    "enabled flag are inserted once, never re-written by a seed)")
+        counts["model_registry"] += 1
+
+    # a pin's provenance arrived with migration 0026, for the same reason as the model's terms
+    pin_provenance = _has_column(conn, "stage_model_pin", "record_path")
+    for stage_key, pins in registry["stage_pins"].items():
+        for role in ("author", "critic"):
+            if role not in pins:
+                continue
+            columns = ["stage_key", "role", "tier", "primary_model_id", "fallback_model_ids",
+                       "pinned_on", "capabilities"]
+            values = [stage_key, role, pins[role]["tier"], pins[role]["model_id"],
+                                 pins[role].get("fallbacks", []), pins[role]["pinned_on"],
+                                 pins[role].get("capabilities", ["json_schema"])]
+            if pin_provenance:
+                columns += ["record_path", "basis"]
+                values += [pins[role]["record_path"], pins[role]["basis"]]
+            db.x(
+                conn,
+                f"""
+                INSERT INTO stage_model_pin ({", ".join(columns)})
+                VALUES ({", ".join(["%s"] * len(values))})
+                ON CONFLICT (stage_key, role) DO NOTHING
+                """,
+                tuple(values),
+            )
+            # D-40b: which model a stage's author runs on is a pin, not a fixture value to
+            # be re-applied on every seed. The provenance is part of the pin for the same reason:
+            # a seed that re-points a pin at another record would be making a decision.
+            _verify_policy(
+                conn, table="stage_model_pin", key={"stage_key": stage_key, "role": role},
+                expected={"tier": pins[role]["tier"], "primary_model_id": pins[role]["model_id"],
+                          "fallback_model_ids": pins[role].get("fallbacks", []),
+                          "pinned_on": _as_date(pins[role]["pinned_on"]),
+                          **({"record_path": pins[role]["record_path"],
+                              "basis": pins[role]["basis"]} if pin_provenance else {})},
+                command="a corrected fixtures/registry.json (a stage pin is inserted once)")
+            counts["stage_model_pin"] += 1
+
+    return counts
+
+
+def stage_defs(conn: psycopg.Connection) -> list[dict[str, Any]]:
+    return db.q(conn, "SELECT * FROM stage_def ORDER BY ord")
+
+
+def stage_def(conn: psycopg.Connection, key: str) -> dict[str, Any]:
+    row = db.q1(conn, "SELECT * FROM stage_def WHERE key = %s", (key,))
+    if row is None:
+        raise KeyError(f"unknown stage {key!r}")
+    return row
+
+
+def gate_defs_for_stage(conn: psycopg.Connection, stage_key: str) -> list[dict[str, Any]]:
+    return db.q(conn, "SELECT * FROM gate_def WHERE stage_key = %s ORDER BY id", (stage_key,))
+
+
+def pack(conn: psycopg.Connection, pack_id: str) -> dict[str, Any] | None:
+    return db.q1(conn, "SELECT * FROM pack WHERE id = %s", (pack_id,))
+
+
+def pair_certified(conn: psycopg.Connection, frontend: str, backend: str) -> bool:
+    row = db.q1(
+        conn,
+        "SELECT 1 FROM pack_pair WHERE frontend_pack_id = %s AND backend_pack_id = %s",
+        (frontend, backend),
+    )
+    return row is not None
+
+
+def model_pin(conn: psycopg.Connection, stage_key: str, role: str) -> dict[str, Any] | None:
+    return db.q1(
+        conn,
+        """
+        SELECT p.*, m.provider_id, m.model_id, m.family, m.context_tokens, m.tier AS model_tier
+          FROM stage_model_pin p JOIN model_registry m ON m.id = p.primary_model_id
+         WHERE p.stage_key = %s AND p.role = %s
+        """,
+        (stage_key, role),
+    )
+--- end m1_gate/code-registry.py ---
+--- m1_gate/code-review.py | v1 | kind=code | status=submitted | sha256=f44aabb0bee5 | mode=full ---
+"""Review verdicts and approvals (plan sections 4.3, 4.5, 4.8).
+
+A review is recorded against a bundle. An approval references the bundle hash of
+the exact artifact versions reviewed; if any artifact changes afterwards the
+approval no longer matches and the stage cannot advance.
+"""
+from __future__ import annotations
+
+import re
+from typing import Any
+
+import psycopg
+
+from . import attempts, bundles, checklist, db, events, faults, projects, registry, state
+from .hashing import canonical_hash, sha256_text
+from .ids import stable_id
+from .store import ArtifactStore
+
+AUTOMATED_REVIEWER = "automated_reviewer"
+_VERDICT_HASH = re.compile(r"^[0-9a-f]{64}$")
+
+
+class ReviewError(RuntimeError):
+    pass
+
+
+class ApprovalRefused(ReviewError):
+    pass
+
+
+def _activate_next(conn: psycopg.Connection, project_id: str, current_ord: int) -> str | None:
+    rows = [s for s in projects.stages(conn, project_id) if s["ord"] == current_ord + 1]
+    if not rows:
+        return None
+    nxt = rows[0]
+    if nxt["state"] == "pending":
+        state.transition(conn, nxt, "ready", actor="orchestrator", reason="predecessor approved")
+        return str(nxt["stage_key"])
+    return None
+
+
+def record_review(conn: psycopg.Connection, store: ArtifactStore, stage: dict[str, Any],
+                  **kwargs: Any) -> dict[str, Any]:
+    """Record a review, and the transition it causes, as one unit.
+
+    A review that cannot move the stage (an early escalation with no reason, say) must
+    not leave a review row behind: the round would then look reviewed and the next
+    attempt would be refused as a rewrite. One transaction, so it is all or nothing.
+    """
+    with conn.transaction():
+        return _record_review(conn, store, stage, **kwargs)
+
+
+def _record_review(
+    conn: psycopg.Connection,
+    store: ArtifactStore,
+    stage: dict[str, Any],
+    *,
+    verdict: str,
+    defects: list[dict[str, Any]],
+    reviewer: str = "critic",
+    actor: str = "critic",
+    prompt_hash: str | None = None,
+    evidence_ref: str = "",
+) -> dict[str, Any]:
+    if verdict not in ("pass", "fail", "escalate"):
+        raise ReviewError(f"unknown verdict {verdict!r}")
+    if stage["state"] != "in_review":
+        raise ReviewError(f"{stage['stage_key']} is {stage['state']}, not in_review")
+
+    bundle = bundles.current_bundle(conn, stage["id"])
+    if bundle is None:
+        raise ReviewError(f"{stage['stage_key']} has no bundle to review")
+
+    pin = registry.model_pin(conn, stage["stage_key"], "critic")
+    if pin is None:
+        # staging_acceptance has no critic: the gates are the only automated check and
+        # the client approval follows. The review row records who confirmed it.
+        if verdict != "pass":
+            raise ReviewError(f"{stage['stage_key']} has no critic; only a gate pass can advance it")
+        reviewer = "human"
+        events.log_event(conn, actor, "review.no_critic",
+                         {"stage": stage["stage_key"], "bundle_hash": bundle["bundle_hash"]},
+                         project_id=stage["project_id"], stage_id=stage["id"])
+    else:
+        attempt, _ = attempts.get_or_create(
+            conn,
+            stage=stage,
+            kind="critic",
+            inner_index=0,
+            pin=pin,
+            prompt_hash=prompt_hash or canonical_hash({"critic": stage["stage_key"],
+                                                               "bundle": bundle["bundle_hash"]}),
+            input_bundle_hash=bundle["bundle_hash"],
+            input_version_ids=list(bundle["version_ids"]),
+        )
+        attempts.finish(conn, attempt["id"], status="ok", serving_transport="stub")
+
+    # Which round is this review? The round that already reviewed this bundle, or the
+    # next one. A re-run after an invalidation produces a new bundle in the same stage,
+    # and a review of it is a new round, not a rewrite of the old one (D-32, D-37).
+    rounds = state.review_rounds(conn, stage["id"])
+    same = next((row["outer_round"] for row in rounds
+                 if str(row["bundle_id"] or "") == str(bundle["id"])), None)
+    if same is not None:
+        round_no = int(same)
+    elif rounds:
+        round_no = max(int(row["outer_round"]) for row in rounds) + 1
+    else:
+        round_no = 1
+    if round_no > stage["outer_round"]:
+        # D-44b: one writer for the round column. begin_round derives the next round from
+        # the review rows, which is the same number computed above, so a second raw UPDATE
+        # here only created a way for the two to disagree.
+        stage = state.begin_round(conn, stage, actor=actor, reason="review of a new bundle")
+    review_id = stable_id("review", stage["id"], round_no, verdict)
+    evidence = evidence_ref or f"bundle:{bundle['bundle_hash']}"
+    # A recorded review is history (D-37): the same round is compared, never rewritten, so
+    # a build interrupted after the insert finishes the walk instead of changing what a
+    # reviewer said.
+    existing = db.q1(conn, "SELECT * FROM review WHERE stage_id = %s AND outer_round = %s",
+                     (stage["id"], round_no))
+    fresh = existing is None
+    if existing is not None:
+        if (existing["verdict"] != verdict or existing["reviewer"] != reviewer
+                or existing["evidence_ref"] != evidence):
+            raise ReviewError(
+                f"{stage['stage_key']}: round {round_no} is already recorded as "
+                f"{existing['verdict']} by {existing['reviewer']} ({existing['evidence_ref']}); "
+                f"this call would rewrite it as {verdict} by {reviewer} ({evidence})")
+        review_id = str(existing["id"])
+    else:
+        db.x(
+            conn,
+            """
+            INSERT INTO review (id, stage_id, outer_round, reviewer, bundle_id, verdict, evidence_ref)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            """,
+            (review_id, stage["id"], round_no, reviewer, bundle["id"], verdict, evidence),
+        )
+    faults.fault_point("review-recorded")
+    for index, defect in enumerate(defects if fresh else [], start=1):
+        local_id = defect.get("id") or f"D{index}"
+        db.x(
+            conn,
+            """
+            INSERT INTO defect (id, review_id, local_id, severity, location, description, required_fix)
+            VALUES (%s, %s, %s, %s, %s, %s, %s)
+            """,
+            (stable_id("defect", review_id, local_id), review_id, local_id,
+             defect.get("severity", "major"), defect.get("location", ""),
+             defect.get("description", ""), defect.get("required_fix", "")),
+        )
+    events.log_event(conn, actor, "review.recorded",
+                     {"stage": stage["stage_key"], "verdict": verdict, "defects": len(defects),
+                      "bundle_hash": bundle["bundle_hash"]},
+                     project_id=stage["project_id"], stage_id=stage["id"])
+
+    if verdict == "pass":
+        stage = state.transition(conn, stage, "passed", actor=actor, reason="review passed")
+        if stage["needs_approval"]:
+            stage = state.transition(conn, stage, "awaiting_approval", actor=actor,
+                                     reason=f"{stage['approval_role']} approval required")
+            outcome = "awaiting_approval"
+        else:
+            stage = state.transition(conn, stage, "approved", actor=actor, reason="no approval needed")
+            _activate_next(conn, stage["project_id"], stage["ord"])
+            outcome = "approved"
+        return {"review_id": review_id, "state": outcome, "bundle_hash": bundle["bundle_hash"]}
+
+    if verdict == "escalate":
+        stage = state.transition(conn, stage, "escalated", actor=actor,
+                                 reason=f"reviewer escalated round {round_no}",
+                                 ctx={"escalation_reason": evidence})
+        return {"review_id": review_id, "state": stage["state"], "bundle_hash": bundle["bundle_hash"]}
+
+    # verdict == fail
+    if stage["outer_round"] >= stage["max_outer_rounds"]:
+        stage = state.transition(conn, stage, "escalated", actor=actor,
+                                 reason=f"round {stage['outer_round']} failed and the round limit is reached")
+        events.log_event(conn, actor, "stage.escalated",
+                         {"stage": stage["stage_key"], "outer_round": stage["outer_round"]},
+                         project_id=stage["project_id"], stage_id=stage["id"])
+        return {"review_id": review_id, "state": stage["state"], "bundle_hash": bundle["bundle_hash"]}
+
+    stage = state.transition(conn, stage, "failed", actor=actor, reason="review failed")
+    stage = state.begin_round(conn, stage, actor=actor, reason="review failed; next round")
+    stage = state.transition(conn, stage, "repairing", actor=actor,
+                             reason=f"outer round {stage['outer_round']} repair")
+    return {"review_id": review_id, "state": stage["state"], "bundle_hash": bundle["bundle_hash"]}
+
+
+def record_verdict(
+    conn: psycopg.Connection,
+    store: ArtifactStore,
+    stage: dict[str, Any],
+    *,
+    reviewer: str,
+    verdict: str,
+    content: str,
+    note: str = "",
+    actor: str = "operator",
+) -> dict[str, Any]:
+    """Store a reviewer's verdict artifact against the stage's current bundle.
+
+    The verdict is a document, kept by hash, so the approval that cites it can be re-read later.
+    Nothing here approves anything: a verdict is the input an automated approval must point at.
+    """
+    if verdict not in ("pass", "fail", "escalate"):
+        raise ReviewError(f"unknown verdict {verdict!r}")
+    if not reviewer.strip():
+        raise ReviewError("a verdict needs a named reviewer")
+    stage = projects.stage_row(conn, stage["project_id"], stage["stage_key"])
+    bundle = bundles.current_bundle(conn, stage["id"])
+    if bundle is None:
+        raise ReviewError(f"{stage['stage_key']} has no bundle")
+    artifact_hash = sha256_text(content)
+    _, storage_ref = store.put(content)
+    verdict_id = stable_id("verdict", stage["id"], bundle["id"], reviewer, verdict, artifact_hash)
+    db.x(
+        conn,
+        """
+        INSERT INTO reviewer_verdict (id, stage_id, bundle_id, reviewer, verdict, artifact_hash,
+                                      storage_ref, note)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+        ON CONFLICT (id) DO NOTHING
+        """,
+        (verdict_id, stage["id"], bundle["id"], reviewer, verdict, artifact_hash, storage_ref, note),
+    )
+    events.log_event(conn, actor, "reviewer.verdict",
+                     {"stage": stage["stage_key"], "reviewer": reviewer, "verdict": verdict,
+                      "artifact_hash": artifact_hash, "bundle_hash": bundle["bundle_hash"]},
+                     project_id=stage["project_id"], stage_id=stage["id"])
+    return {"verdict_id": verdict_id, "verdict": verdict, "artifact_hash": artifact_hash,
+            "bundle_hash": bundle["bundle_hash"]}
+
+
+def _require_verdict(conn: psycopg.Connection, stage: dict[str, Any], bundle: dict[str, Any], *,
+                     approver: str, evidence_ref: str) -> None:
+    """An automated approval cites a stored verdict by hash, for this bundle, from this reviewer.
+
+    A matching hash is not provenance on its own: it says which document is meant, and the row
+    says who recorded it and what it said. An approval in this role with no such row is refused,
+    so a stale or invented reference cannot stand in for a verdict.
+    """
+    reference = evidence_ref.strip()
+    if not _VERDICT_HASH.match(reference):
+        raise ApprovalRefused(
+            "an automated reviewer's approval must cite the sha256 of its verdict artifact as the "
+            "evidence reference, not a description of one")
+    row = db.q1(
+        conn,
+        "SELECT * FROM reviewer_verdict WHERE bundle_id = %s AND reviewer = %s AND artifact_hash = %s",
+        (bundle["id"], approver, reference),
+    )
+    if row is None:
+        raise ApprovalRefused(
+            f"no verdict artifact {reference[:12]} by {approver} is on record for bundle "
+            f"{bundle['bundle_hash'][:12]}")
+    if row["verdict"] != "pass":
+        raise ApprovalRefused(
+            f"{approver}'s verdict on bundle {bundle['bundle_hash'][:12]} is {row['verdict']}, "
+            "not pass")
+
+
+def record_approval(
+    conn: psycopg.Connection,
+    stage: dict[str, Any],
+    store: ArtifactStore | None = None,
+    *,
+    approver: str,
+    role: str,
+    decision: str = "approve",
+    evidence_ref: str,
+    comment: str = "",
+    bundle_hash: str | None = None,
+    actor: str = "operator",
+) -> dict[str, Any]:
+    if decision not in ("approve", "reject", "changes"):
+        raise ReviewError(f"unknown decision {decision!r}")
+    if not evidence_ref.strip():
+        raise ReviewError("an approval needs an evidence reference")
+    # Always judge the current row: the caller may hold a snapshot from before a change.
+    stage = projects.stage_row(conn, stage["project_id"], stage["stage_key"])
+    bundle = bundles.current_bundle(conn, stage["id"])
+    if bundle is None:
+        raise ReviewError(f"{stage['stage_key']} has no bundle")
+    if stage["state"] != "awaiting_approval":
+        raise ApprovalRefused(
+            f"{stage['stage_key']} is {stage['state']}; only a stage awaiting approval can be approved"
+        )
+    stale = db.q(
+        conn,
+        "SELECT a.logical_name FROM artifact_version v JOIN artifact a ON a.id = v.artifact_id "
+        "WHERE v.id = ANY(%s) AND v.status = 'stale' ORDER BY a.logical_name",
+        (list(bundle["version_ids"]),),
+    )
+    if stale:
+        raise ApprovalRefused(
+            "approval refused: the bundle contains stale versions ("
+            + ", ".join(row["logical_name"] for row in stale) + ")"
+        )
+    if bundle_hash is not None and bundle_hash != bundle["bundle_hash"]:
+        raise ApprovalRefused(
+            f"approval refused: bundle {bundle_hash[:12]} is not the current bundle "
+            f"{bundle['bundle_hash'][:12]}"
+        )
+    if store is None:
+        raise ApprovalRefused(
+            "approval needs the artifact store: the submission's checklist has to be read before "
+            "the bundle can be approved")
+    gaps = checklist.gaps(conn, store, stage, checklist.catalog(), bundle=bundle)
+    if gaps:
+        # A human may read an incomplete bundle; nobody may approve it. The bundle keeps printing
+        # the MISSING lines, and this is the path that stops it advancing.
+        raise ApprovalRefused(
+            f"approval refused: {len(gaps)} required checklist items are unanswered in this bundle "
+            f"({gaps[0]}{'...' if len(gaps) > 1 else ''})")
+    if role == AUTOMATED_REVIEWER:
+        _require_verdict(conn, stage, bundle, approver=approver, evidence_ref=evidence_ref)
+    if stage["needs_approval"] and role != stage["approval_role"]:
+        raise ApprovalRefused(
+            f"{stage['stage_key']} needs a {stage['approval_role']} approval, not {role}"
+        )
+    approval_id = stable_id("approval", stage["id"], bundle["id"], approver, decision)
+    db.x(
+        conn,
+        """
+        INSERT INTO approval (id, stage_id, bundle_id, approver, role, decision, evidence_ref, comment)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
+        ON CONFLICT (id) DO UPDATE SET decision = EXCLUDED.decision,
+            evidence_ref = EXCLUDED.evidence_ref, comment = EXCLUDED.comment
+        """,
+        (approval_id, stage["id"], bundle["id"], approver, role, decision, evidence_ref, comment),
+    )
+    events.log_event(conn, actor, "approval.recorded",
+                     {"stage": stage["stage_key"], "role": role, "decision": decision,
+                      "bundle_hash": bundle["bundle_hash"], "evidence_ref": evidence_ref},
+                     project_id=stage["project_id"], stage_id=stage["id"])
+    if decision == "approve" and stage["state"] == "awaiting_approval":
+        stage = state.transition(conn, stage, "approved", actor=actor,
+                                 reason=f"{role} approval recorded")
+        _activate_next(conn, stage["project_id"], stage["ord"])
+    return {"approval_id": approval_id, "state": stage["state"], "bundle_hash": bundle["bundle_hash"]}
+--- end m1_gate/code-review.py ---
+--- m1_gate/code-runner.py | v1 | kind=code | status=submitted | sha256=23bf81894ff1 | mode=full (the round-3 verdict requires this file in full) ---
+"""Stage execution: the inner loop (author <-> gates) up to the review bundle.
+
+Release 1 is operator driven. ``run_stage`` checks the preconditions, authors (or
+repairs), records gate results, runs the inner repair loop within its budget, and
+leaves the stage ``in_review`` with a bundle written to disk.
+"""
+from __future__ import annotations
+
+import json
+from dataclasses import dataclass
+from datetime import datetime, timezone
+from typing import Any, cast
+
+import psycopg
+
+from . import (
+    artifacts,
+    attempts,
+    bundles,
+    checklist,
+    db,
+    events,
+    execution,
+    failures,
+    faults,
+    gates,
+    headroom,
+    invalidation,
+    paths,
+    projects,
+    prompt,
+    protected,
+    registry,
+    routed_call,
+    selfbundle,
+    state,
+)
+from . import (
+    budget as budget_mod,
+)
+from .hashing import sha256_text
+from .store import ArtifactStore
+from .stubs import StubAgents
+
+# The replay marker lives with the gate rows that carry it, so a reader of gate_result
+# does not have to import the runner to find out what a replay looks like.
+STUB_TOOL_VERSION = gates.REPLAY_TOOL_VERSION
+
+_RUN_TREE: dict[str, str] = {}
+
+
+def _run_tree() -> str:
+    """The tree the gates run on, measured once per process.
+
+    Measured, not remembered: selfbundle.source_tree reads the files and hashes them. Once
+    per process is once per run for the CLI, and it keeps a test that runs a dozen stages
+    from hashing the tree a dozen times.
+    """
+    if "tree_sha256" not in _RUN_TREE:
+        _RUN_TREE["tree_sha256"] = selfbundle.source_tree(paths.ROOT)["tree_sha256"]
+    return _RUN_TREE["tree_sha256"]
+
+
+class RunRefused(RuntimeError):
+    pass
+
+
+def _fault_point(name: str) -> None:
+    """Block at a named point so a test can SIGKILL this process (M1 review D-06).
+
+    The points live in ``pipe.faults``; this wrapper keeps the call sites short. A
+    normal run never sets ``PIPE_KILL_AT``.
+    """
+    faults.fault_point(name)
+
+
+def _catalog() -> dict[str, Any]:
+    return cast(dict[str, Any],
+                json.loads((paths.fixtures_dir() / "catalog.json").read_text(encoding="utf-8")))
+
+
+def _input_bundle_hash(upstream: list[dict[str, Any]], brief: dict[str, Any] | None = None) -> str:
+    return projects.input_hash(upstream, brief)
+
+
+def _pinned_brief(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, Any],
+                  stage: dict[str, Any], upstream: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """The revision of the brief the stage's latest author attempt was made against.
+
+    A repair must not read "the newest brief": a version registered after the author ran would
+    give the repair words the author never saw. The revision comes from the author attempt's own
+    input hash. If none reproduces it the repair refuses rather than guess.
+    """
+    if projects.BRIEF_FOR_STAGE.get(stage["stage_key"]) is None:
+        return None
+    brief = projects.brief_used(conn, store, project, stage, upstream)
+    if brief is None:
+        raise RunRefused(
+            f"no registered {projects.BRIEF_FOR_STAGE[stage['stage_key']]} brief reproduces the "
+            "author attempt's input hash; the repair will not guess which words the author was given")
+    return brief
+
+
+def _store_output(conn: psycopg.Connection, store: ArtifactStore, *, project: dict[str, Any],
+                  stage: dict[str, Any], attempt: dict[str, Any], output: dict[str, Any]) -> list[str]:
+    """Write the agent's files and its structured output as immutable versions."""
+    # D-31: the set is completed against the list this attempt is supposed to produce,
+    # never trusted as a whole because one version exists. A kill between two files used
+    # to leave a partial set that the next run accepted as complete.
+    version_ids: list[str] = []
+    for index, file in enumerate(output["files"]):
+        logical_name = f"{stage['stage_key']}/{file['path']}"
+        version = artifacts.version_for_attempt(conn, attempt["id"], logical_name)
+        if version is None:
+            version = artifacts.create_version(
+                conn, store,
+                project_id=project["id"],
+                logical_name=logical_name,
+                content=file["content"],
+                attempt_id=attempt["id"],
+            )
+        version_ids.append(version["id"])
+        if index == 0:
+            _fault_point("artifacts-between-files")
+    summary = {
+        "files": [file["path"] for file in output["files"]],
+        "checklist": output.get("checklist", []),
+        "assumptions": output.get("assumptions", []),
+        "asks": output.get("asks", []),
+        "contract_issues": output.get("contract_issues", []),
+        "change_log": output.get("change_log", {}),
+    }
+    summary_name = f"{stage['stage_key']}/agent_output.json"
+    summary_version = artifacts.version_for_attempt(conn, attempt["id"], summary_name)
+    if summary_version is None:
+        summary_version = artifacts.create_version(
+            conn, store,
+            project_id=project["id"],
+            logical_name=summary_name,
+            content=json.dumps(summary, indent=2, sort_keys=True) + "\n",
+            attempt_id=attempt["id"],
+        )
+    version_ids.append(summary_version["id"])
+    return version_ids
+
+
+def _link_edges(conn: psycopg.Connection, upstream: list[dict[str, Any]], version_ids: list[str]) -> None:
+    for version_id in version_ids:
+        for source in upstream:
+            artifacts.add_edge(conn, source["id"], version_id)
+
+
+def _record_gates(conn: psycopg.Connection, store: ArtifactStore, stage: dict[str, Any],
+                  attempt: dict[str, Any], stubs: StubAgents, scenario_index: int,
+                  *, source_tree_hash: str) -> list[dict[str, Any]]:
+    scenario = stubs.gate_scenario(stage["stage_key"], scenario_index)
+    failures = scenario.get("failures", {})
+    scores = scenario.get("scores", {})
+    results: list[dict[str, Any]] = []
+    for gate in registry.gate_defs_for_stage(conn, stage["stage_key"]):
+        spec = failures.get(gate["id"])
+        if spec:
+            status = spec.get("status", "fail")
+            raw = spec.get("raw", f"$ {gate['command']}\n{status}\n")
+            findings = spec.get("findings", [])
+            duration = spec.get("duration_ms", 55)
+        else:
+            status = "pass"
+            raw = f"$ {gate['command']}\nok: 0 findings\n"
+            findings = []
+            duration = 40
+        result = gates.record_gate_result(
+            conn, store,
+            attempt_id=attempt["id"],
+            gate_def=gate,
+            status=status,
+            raw_output=raw,
+            findings=findings,
+            score=scores.get(gate["id"]),
+            duration_ms=duration,
+            # M1 runs stub agents: no command ran, and the evidence says so instead of
+            # borrowing a real exit code. The tree hash is the tree this replay was
+            # recorded for: a real digest, which is what makes a bundle built on another
+            # tree refusable, and the stub tool version above is what stops that digest
+            # being read as a live run.
+            exit_code=0 if status == "pass" else (2 if status == "error" else 1),
+            started_at=datetime.now(timezone.utc),
+            tool_version=STUB_TOOL_VERSION,
+            source_tree_hash=source_tree_hash,
+        )
+        results.append(result)
+        _fault_point("gates-between-results")
+    _fault_point("gates")
+    return results
+
+
+def _context_budget(pin: dict[str, Any]) -> int | None:
+    """The tokens the prompt may use: the model's window less a reserve for its answer.
+
+    No window in the registry means no budget, and then the prompt is built whole rather than
+    guessed at. The reserve is a quarter of the window, which is the same proportion the plan's
+    free-quota measurement basis uses for an answer it does not measure.
+    """
+    window = pin.get("context_tokens")
+    if not window:
+        return None
+    return max(int(window) - int(window) // 4, 1)
+
+
+def _answer_budget(conn: psycopg.Connection, stage: dict[str, Any]) -> int:
+    """How large an answer this stage asks the provider for.
+
+    A context window is a cap, not a target. The stage declares the answer its job needs in
+    ``stage_def.answer_tokens`` and the window only limits it; asking for the window-derived maximum
+    is what produced a 24000-token completion request for a stage that writes one document. A stage
+    that declares nothing gets the smallest sensible answer, never the window.
+
+    The column arrives with 0018, and some tests build a database at an older level on purpose, so
+    its absence is answered rather than raised: a schema without the column declares nothing.
+    """
+    present = db.q1(
+        conn,
+        "SELECT 1 AS present FROM information_schema.columns "
+        "WHERE table_name = 'stage_def' AND column_name = 'answer_tokens'",
+    )
+    if present is None:
+        return 1024
+    row = db.q1(conn, "SELECT answer_tokens FROM stage_def WHERE key = %s", (stage["stage_key"],))
+    declared = row["answer_tokens"] if row is not None else None
+    return int(declared) if declared else 1024
+
+
+@dataclass(frozen=True)
+class Shrink:
+    """What a provider's measured ceiling left for the prompt, and the terms it left it in."""
+
+    budget: int
+    ceiling: int
+    answer: int
+    headroom: int
+    # the completion the request will ask for, floor and headroom included, so the reason a shrunk
+    # prompt produces names the number that actually took the room
+    ask: int = 0
+
+
+def _overflow_caused_by_the_answer_budget(overflow: failures.ContextOverflow,
+                                          shrink: Shrink | None) -> failures.ContextOverflow:
+    """An overflow from a shrunk prompt is a budget problem, not a context-ladder problem.
+
+    Without a ceiling the ladder's refusal stands exactly as it is. With one, the reason names the
+    terms that produced the small prompt, so the next reader is sent to the answer budget rather
+    than to the context ladder, which has already done everything it can.
+    """
+    if shrink is None:
+        return overflow
+    return failures.ContextOverflow(
+        f"{overflow.reason}; the {shrink.budget}-token prompt budget is what the provider's "
+        f"{shrink.ceiling}-token request budget left after this stage's {shrink.ask}-token "
+        f"completion ask ({shrink.answer}-token answer plus {shrink.headroom} tokens of reasoning "
+        f"headroom, floored at {budget_mod.COMPLETION_FLOOR_TOKENS} for a model that reasons), so "
+        f"the answer budget is the number to bring down, not the context ladder",
+        reduced=True,
+        protected_keys=overflow.protected_keys,
+        protected_tokens=overflow.protected_tokens,
+        budget=overflow.budget)
+
+
+def _answer_effort(conn: psycopg.Connection, stage: dict[str, Any],
+                   model_id: str) -> tuple[str | None, str | None]:
+    """What the stage declared for this model, and what the call may send: (declared, applied).
+
+    The value is declared per stage, like the model and the answer budget, and it comes from
+    ``stage_def`` and from nowhere else. A family that accepts efforts refuses one it does not list,
+    here, because the provider answers that with a 400 and a 400 costs a call to learn what the
+    registry already knows. A model that takes no effort gets ``None`` as the applied value, and the
+    declared value is returned beside it so the attempt can record that the stage asked for depth
+    the model could not give rather than losing the fact.
+    """
+    present = db.q1(
+        conn,
+        "SELECT 1 AS present FROM information_schema.columns "
+        "WHERE table_name = 'stage_def' AND column_name = 'reasoning_effort'",
+    )
+    if present is None:
+        return None, None
+    row = db.q1(conn, "SELECT reasoning_effort FROM stage_def WHERE key = %s",
+                (stage["stage_key"],))
+    declared = row["reasoning_effort"] if row is not None else None
+    try:
+        return declared, budget_mod.validate_effort(model_id, declared)
+    except ValueError as refused:
+        raise RunRefused(str(refused)) from refused
+
+
+def _recorded_correction(conn: psycopg.Connection, stage: dict[str, Any],
+                         wanted: int) -> tuple[int, str, str, int] | None:
+    """The corrected ask a cut completion earned for this stage: (headroom, basis, attempt id).
+
+    Read from the latest attempt at the stage, and only while that attempt is the one that carries
+    the correction: once the retry has run, its own row is the latest and the correction is history.
+    """
+    row = db.q1(
+        conn,
+        "SELECT id, corrected_completion, retry_index FROM attempt WHERE stage_id = %s "
+        "ORDER BY finished_at DESC NULLS LAST, started_at DESC LIMIT 1",
+        (stage["id"],),
+    )
+    if row is None or row["corrected_completion"] is None:
+        return None
+    corrected = int(row["corrected_completion"])
+    # the index is read from the row the retry answers, never counted, so a re-run after a crash
+    # computes the same key and finds the retry it already made
+    index = int(row["retry_index"] or 1)
+    return (max(corrected - int(wanted), 0),
+            (f"the corrected ask recorded on the attempt that was cut at the budget: {corrected} "
+             f"completion tokens for a {wanted}-token answer"),
+            str(row["id"]), index)
+
+
+def _record_effort(conn: psycopg.Connection, attempt_id: str, *, declared: str | None,
+                   applied: str | None) -> None:
+    """Write what the stage declared and what the call sent, on a schema that has the columns."""
+    present = db.q1(
+        conn,
+        "SELECT 1 AS present FROM information_schema.columns "
+        "WHERE table_name = 'attempt' AND column_name = 'reasoning_effort_declared'",
+    )
+    if present is not None:
+        db.x(conn, "UPDATE attempt SET reasoning_effort_declared = %s, reasoning_effort_applied = %s "
+                   "WHERE id = %s", (declared, applied, attempt_id))
+
+
+def _reasoning_headroom(conn: psycopg.Connection, *, stage_id: str | None, model_id: str,
+                        reasoning_effort: str | None) -> tuple[int, str]:
+    """The headroom for this stage, from the one implementation in ``headroom``."""
+    return headroom.for_stage(conn, stage_id=stage_id, model_id=model_id,
+                              reasoning_effort=reasoning_effort)
+
+
+def _pin_model(pin: dict[str, Any]) -> str:
+    """The model a pin names, or the empty string when it names none.
+
+    Three places ask this question - the ceiling reader, the serve path and the repair path - and
+    they must answer it the same way: a pin without a model id reaches the effort and headroom
+    lookups as the empty string, which is a state the lookups answer for, rather than as the string
+    "None", which is a model nobody pinned.
+    """
+    return str(pin.get("model_id") or "")
+
+
+def _shrink_to_the_ceiling(conn: psycopg.Connection, stage: dict[str, Any],
+                           pin: dict[str, Any], budget: int | None,
+                           *, wanted: int, headroom: int) -> Shrink | None:
+    """Apply the ceiling the last 413 measured to this attempt's prompt budget.
+
+    A 413 measured the whole request, so the prompt may only take what the ceiling leaves after the
+    completion the call will ask for: the answer plus the reasoning headroom. Shrinking the prompt to
+    the ceiling itself re-sends a request that is still over it and earns a second 413. The reduced
+    pack is a materially different input, so its record is written on the attempt like any other
+    reduction (R4-3).
+
+    ``wanted`` is the answer budget the request asks for, and it is a separate number from
+    ``budget``, which is how large the prompt may be. They are not interchangeable: feeding the
+    prompt budget in as the answer computes a completion larger than the whole ceiling, which leaves
+    zero for the prompt and would build an empty pack. When the ceiling cannot cover the completion
+    the stage asks for at all, this refuses and names both numbers rather than packing nothing.
+    """
+    model_id = _pin_model(pin)
+    row = db.q1(
+        conn,
+        """
+        SELECT shrink_to, error_class FROM attempt
+         WHERE stage_id = %s AND error_class IN ('request_too_large', 'token_window_exhausted')
+           AND model_id = %s AND shrink_to IS NOT NULL
+         ORDER BY finished_at DESC NULLS LAST
+         LIMIT 1
+        """,
+        (stage["id"], model_id),
+    )
+    if row is None or row["shrink_to"] is None:
+        return None
+    ceiling = int(row["shrink_to"])
+    # A refusal about the minute's token window measures the request against the window's budget,
+    # not against a per-request ceiling, so the number is the same and its name is not.
+    basis = ("the provider's per-minute window of" if row["error_class"] == "token_window_exhausted"
+             else "the provider's ceiling of")
+    ask = budget_mod.output_budget(model_id, wanted, headroom=headroom)
+    allowance = budget_mod.prompt_allowance(ceiling, ask)
+    if allowance <= 0:
+        raise RunRefused(
+            f"{basis} {ceiling} tokens leaves nothing for the prompt once the "
+            f"{wanted}-token answer and {headroom} tokens of headroom are counted, so no retry is "
+            f"built: the answer budget is the number to bring down")
+    shrunk = allowance if budget is None else min(budget, allowance)
+    return Shrink(budget=shrunk, ceiling=ceiling, answer=int(wanted), headroom=headroom,
+                  ask=ask)
+
+
+def _serve(conn: psycopg.Connection, *, attempt: dict[str, Any], stage: dict[str, Any],
+           project: dict[str, Any], prompt_text: str | None, max_output_tokens: int,
+           stubs: StubAgents, reasoning_effort: str | None = None, headroom: int | None = None,
+           defects: list[str] | None = None, serve_with: str | None = None) -> dict[str, Any]:
+    """One stage answer: from the browser worker when that route is named, otherwise the pin's.
+
+    The route is chosen here and only here, so the stage path has one place that decides what
+    serves a stage, and the browser route cannot be entered by a pin or by a provider refusing.
+    """
+    if serve_with == "browser":
+        return execution.run_browser(conn, attempt=attempt, stage_key=stage["stage_key"],
+                                     project=project, prompt_text=prompt_text,
+                                     max_output_tokens=max_output_tokens, serve_with=serve_with)
+    call_kwargs: dict[str, Any] = {
+        "attempt": attempt, "stage_key": stage["stage_key"], "role": "author", "project": project,
+        "stubs": stubs, "prompt_text": prompt_text, "max_output_tokens": max_output_tokens,
+        "reasoning_effort": reasoning_effort, "headroom": headroom}
+    if defects is not None:
+        # only a repair carries defects: passing the key with None would make every author call
+        # look like a repair to anything that reads the call by its arguments
+        call_kwargs["defects"] = defects
+    return execution.run(conn, **call_kwargs)
+
+
+def _author(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, Any],
+            stage: dict[str, Any], stubs: StubAgents, catalog: dict[str, Any],
+            serve_with: str | None = None) -> dict[str, Any]:
+    upstream = prompt.upstream_versions(conn, project, stage)
+    pin = registry.model_pin(conn, stage["stage_key"], "author")
+    if pin is None:
+        raise RunRefused(f"no author model pinned for {stage['stage_key']}")
+    brief = None
+    brief_name = projects.BRIEF_FOR_STAGE.get(stage["stage_key"])
+    if brief_name is not None:
+        brief = projects.latest_brief(conn, store, project["id"], brief_name)
+        if brief is None:
+            raise RunRefused(
+                f"{stage['stage_key']} needs a {brief_name} brief and the project has none; "
+                f"register one with `pipe project brief {project['name']} --name {brief_name} --file F`. "
+                "There is no fall back to the catalog title.")
+    # The pack is built against the pinned model's context window when the registry knows it, and
+    # the record of that pack is written on the attempt: a reduced prompt is a materially different
+    # input, so it is never silent (R4-3).
+    wanted = _answer_budget(conn, stage)
+    model_id = _pin_model(pin)
+    declared_effort, effort = _answer_effort(conn, stage, model_id)
+    headroom, headroom_basis = _reasoning_headroom(conn, stage_id=stage["id"], model_id=model_id,
+                                                   reasoning_effort=effort)
+    correction = _recorded_correction(conn, stage, wanted)
+    corrected_from: str | None = None
+    corrected_index: int | None = None
+    if correction is not None:
+        headroom, headroom_basis, corrected_from, corrected_index = correction
+    events.log_event(conn, "orchestrator", "budget.headroom",
+                     {"tokens": headroom, "basis": headroom_basis, "stage": stage["stage_key"],
+                      "model": model_id, "reasoning_effort": effort,
+                      "declared_reasoning_effort": declared_effort},
+                     project_id=project["id"], stage_id=stage["id"])
+    shrink = _shrink_to_the_ceiling(conn, stage, pin, _context_budget(pin), wanted=wanted,
+                                    headroom=headroom)
+    budget = shrink.budget if shrink is not None else _context_budget(pin)
+    packed = None
+    if budget is None:
+        prompt_text = prompt.build_author_prompt(
+            conn, store, project=project, stage=stage, catalog=catalog, upstream_versions=upstream,
+            brief=brief,
+        )
+    else:
+        try:
+            prompt_text, packed = prompt.packed_author_prompt(
+                conn, store, project=project, stage=stage, catalog=catalog,
+                upstream_versions=upstream, budget=budget, brief=brief
+            )
+        except failures.ContextOverflow as overflow:
+            raise _overflow_caused_by_the_answer_budget(overflow, shrink) from overflow
+    attempt, _created = attempts.get_or_create(
+        conn,
+        stage=stage,
+        kind="author",
+        inner_index=stage["inner_repairs_used"],
+        pin=pin,
+        prompt_hash=sha256_text(prompt_text),
+        input_bundle_hash=_input_bundle_hash(upstream, brief),
+        input_version_ids=[v["id"] for v in upstream],
+        # a retry answers the attempt that was cut, and the key carries that, so the second attempt
+        # is a new row by construction rather than by a later update on the row it replaces
+        retry_of=corrected_from,
+        retry_index=corrected_index,
+    )
+    _record_effort(conn, attempt["id"], declared=declared_effort, applied=effort)
+    # The routing decision is written by the execution path, against this exact attempt, whether
+    # the call may proceed or not. It is not written here: a second writer is a second route, and
+    # this module no longer decides whether a provider may be dialled.
+    if packed is not None:
+        db.x(conn, "UPDATE attempt SET pack_hash = %s, reduction_record = %s WHERE id = %s",
+             (packed.pack_hash, json.dumps(packed.record), attempt["id"]))
+        # the row was just updated, so this read-back is a row
+        attempt = cast(dict[str, Any],
+                       db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt["id"],)))
+    _fault_point("attempt")
+    if attempt["status"] != "ok":
+        # The author's call goes through the single execution path, stub or live: the pin decides
+        # which, and a transport failure is classified where every other call is classified and
+        # applied exactly once. A caller that catches CallFailed reports it and does not apply it
+        # again. This module constructs no transport and holds no route of its own.
+        try:
+            served = _serve(conn, attempt=attempt, stage=stage, project=project,
+                            prompt_text=prompt_text,
+                            # the reasoning headroom is applied once, inside
+                            # prompt.author_request, so this is the answer the stage wants
+                            max_output_tokens=wanted, stubs=stubs, reasoning_effort=effort,
+                            headroom=headroom, serve_with=serve_with)
+        except routed_call.CallRefused as refused:
+            # The call may not be made at all: no transport was constructed, and the stage stops
+            # here with the reason the decision recorded.
+            events.log_event(conn, "orchestrator", "attempt.refused",
+                             {"stage": stage["stage_key"], "kind": "author", "reason": str(refused)},
+                             project_id=project["id"], stage_id=stage["id"])
+            raise RunRefused(f"{stage['stage_key']}: {refused}") from refused
+        except routed_call.CallFailed as failed:
+            events.log_event(conn, "author", "attempt.failed",
+                             {"stage": stage["stage_key"],
+                              "error_class": failed.outcome["answer"].error_class,
+                              "reason": str(failed)},
+                             project_id=project["id"], stage_id=stage["id"])
+            raise RunRefused(f"{stage['stage_key']}: {failed}") from failed
+        output = served["output"]
+        violations = protected.check_project(conn, project, output["files"], stage["stage_key"])
+        if violations:
+            # The attempt fails and the stage records its disposition through the one place that
+            # classifies failures, so the row and the stage agree instead of the runner inventing
+            # a status here. The protected-path classification is kept as its own error class.
+            failures.apply(
+                conn, stage=stage, attempt=attempt,
+                answer=failures.Answer(
+                    kind=failures.INVALID_OUTPUT, stage_state="repairing",
+                    attempt_status="invalid_output", error_class="protected_path", repair=True,
+                    reason="the attempt wrote a protected path: "
+                           + "; ".join(f"{v.path} ({v.rule})" for v in violations)),
+            )
+            events.log_event(conn, "gatekeeper", "attempt.failed",
+                             {"stage": stage["stage_key"], "reason": "protected path",
+                              "violations": [v.as_dict() for v in violations]},
+                             project_id=project["id"], stage_id=stage["id"])
+            raise RunRefused(
+                f"{stage['stage_key']}: attempt rejected before gates: "
+                + "; ".join(f"{v.path} ({v.rule})" for v in violations)
+            )
+        version_ids = _store_output(conn, store, project=project, stage=stage, attempt=attempt, output=output)
+        _link_edges(conn, upstream, version_ids)
+        _fault_point("artifacts")
+        attempt = attempts.finish(
+            conn, attempt["id"], status="ok", output_version_ids=version_ids,
+            tokens_in=served["tokens_in"] if served["tokens_in"] is not None else len(prompt_text) // 4,
+            tokens_out=served["tokens_out"] if served["tokens_out"] is not None else 400,
+            serving_model_id=served["serving_model_id"],
+            serving_provider_id=served["serving_provider_id"],
+            serving_transport=served["serving_transport"],
+            deviation_reason=served.get("deviation_reason"))
+        events.log_event(conn, "author", "attempt.completed",
+                         {"stage": stage["stage_key"], "kind": "author", "versions": len(version_ids),
+                          "served_by": served["serving_transport"]},
+                         project_id=project["id"], stage_id=stage["id"])
+    return attempt
+
+
+def _change_log_entries(change_log: Any) -> list[dict[str, Any]]:
+    """The repair change log as a list of entries, which is the shape REPAIR_ROLE asks for.
+
+    D-43: the runner read a map keyed by defect id, so an agent that followed the prompt
+    and returned a list was silently ignored. A map is still accepted, because a stub or
+    an older fixture may send one, but a list is the contract.
+    """
+    if not change_log:
+        return []
+    if isinstance(change_log, dict):
+        return [{"id": key, **(value if isinstance(value, dict) else {"change": str(value)})}
+                for key, value in change_log.items()]
+    return [entry for entry in change_log if isinstance(entry, dict)]
+
+
+def _repair(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, Any],
+            stage: dict[str, Any], stubs: StubAgents, catalog: dict[str, Any],
+            serve_with: str | None = None) -> dict[str, Any]:
+    from . import repair as repair_mod
+
+    upstream = prompt.upstream_versions(conn, project, stage)
+    pin = registry.model_pin(conn, stage["stage_key"], "author")
+    if pin is None:
+        raise RunRefused(f"no author model pinned for {stage['stage_key']}")
+    brief = repair_mod.build_repair_brief(
+        conn, store, stage, checklist_gaps=checklist.gaps(conn, store, stage, catalog))
+    pinned = _pinned_brief(conn, store, project, stage, upstream)
+    prompt_text = prompt.build_repair_prompt(brief=brief["text"], input_brief=pinned)
+    attempt, _created = attempts.get_or_create(
+        conn,
+        stage=stage,
+        kind="repair",
+        inner_index=stage["inner_repairs_used"],
+        pin=pin,
+        prompt_hash=sha256_text(prompt_text),
+        input_bundle_hash=_input_bundle_hash(upstream, pinned),
+        input_version_ids=[v["id"] for v in upstream],
+    )
+    repair_model = _pin_model(pin)
+    repair_declared, repair_effort = _answer_effort(conn, stage, repair_model)
+    repair_headroom, _repair_basis = _reasoning_headroom(conn, stage_id=stage["id"],
+                                                         model_id=repair_model,
+                                                         reasoning_effort=repair_effort)
+    _record_effort(conn, attempt["id"], declared=repair_declared, applied=repair_effort)
+    if attempt["status"] != "ok":
+        try:
+            served = _serve(conn, attempt=attempt, stage=stage, project=project,
+                            prompt_text=prompt_text,
+                            max_output_tokens=_answer_budget(conn, stage), stubs=stubs,
+                            reasoning_effort=repair_effort, headroom=repair_headroom,
+                            defects=list(brief["defect_ids"]), serve_with=serve_with)
+        except routed_call.CallRefused as refused:
+            events.log_event(conn, "orchestrator", "attempt.refused",
+                             {"stage": stage["stage_key"], "kind": "repair", "reason": str(refused)},
+                             project_id=project["id"], stage_id=stage["id"])
+            raise RunRefused(f"{stage['stage_key']}: {refused}") from refused
+        except routed_call.CallFailed as failed:
+            events.log_event(conn, "author", "attempt.failed",
+                             {"stage": stage["stage_key"], "kind": "repair",
+                              "error_class": failed.outcome["answer"].error_class,
+                              "reason": str(failed)},
+                             project_id=project["id"], stage_id=stage["id"])
+            raise RunRefused(f"{stage['stage_key']}: {failed}") from failed
+        output = served["output"]
+        violations = protected.check_project(conn, project, output["files"], stage["stage_key"])
+        if violations:
+            attempts.finish(conn, attempt["id"], status="invalid_output", error_class="protected_path")
+            raise RunRefused(
+                f"{stage['stage_key']}: repair rejected before gates: "
+                + "; ".join(f"{v.path} ({v.rule})" for v in violations)
+            )
+        version_ids = _store_output(conn, store, project=project, stage=stage, attempt=attempt, output=output)
+        _link_edges(conn, upstream, version_ids)
+        for entry in _change_log_entries(output.get("change_log")):
+            if not brief.get("review_id"):
+                break
+            defect_id = entry.get("id")
+            if not defect_id:
+                raise RunRefused(
+                    f"{stage['stage_key']}: a repair change_log entry has no id; REPAIR_ROLE "
+                    "asks for one entry per defect, each carrying its own id")
+            db.x(
+                conn,
+                """
+                UPDATE defect SET change_log = %s
+                 WHERE local_id = %s AND review_id = (
+                     SELECT id FROM review WHERE stage_id = %s ORDER BY created_at DESC LIMIT 1)
+                """,
+                (json.dumps({key: value for key, value in entry.items() if key != "id"}, sort_keys=True),
+                 defect_id, stage["id"]),
+            )
+        attempt = attempts.finish(
+            conn, attempt["id"], status="ok", output_version_ids=version_ids,
+            tokens_in=served["tokens_in"] if served["tokens_in"] is not None else len(prompt_text) // 4,
+            tokens_out=served["tokens_out"] if served["tokens_out"] is not None else 400,
+            serving_model_id=served["serving_model_id"],
+            serving_provider_id=served["serving_provider_id"],
+            serving_transport=served["serving_transport"],
+            deviation_reason=served.get("deviation_reason"))
+        events.log_event(conn, "author", "attempt.completed",
+                         {"stage": stage["stage_key"], "kind": "repair", "versions": len(version_ids),
+                          "served_by": served["serving_transport"]},
+                         project_id=project["id"], stage_id=stage["id"])
+    return attempt
+
+
+def _capacity_park(conn: psycopg.Connection, project: dict[str, Any], stage: dict[str, Any],
+                   *, reason: str) -> dict[str, Any] | None:
+    """Park the stage when no configured provider may serve its data class.
+
+    Returns the run result for the park, or ``None`` when the stage may proceed. The decision is
+    the typed classification, never the absence of an activation: a provider that is not
+    activated is an authorization problem and is refused further down, not parked here. A park
+    writes no attempt, so it cannot consume a retry, fabricate output or move the tier.
+    """
+    result = projects.availability(conn, project)
+    if not result.is_capacity:
+        return None
+    parked = state.transition(conn, stage, "waiting_capacity", actor="orchestrator",
+                              reason=reason, ctx={"availability": result.outcome})
+    events.log_event(conn, "orchestrator", "stage.capacity_park",
+                     {"stage": stage["stage_key"], "availability": result.outcome,
+                      "data_class": result.data_class, "candidates": list(result.candidates)},
+                     project_id=project["id"], stage_id=parked["id"])
+    return {"stage": stage["stage_key"], "state": parked["state"], "parked": True,
+            "error_class": failures.CAPACITY_UNKNOWN, "availability": result.as_dict(),
+            "attempt": None, "retry_at": None,
+            "problems": projects.preconditions(conn, project, stage["stage_key"])}
+
+
+def run_stage(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
+              stage_key: str, stubs: StubAgents | None = None,
+              outdir: str | None = None, serve_with: str | None = None) -> dict[str, Any]:
+    """Run one stage. A refused transition is reported as a refused run.
+
+    ``serve_with="browser"`` serves the stage from the browser worker instead of the pinned
+    provider. It is opt-in by name and it is not a fallback: nothing selects it implicitly.
+    """
+    try:
+        return _run_stage(conn, store, project_ref, stage_key, stubs=stubs, outdir=outdir,
+                          serve_with=serve_with)
+    except state.TransitionRefused as exc:
+        raise RunRefused(str(exc)) from exc
+
+
+def _run_stage(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
+               stage_key: str, stubs: StubAgents | None = None,
+               outdir: str | None = None, serve_with: str | None = None) -> dict[str, Any]:
+    stubs = stubs or StubAgents()
+    catalog = _catalog()
+    project = projects.require_project(conn, project_ref)
+    stage = projects.stage_row(conn, project["id"], stage_key)
+
+    if stage["state"] == "approved":
+        raise RunRefused(f"{stage_key} is already approved")
+    if stage["state"] in ("in_review", "passed", "awaiting_approval"):
+        raise RunRefused(f"{stage_key} is {stage['state']}; record the review verdict before running it again")
+    if stage["state"] == "invalidated":
+        stage = state.transition(conn, stage, "ready", actor="operator", reason="re-run after invalidation")
+    if stage["state"] == "pending":
+        stage = state.transition(conn, stage, "ready", actor="orchestrator", reason="predecessors approved")
+    if stage["state"] == "waiting_capacity":
+        # Recovery re-evaluates the condition instead of resuming on a stale decision: while no
+        # provider may serve the data class the stage stays parked, and once one may, the return
+        # edge still runs the preconditions before the stage is ready again.
+        park = _capacity_park(conn, project, stage, reason="capacity re-checked before resuming")
+        if park is not None:
+            return park
+        stage = state.transition(conn, stage, "ready", actor="orchestrator",
+                                 reason="capacity restored: a provider may serve this data class")
+    if stage["state"] == "ready":
+        park = _capacity_park(conn, project, stage, reason="no provider may serve this data class")
+        if park is not None:
+            return park
+        stage = state.transition(conn, stage, "authoring", actor="operator", reason="run requested")
+    if stage["state"] == "authoring":
+        # Resumable: a killed run leaves the stage in authoring with its attempt row.
+        # _author reuses that attempt and restores any artifact it had not stored.
+        _author(conn, store, project, stage, stubs, catalog, serve_with=serve_with)
+        stage = state.transition(conn, stage, "gating", actor="orchestrator", reason="authoring finished")
+    elif stage["state"] == "repairing":
+        _repair(conn, store, project, stage, stubs, catalog, serve_with=serve_with)
+        stage = state.transition(conn, stage, "gating", actor="orchestrator", reason="repair finished")
+    elif stage["state"] != "gating":
+        raise RunRefused(f"{stage_key} is {stage['state']} and cannot be run")
+
+    while stage["state"] == "gating":
+        attempt = db.q1(
+            conn,
+            "SELECT * FROM attempt WHERE stage_id = %s AND outer_round = %s AND kind <> 'critic' "
+            "ORDER BY inner_index DESC, started_at DESC LIMIT 1",
+            (stage["id"], stage["outer_round"]),
+        )
+        if attempt is None:
+            raise RunRefused(f"{stage_key}: no attempt to gate")
+        _record_gates(conn, store, stage, attempt, stubs, stage["inner_repairs_used"],
+                      source_tree_hash=_run_tree())
+        failures = gates.blocking_failures(conn, attempt["id"])
+        checklist_gaps = checklist.gaps(conn, store, stage, catalog)
+        if (failures or checklist_gaps) and stage["inner_repairs_used"] < stage["max_inner_repairs"]:
+            if failures:
+                reason = f"blocking gates failed: {', '.join(f['gate_def_id'] for f in failures)}"
+            else:
+                reason = (f"{len(checklist_gaps)} checklist items left unfilled by the submission")
+                events.log_event(conn, "orchestrator", "checklist.incomplete",
+                                 {"stage": stage_key, "gaps": checklist_gaps},
+                                 project_id=project["id"], stage_id=stage["id"])
+            stage = state.transition(conn, stage, "repairing", actor="orchestrator", reason=reason)
+            db.x(conn, "UPDATE stage SET inner_repairs_used = inner_repairs_used + 1 WHERE id = %s",
+                 (stage["id"],))
+            stage = projects.stage_row(conn, project["id"], stage_key)
+            _repair(conn, store, project, stage, stubs, catalog, serve_with=serve_with)
+            stage = state.transition(conn, stage, "gating", actor="orchestrator", reason="repair finished")
+            continue
+        # The stage moves to in_review only once its bundle exists on disk (D-31): a crash
+        # between creating the bundle row and writing the text would otherwise leave a
+        # stage that is in review with nothing for the reviewer to read, and the resume
+        # path refuses to run a stage that is in review.
+        # The gate rows carry the tree measured at the first gate record in this process, and
+        # the bundle is checked against that same cached value, so on its own the check compares
+        # a value with itself. Measure again here: a tree edited during a long run would
+        # otherwise bundle evidence from another tree and pass.
+        expected_tree = _run_tree()
+        measured_now = selfbundle.source_tree(paths.ROOT)["tree_sha256"]
+        if measured_now != expected_tree:
+            raise RunRefused(
+                f"{stage_key}: the tree changed during the run: the gates ran on {expected_tree} "
+                f"and the tree now measures {measured_now}; a bundle whose evidence names another "
+                "tree is refused")
+        bundle = bundles.create_bundle(conn, stage, store, expected_tree_hash=expected_tree)
+        _fault_point("bundle-created")
+        written = bundles.write_bundle(conn, store, bundle["id"], outdir=outdir)
+        stage = state.transition(conn, stage, "in_review", actor="orchestrator",
+                                 reason="gates passed" if not failures else "inner repair budget spent")
+        events.log_event(conn, "orchestrator", "bundle.written",
+                         {"stage": stage_key, "bundle_hash": bundle["bundle_hash"], "path": written["path"]},
+                         project_id=project["id"], stage_id=stage["id"])
+        return {"stage": stage_key, "state": stage["state"], "bundle_id": bundle["id"],
+                "bundle_hash": bundle["bundle_hash"], "bundle_path": written["path"],
+                "tokens": written["tokens"], "text_ref": written["text_ref"],
+                "inner_repairs_used": stage["inner_repairs_used"],
+                "blocking_failures": [f["gate_def_id"] for f in failures],
+                "checklist_gaps": checklist_gaps}
+    raise RunRefused(f"{stage_key}: ended in {stage['state']}")
+
+
+def new_version_for_artifact(conn: psycopg.Connection, store: ArtifactStore, *,
+                             project_ref: str, logical_name: str, content: str,
+                             actor: str = "operator") -> dict[str, Any]:
+    """Create a new upstream version and invalidate what derived from the old one.
+
+    This is the operator's change path for M1: a person edits an artifact, and the
+    invalidation cascade marks downstream versions stale.
+    """
+    project = projects.require_project(conn, project_ref)
+    artifact = artifacts.get_artifact(conn, project["id"], logical_name)
+    if artifact is None:
+        raise RunRefused(f"no artifact {logical_name!r} in project {project['name']}")
+    latest = artifacts.latest_version(conn, artifact["id"])
+    if latest is None:
+        raise RunRefused(f"artifact {logical_name!r} has no version")
+    version = artifacts.create_version(
+        conn, store, project_id=project["id"], logical_name=logical_name,
+        content=content, attempt_id=latest["produced_by_attempt_id"], status="submitted",
+    )
+    report = invalidation.propagate(conn, project_id=project["id"], artifact_id=artifact["id"],
+                                    new_version_id=version["id"], actor=actor)
+    return {"version_id": version["id"], "version_no": version["version_no"], **report}
+--- end m1_gate/code-runner.py ---
+--- m1_gate/code-selfbundle.py | v1 | kind=code | status=submitted | sha256=bddcacc24783 | mode=summary (over 20000 chars; full text on request) ---
+27188 chars, 533 lines
+--- m1_gate/code-state.py | v1 | kind=code | status=submitted | sha256=aba107999e2f | mode=full ---
+"""The stage state machine (plan section 2.4).
+
+Two loops, kept separate:
+
+* inner loop, author <-> gates, automatic, at most ``max_inner_repairs`` per round;
+* outer loop, author <-> reviewer, at most ``max_outer_rounds`` per stage.
+
+Every legal transition is listed in ``ALLOWED``; every transition that needs
+evidence has a guard. An illegal transition raises ``TransitionRefused`` and
+writes nothing.
+"""
+from __future__ import annotations
+
+from collections.abc import Callable
+from typing import Any
+
+import psycopg
+
+from . import db, events, projects
+
+Guard = Callable[[psycopg.Connection, dict[str, Any], str, dict[str, Any]], None]
+
+
+class TransitionRefused(RuntimeError):
+    pass
+
+
+ALLOWED: dict[str, set[str]] = {
+    "pending": {"ready", "waiting_capacity", "invalidated"},
+    "ready": {"authoring", "waiting_capacity", "waiting_provider", "waiting_reconciliation",
+              "invalidated"},
+    "authoring": {"gating", "waiting_capacity", "waiting_provider", "waiting_reconciliation",
+                  "invalidated"},
+    "gating": {"repairing", "in_review", "waiting_capacity", "invalidated"},
+    "repairing": {"gating", "waiting_capacity", "waiting_provider", "waiting_reconciliation",
+                  "invalidated"},
+    "in_review": {"passed", "failed", "escalated", "waiting_capacity", "invalidated"},
+    "passed": {"awaiting_approval", "approved", "waiting_capacity", "invalidated"},
+    "awaiting_approval": {"approved", "waiting_capacity", "invalidated"},
+    "failed": {"repairing", "waiting_capacity", "waiting_provider", "waiting_reconciliation",
+               "invalidated"},
+    "escalated": {"human_takeover", "rerun_on_higher_tier", "waiting_capacity", "invalidated"},
+    "human_takeover": {"waiting_capacity", "invalidated"},
+    "rerun_on_higher_tier": {"ready", "waiting_capacity", "waiting_provider",
+                             "waiting_reconciliation", "invalidated"},
+    "approved": {"invalidated"},
+    "invalidated": {"ready", "invalidated"},
+    "waiting_capacity": {"ready", "authoring", "waiting_provider", "waiting_reconciliation",
+                         "invalidated"},
+    # M2 step 1: a provider that cannot serve the call parks the stage without spending
+    # a repair; an ambiguous call parks it until someone reconciles the usage.
+    "waiting_provider": {"ready", "authoring", "waiting_capacity", "invalidated"},
+    "waiting_reconciliation": {"ready", "authoring", "waiting_capacity", "invalidated"},
+}
+
+=== END BUNDLE part 4/8 ===

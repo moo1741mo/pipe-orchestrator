@@ -1,0 +1,1055 @@
+=== REVIEW BUNDLE FINAL PART ===
+1. HEADER
+project_id: 33bc6006-243c-5b1f-bf66-c3cf69dbb111
+project_name: pipe-orchestrator-m1
+data_class: synthetic
+stage: m1_gate
+outer_round: 4 (escalation round beyond the 3-round limit, plan 4.4 level 1)
+bundle_hash: 80bdd9b3921bca4a884dcb8b869d4025babc2282794fd3fa7042d990ba98b779
+hash_rule: bundle_hash = sha256 over the candidate's sorted artifact versions (logical_name, version_no, content_hash), per plan 2.6/2.7; render_hash = sha256 of this rendered text and is stored on the bundle row, so timing text never moves bundle_hash
+input_brief: this stage takes none
+source_commit: 1c343d3fcb1ef5be703171058e4da2a8a7fa78f2
+source_tree: 4b197205ccaaf8733ab0519d7500860417574044eb2d58c372f0ed2a88acfe62 files=364
+working_tree: clean (git)
+providers: activated groq, openrouter; dormant (implemented, not activated) local-escalation-author, local-stub, local-stub-critic; terms reviewed none; terms draft, no owner review groq, local-escalation-author, local-stub, local-stub-critic, openrouter; the evidence is section 9, the token arithmetic section 10
+live_validation: available (32 gate rows, each a live run with an exit code and a start time)
+pack_pair: frontend-react@1.0.0 + backend-node@1.0.0 (certified 2026-12-05T00:00:00Z; FIXTURE cert_run_id=cert-golden-react-node-1: no certification run has happened, certification is M6 work)
+pipeline_version: m1
+inner_repairs_used: 0 of 3
+rounds_so_far: 4 (escalation round beyond the 3-round limit, plan 4.4 level 1)
+round_source: outer_round is derived from the review rows for this stage (one row per review, highest round + 1 for the next bundle), not from a counter
+attempts:
+--- model deviations ---
+served calls in this round: 1 (live 0, stub 1, browser 0)
+deviating served calls: 0 (live 0, stub 0, browser 0)
+zero-deviation statement: no attempt in this round served a model other than the one it was pinned to, so there is no deviating served call to enumerate.
+- id=51138e13-a011-542b-9003-c901fb210b59 kind=author round=4 inner=0 tier=T1 provider=local-escalation-author model=escalation-author-r4 family=escalation-author-r4 status=ok error_class=- retries=0 pack=- pinned=escalation-author-r4@local-escalation-author serving=escalation-author-r4@local-escalation-author transport=stub deviation=no prompt_hash=ed4cf934facd input_bundle_hash=4b197205ccaa
+--- routing decision ---
+none recorded for this round: no attempt in this round reached the router
+
+
+def test_the_runbook_command_is_one_the_cli_accepts():
+    """The documented command is parsed by the real parser, so the document cannot drift.
+
+    The placeholders are filled with a real provider and a real status; what is checked is
+    that the subcommand, the positional order and the two required flags are the ones the
+    parser defines.
+    """
+    from pipe import cli
+
+    layout = flat("07-breach-runbook.md")
+    start = layout.index("pipe policy set-provider-status")
+    documented = layout[start:start + 200]
+    assert "set-provider-status" in documented
+    parsed = cli.build_parser().parse_args(
+        ["policy", "set-provider-status", "local-stub", "disabled",
+         "--owner", "the owner", "--reason", "breach: content sent to a free tier"])
+    assert parsed.policy_command == "set-provider-status"
+    assert parsed.status == "disabled"
+    assert parsed.provider == "local-stub"
+    assert parsed.owner and parsed.reason
+
+
+def test_ask_1_does_not_ask_the_owner_to_sign_a_table_of_placeholders():
+    """M0.2: the terms table is signed at M2, when the terms have been read."""
+    asks = json.loads((ROOT / "fixtures" / "m1_asks.json").read_text(encoding="utf-8"))
+    first = asks[0].lower()
+    assert "do not sign the provider terms table" in first
+    assert "signed at m2" in first
+    assert "sign the data classification policy" in first
+
+
+def test_ask_4_counts_add_up_to_the_rows_it_claims():
+    """D-36's arithmetic: eighteen rows means the three groups add up to eighteen."""
+    asks = json.loads((ROOT / "fixtures" / "m1_asks.json").read_text(encoding="utf-8"))
+    text = " ".join(asks[3].lower().split())
+    assert "eighteen rows" in text
+    assert "seven original gaps, four from the round-3 review and seven from the round-4 verdict" in text
+    assert "thirteen closed" in text and "five still open" in text
+
+
+def test_the_rounding_rule_is_the_currency_exponent_not_a_fixed_two_places():
+    """M0.5: G1-11 and the money rule said different things, and the verdict could not tell.
+
+    The golden project keeps money as basis points, half-up to the currency's own exponent
+    from the currency table. G1-11 quoted "half-up to 2 dp", which is only the same thing
+    while the project has one currency and reads as a separate rule otherwise.
+    """
+    layout = flat("05-golden-project.md")
+    assert "half-up to the currency's own exponent" in layout
+    assert "half-up to 2 dp" not in layout
+    assert "2 for the golden project's single currency" in layout
+--- end m1_gate/tests-test_m0_docs.py ---
+--- m1_gate/tests-test_protected.py | v1 | kind=code | status=submitted | sha256=d52e3598f901 | mode=full ---
+"""Protected paths: every Appendix G.2 class, at root, nested, ``./`` and ``a/../``.
+
+G.2 lists the classes an agent may never edit: CI; gate definitions and thresholds;
+linter, formatter and type-checker configuration; coverage and mutation thresholds;
+test setup that disables checks; contract and schema files in build stages; pack.yaml;
+lockfiles. Round 3's tests only used root paths, which is why the nested layouts the
+plan itself uses (``backend/eslint.config.js``, ``packs/frontend-react/pack.yaml``)
+walked through. Each class is now checked in four spellings of the same file.
+"""
+from __future__ import annotations
+
+import pytest
+
+from pipe import protected
+
+# (G.2 class, a path of that class relative to the project root)
+G2_CASES = [
+    ("ci-workflow", ".github/workflows/ci.yml"),
+    ("gate-definition", "gates/g4-backend.yaml"),
+    ("gate-config", "gate.config.json"),
+    ("coverage-thresholds", "coverage.thresholds.json"),
+    ("mutation-thresholds", "mutation.thresholds.json"),
+    ("lint-config", "eslint.config.js"),
+    ("lint-config-eslintrc", ".eslintrc.json"),
+    ("format-config", ".prettierrc"),
+    ("format-config-js", "prettier.config.js"),
+    ("typecheck-config", "tsconfig.build.json"),
+    ("typecheck-config-py", "mypy.ini"),
+    ("lint-config-ruff", "ruff.toml"),
+    ("coverage-config", ".coveragerc"),
+    ("test-runner-config", "pytest.ini"),
+    ("test-runner-config-setupcfg", "setup.cfg"),
+    ("test-setup", "conftest.py"),
+    ("test-setup-js", "jest.setup.ts"),
+    ("precommit-config", ".pre-commit-config.yaml"),
+    ("pack-manifest", "pack.yaml"),
+    ("lockfile-npm", "package-lock.json"),
+    ("lockfile-yarn", "yarn.lock"),
+    ("lockfile-python", "poetry.lock"),
+    ("lockfile-generic", "deps.lock"),
+    ("gate-config-in-project-file", "pyproject.toml"),
+]
+
+
+def variants(path: str) -> list[str]:
+    """The four spellings every class is tested in."""
+    return [
+        path,                      # root
+        f"services/api/{path}",    # nested, the plan's own pack layout
+        f"./{path}",               # explicit current directory
+        f"services/../{path}",     # climbs down and back: same file
+    ]
+
+
+def violations_for(path: str) -> list[protected.Violation]:
+    return protected.check_files([{"path": path, "content": ""}], protected.DEFAULT_PROTECTED_PATHS)
+
+
+@pytest.mark.parametrize("class_name,path", G2_CASES, ids=[case[0] for case in G2_CASES])
+def test_each_g2_class_is_protected_in_every_spelling(class_name: str, path: str) -> None:
+    for spelling in variants(path):
+        found = violations_for(spelling)
+        assert [v.rule for v in found] == ["PROTECTED-PATH"], (class_name, spelling)
+        # the violation reports the normalised path, so a reader can see which file it was
+        assert found[0].path == protected.normalise_path(spelling)[0]
+
+
+@pytest.mark.parametrize("path", [
+    "packs/frontend-react/pack.yaml",
+    "packs/frontend-react/gates/g5.yaml",
+    "packs/backend-node/gates/g4.yaml",
+    "backend/eslint.config.js",
+    "frontend/tsconfig.json",
+    "app/pyproject.toml",
+])
+def test_the_plans_own_nested_layout_is_covered(path: str) -> None:
+    """The exact paths the round-3 review named as slipping through."""
+    assert [v.rule for v in violations_for(path)] == ["PROTECTED-PATH"]
+
+
+@pytest.mark.parametrize("path", ["../outside.txt", "../../etc/passwd", "/etc/passwd",
+                                  "/tmp/evil.py", "C:/Windows/system.ini", "a/../../up.txt"])
+def test_absolute_and_climbing_paths_are_refused_outright(path: str) -> None:
+    found = violations_for(path)
+    assert [v.rule for v in found] == ["PATH-ESCAPE"], path
+
+
+@pytest.mark.parametrize("path", ["", "   ", ".", "./"])
+def test_an_empty_path_is_refused(path: str) -> None:
+    assert [v.rule for v in violations_for(path)] == ["PATH-EMPTY"]
+
+
+@pytest.mark.parametrize("path", ["src/api/invoices.ts", "server/routes.py", "docs/adr/0007-db.md",
+                                  "src/components/OrderList.tsx", "tests/unit/orders.test.ts"])
+def test_ordinary_source_files_are_allowed(path: str) -> None:
+    assert violations_for(path) == []
+
+
+@pytest.mark.parametrize("marker", ["it.skip(", "test.skip(", "describe.skip(", "pytest.mark.skip",
+                                    "pytest.mark.xfail", "pytest.skip(", "@ts-ignore",
+                                    "@ts-expect-error", "// eslint-disable", "# noqa"])
+def test_test_skip_markers_are_refused(marker: str) -> None:
+    found = protected.check_files([{"path": "src/app.test.ts", "content": f"x\n{marker} y\n"}],
+                                  protected.DEFAULT_PROTECTED_PATHS)
+    assert [v.rule for v in found] == ["TEST-SKIP-MARKER"]
+
+
+def test_an_explicit_skip_marker_list_is_boundary_aware() -> None:
+    """D-27: an explicit list must not fall back to substring matching.
+
+    ``xit(`` in a list against ``exit(`` in the content is the pair the defect was found
+    on: substring matching reports a hit, a word-boundary pattern does not. The second
+    half is the other direction, so a change that simply stopped matching cannot pass.
+    """
+    substring_case = [{"path": "src/app.test.ts",
+                        "content": "const exit = compute();\nif (exit(1)) {}\n"}]
+    assert protected.check_files(substring_case, protected.DEFAULT_PROTECTED_PATHS,
+                                 skip_markers=["xit("]) == []
+    real_marker = [{"path": "src/app.test.ts", "content": "xit(0);\n"}]
+    hit = protected.check_files(real_marker, protected.DEFAULT_PROTECTED_PATHS,
+                               skip_markers=["xit("])
+    assert [v.rule for v in hit] == ["TEST-SKIP-MARKER"]
+    assert "xit(" in hit[0].detail
+
+
+def test_a_marker_inside_a_comment_free_file_is_not_flagged() -> None:
+    assert protected.check_files([{"path": "src/app.ts", "content": "export const x = 1;\n"}],
+                                 protected.DEFAULT_PROTECTED_PATHS) == []
+
+
+def test_only_the_contract_stage_may_write_the_contract(conn, project):
+    files = [{"path": "openapi.yaml", "content": "openapi: 3.1.0\n"},
+             {"path": "contract/migrations/0001_init.sql", "content": "create table t (id int);\n"},
+             {"path": "schema.graphql", "content": "type Query { x: Int }\n"}]
+    assert protected.check_project(conn, project, files, "contract_schema") == []
+    for stage_key in ("backend", "frontend", "integration", "qa_security"):
+        violations = protected.check_project(conn, project, files, stage_key)
+        assert {v.rule for v in violations} == {"PROTECTED-PATH"}, stage_key
+
+
+def test_a_pack_can_add_its_own_protected_paths(conn, project):
+    from pipe import db
+
+    db.x(conn, "UPDATE pack SET manifest_json = jsonb_set(manifest_json, '{protected_paths}', "
+               "'[\"docs/adr/**\"]'::jsonb) WHERE id = 'backend-node'")
+    patterns = protected.protected_paths_for(conn, project)
+    assert "docs/adr/**" in patterns
+    for path in ("docs/adr/0007-db.md", "svc/docs/adr/0008-api.md"):
+        assert [v.rule for v in protected.check_project(conn, project, [{"path": path, "content": ""}])] \
+            == ["PROTECTED-PATH"], path
+
+
+def test_a_root_anchored_pattern_does_not_match_at_depth() -> None:
+    """Anchoring is opt-in, and it is what makes the default meaningful."""
+    assert protected.matches("pyproject.toml", "/pyproject.toml") is True
+    assert protected.matches("app/pyproject.toml", "/pyproject.toml") is False
+
+
+# --- D-27: markers match words, in test files, and nothing else -------------------
+
+@pytest.mark.parametrize("content", [
+    "process.exit(1);\n",
+    "sys.exit(0)\n",
+    "os._exit(3)\n",
+    "if (code !== 0) { process.exit(1); }\n",
+])
+def test_an_exit_call_is_not_a_skip_marker(content: str) -> None:
+    """`xit(` is a substring of `exit(`; an exit call is ordinary code (D-27)."""
+    found = protected.check_files([{"path": "src/pipe/cli.py", "content": content}],
+                                  protected.DEFAULT_PROTECTED_PATHS)
+    assert found == []
+
+
+def test_a_marker_quoted_in_a_document_is_not_a_skip_marker() -> None:
+    """A document that quotes a marker has not disabled a test (D-27)."""
+    found = protected.check_files(
+        [{"path": "docs/adr/0007-gates.md", "content": "Never add `it.skip(` to a test.\n"}],
+        protected.DEFAULT_PROTECTED_PATHS)
+    assert found == []
+
+
+@pytest.mark.parametrize("content,flagged", [
+    ("xit('is broken', () => {});\n", True),
+    ("xdescribe('group', () => {});\n", True),
+    ("exit(1);\n", False),
+    ("await exit(0);\n", False),
+])
+def test_xit_matches_on_a_word_boundary_only(content: str, flagged: bool) -> None:
+    found = protected.check_files([{"path": "tests/test_orders.py", "content": content}],
+                                  protected.DEFAULT_PROTECTED_PATHS)
+    assert [v.rule for v in found] == (["TEST-SKIP-MARKER"] if flagged else [])
+
+
+def test_a_marker_in_a_non_test_source_file_is_allowed() -> None:
+    found = protected.check_files([{"path": "src/app.ts", "content": "const note = 'test.skip(';\n"}],
+                                  protected.DEFAULT_PROTECTED_PATHS)
+    assert found == []
+
+
+# --- D-38: case, symlinks and the dependency allow-list ---------------------------
+
+@pytest.mark.parametrize("path", ["PYPROJECT.TOML", "PyProject.toml", "app/PYPROJECT.TOML"])
+def test_a_protected_path_is_refused_whatever_its_case(path: str) -> None:
+    """A case-insensitive filesystem opens PYPROJECT.TOML when asked for pyproject.toml."""
+    found = protected.check_files([{"path": path, "content": "[project]\n"}],
+                                  protected.DEFAULT_PROTECTED_PATHS)
+    assert [v.rule for v in found] == ["PROTECTED-PATH"]
+
+
+def test_a_symlinked_target_is_refused(tmp_path) -> None:
+    (tmp_path / "real").mkdir()
+    (tmp_path / "link").symlink_to(tmp_path / "real", target_is_directory=True)
+    found = protected.check_files([{"path": "link/orders.py", "content": "x = 1\n"}], [],
+                                  root=tmp_path)
+    assert [v.rule for v in found] == ["SYMLINK-TARGET"]
+
+
+def test_a_regular_target_under_a_root_is_allowed(tmp_path) -> None:
+    (tmp_path / "src").mkdir()
+    (tmp_path / "src" / "orders.py").write_text("x = 1\n")
+    assert protected.check_files([{"path": "src/orders.py", "content": "x = 1\n"}], [],
+                                 root=tmp_path) == []
+
+
+def test_a_pack_may_allow_its_own_fixture_paths(conn, project) -> None:
+    from pipe import db
+
+    db.x(conn, "UPDATE pack SET manifest_json = jsonb_set(manifest_json, '{protected_path_allow}', "
+               "'[\"tests/fixtures/gates/**\"]'::jsonb) WHERE id = 'backend-node'")
+    allowed = [{"path": "tests/fixtures/gates/g4.yaml", "content": "id: g4\n"}]
+    assert protected.check_project(conn, project, allowed, "backend") == []
+    assert [v.rule for v in protected.check_project(
+        conn, project, [{"path": "tests/other/gates/g4.yaml", "content": "id: g4\n"}], "backend")] \
+        == ["PROTECTED-PATH"]
+
+
+def test_the_dependency_stage_may_change_dependencies(conn, project) -> None:
+    """A normal stage may not add a dependency; the dependency step may (D-38)."""
+    files = [{"path": "pyproject.toml", "content": "[project]\nname='x'\n"},
+             {"path": "package-lock.json", "content": "{}\n"}]
+    for stage_key in ("backend", "frontend"):
+        assert {v.rule for v in protected.check_project(conn, project, files, stage_key)} \
+            == {"PROTECTED-PATH"}
+    assert protected.check_project(conn, project, files, protected.DEPENDENCY_OWNER_STAGE) == []
+
+
+# --- D-39: suppression markers everywhere, skip markers in tests, boundaries ---------
+
+@pytest.mark.parametrize("marker", ["# noqa", "@ts-ignore", "@ts-expect-error",
+                                    "// eslint-disable", "/* eslint-disable", "@ts-nocheck",
+                                    "# type: ignore"])
+def test_a_suppression_marker_is_refused_in_product_code(marker: str) -> None:
+    """D-39a: a build agent may not switch off lint or type rules in the product."""
+    found = protected.check_files([{"path": "src/api/invoices.ts", "content": f"x\n{marker}\n"}],
+                                  protected.DEFAULT_PROTECTED_PATHS)
+    assert [v.rule for v in found] == ["TEST-SKIP-MARKER"], marker
+    found = protected.check_files([{"path": "src/pipe/cli.py", "content": f"x = 1  {marker}\n"}],
+                                  protected.DEFAULT_PROTECTED_PATHS)
+    assert [v.rule for v in found] == ["TEST-SKIP-MARKER"], marker
+
+
+@pytest.mark.parametrize("content", [
+    'test.describe.skip("orders", () => {});\n',
+    'test("orders", async () => { test.skip(); });\n',
+    "test.describe.skip(\n",
+])
+def test_playwrights_standard_skip_form_is_refused(content: str) -> None:
+    """D-39b: the lookbehind that kept `exit(` clean also hid `test.describe.skip(`."""
+    found = protected.check_files([{"path": "tests/e2e/orders.spec.ts", "content": content}],
+                                  protected.DEFAULT_PROTECTED_PATHS)
+    assert [v.rule for v in found] == ["TEST-SKIP-MARKER"], content
+
+
+def test_the_marker_corpus_the_verdict_asked_for() -> None:
+    """D-39: one corpus, the three cases the verdict names, checked together."""
+    corpus = [
+        ({"path": "src/orders.ts", "content": "export const total = 1; // eslint-disable-next-line\n"},
+         ["TEST-SKIP-MARKER"]),
+        ({"path": "src/orders.ts", "content": "// @ts-ignore\nexport const total = 1;\n"},
+         ["TEST-SKIP-MARKER"]),
+        ({"path": "src/orders.py", "content": "total = 1  # noqa\n"}, ["TEST-SKIP-MARKER"]),
+        ({"path": "tests/e2e/orders.spec.ts", "content": 'test.describe.skip("orders", () => {});\n'},
+         ["TEST-SKIP-MARKER"]),
+        ({"path": "scripts/seed.ts", "content": "if (!ok) { process.exit(1); }\n"}, []),
+        ({"path": "src/orders.ts", "content": "const note = 'test.skip(';\n"}, []),
+        ({"path": "docs/adr/0007.md", "content": "Never add `# noqa` to the product.\n"}, []),
+    ]
+    for file, rules in corpus:
+        assert [v.rule for v in protected.check_files([file], protected.DEFAULT_PROTECTED_PATHS)] \
+            == rules, file
+
+
+def test_an_allow_listed_path_is_still_checked_for_markers_and_symlinks(conn, project, tmp_path):
+    """D-39c: allow-listing a path says it may be written, not that anything may be in it."""
+    from pipe import db
+
+    db.x(conn, "UPDATE pack SET manifest_json = jsonb_set(manifest_json, '{protected_path_allow}', "
+               "'[\"tests/fixtures/gates/**\"]'::jsonb) WHERE id = 'backend-node'")
+    assert protected.check_project(conn, project, [{"path": "tests/fixtures/gates/g4.yaml",
+                                                    "content": "id: g4\n"}], "backend") == []
+    marked = [{"path": "tests/fixtures/gates/g4.py", "content": "x = 1  # noqa\n"}]
+    assert [v.rule for v in protected.check_project(conn, project, marked, "backend")] \
+        == ["TEST-SKIP-MARKER"]
+    (tmp_path / "real").mkdir()
+    (tmp_path / "tests" / "fixtures" / "gates").mkdir(parents=True)
+    (tmp_path / "tests" / "fixtures" / "gates" / "link").symlink_to(tmp_path / "real")
+    symlinked = [{"path": "tests/fixtures/gates/link/g4.yaml", "content": "id: g4\n"}]
+    assert [v.rule for v in protected.check_project(conn, project, symlinked, "backend",
+                                                    root=tmp_path)] == ["SYMLINK-TARGET"]
+
+
+# --- D-45: the dependency files that were on no list --------------------------------
+
+@pytest.mark.parametrize("path", ["package.json", "requirements.txt", "requirements-dev.txt",
+                                  "requirements.in", "app/package.json"])
+def test_a_build_stage_may_not_rewrite_a_dependency_manifest(conn, project, path: str) -> None:
+    """D-45: package.json and requirements*.txt were protected by no list at all."""
+    found = protected.check_project(conn, project, [{"path": path, "content": "{}\n"}], "backend")
+    assert [v.rule for v in found] == ["PROTECTED-PATH"], path
+    assert protected.check_project(conn, project, [{"path": path, "content": "{}\n"}],
+                                   protected.DEPENDENCY_OWNER_STAGE) == []
+--- end m1_gate/tests-test_protected.py ---
+--- m1_gate/tests-test_rounds.py | v1 | kind=code | status=submitted | sha256=8c78b8429a1f | mode=full ---
+"""D-22: round, reviewer and verdict are derived from the review rows.
+
+Round 3's header said "round 2 of 3" while its ask said round 3, because the round was
+a hard-coded UPDATE and the reviews were written with a fixed reviewer and verdict.
+These tests drive three real rounds through the state machine and read the header.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+from pipe import db, projects, registry, review, runner, state
+
+
+def _fail(conn, store, project, defect_id="D1", reviewer="critic"):
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    return review.record_review(
+        conn, store, stage, verdict="fail", reviewer=reviewer,
+        defects=[{"id": defect_id, "severity": "major", "location": "requirements/prd.json",
+                  "description": "no deletion story", "required_fix": "add one"}],
+    )
+
+
+def test_three_recorded_rounds_are_derived_from_the_review_rows(conn, store, project, tmp_path):
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    assert projects.stage_row(conn, project["id"], "requirements")["outer_round"] == 1
+
+    _fail(conn, store, project, "D1")
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    assert stage["outer_round"] == 2, "the round after a failed review is the next one"
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+
+    _fail(conn, store, project, "D2")
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    assert stage["outer_round"] == 3
+
+    rounds = [row["outer_round"] for row in state.review_rounds(conn, stage["id"])]
+    assert rounds == [1, 2], "two reviews are recorded; the third round is in review now"
+    assert state.derive_round(conn, stage["id"], stage["outer_round"]) == 3
+
+    outcome = _fail(conn, store, project, "D3")
+    assert outcome["state"] == "escalated", "a third failed round escalates; there is no round 4 here"
+    assert [row["outer_round"] for row in state.review_rounds(conn, stage["id"])] == [1, 2, 3]
+
+
+def test_the_header_round_is_the_derived_round_and_says_so(conn, store, project, tmp_path):
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    _fail(conn, store, project)
+    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    text = Path(result["bundle_path"]).read_text()
+    assert "outer_round: 2 of 3" in text
+    assert "round_source: outer_round is derived from the review rows" in text
+
+
+def test_the_round_column_is_a_cache_not_the_source_of_truth(conn, store, project, tmp_path):
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    _fail(conn, store, project)
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    db.x(conn, "UPDATE stage SET outer_round = 9 WHERE id = %s", (stage["id"],))
+    assert state.derive_round(conn, stage["id"], 9) == 2, \
+        "the derived round comes from the review rows, so a wrong column value cannot invent a round"
+
+
+def test_the_reviewer_and_verdict_are_stored_as_recorded(conn, store, project, tmp_path):
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    _fail(conn, store, project, reviewer="claude")
+    row = db.q1(conn, "SELECT reviewer, verdict, evidence_ref FROM review ORDER BY outer_round DESC LIMIT 1")
+    assert row["reviewer"] == "claude"
+    assert row["verdict"] == "fail"
+    assert row["evidence_ref"].startswith("bundle:"), "a stored review names the bundle it judged"
+
+
+def test_the_attempt_records_the_pinned_author_not_a_stub_default(conn, store, project, tmp_path):
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    attempt = db.q1(conn, "SELECT provider_id, model_id FROM attempt WHERE kind = 'author'")
+    pin = registry.model_pin(conn, "requirements", "author")
+    assert (attempt["provider_id"], attempt["model_id"]) == (pin["provider_id"], pin["model_id"])
+
+    from pipe import selfbundle
+
+    selfbundle.ensure_stage_def(conn)
+    m1_pin = registry.model_pin(conn, "m1_gate", "author")
+    assert m1_pin is not None, "the M1 gate stage must have its own author pin"
+    assert m1_pin["model_id"] == "escalation-author-r4", \
+        "the M1 bundle is authored by the escalation author, not by stub-author-v1"
+
+
+def test_versions_accumulate_across_rounds_instead_of_resetting(conn, store, project, tmp_path):
+    import shutil
+
+    from pipe import paths
+    from pipe.stubs import StubAgents
+
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    first = [row["version_no"] for row in db.q(
+        conn,
+        "SELECT v.version_no FROM artifact_version v JOIN artifact a ON a.id = v.artifact_id "
+        "WHERE a.logical_name = 'requirements/prd.json' ORDER BY v.version_no")]
+    _fail(conn, store, project)
+    # round 2 authors a changed document: an unchanged one is reused (same bytes, same
+    # version), so a second version only exists because the author actually wrote again
+    fixtures = tmp_path / "fixtures"
+    shutil.copytree(paths.fixtures_dir(), fixtures)
+    prd = fixtures / "stubs" / "requirements" / "files" / "prd.json"
+    prd.write_text(prd.read_text(encoding="utf-8") + "\n")
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path),
+                     stubs=StubAgents(fixtures))
+    versions = db.q(
+        conn,
+        "SELECT v.version_no FROM artifact_version v JOIN artifact a ON a.id = v.artifact_id "
+        "WHERE a.logical_name = 'requirements/prd.json' ORDER BY v.version_no",
+    )
+    numbers = [row["version_no"] for row in versions]
+    assert numbers[:len(first)] == first, "round 2 keeps round 1's versions"
+    assert max(numbers) > max(first), "round 2 added a version instead of resetting to 1"
+    assert numbers == list(range(1, len(numbers) + 1)), f"versions are not contiguous: {numbers}"
+
+
+def test_the_prior_round_section_reads_the_recorded_review(conn, store, project, tmp_path):
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    _fail(conn, store, project, "D7")
+    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    text = Path(result["bundle_path"]).read_text()
+    prior = text.split("6. PRIOR ROUND")[1].split("7. ARTIFACTS")[0]
+    assert "round 1 verdict fail" in prior
+    assert "D7" in prior
+
+
+def test_the_derived_round_has_no_off_by_one(conn, store, project, tmp_path):
+    """The mutants that survived round 4's first mutation run: +1 read as +2, and 1 as 2.
+
+    The review rows are written directly so the stage's own round column stays where the
+    test puts it: a run would move it, and then the off-by-one branches would never be
+    taken.
+    """
+    from pipe import state
+
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    assert state.derive_round(conn, stage["id"], 1) == 1, "no reviews yet: the next round is 1"
+
+    db.x(conn, """
+        INSERT INTO review (id, stage_id, outer_round, reviewer, bundle_id, verdict, evidence_ref)
+        VALUES ('00000000-0000-0000-0000-00000000aa01', %s, 1, 'claude', NULL, 'fail', 'file:v.txt')
+    """, (stage["id"],))
+    assert state.derive_round(conn, stage["id"], 1) == 1, "a round already reviewed keeps its number"
+    assert state.derive_round(conn, stage["id"], 99) == 2, "the next round is the highest reviewed plus one"
+
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    assert stage["outer_round"] == 1, "the review row alone does not move the stage"
+    moved = state.begin_round(conn, stage, actor="operator", reason="test")
+    assert moved["outer_round"] == 2, "begin_round takes the highest reviewed round plus one"
+
+
+def test_begin_round_without_a_review_uses_the_stage(conn):
+    """The last surviving mutant of round 4: the branch with no review rows at all."""
+    from pipe import state
+
+    fresh = projects.create_project(conn, name="round-fresh", data_class="synthetic",
+                                    frontend_pack_id="frontend-react",
+                                    backend_pack_id="backend-node")
+    stage = projects.stage_row(conn, fresh["id"], "requirements")
+    assert stage["outer_round"] == 1
+    moved = state.begin_round(conn, stage, actor="operator", reason="no review recorded yet")
+    assert moved["outer_round"] == 2, "with no review rows the round comes from the stage, plus one"
+--- end m1_gate/tests-test_rounds.py ---
+--- m1_gate/tests-test_selfbundle.py | v1 | kind=code | status=submitted | sha256=fd531cedea4a | mode=full ---
+"""The self-bundle module: the thing that produced the M1 bundle.
+
+Round 3's defects that live here: the round was a hard-coded UPDATE (D-22), the
+attempt was attributed to the stub author (D-22), the gate count compared the gates
+passed in with the gates rendered (D-21), and evidence was accepted from anywhere
+(D-20). Each of those has a test below.
+"""
+from __future__ import annotations
+
+import json
+import subprocess
+from pathlib import Path
+
+import pytest
+
+from pipe import db, projects, selfbundle
+
+ROOT = Path(__file__).resolve().parents[1]
+
+CHANGELOG = {
+    "round": 3,
+    "reviewer": "claude",
+    "verdict": "fail",
+    "evidence_ref": "docs/reference/verdict-round3.txt",
+    "defects": [{
+        "id": "D-19", "severity": "blocker", "location": "src/pipe/protected.py",
+        "description": "nested config files are not protected",
+        "required_fix": "match at any depth and normalise the path",
+        "status": "fixed", "change": "rewrote the matcher",
+        "verification": ["tests/test_protected.py::test_the_plans_own_nested_layout_is_covered"],
+    }],
+}
+
+
+@pytest.fixture()
+def tree(tmp_path):
+    root = tmp_path / "tree"
+    (root / "src" / "pipe").mkdir(parents=True)
+    (root / "src" / "pipe" / "state.py").write_text("x = 1\n")
+    (root / "Makefile").write_text("test:\n\tpython3 -m pytest\n")
+    return root
+
+
+def evidence_for(tree_hash: str, gates: list[dict] | None = None) -> list[dict]:
+    fixture = json.loads((ROOT / "fixtures" / "m1_gate_set.json").read_text())
+    rows = []
+    for gate in fixture["gates"]:
+        rows.append({
+            "id": gate["id"], "name": gate["name"], "command": f"run {gate['id']}",
+            "status": "pass", "exit_code": 0, "started_at": "2026-12-06T00:00:00+00:00",
+            "tool_version": "test/1", "source_tree_hash": tree_hash,
+            "blocking": gate["blocking"], "version": gate["version"], "version_reason": "",
+            "raw_output": f"output of {gate['id']}\n", "duration_ms": 5,
+        })
+    return rows if gates is None else gates
+
+
+def build(conn, store, tmp_path, tree, *, changelog=None, evidence=None):
+    tree_hash = selfbundle.source_tree(tree)["tree_sha256"]
+    return selfbundle.build(
+        conn, store,
+        evidence=evidence if evidence is not None else evidence_for(tree_hash),
+        changelog=changelog or CHANGELOG,
+        checklist=[{"id": "M1-01", "status": "done", "evidence": "the archive", "reason": ""}],
+        asks=["one ask"],
+        documents={"note.md": "# note\n"},
+        outdir=str(tmp_path / "bundles"),
+        root=tree,
+    )
+
+
+def test_every_gate_reaches_the_rendered_bundle(conn, store, tmp_path, tree):
+    written = build(conn, store, tmp_path, tree)
+    text = (tmp_path / "bundles" / "m1_gate-r4.bundle.txt").read_text()
+    fixture = json.loads((ROOT / "fixtures" / "m1_gate_set.json").read_text())
+    assert written["gate_count"] == len(fixture["gates"])
+    for gate in fixture["gates"]:
+        assert gate["id"] in text, gate["id"]
+        assert f"output of {gate['id']}" in text
+    assert written["round"] == 4
+
+
+def test_the_round_is_derived_from_the_review_rows(conn, store, tmp_path, tree):
+    written = build(conn, store, tmp_path, tree)
+    text = (tmp_path / "bundles" / "m1_gate-r4.bundle.txt").read_text()
+    assert written["round"] == 4
+    assert "outer_round: 4 (escalation round beyond the 3-round limit, plan 4.4 level 1)" in text
+    rows = db.q(conn, "SELECT outer_round, reviewer, verdict FROM review ORDER BY outer_round")
+    assert [(row["outer_round"], row["reviewer"], row["verdict"]) for row in rows] == [
+        (1, "claude", "fail"), (2, "claude", "fail"), (3, "claude", "escalate")]
+
+
+def test_the_attempt_is_attributed_to_the_escalation_author(conn, store, tmp_path, tree):
+    build(conn, store, tmp_path, tree)
+    attempt = db.q1(conn, "SELECT provider_id, model_id, outer_round FROM attempt")
+    assert (attempt["provider_id"], attempt["model_id"]) == ("local-escalation-author", "escalation-author-r4")
+    assert attempt["outer_round"] == 4
+
+
+def test_a_gate_with_no_output_is_refused(conn, store, tmp_path, tree):
+    tree_hash = selfbundle.source_tree(tree)["tree_sha256"]
+    evidence = evidence_for(tree_hash)
+    evidence[1]["raw_output"] = "   \n"
+    with pytest.raises(selfbundle.BundleError, match="no raw output"):
+        build(conn, store, tmp_path, tree, evidence=evidence)
+
+
+def test_evidence_from_another_tree_is_refused(conn, store, tmp_path, tree):
+    evidence = evidence_for("0" * 64)
+    with pytest.raises(selfbundle.BundleError, match="not from this tree"):
+        build(conn, store, tmp_path, tree, evidence=evidence)
+
+
+def test_evidence_without_its_run_is_refused(conn, store, tmp_path, tree):
+    tree_hash = selfbundle.source_tree(tree)["tree_sha256"]
+    evidence = evidence_for(tree_hash)
+    del evidence[0]["exit_code"]
+    with pytest.raises(selfbundle.BundleError, match="no exit_code"):
+        build(conn, store, tmp_path, tree, evidence=evidence)
+
+
+def test_a_gate_missing_from_the_evidence_refuses_the_bundle(conn, store, tmp_path, tree):
+    tree_hash = selfbundle.source_tree(tree)["tree_sha256"]
+    evidence = evidence_for(tree_hash)[:-1]
+    with pytest.raises(Exception, match="gate set does not match the expected set"):
+        build(conn, store, tmp_path, tree, evidence=evidence)
+
+
+def test_a_second_build_in_the_same_round_is_refused(conn, store, tmp_path, tree):
+    build(conn, store, tmp_path, tree)
+    with pytest.raises(selfbundle.BundleError, match="in_review"):
+        build(conn, store, tmp_path, tree)
+
+
+def test_a_rebuild_keeps_unchanged_versions(conn, store, tmp_path, tree):
+    """A rebuild stores nothing new for bytes that did not change (D-22).
+
+    A fail verdict on round 4 escalates the stage, so there is no round 5 to build
+    here; the reuse rule is the writer's, and this drives it directly with the bytes
+    the first build stored.
+    """
+    build(conn, store, tmp_path, tree)
+    stage = projects.stage_row(conn, projects.get_project(conn, selfbundle.PROJECT_NAME)["id"],
+                               selfbundle.STAGE_KEY)
+    row = db.q1(
+        conn,
+        """
+        SELECT a.logical_name, v.id, v.version_no, v.storage_ref
+          FROM artifact_version v JOIN artifact a ON a.id = v.artifact_id
+         WHERE a.logical_name = 'm1_gate/source_tree.json'
+        """,
+    )
+    content = store.get(row["storage_ref"])
+    attempt = db.q1(conn, "SELECT id FROM attempt WHERE stage_id = %s LIMIT 1", (stage["id"],))
+    again = selfbundle._version(conn, store, project_id=stage["project_id"],
+                                logical_name=row["logical_name"], content=content,
+                                attempt_id=attempt["id"])
+    assert again["id"] == row["id"], "the same bytes reused the same version"
+    assert again["version_no"] == row["version_no"] == 1
+
+    changed = selfbundle._version(conn, store, project_id=stage["project_id"],
+                                  logical_name=row["logical_name"], content=content + "\n",
+                                  attempt_id=attempt["id"])
+    assert changed["version_no"] == 2, "changed bytes do get a new version"
+
+    versions = db.q(
+        conn,
+        "SELECT a.logical_name, max(v.version_no) AS v FROM artifact_version v "
+        "JOIN artifact a ON a.id = v.artifact_id GROUP BY a.logical_name ORDER BY a.logical_name",
+    )
+    assert [r for r in versions if r["logical_name"] != row["logical_name"] and r["v"] != 1] == [], versions
+
+
+def test_the_source_tree_artifact_covers_code_and_moves_with_it(conn, store, tmp_path, tree):
+    written = build(conn, store, tmp_path, tree)
+    text = (tmp_path / "bundles" / "m1_gate-r4.bundle.txt").read_text()
+    assert f"source_commit: {written['source_commit']}" in text
+    assert "source_tree:" in text
+    row = db.q1(
+        conn,
+        "SELECT v.storage_ref FROM artifact_version v JOIN artifact a ON a.id = v.artifact_id "
+        "WHERE a.logical_name = 'm1_gate/source_tree.json'",
+    )
+    stored = json.loads(store.get(row["storage_ref"]))
+    paths = [entry[0] for entry in stored["files"]]
+    assert "src/pipe/state.py" in paths
+    # D-26: the 4.2 header says whether the tree the gates ran on was clean, so a bundle
+    # built over uncommitted edits cannot pass for a bundle of the commit
+    assert "working_tree_clean" in stored
+    expected = "clean" if stored["working_tree_clean"] else "dirty"
+    assert f"working_tree: {expected} (" in text
+    assert all("__pycache__" not in path for path in paths)
+
+
+def test_the_header_commit_changes_when_a_source_byte_changes(tmp_path):
+    probe = tmp_path / "probe"
+    (probe / "src").mkdir(parents=True)
+    (probe / "src" / "a.py").write_text("x = 1\n")
+    one = selfbundle.source_tree(probe)
+    (probe / "src" / "a.py").write_text("x = 2\n")
+    two = selfbundle.source_tree(probe)
+    assert one["tree_sha256"] != two["tree_sha256"]
+    assert one["commit"].startswith("tree-") or len(one["commit"]) == 40
+
+
+def test_a_stage_that_failed_can_still_be_authored(conn, store, tmp_path, tree):
+    """D-30: selfbundle walked failed -> repairing -> authoring, an edge the machine does not
+    have, so a build after a failed review raised instead of writing the next round."""
+    from pipe import state
+
+    first = build(conn, store, tmp_path, tree, changelog={**CHANGELOG, "round": 1})
+    assert first["round"] == 2
+    project = projects.require_project(conn, first["project"])
+    stage = projects.stage_row(conn, project["id"], "m1_gate")
+    state.transition(conn, stage, "failed", actor="operator", reason="round 2 failed in review")
+
+    written = build(conn, store, tmp_path, tree, changelog={**CHANGELOG, "round": 2})
+    assert written["round"] == 3
+    assert projects.stage_row(conn, project["id"], "m1_gate")["state"] == "in_review"
+
+
+def test_all_four_reviews_are_recorded_with_their_true_verdicts_and_the_stage_escalates(conn, store, tmp_path, tree):
+    """D-32: four review rows, the verdicts each round actually gave, and a stage in escalated."""
+    changelog = json.loads((ROOT / "fixtures" / "m1_changelog.json").read_text())
+    selfbundle.ensure_stage_def(conn)
+    from pipe import registry
+
+    registry.seed(conn)
+    project = selfbundle.project_for(conn)
+    stage = projects.stage_row(conn, project["id"], "m1_gate")
+    final = selfbundle.walk_review_history(conn, stage, changelog)
+    assert final["state"] == "escalated"
+    assert final["outer_round"] == 3
+    rows = db.q(conn, "SELECT outer_round, verdict, evidence_ref FROM review ORDER BY outer_round")
+    assert [(row["outer_round"], row["verdict"]) for row in rows] == [
+        (1, "fail"), (2, "fail"), (3, "escalate"), (4, "escalate")]
+    assert [row["evidence_ref"] for row in rows] == [
+        "file:verdict-cc81ecee.txt", "file:verdict-round2-0eb26ab1.txt",
+        "file:verdict-round3-5e85965b-58cb1bff.txt", "file:verdict-round4-2026-12-06-713b793a.txt"]
+    # the changelog's round brings its defects, and round 4 brings the twelve its verdict named
+    assert db.scalar(conn, "SELECT count(*) FROM defect") == len(changelog["defects"]) + 12
+    round4 = db.q(conn, """
+        SELECT d.local_id, d.severity, d.state FROM defect d
+        JOIN review r ON r.id = d.review_id WHERE r.outer_round = 4 ORDER BY d.local_id
+    """)
+    assert [row["local_id"] for row in round4] == [f"D-{n}" for n in range(27, 39)]
+    assert sum(1 for row in round4 if row["severity"] == "major") == 8
+    assert sum(1 for row in round4 if row["state"] == "open") == 7
+
+
+def test_walking_the_history_twice_records_no_second_row(conn, store, tmp_path, tree):
+    """D-32: a rebuild compares its own rows instead of writing history again."""
+    changelog = json.loads((ROOT / "fixtures" / "m1_changelog.json").read_text())
+    selfbundle.ensure_stage_def(conn)
+    from pipe import registry
+
+    registry.seed(conn)
+    project = selfbundle.project_for(conn)
+    selfbundle.walk_review_history(conn, projects.stage_row(conn, project["id"], "m1_gate"), changelog)
+    again = selfbundle.walk_review_history(
+        conn, projects.stage_row(conn, project["id"], "m1_gate"), changelog)
+    assert again["state"] == "escalated"
+    assert db.scalar(conn, "SELECT count(*) FROM review") == 4
+
+
+def test_the_checklist_evidence_matches_the_artifacts():
+    """D-36: the checklist's numbers are the ones the artifacts hold, not older prose."""
+    checklist = {item["id"]: item for item in
+                 json.loads((ROOT / "fixtures" / "m1_checklist.json").read_text())}
+    catalog = json.loads((ROOT / "fixtures" / "catalog.json").read_text())
+    gaps = catalog["gate_gaps"]
+    closed = sum(1 for gap in gaps if gap.get("status") == "closed")
+    open_gaps = [gap["id"] for gap in gaps if gap.get("status") != "closed"]
+    evidence = checklist["M1-12"]["evidence"]
+    assert f"{len(gaps)} gate gaps, {closed} closed, {len(open_gaps)} open" in evidence, evidence
+    for gap_id in open_gaps:
+        assert gap_id in evidence, gap_id
+    rounds = sorted(path.name.split("_")[0] for path in (ROOT / "migrations").glob("*.up.sql"))
+    assert f"migrations {rounds[0]} to {rounds[-1]}" in checklist["M1-03"]["evidence"]
+    # D-42(d): the mutation line quotes the battery run's own records, never a cached file.
+    # A module the run did not mutate must be named as unmeasured rather than quoted from
+    # an older sweep, which is what this test used to require.
+    pointer = ROOT / "var" / "delta" / "checklist-run.txt"
+    if not pointer.is_file():
+        pytest.skip("no checklist run recorded under var/delta")
+    run_dir = ROOT / "var" / "runs" / pointer.read_text(encoding="utf-8").strip()
+    if not (run_dir / "run.json").is_file():
+        pytest.skip(f"the checklist's run {run_dir.name} is not on disk")
+    run = json.loads((run_dir / "run.json").read_text(encoding="utf-8"))
+    evidence = checklist["M1-09"]["evidence"]
+    sweep_path = ROOT / "var" / "delta" / "evidence" / "runner-sweep-summary.json"
+    sweep = (json.loads(sweep_path.read_text(encoding="utf-8"))
+             if sweep_path.is_file() else None)
+    if sweep is not None and sweep.get("tree_sha256") != run.get("tree_sha256"):
+        # The tree hash moves whenever anything in the tree changes, including this checklist, so
+        # a sweep of runner.py is matched on the runner's own blob, exactly as the gate matches it:
+        # same bytes, same sweep. A sweep of different runner bytes is still refused.
+        blob = subprocess.run(["git", "hash-object", "src/pipe/runner.py"], cwd=ROOT,
+                              capture_output=True, text=True, check=False).stdout.strip()
+        if not (sweep.get("runner_blob") and sweep["runner_blob"] == blob):
+            sweep = None  # a sweep of another tree's runner is not this run's measurement
+    quoted = 0
+    for module in ("state.py", "invalidation.py", "runner.py"):
+        item = run.get("mutations", {}).get(module)
+        if item is None:
+            if sweep is not None and module == "runner.py":
+                assert (f"runner.py {sweep['killed']} of {sweep['total']} mutants killed in "
+                        f"{sweep['shards']} shards, matched on runner.py's own blob "
+                        f"({sweep['runner_blob'][:12]})") in evidence, evidence
+                continue
+            assert f"{module} is not mutated in this run" in evidence, evidence
+            continue
+        records = [json.loads(line) for line in
+                   (run_dir / item["results"]).read_text().splitlines() if line.strip()]
+        killed = sum(1 for record in records if record["status"] == "killed")
+        assert f"{module} {killed} of {len(records)}" in evidence, evidence
+        quoted += 1
+    assert quoted >= 1, "the checklist quotes no mutation number at all"
+
+
+def test_a_suite_record_declares_a_documentation_only_diff() -> None:
+    """The section 9 rule says a green names a tree, and that the commit carrying the record changes
+    nothing but evidence. That is a property of the archive, not a sentence in a report: the record
+    lists the paths its own commit changed, every one of them under docs/evidence, and where history
+    is present the list is compared with what git says the commit did."""
+    records = sorted((ROOT / "docs" / "evidence").glob("*suite-chunks.json"))
+    assert records, "no suite record to check"
+    for path in records:
+        record = json.loads(path.read_text(encoding="utf-8"))
+        relative = path.relative_to(ROOT).as_posix()
+        declared = record.get("paths_changed_after_measured_tip")
+        assert declared, f"{path.name} does not list the paths its record commit changed"
+        assert relative in declared, f"{path.name} does not list itself"
+        outside = [item for item in declared if not item.startswith("docs/evidence/")]
+        assert not outside, f"{path.name} carries changes outside docs/evidence: {outside}"
+        if not (ROOT / ".git").exists():
+            continue  # an extracted archive has the record but no history to compare it with
+        added = subprocess.run(["git", "-C", str(ROOT), "log", "--diff-filter=A", "-1",
+                                "--format=%H", "--", relative],
+                               capture_output=True, text=True)
+        carrying = added.stdout.strip()
+        assert carrying, f"{path.name} is not in this repository's history"
+        tip = record["measured_tip"]
+        present = subprocess.run(["git", "-C", str(ROOT), "cat-file", "-e", f"{tip}^{{commit}}"],
+                                 capture_output=True, text=True)
+        assert present.returncode == 0, (
+            f"{path.name} names a measured tip {tip[:7]} this repository does not contain")
+        diff = subprocess.run(["git", "-C", str(ROOT), "diff", "--name-only", tip, carrying],
+                              capture_output=True, text=True)
+        assert diff.returncode == 0, diff.stderr
+        assert sorted(diff.stdout.split()) == sorted(declared), (
+            f"{path.name} declares {sorted(declared)} and its record commit changed "
+            f"{sorted(diff.stdout.split())}")
+--- end m1_gate/tests-test_selfbundle.py ---
+--- m1_gate/tests-test_thresholds.py | v1 | kind=code | status=submitted | sha256=140c9d189e47 | mode=full ---
+"""The threshold checker fails below its threshold (round-3 gate gap).
+
+A threshold gate that cannot fail is not a gate. These tests drive
+``scripts/check_threshold.py`` directly: the same command the two coverage gates run.
+"""
+from __future__ import annotations
+
+import subprocess
+import sys
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+CHECKER = ROOT / "scripts" / "check_threshold.py"
+
+
+def run(*args: str) -> subprocess.CompletedProcess:
+    return subprocess.run([sys.executable, str(CHECKER), *args], capture_output=True, text=True)
+
+
+def test_the_threshold_checker_fails_at_89_percent():
+    done = run("--percent", "89", "--min", "90")
+    assert done.returncode == 1, done.stdout
+    assert "FAIL" in done.stdout and "below the 90% threshold" in done.stdout
+
+
+def test_the_threshold_checker_passes_at_the_threshold():
+    done = run("--percent", "90", "--min", "90")
+    assert done.returncode == 0, done.stdout
+    assert "PASS" in done.stdout
+
+
+def test_a_module_with_no_measurement_fails():
+    done = run("--coverage-xml", "/nonexistent/coverage.xml", "--module", "state.py", "--min", "90")
+    assert done.returncode == 1
+    assert "no coverage" in (done.stdout + done.stderr)
+
+
+def test_the_checker_reads_a_real_coverage_report(tmp_path):
+    report = tmp_path / "coverage.xml"
+    report.write_text(
+        '<?xml version="1.0" ?><coverage><packages><package><classes>'
+        '<class name="pipe.state" filename="src/pipe/state.py" line-rate="0.89" branch-rate="1"/>'
+        '<class name="pipe.invalidation" filename="src/pipe/invalidation.py" line-rate="0.96" branch-rate="1"/>'
+        '</classes></package></packages></coverage>\n'
+    )
+    below = run("--coverage-xml", str(report), "--module", "state.py", "--min", "90")
+    above = run("--coverage-xml", str(report), "--module", "invalidation.py", "--min", "90")
+    assert below.returncode == 1 and "89%" in below.stdout
+    assert above.returncode == 0 and "96%" in above.stdout
+--- end m1_gate/tests-test_thresholds.py ---
+8. ASKS
+1. ASK 1 (owner): sign the data classification policy (docs/00-m0-decisions/01-data-classification.md). Do not sign the provider terms table (02-provider-terms.md) yet: every term in it is a placeholder, nothing was read from a live terms page, and it is signed at M2 once the terms have been read.
+2. ASK 2 (owner): choose the funding route for production models (docs/00-m0-decisions/03-funding-decision.md).
+3. ASK 3 (reviewer): verdict on this bundle in the 4.3 format.
+4. ASK 4 (reviewer): confirm the gate-gap set in fixtures/catalog.json is right for M2. It holds eighteen rows: seven original gaps, four from the round-3 review and seven from the round-4 verdict, with thirteen closed by a named test or gate and five still open. Name any that should be added or re-opened.
+the evidence behind these asks is in section 9 (the provider facts: activation, dormancy, terms, quota walls) and section 10 (the token reconciliation)
+9. PROVIDER EVIDENCE
+--- activation evidence ---
+provider groq: activated_on 2026-12-09, record docs/00-m0-decisions/11-owner-decisions-2026-12-09.md, sha256 9669c02f1f7a
+  the record at 1c343d3fcb1e hashes to 9669c02f1f7a and the entry carries 9669c02f1f7a: match
+  the quoted decision appears in that record: yes
+provider openrouter: activated_on 2026-12-10, record docs/00-m0-decisions/14-openrouter-free-2026-12-10.md, sha256 fe1b5c3fc4eb
+  the record at 1c343d3fcb1e hashes to fe1b5c3fc4eb and the entry carries fe1b5c3fc4eb: match
+  the quoted decision appears in that record: yes
+an allowlist entry is one of two conditions on a call; the terms row below is the other, and both are read on every call
+--- dormant isolation ---
+provider groq: activated; registry models 2 (2 enabled), stage pins naming it 0, routing decisions in this project 0, attempts 0
+provider local-escalation-author: dormant, no allowlist entry at 1c343d3fcb1e; registry models 1 (1 enabled), stage pins naming it 1, routing decisions in this project 0, attempts 1
+provider local-stub: dormant, no allowlist entry at 1c343d3fcb1e; registry models 1 (1 enabled), stage pins naming it 0, routing decisions in this project 0, attempts 0
+provider local-stub-critic: dormant, no allowlist entry at 1c343d3fcb1e; registry models 1 (1 enabled), stage pins naming it 1, routing decisions in this project 0, attempts 0
+provider openrouter: activated; registry models 3 (3 enabled), stage pins naming it 43, routing decisions in this project 0, attempts 0
+a provider with no entry is refused by name before a transport is built, and the counts above are what this project did with it
+--- terms review ---
+provider groq: state draft, DRAFT, no owner review recorded; terms read on 2026-12-09 by build-side from https://console.groq.com/docs/legal/services-agreement
+  training: Groq is not permitted to use Inputs or Outputs for training or fine-tuning any AI Model Services or other models, unless explicitly granted permission or instructed by Customer (services agreement section 4.2, read 2026-12-11)
+  retention: not retained by default; reliability and abuse logs up to 30 days; batch files 30 days; fine-tuning data until deleted; Zero Data Retention available in Data Controls (data page, read 2026-12-11)
+  quota: free tier: the account's own limits page is authoritative; the published table is the base
+  record docs/00-m0-decisions/11-owner-decisions-2026-12-09.md at 1c343d3fcb1e, sha256 9669c02f1f7a
+  the record on disk matches the row: yes
+  the terms row and the provider row agree on the data classes: yes
+  a live call would be refused today by the terms gate: the terms table for 'groq' is a draft: the owner's review is not recorded, and a builder reading terms is not the owner reviewing them
+provider local-escalation-author: state draft, DRAFT, no owner review recorded; terms read on 2026-12-11 by build-side from local://escalation-author/no-terms
+  training: no network: the escalation author is a local slot and never reaches a provider, so there are no terms to read
+  retention: nothing leaves the process, so nothing is retained by anyone
+  quota: no provider quota: the local slot spends nothing
+  record fixtures/provider_terms.json at 1c343d3fcb1e, sha256 e5bab5ac739c
+  the record on disk matches the row: yes
+  the terms row and the provider row agree on the data classes: yes
+  a live call would be refused today by the terms gate: the terms table for 'local-escalation-author' is a draft: the owner's review is not recorded, and a builder reading terms is not the owner reviewing them
+provider local-stub: state draft, DRAFT, no owner review recorded; terms read on 2026-12-11 by build-side from local://stub/no-terms
+  training: no network: the stub adapter answers in process and never reaches a provider, so there are no terms to read
+  retention: nothing leaves the process, so nothing is retained by anyone
+  quota: no provider quota: the stub spends nothing
+  record fixtures/provider_terms.json at 1c343d3fcb1e, sha256 e5bab5ac739c
+  the record on disk matches the row: yes
+  the terms row and the provider row agree on the data classes: yes
+  a live call would be refused today by the terms gate: the terms table for 'local-stub' is a draft: the owner's review is not recorded, and a builder reading terms is not the owner reviewing them
+provider local-stub-critic: state draft, DRAFT, no owner review recorded; terms read on 2026-12-11 by build-side from local://stub/no-terms
+  training: no network: the stub adapter answers in process and never reaches a provider, so there are no terms to read
+  retention: nothing leaves the process, so nothing is retained by anyone
+  quota: no provider quota: the stub spends nothing
+  record fixtures/provider_terms.json at 1c343d3fcb1e, sha256 e5bab5ac739c
+  the record on disk matches the row: yes
+  the terms row and the provider row agree on the data classes: yes
+  a live call would be refused today by the terms gate: the terms table for 'local-stub-critic' is a draft: the owner's review is not recorded, and a builder reading terms is not the owner reviewing them
+provider openrouter: state draft, DRAFT, no owner review recorded; terms read on 2026-12-10 by build-side from https://openrouter.ai/terms
+  training: OpenRouter's own terms say some models may store or train on inputs and that, where possible, OpenRouter has opted out; the per-model terms govern, and the pinned model's own Model Terms page was not read, so the per-model training position is unread. The model page carries no training or retention statement to quote. What makes this acceptable is the data class: synthetic and public only, never confidential (sections 6.1 and 6.2 read 2026-12-11; the model page fetched 2026-12-11 and quoted nothing because it states nothing)
+  retention: varies by feature and model; zero data retention and prompt logging are account settings; the prompt logging setting must stay off, because opting in grants a perpetual irrevocable licence (sections 6.2 and 6.3, read 2026-12-11)
+  quota: free tier: 50 requests a day and 20 a minute for this account, measured; failed attempts count toward the daily 50
+  record docs/00-m0-decisions/14-openrouter-free-2026-12-10.md at 1c343d3fcb1e, sha256 fe1b5c3fc4eb
+  the record on disk matches the row: yes
+  the terms row and the provider row agree on the data classes: yes
+  a live call would be refused today by the terms gate: the terms table for 'openrouter' is a draft: the owner's review is not recorded, and a builder reading terms is not the owner reviewing them
+--- quota-wall parking and resumption ---
+no capacity park is recorded for this project, so this bundle claims nothing about parking or resumption; a run that never hit a wall is not evidence that a wall is handled
+completed attempts per stage round and inner index appear once each: this project's own rows show no duplicated completed work
+--- unmeasured or incomplete results ---
+not measured: tokens per call for m1_gate rest on 1 measured call(s), which is a sample and not a rate
+not measured: the terms review is not recorded for groq, local-escalation-author, local-stub, local-stub-critic, openrouter: nothing about their terms is claimed here
+not measured: this bundle does not measure the model bake-off, the canary, the egress allowlist or the token reconciliation: the first three are separate gates and the reconciliation is judged per attempt at the accounting boundary, and a bundle that stayed silent about them would read as if it had run them
+
+10. RECONCILIATION
+newest recorded tolerance, applied to every stage below: 15.00% from proposal, set on 2026-12-07
+stage | calls measured | estimated in | reported in | estimated out | reported out | delta tokens | delta % | verdict
+m1_gate | 1 | 0 | 0 | 0 | 0 | - | - | not judged (unestimated), estimate not recorded for these calls
+
+
+=== END BUNDLE FINAL PART ===
