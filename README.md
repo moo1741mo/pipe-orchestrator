@@ -5,11 +5,15 @@ produces the code. Nine stages, a gate battery on every stage, review bundles in
 fixed eight-part format, a client approval point, and a repair loop that is bounded
 on both loops.
 
-This repository is **M0 + M1** of the build plan in `docs/reference/`. The agents
-are stubs: they replay recorded outputs from `fixtures/stubs/`. No network calls,
-no accounts, no API keys. Everything else, the orchestrator, the state machine, the
-data model, the bundle format, the review protocol and the repair loop, is real and
-tested against a real Postgres.
+This repository is **M0, M1 and M2** of the build plan in `docs/reference/`. The
+default path is stub replay: unless a provider is activated in the tree's own allowlist,
+the stages replay recorded outputs from `fixtures/stubs/` and open no connection. M2 adds
+the other path - three implemented provider adapters, a transport that opens a real HTTP
+call when the allowlist activates a provider, and a secrets reader that takes the key from
+the environment rather than from the tree. No key is in the tree, and no bundle here was
+built from a live call. Everything else, the orchestrator, the state machine, the data
+model, the bundle format, the review protocol and the repair loop, is real and tested
+against a real Postgres.
 
 ## Layout
 
@@ -22,6 +26,9 @@ docs/          six M0 documents, the build plan, the bundle format, the M1 bundl
 ```
 
 ## Run it
+
+`make test` runs pytest. Lint and the typecheck are their own targets, `make lint` and
+`make typecheck`, and the gate battery runs both.
 
 ```bash
 make install                       # pip install -e . plus dev tools
@@ -48,5 +55,7 @@ waivers, the review and approval records, the repair brief, protected-path and
 test-skip checks, the CLI, and a full nine-stage dry run that resumes correctly
 after a killed process.
 
-Not done, by design of M1: real model calls (M2), real provider adapters, the
-feasibility intake chat (M3), the generated project's own packs, and the web UI.
+Not done: the feasibility intake chat (M3), the generated project's own packs, and the
+web UI. Live provider calls exist as a path M2 builds and proves by refusal rather than as
+a default: the allowlist, the data class, the terms review, the quota reservation and the
+egress check all have to admit a call before a transport is built.

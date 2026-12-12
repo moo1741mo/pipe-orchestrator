@@ -1,5 +1,5 @@
 {
-  "source": "scripts/m2_gates.py gates_for(): the eight gates the M2 gate stage must run. Each one names the behaviour it proves and, in fixtures/m2_checklist.json, the evidence a row has to carry. The bake-off is deliberately absent: it is a measurement of a model against a task set that is still under the recorded 20-task minimum, not a behaviour this stage builds.",
+  "source": "the nine gates the M2 gate stage must run, read by src/pipe/m2stage.py's gate_set(). Each one names the behaviour it proves and, in fixtures/m2_checklist.json, the evidence a row has to carry. The bake-off is deliberately absent: it is a measurement of a model against a task set that is still under the recorded 20-task minimum, not a behaviour this stage builds.",
   "stage_key": "m2_gate",
   "gates": [
     {

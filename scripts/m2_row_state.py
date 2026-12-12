@@ -236,7 +236,9 @@ def build(*, dsn: str, root: Path | None = None,
     transports, so the attempts, the routing decisions and the quota reservations and usage are the
     ones the orchestrator wrote; the circuit opens because three transient failures were recorded
     through breaker.record_transient_failure; the egress refusal comes from the transport refusing a
-    real destination. Nothing here inserts the rows the gate builders read.
+    real destination. The one thing written here rather than by a production call is the stage
+    pins, before the stages run, and the pins row reads exactly those; every other row the
+    gate builders read comes from a call the orchestrator made.
     """
     import tempfile
     from datetime import datetime, timezone

@@ -344,7 +344,7 @@ def test_the_headroom_is_a_percentile_of_what_calls_reported_or_the_constant(con
 def test_the_headroom_constant_is_the_percentile_of_the_recorded_sample() -> None:
     """The number and its evidence move together or not at all.
 
-    ``fixtures/reasoning-headroom-sample.json`` holds four real calls and the p95 taken from them.
+    ``fixtures/reasoning-headroom-sample.json`` holds six real calls and the p95 taken from them.
     This test recomputes that percentile from the calls and holds the constant to it, so a reader
     who opens the fixture and a reader who reads the constant cannot find two different numbers,
     and raising the headroom means adding calls rather than editing a figure.

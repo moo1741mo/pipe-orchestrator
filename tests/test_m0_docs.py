@@ -88,10 +88,19 @@ def test_the_policy_says_the_recheck_is_manual_and_owner_only_is_a_record():
     assert "not access control" in policy
 
 
-def test_the_layout_counts_six_deliverables_and_migrations_to_0004():
+def test_the_layout_counts_six_deliverables_and_the_migration_range_in_the_tree():
+    """The pin moved from 0004 to the tree's own range.
+
+    It pinned the sentence "0004 the M1 round-4 review", which was true when it was written and
+    false from 0005 onwards: a test that pins a stale sentence is what kept the sentence stale. It
+    now reads the range out of the directory, so the document has to name the migrations that exist
+    rather than the ones that existed when someone last looked.
+    """
     layout = text("04-repo-and-versions.md")
     assert "six M0 deliverables" in layout
-    assert "0004 the M1 round-4 review" in layout
+    numbers = sorted(int(path.name[:4]) for path in (ROOT / "migrations").glob("*.up.sql"))
+    assert f"0001 to {numbers[-1]:04d}" in layout, (
+        f"the layout names a migration range that is not this tree's, which ends at {numbers[-1]:04d}")
     assert "the five M0 documents" not in layout
 
 

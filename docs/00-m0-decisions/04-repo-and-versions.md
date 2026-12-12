@@ -4,8 +4,8 @@
 
 ```
 pipe-orchestrator/
-  migrations/            SQL migrations, up and down (0001 schema, 0002 invariants,
-                         0003 hardening, 0004 the M1 round-4 review)
+  migrations/            SQL migrations, up and down: 0001 to 0033, the schema and its
+                         invariants through the M2 round's tables
   src/pipe/              the orchestrator package
   tests/                 unit, integration, golden-bundle, mutation tests
   fixtures/              registry, gate catalog, recorded stub outputs

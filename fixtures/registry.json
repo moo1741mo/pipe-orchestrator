@@ -296,7 +296,7 @@
   "models": [
     {
       "id": "stub-author-v1",
-      "tier": "T1",
+      "tier": "none",
       "provider_id": "local-stub",
       "model_id": "stub-author-v1",
       "family": "stub-author",
@@ -315,7 +315,7 @@
     },
     {
       "id": "stub-critic-v1",
-      "tier": "T1",
+      "tier": "none",
       "provider_id": "local-stub-critic",
       "model_id": "stub-critic-v1",
       "family": "stub-critic",
@@ -334,7 +334,7 @@
     },
     {
       "id": "escalation-author-r4",
-      "tier": "T1",
+      "tier": "none",
       "provider_id": "local-escalation-author",
       "model_id": "escalation-author-r4",
       "family": "escalation-author-r4",
@@ -353,7 +353,7 @@
     },
     {
       "id": "groq-gpt-oss-120b",
-      "tier": "T1",
+      "tier": "none",
       "provider_id": "groq",
       "model_id": "openai/gpt-oss-120b",
       "family": "gpt-oss",
@@ -373,7 +373,7 @@
     },
     {
       "id": "groq-qwen3.8-27b",
-      "tier": "T1",
+      "tier": "none",
       "provider_id": "groq",
       "model_id": "qwen/qwen3.8-27b",
       "family": "qwen",
@@ -393,7 +393,7 @@
     },
     {
       "id": "openrouter-muse-ember-1-1-free",
-      "tier": "T1",
+      "tier": "none",
       "provider_id": "openrouter",
       "model_id": "meta/muse-ember-1.1:free",
       "family": "muse-ember-1.1",
@@ -409,7 +409,7 @@
     },
     {
       "id": "openrouter-nemotron-3-5-super-vl-free",
-      "tier": "T1",
+      "tier": "none",
       "provider_id": "openrouter",
       "model_id": "nvidia/nemotron-3.5-super-vl:free",
       "family": "nemotron-3.5-super-vl",
@@ -425,7 +425,7 @@
     },
     {
       "id": "openrouter-gemma-4-31b-free",
-      "tier": "T1",
+      "tier": "none",
       "provider_id": "openrouter",
       "model_id": "google/gemma-4-31b-it:free",
       "family": "gemma-4-31b-it",

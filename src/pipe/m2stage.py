@@ -5,7 +5,7 @@ it is the machine's own stage and not a client pipeline stage, so a client proje
 row for it.
 
 The gate set is a fixture rather than a list in code, so a bundle's table can be compared with a
-file the caller cannot influence. The bake-off is deliberately not one of the eight gates: it is a
+file the caller cannot influence. The bake-off is deliberately not one of the nine gates: it is a
 measurement of a model against a task set that is still under the recorded 20-task minimum, and a
 row built on it would say "this model is good enough" while the sample says nothing of the kind.
 """
@@ -171,7 +171,7 @@ def build(conn: psycopg.Connection, store: Any, *, rows: list[dict[str, Any]],
           checklist: list[dict[str, Any]],
           asks: list[str], root: Path | None = None,
           tool_version: str = "m2-gate", record_dir: Path | None = None) -> dict[str, Any]:
-    """Write the eight rows for the frozen tree and produce the bundle that names its own commit.
+    """Write the nine rows for the frozen tree and produce the bundle that names its own commit.
 
     The path is the M1 gate stage's path, not a second one: an attempt for the stage, the evidence
     recorded against the tree hash the bundle claims, then the bundle. The row builders fill the
@@ -232,7 +232,7 @@ def build(conn: psycopg.Connection, store: Any, *, rows: list[dict[str, Any]],
                                tree["tree_sha256"], stage_key=STAGE_KEY)
     stage = projects.stage_row(conn, project["id"], STAGE_KEY)
     stage = state.transition(conn, stage, "gating", actor="orchestrator",
-                             reason="the eight rows are recorded")
+                             reason="the nine rows are recorded")
     bundle = bundles.create_bundle(conn, stage, store, expected_tree_hash=tree["tree_sha256"])
     state.transition(conn, stage, "in_review", actor="orchestrator",
                      reason=f"gates recorded for round {stage['outer_round']}")

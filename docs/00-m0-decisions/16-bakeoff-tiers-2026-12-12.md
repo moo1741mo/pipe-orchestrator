@@ -46,8 +46,13 @@ The decision is that M2 closes without a tier label rather than with one inferre
 with its pass rate, its task count and the sentence "no tier: the sample is below the recorded 20-task
 minimum", and the milestone's definition-of-done item is moved by that decision rather than by
 silence. Tier assignment happens at the first run at or above 20 scored tasks, and until then no model
-carries a tier in the registry: a label in the registry with no run behind it is the defect this
-record exists to prevent.
+carries a tier: a label with no run behind it is the defect this record exists to prevent.
+
+One thing in the tree had to be made to say the same. ``model_registry.tier`` is a NOT NULL column
+that no code path reads - a pin carries its own tier and that is the one the execution path writes on
+an attempt - and the seed filled it with ``T1`` for every model, which read as an award this record
+denies. Those rows now carry ``none``: the column is a routing-class placeholder nothing consumes,
+and the label this record is about is awarded by a measured run, not seeded.
 
 The bundle's unmeasured paragraph cites this section, so a reader of the bundle meets the decision
 rather than an unexplained absence.

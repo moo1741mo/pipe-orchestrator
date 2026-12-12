@@ -151,9 +151,9 @@ def observed_headroom(observed: Iterable[int]) -> int | None:
 def output_budget(model_id: str, wanted: int, *, headroom: int | None = None) -> int:
     """The completion budget to ask the provider for, given the answer size the caller wants.
 
-    A caller's 1024 stays 1024 for a model that does not reason, and becomes 1357 for one that
-    does at the measured headroom of 333, so the answer the caller asked for survives the thinking
-    in front of it. ``headroom`` is
+    A caller's 1024 stays 1024 for a model that does not reason. For one that does it becomes
+    1500: 1024 plus the measured headroom of 333 is 1357, the completion floor of 1500 is above
+    that, and the floor is what is asked. ``headroom`` is
     the observed percentile when one exists; the constant stands only while nothing is recorded.
     """
     asked = max(int(wanted), 1)

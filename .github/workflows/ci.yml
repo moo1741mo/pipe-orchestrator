@@ -5,10 +5,10 @@ name: ci
 on:
   push:
   pull_request:
-  # The battery is 32 gates and took 48 minutes on a hosted runner, so it cannot run on every
+  # The battery is 31 gates and took 48 minutes on a hosted runner, so it cannot run on every
   # push without making every push wait most of an hour. Nightly is enough for the slow ones -
   # mutation, coverage, the kill matrix and the two database roundtrips change when the code
-  # changes, not between two pushes - and it keeps all 32 gates observed instead of leaving 27
+  # changes, not between two pushes - and it keeps all 31 gates observed instead of leaving 27
   # of them inside a job that only runs when someone pushes a branch that needs the battery.
   # Scheduled runs execute on the default branch only, which is the branch that matters here:
   # a nightly battery on main is the standing check, and a branch's battery is on demand.
@@ -363,7 +363,7 @@ jobs:
 
   fast-gates:
     name: fast gates (blocking)
-    # The battery in the gates job is 29 gates and took 48 minutes on a hosted runner, so it
+    # The battery in the gates job is 31 gates and took 48 minutes on a hosted runner, so it
     # cannot run on every push. This job runs the gates the battery runs that no other CI job
     # runs, and it runs them cheaply: the typecheck, the tree inventory, the committed
     # checklist's pointer, and the change log's claims against a JUnit report from this run.

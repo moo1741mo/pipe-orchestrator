@@ -76,14 +76,18 @@ loopback server the test starts itself.
 
 ## Not guaranteed
 
-- `source_commit` and `working_tree` in the header. Not implemented; both need a migration and
-  a checklist re-verify.
+- `source_commit` and `working_tree` in the header: both are implemented now and print on every
+  bundle, so what this section said at the time of the round is no longer true. `working_tree`
+  prints `<not recorded>` where no source tree artifact was attached, which is a fact about that
+  bundle rather than a missing feature.
 - A live validation claim of any kind. No bundle on this branch is built from a live provider
   run, and every gate row the tests produce is a stub replay.
-- A regenerated golden. Nothing under `tests/golden/bundles/` was regenerated or hand-edited.
-  All ten `*.bundle.txt` files still print `source_tree: <none recorded>` in a line the code no
-  longer produces. The mask keeps that line out of the comparison, and it closes on the first
-  legitimate regeneration. It is not closed by setting `PIPE_ALLOW_LIVE_PROVIDER=1`.
+- A regenerated golden at the time of this round: nothing under `tests/golden/bundles/` was
+  regenerated or hand-edited while the round was open, and the files then printed
+  `source_tree: <none recorded>` in a line the code no longer produced. They have since been
+  regenerated twice - for the M2 gate rows and for the provider evidence line - and they now carry
+  the real tree hash, so the mask that kept that line out of the comparison has nothing left to
+  hide. It is not closed by setting `PIPE_ALLOW_LIVE_PROVIDER=1`.
 - That the transport binding covers a proxy. `_send` says the check compares the request URL's
   origin, not the socket's destination, so a proxy configured in the environment is outside it.
 - That a tree digest identifies a commit. It is the digest of the files on disk under the digest

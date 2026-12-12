@@ -1,10 +1,10 @@
-"""Nine kinds of failure, nine different answers.
+"""Twelve kinds of failure, twelve different answers.
 
 The chaos faults are not one thing wearing nine hats, so nothing here collapses them into a single
 "it failed". Each fault is classified into exactly one kind, and each kind has one answer:
 where the stage ends up, what the attempt becomes, and whether anything may be retried, repaired or
 reduced. The classification is a pure function of the error and what the provider told us; applying
-it is one place, so a caller cannot invent a sixth answer.
+it is one place, so a caller cannot invent a thirteenth answer.
 """
 from __future__ import annotations
 

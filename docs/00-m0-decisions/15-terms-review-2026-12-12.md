@@ -25,14 +25,18 @@ Licence: 6.1 grants a licence over User Content solely in connection with operat
 
 Retention: 6.3(b) permits temporary storage for processing features; 6.3(c) states retention varies by feature. Elsewhere the terms state that "Unless explicitly opted in to prompt logging, we do not store your Inputs after categorizing them".
 
-Decision: reviewed, allowed for the data classes synthetic and public only, on two conditions.
+Decision: reviewed, allowed for the data classes synthetic and public only, on the account state recorded below and one limit.
 
-1. Prompt logging stays off in the owner's OpenRouter account. That is a fact about his account, not about a published term, and I cannot verify it from here. It is recorded as a standing requirement; if it ever becomes load-bearing it is checked in the browser rather than assumed. If prompt logging is on, this approval does not hold for any call.
-2. No internal or confidential data class reaches this provider. The unread per-model position is acceptable only because the data that may be sent carries no confidentiality interest, so the egress allowlist has to keep every other class away, and the terms gate's data-class check is what enforces it.
+The account toggles were read on 2026-12-12: free endpoints that train on request data ON, paid endpoints that train on request data OFF, free endpoints that publish prompts OFF, the one percent data discount OFF.
+
+1. Free-endpoint models may therefore retain and train on prompts and completions. The licence 6.1 and 6.2 describe is accepted for that traffic because the data class is synthetic and public only.
+2. No internal or confidential data class may reach this provider. The unread per-model position is acceptable only because the data that may be sent carries no confidentiality interest, so the egress allowlist has to keep every other class away, and the terms gate's data-class check is what enforces it.
+
+An earlier draft of this record made the first condition "prompt logging stays off in the account". That named a control the account does not have under that name, so it was a condition nobody could check and a row that claimed it had been met. The toggles above are the controls that exist, and their states are what this approval rests on.
 
 ## What this review does not cover
 
-It does not read the pinned models' Model Terms in full, because the pages state none; if either page starts stating terms, this review is stale and must be redone. It does not verify any account setting. It does not authorise spending.
+It does not read the pinned models' Model Terms in full, because the pages state none; if either page starts stating terms, this review is stale and must be redone. It records the four account toggles as they were read on 2026-12-12 and does not check them again; a change to any of them makes this approval stale. It does not authorise spending.
 
 ## Effect on the gate
 

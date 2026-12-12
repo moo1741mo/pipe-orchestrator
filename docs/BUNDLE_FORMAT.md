@@ -5,12 +5,16 @@ plan section 4.2 with ASKS still eighth, then the two sections plan step 11 asks
 `pipe.bundles.render_bundle` writes it; `tests/golden/bundles/` holds a byte-exact
 golden file per stage so any drift fails a test.
 
-1. **HEADER** - bundle id, project, data class, stage, outer round, gate battery,
-   candidate, bundle hash, reviewer, who prepared it.
+1. **HEADER** - project id and name, data class, stage, outer round, the source commit and
+   tree when the bundle names one, the bundle hash, the live-validation line, and the providers
+   line. It does not print a bundle id, a gate battery, a candidate, a reviewer or a prepared-by
+   line: the renderer prints what the data model holds, and the bundle id is the row's identity
+   rather than a field in the text.
 2. **GATE SUMMARY TABLE** - one row per gate: id, status, one-line evidence. Any
    blocking failure appears here and nothing downstream can pass.
-3. **WAIVERS IN EFFECT** - every waiver with its scope, who granted it and when, or
-   `none`.
+3. **WAIVERS IN EFFECT** - the waivers the bundle's attempt carries, one row each: the
+   fingerprint, the reason, the approver and the expiry, or `none`. A waiver's scope is not printed
+   because the schema does not store one; the fingerprint names the gate result it covers.
 4. **RAW GATE OUTPUT** - the unedited output the table summarizes, so a reviewer can
    check the table instead of trusting it.
 5. **CHECKLIST** - the stage's checklist items, each with the evidence that supports
