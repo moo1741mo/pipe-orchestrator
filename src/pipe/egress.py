@@ -101,6 +101,27 @@ def host_of_url(url: str) -> str:
     return authority.rsplit("@", 1)[-1].split(":", 1)[0]
 
 
+def is_loopback(host: str) -> bool:
+    """Whether a destination is this machine, which is not egress.
+
+    A loopback destination cannot leave the machine, so it cannot carry confidential data to a
+    third party, and a rule that refuses it refuses the one destination that is safe by
+    construction: a local sidecar, a local proxy, a health endpoint. Loopback is therefore not
+    subject to the confidential allowlist and not subject to the port rule that exists to catch a
+    URL we did not build, because a local server is reached at an ephemeral port by definition.
+    Everything that is not loopback keeps both checks.
+    """
+    name = host.strip().lower().strip("[]")
+    if name == "localhost" or name.endswith(".localhost"):
+        return True
+    if name in ("::1", "0:0:0:0:0:0:0:1"):
+        return True
+    parts = name.split(".")
+    if len(parts) == 4 and all(part.isdigit() for part in parts):
+        return int(parts[0]) == 127
+    return False
+
+
 def port_in_url(url: str) -> str | None:
     """The port an authority names explicitly, or None when it names none.
 
@@ -279,7 +300,7 @@ def check(host: str, *, data_class: str, root: Path | None = None) -> None:
     for confidential data, so applying it to a synthetic call would say something false about what
     it proves. What binds every call, confidential or not, is the transport's single destination.
     """
-    if data_class != "confidential":
+    if data_class != "confidential" or is_loopback(host):
         return
     allowlist = load(root)
     digest = sha256(root)

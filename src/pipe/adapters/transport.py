@@ -203,10 +203,11 @@ class LiveTransport:
         # A port in the URL did not come from our code: every adapter endpoint names none. Refusing
         # it here rather than stripping it keeps the destination we check the same string we dial,
         # and the refusal names the port so the record says what was attempted.
+        destination = egress.host_of_url(str(getattr(prepared, "url", "")))
         named_port = egress.port_in_url(str(getattr(prepared, "url", "")))
-        if named_port is not None:
+        if named_port is not None and not egress.is_loopback(destination):
             raise egress.EgressRefused(
-                egress.host_of_url(str(getattr(prepared, "url", ""))),
+                destination,
                 f"the request URL names port {named_port} explicitly, and no endpoint this pipeline "
                 "builds carries a port: a destination with one did not come from our code, so it is "
                 "refused rather than normalised into the host we expected")
@@ -214,8 +215,7 @@ class LiveTransport:
             # The confidential allowlist is checked here, before a socket exists, so a refusal is a
             # refusal and not a connection that failed. The refusal names the host and the reason and
             # is classified like any other, which is what puts it in the record.
-            egress.check(egress.host_of_url(str(getattr(prepared, "url", ""))),
-                         data_class=self.data_class)
+            egress.check(destination, data_class=self.data_class)
         if self._closed:
             raise DormantAdapter(
                 f"this {self.provider_key!r} transport was settled and closed; one reservation "

@@ -336,3 +336,56 @@ def test_every_entry_cites_the_row_and_the_record_that_cleared_it(conn) -> None:
     cited = entry["cleared_by"]
     assert cited["terms_row"] and cited["record_path"] and cited["record_commit"], cited
     assert cited["owner_review_ref"], cited
+
+
+@pytest.mark.parametrize("host", ["127.0.0.1", "127.1.2.3", "localhost", "app.localhost", "::1"])
+def test_loopback_is_not_egress(host: str) -> None:
+    assert egress.is_loopback(host), host
+
+
+@pytest.mark.parametrize("host", ["api.groq.com", "192.0.2.1", "10.0.0.1", "128.0.0.1",
+                                  "localhost.evil.example", "127.0.0.1.example.com"])
+def test_a_destination_that_only_looks_local_is_not_loopback(host: str) -> None:
+    assert not egress.is_loopback(host), host
+
+
+def test_a_confidential_call_to_loopback_is_permitted_with_an_empty_allowlist(
+        monkeypatch, tmp_path) -> None:
+    """Loopback cannot leave the machine, so it cannot exfiltrate, and a rule that refuses it
+    refuses a local sidecar or health endpoint for no gain. The allowlist still refuses every
+    other host, which the next test holds."""
+    from pipe import activation as activation_mod
+    from pipe import paths
+    from pipe.adapters import transport as transport_mod
+
+    monkeypatch.setattr(paths, "ROOT", tmp_path)
+    monkeypatch.setattr(activation_mod, "still_active", lambda activation: None)
+    _plant(tmp_path, [])
+    _opt_in(monkeypatch)
+    dialled: list[object] = []
+    monkeypatch.setattr(transport_mod, "_send", lambda prepared, timeout: dialled.append(prepared))
+    url = "http://127.0.0.1:4711/v1/chat"
+    transport = LiveTransport(activation=_activation("groq"), reservation=_reservation("groq"),
+                              endpoint=url, data_class="confidential")
+    transport.post(PreparedRequest(url, {}, b'{"model": "m"}'))
+    assert len(dialled) == 1, "a loopback destination with a port is a local server, not egress"
+
+
+def test_loopback_does_not_open_the_allowlist_to_anything_else(monkeypatch, tmp_path) -> None:
+    """The positive control: with the same empty allowlist, an external host is still refused."""
+    from pipe import activation as activation_mod
+    from pipe import paths
+    from pipe.adapters import transport as transport_mod
+
+    monkeypatch.setattr(paths, "ROOT", tmp_path)
+    monkeypatch.setattr(activation_mod, "still_active", lambda activation: None)
+    _plant(tmp_path, [])
+    _opt_in(monkeypatch)
+    dialled: list[object] = []
+    monkeypatch.setattr(transport_mod, "_send", lambda prepared, timeout: dialled.append(prepared))
+    url = "https://api.groq.com/v1/chat"
+    transport = LiveTransport(activation=_activation("groq"), reservation=_reservation("groq"),
+                              endpoint=url, data_class="confidential")
+    with pytest.raises(egress.EgressRefused):
+        transport.post(PreparedRequest(url, {}, b'{"model": "m"}'))
+    assert dialled == []
