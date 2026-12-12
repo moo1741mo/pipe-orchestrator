@@ -1,17 +1,102 @@
+pg_dump: warning: there are circular foreign-key constraints on this table:
+pg_dump: detail: artifact_version
+pg_dump: hint: You might not be able to restore the dump without using --disable-triggers or temporarily dropping the constraints.
+pg_dump: hint: Consider using a full dump instead of a --data-only dump to avoid this problem.
 {
-  "commit": "c4487b1318671e6ca9b926aad6a73aac4da274b8",
+  "commit": "964acee9af3859d32d28b7071311e87916effb64",
   "file": "m2-row-state.sql",
-  "rows": 45,
-  "run_id": "49001129589",
-  "schema_version": 1,
+  "rows": 188,
+  "run_id": "49008856306",
+  "schema_version": 2,
+  "sql_sha256": "ebe4b138a8921232ef7d9528c52ff83dca1e96de54241b0ab11397eeb4cf0c08",
+  "table_fingerprints": {
+    "artifact": {
+      "rows": 3,
+      "sha256": "faf6d281fb263c508cbc66bd63726f2720c24e138b3e580c1803ede2f16ba34d"
+    },
+    "artifact_version": {
+      "rows": 6,
+      "sha256": "ee5eee61b90b3d15d67ec278914e8753a30e57bddeb24c6d5496c5b4eb4d8aa6"
+    },
+    "attempt": {
+      "rows": 3,
+      "sha256": "d5b6c806b6e4d15ab7be06d8469222a6434363b79364180856ff5f6023c70044"
+    },
+    "event_log": {
+      "rows": 13,
+      "sha256": "ddd33bd66744b6086f747a93b63365a058ea16ef9bee9a8a31e7b1ef296dda4d"
+    },
+    "gate_def": {
+      "rows": 95,
+      "sha256": "27137dbdfdb6a51da239e07ceeea1cbd8134e02bd9e0a15783676b76cdc6ae8a"
+    },
+    "model_registry": {
+      "rows": 8,
+      "sha256": "c2d1a8c6e6c0b98193b5e7ae72119f917fa18834905db9c42946c45361d504fe"
+    },
+    "pack": {
+      "rows": 6,
+      "sha256": "1649b68af99d960d3a36afc0bb45b2b354a88096fe51eacd4ebdbf4be5b4d35a"
+    },
+    "pack_pair": {
+      "rows": 1,
+      "sha256": "3ee0350ac3bb0e506793b4161648e1a68b3345f566d324772a91e9603bd96c26"
+    },
+    "project": {
+      "rows": 1,
+      "sha256": "2d9db59964eb80210f5da859e729ca333901b2bac79aae48adc3b762cd491e6b"
+    },
+    "provider": {
+      "rows": 5,
+      "sha256": "12537d52e7f47b61c4127724d908bd8a466770a106e15353a3e24f09fc873291"
+    },
+    "provider_terms": {
+      "rows": 5,
+      "sha256": "a25458d228c8080dcc68647f14376c8f70c9f032879b3ba5bc633b46a647b6f9"
+    },
+    "quota_state": {
+      "rows": 1,
+      "sha256": "1480231eb073f582d7c5f500a01e30d59e06bc67828ed834c9af689844771b09"
+    },
+    "quota_tolerance": {
+      "rows": 3,
+      "sha256": "c62e6eff24e7e6bbf48da8f56285dbf51c86083fe27ddb9bab11d825d391418f"
+    },
+    "routing_decision": {
+      "rows": 3,
+      "sha256": "8181427172edd9a04b606a232cc2cf5cb59156050abd0440ff8bccb5a81dae19"
+    },
+    "stage": {
+      "rows": 9,
+      "sha256": "2825bdf9454ae8f3df7db90738c5138037dbf36b7819b95d0f14971a07ea6e33"
+    },
+    "stage_def": {
+      "rows": 9,
+      "sha256": "6e261ee2137a72bae5148fa69173339d47548df1b36e20c46c91e5a8b09d472f"
+    },
+    "stage_model_pin": {
+      "rows": 17,
+      "sha256": "2ec6797a7a550b3606b8e8eb31cc092bd2c30780429b2d1221663320a35a345d"
+    }
+  },
   "tables": [
+    "pack",
+    "pack_pair",
+    "project",
+    "stage_def",
+    "stage",
+    "gate_def",
     "provider",
+    "provider_terms",
+    "model_registry",
     "stage_model_pin",
     "quota_tolerance",
     "quota_state",
     "attempt",
     "routing_decision",
-    "event_log"
+    "event_log",
+    "artifact",
+    "artifact_version"
   ],
-  "tree_sha256": "78aeae9c51d36732ca032c39f2c9567fb199107661bcef72193a3ffbc25cc8e8"
+  "tree_sha256": "4551991e35bbd373d8b8c532b3f530cbe9ded60329b1a2f88bfb2385593f0b7e"
 }
