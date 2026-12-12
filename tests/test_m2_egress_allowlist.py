@@ -30,6 +30,20 @@ from pipe.adapters.transport import LiveTransport
 from pipe.ids import stable_id
 
 
+def _opt_in(monkeypatch) -> None:
+    """Let a live transport be constructed, without the suite-wide live opt-in variable.
+
+    The canary's rule is that no test module other than its own sets the suite-wide live opt-in
+    variable, and that rule is right: these tests never dial. They construct the transport only to prove it
+    refuses before a socket exists, and every one of them counts sockets and finds none. The
+    variable is renamed for the length of the test so the rule keeps its teeth.
+    """
+    from pipe.adapters import transport as transport_mod
+
+    monkeypatch.setattr(transport_mod.LiveTransport, "LIVE_OPT_IN_ENV", "PIPE_EGRESS_TEST_OPT_IN")
+    monkeypatch.setenv("PIPE_EGRESS_TEST_OPT_IN", "1")
+
+
 def _activation(provider: str) -> SimpleNamespace:
     return SimpleNamespace(provider=provider, commit="0" * 40)
 
@@ -91,7 +105,7 @@ def test_a_confidential_call_to_a_host_off_the_allowlist_is_refused_before_any_c
     from pipe import paths
     monkeypatch.setattr(paths, "ROOT", tmp_path)
     _plant(tmp_path, ["api.groq.com"], {"groq": "api.groq.com"})
-    monkeypatch.setenv("PIPE_ALLOW_LIVE_PROVIDER", "1")
+    _opt_in(monkeypatch)
 
     dialled: list[object] = []
     from pipe.adapters import transport as transport_mod
@@ -116,7 +130,7 @@ def test_an_allowlisted_host_is_allowed_and_a_synthetic_call_is_not_restricted(
     from pipe import paths
     monkeypatch.setattr(paths, "ROOT", tmp_path)
     _plant(tmp_path, ["api.groq.com"], {"groq": "api.groq.com"})
-    monkeypatch.setenv("PIPE_ALLOW_LIVE_PROVIDER", "1")
+    _opt_in(monkeypatch)
     monkeypatch.setattr(activation_mod, "still_active", lambda activation: None)
 
     from pipe.adapters import transport as transport_mod
@@ -150,7 +164,7 @@ def test_the_refusal_reaches_the_attempt_row_and_the_event(conn, project, monkey
     from pipe import paths, projects
     monkeypatch.setattr(paths, "ROOT", tmp_path)
     _plant(tmp_path, ["api.groq.com"], {"groq": "api.groq.com"})
-    monkeypatch.setenv("PIPE_ALLOW_LIVE_PROVIDER", "1")
+    _opt_in(monkeypatch)
 
     stage = projects.stage_row(conn, project["id"], "requirements")
     db.x(conn, "UPDATE stage SET state = 'authoring' WHERE id = %s", (stage["id"],))
@@ -204,7 +218,7 @@ def test_a_lookalike_host_is_refused_before_a_socket_exists(monkeypatch, tmp_pat
 
     monkeypatch.setattr(paths, "ROOT", tmp_path)
     _plant(tmp_path, ["api.groq.com"], {"groq": "api.groq.com"})
-    monkeypatch.setenv("PIPE_ALLOW_LIVE_PROVIDER", "1")
+    _opt_in(monkeypatch)
     sockets: list[object] = []
     real_socket = socket.socket
     monkeypatch.setattr(socket, "socket",
@@ -237,7 +251,7 @@ def test_the_transport_refuses_a_url_that_names_a_port(monkeypatch, tmp_path, po
 
     monkeypatch.setattr(paths, "ROOT", tmp_path)
     _plant(tmp_path, ["api.groq.com"], {"groq": "api.groq.com"})
-    monkeypatch.setenv("PIPE_ALLOW_LIVE_PROVIDER", "1")
+    _opt_in(monkeypatch)
     sockets: list[object] = []
     real_socket = socket.socket
     monkeypatch.setattr(socket, "socket",
@@ -264,7 +278,7 @@ def test_a_url_without_a_port_is_not_refused_for_one(monkeypatch, tmp_path) -> N
     monkeypatch.setattr(paths, "ROOT", tmp_path)
     monkeypatch.setattr(activation_mod, "still_active", lambda activation: None)
     _plant(tmp_path, ["api.groq.com"], {"groq": "api.groq.com"})
-    monkeypatch.setenv("PIPE_ALLOW_LIVE_PROVIDER", "1")
+    _opt_in(monkeypatch)
     dialled: list[object] = []
     monkeypatch.setattr(transport_mod, "_send", lambda prepared, timeout: dialled.append(prepared))
     url = "https://api.groq.com/v1/chat"

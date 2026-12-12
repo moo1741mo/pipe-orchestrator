@@ -20,6 +20,7 @@ import psycopg
 from . import attempts, db, state
 from . import headroom as headroom_mod
 from .adapters.base import MalformedResponse, RedirectRefused, TransportError, TruncatedCompletion
+from .breaker import CircuitOpen
 from .budget import COMPLETION_FLOOR_TOKENS, TRUNCATION_MARGIN_TOKENS, is_reasoning_model, output_budget
 from .egress import EgressRefused
 from .quota import QuotaExhausted, record_usage
@@ -196,6 +197,12 @@ def classify(error: BaseException, *, resets_at: datetime | None = None,
     transient: the call may have run, so it is reconciled rather than retried.
     """
     moment = now or datetime.now(timezone.utc)
+    if isinstance(error, CircuitOpen):
+        # The circuit is a capacity decision, so it parks the stage the way a quota wall does: same
+        # state, same retry time, same resume path, rather than a second parking mechanism.
+        return Answer(kind=CAPACITY, stage_state="waiting_capacity", attempt_status="parked",
+                      error_class="circuit_open", retry_at=error.resets_at,
+                      retry_policy="scheduled", reason=error.reason)
     if isinstance(error, QuotaExhausted):
         reset = resets_at or getattr(error, "resets_at", None)
         if reset is not None:

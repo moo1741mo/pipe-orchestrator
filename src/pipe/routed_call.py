@@ -18,7 +18,7 @@ from typing import Any
 import psycopg
 
 from . import activation as activation_mod
-from . import db, egress, events, failures, paths, quota
+from . import breaker, db, egress, events, failures, paths, quota
 from .adapters.base import MalformedResponse, TransportError
 from .quota import QuotaExhausted
 
@@ -57,7 +57,7 @@ def call_classified(conn: psycopg.Connection, *, attempt: dict[str, Any], stage:
     them.
     """
     try:
-        return call()
+        result = call()
     except CLASSIFIABLE as error:
         # a refusal that names the provider's own ceilings teaches the reservation, so the next
         # attempt is refused locally instead of spending a call to be told the same thing
@@ -83,7 +83,15 @@ def call_classified(conn: psycopg.Connection, *, attempt: dict[str, Any], stage:
         events.log_event(conn, "orchestrator", "call.failed_detail",
                          {"error_class": answer.error_class, "detail": str(error)[:4000]},
                          project_id=stage.get("project_id"), stage_id=stage["id"])
+        # Only a transient provider failure counts toward the circuit. A quota wall, a data-class
+        # refusal, an unmeasured usage and a malformed response are this pipeline's own gates, and a
+        # breaker that tripped on them would hide the provider failures it exists to expose.
+        if answer.kind == failures.TRANSIENT:
+            breaker.record_transient_failure(conn, str(attempt["provider_id"]),
+                                             str(attempt["model_id"]))
         raise CallFailed(outcome) from error
+    breaker.record_success(conn, str(attempt["provider_id"]), str(attempt["model_id"]))
+    return result
 
 
 def authorization_for(provider_id: str) -> Any:

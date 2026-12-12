@@ -30,7 +30,7 @@ from typing import Any
 
 import psycopg
 
-from . import adapters, db, events, failures, pins, prompt, quota, routed_call, router, usability
+from . import adapters, breaker, db, events, failures, pins, prompt, quota, routed_call, router, usability
 from .adapters.browser import BrowserAdapter
 from .adapters.transport import LiveTransport
 from .stubs import StubAgents
@@ -118,6 +118,9 @@ def run(conn: psycopg.Connection, *, attempt: dict[str, Any], stage_key: str, ro
         # call, because a terms reading goes stale on a date rather than at a process boundary.
         usability.require_usable(conn, provider_id, on=date.today(),
                                  activation=authorization)
+        # The circuit comes next, and before the reservation: an open circuit is a provider that has
+        # been failing, and a call refused there costs nothing and builds nothing to dial with.
+        breaker.refuse_if_open(conn, provider_id, str(model_row["model_id"]))
         # The reservation comes next: a call that cannot reserve never gets an adapter or a
         # transport, so there is nothing to dial with when the window is full.
         held["reservation"] = quota.reserve(
