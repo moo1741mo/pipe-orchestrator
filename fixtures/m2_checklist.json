@@ -56,6 +56,13 @@
     "reason": "the row needs the capture hash, the attempt count, the scenario ids and the CI run id"
   },
   {
+    "id": "M2-09",
+    "text": "seven provider faults, no task lost or duplicated",
+    "status": "open",
+    "evidence": "src/pipe/m2rows.py chaos_row drives the seven faults through failures.classify and failures.apply",
+    "reason": "the row needs the run's attempt and park records for the seven faults"
+  },
+  {
     "id": "M2-C01",
     "text": "the seven data-model invariants enforced by the database",
     "status": "done",

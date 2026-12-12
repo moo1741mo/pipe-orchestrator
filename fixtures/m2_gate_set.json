@@ -57,6 +57,13 @@
       "blocking": true,
       "name": "the boundary canary proved from the network side, with its capture, scenarios and attempt count",
       "checklist": "M2-08"
+    },
+    {
+      "id": "M2-CHAOS",
+      "version": 1,
+      "blocking": true,
+      "name": "seven provider faults, each answered as the plan says, with no task lost or duplicated and no artifact published from a failed call",
+      "checklist": "M2-09"
     }
   ]
 }

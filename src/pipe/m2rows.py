@@ -742,6 +742,10 @@ def chaos_row(conn: psycopg.Connection, *, project_id: str) -> dict[str, Any]:
     seen: dict[str, dict[str, Any]] = {}
 
     def record(fault: str, **facts: Any) -> None:
+        # The deviation flag can only be read where a fault forced a fallback. None of these seven
+        # does: they drive the failure classifiers directly, with no fallback pin in play, so the row
+        # says so per fault rather than leaving a reader to guess whether it was checked or skipped.
+        facts.setdefault("fallback", "none (classifier only, no fallback pin in play)")
         seen[fault] = facts
         lines.append(f"  {fault}: " + ", ".join(f"{key}={value}" for key, value in facts.items()))
 

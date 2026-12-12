@@ -32,3 +32,22 @@ A pass rate over fewer than 20 scored tasks is recorded as provisional and canno
 fixtures/bakeoff_thresholds.json carries the floors in descending order with the tier name, recorded_on 2026-12-12, and record_path this file. bakeoff.load_thresholds already refuses a file with no floors, no record, or a record not in the tree, and that refusal stays as it is.
 
 The severity inputs come from the same run's gate results, not from a second scoring pass: blockers and repair rounds per model are read from the gate_result rows that run produced. So bakeoff.label takes them: label(pass_rate, thresholds, blockers, repair_rounds), and the table prints all three beside the label, so a reader can see why a cap applied rather than taking the letter on trust.
+
+## The M2 decision: no tier label, by decision rather than by silence
+
+Decided 2026-12-12 by the same reviewer under the same delegation, on the first measured table.
+
+The measured table is groq-gpt-oss-120b over 9 tasks and two runs each: 18 calls, pass rate 0.556, two
+disagreements between the runs (qa_security and requirements), and no Blocker that repeats across both
+runs on the contract or schema set. Eighteen calls is below the 20-task minimum this record sets, so
+the table cannot earn a tier and is recorded as provisional.
+
+The decision is that M2 closes without a tier label rather than with one inferred. The table prints
+with its pass rate, its task count and the sentence "no tier: the sample is below the recorded 20-task
+minimum", and the milestone's definition-of-done item is moved by that decision rather than by
+silence. Tier assignment happens at the first run at or above 20 scored tasks, and until then no model
+carries a tier in the registry: a label in the registry with no run behind it is the defect this
+record exists to prevent.
+
+The bundle's unmeasured paragraph cites this section, so a reader of the bundle meets the decision
+rather than an unexplained absence.

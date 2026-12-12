@@ -1,0 +1,51 @@
+{
+  "previous": "no earlier M2 gate set: this is the first set the m2_gate stage has carried",
+  "note": "Every M2 gate is listed here with the reason it exists and the version it is at. The M1 set has the same record in fixtures/m1_gate_set_changes.json; without an equivalent the M2 set would have no written reason for existing or for its versions, which is the gap the reviewer named on 2026-12-12. This file is written after the fact for the first eight and at the time of the change for M2-CHAOS, and it says which is which.",
+  "changes": [
+    {
+      "id": "M2-ROUTER",
+      "change": "added at version 1, blocking=true",
+      "reason": "one routing decision per attempt, written before the reservation, so a call cannot be made without the decision that authorised it"
+    },
+    {
+      "id": "M2-ADAPTERS",
+      "change": "added at version 1, blocking=true",
+      "reason": "every recorded adapter capture replayed, and every failure classified rather than escaping as a traceback"
+    },
+    {
+      "id": "M2-PINS",
+      "change": "added at version 1, blocking=true",
+      "reason": "each stage pin carries the record and basis it was set from, and each attempt names the model it used"
+    },
+    {
+      "id": "M2-QUOTA",
+      "change": "added at version 1, blocking=true",
+      "reason": "each call's estimate and reported usage reconciled inside the recorded tolerance, judged per direction"
+    },
+    {
+      "id": "M2-BREAKERS",
+      "change": "added at version 1, blocking=true",
+      "reason": "a circuit opens only on three consecutive transient failures and names its time, so our own refusals cannot trip it"
+    },
+    {
+      "id": "M2-PACKER",
+      "change": "added at version 1, blocking=true",
+      "reason": "the packed brief is what the model saw, and no protected content was cut to fit a budget"
+    },
+    {
+      "id": "M2-EGRESS",
+      "change": "added at version 1, blocking=true",
+      "reason": "the confidential allowlist is generated from the registry, denies by default, and refuses lookalikes with no socket"
+    },
+    {
+      "id": "M2-CANARY",
+      "change": "added at version 1, blocking=true",
+      "reason": "the boundary is proved from the network side: a confidential run makes no internet-family call, an external attempt is caught, and a permitted loopback call succeeds"
+    },
+    {
+      "id": "M2-CHAOS",
+      "change": "added at version 1, blocking=true, after the first draft of the set",
+      "reason": "The reviewer found the set missing the property M2 exists for: a provider can rate-limit, time out, return garbage, exhaust quota or vanish mid-stage and no task is lost or duplicated, the artifacts stay valid, and the stage parks rather than quietly dropping to a weaker model. Twenty-one chaos tests passing in a suite is not a row that names the run and the seven faults, so the set is nine rather than eight. It is its own gate and not part of M2-BREAKERS: the breaker is the circuit opening, chaos is the seven faults and the no-lost-task invariant, and one row proving neither is worse than two."
+    }
+  ]
+}

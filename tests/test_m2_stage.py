@@ -1,8 +1,8 @@
 """The M2 gate stage: the container, its gate set, and the checklist that says what a row owes.
 
-What is checked here is the container, not the gate rows. The eight gates have no recorded result
+What is checked here is the container, not the gate rows. The nine gates have no recorded result
 yet, and these tests do not pretend otherwise: they check that the stage can exist, that the gate
-set is a fixture with eight unique blocking ids, that every gate has a checklist item, and that no
+set is a fixture with nine unique blocking ids, that every gate has a checklist item, and that no
 item claims to be done without evidence. A checklist item marked done with an empty evidence field
 is the shape of a transcription, and that is what this refuses.
 """
@@ -30,12 +30,12 @@ def test_the_stage_can_be_created_and_is_idempotent(conn) -> None:
     assert db.q(conn, "SELECT * FROM stage_def WHERE key = %s", (m2stage.STAGE_KEY,)).__len__() == 1
 
 
-def test_the_gate_set_is_eight_unique_blocking_gates() -> None:
+def test_the_gate_set_is_nine_unique_blocking_gates() -> None:
     payload = m2stage.gate_set()
     gates = payload["gates"]
     assert payload["stage_key"] == m2stage.STAGE_KEY
     ids = [gate["id"] for gate in gates]
-    assert len(ids) == len(set(ids)) == 8, ids
+    assert len(ids) == len(set(ids)) == 9, ids
     assert all(gate["blocking"] is True for gate in gates), "a gate that cannot block is a note"
     assert all(gate["id"].startswith("M2-") for gate in gates), ids
     assert "M2-QUOTA" in ids and "M2-CANARY" in ids, ids
@@ -458,7 +458,7 @@ def test_the_breakers_row_goes_red_when_a_circuit_is_open_without_failures(conn)
 
 
 def test_every_gate_in_the_set_has_a_row_builder():
-    """Eight gates, eight builders: a gate with no builder is a row that cannot be written."""
+    """Nine gates, nine builders: a gate with no builder is a row that cannot be written."""
     from pipe import m2rows, m2stage
 
     builders = {
@@ -470,6 +470,7 @@ def test_every_gate_in_the_set_has_a_row_builder():
         "M2-PACKER": m2rows.packer_row,
         "M2-EGRESS": m2rows.egress_row,
         "M2-CANARY": m2rows.canary_row,
+        "M2-CHAOS": m2rows.chaos_row,
     }
     gates = sorted(gate["id"] for gate in m2stage.gate_set()["gates"])
     assert sorted(builders) == gates, (
@@ -505,7 +506,7 @@ def test_the_m2_path_records_the_rows_and_builds_a_bundle_that_names_its_tree(co
     stage = projects.stage_row(conn, result["project"]["id"], m2stage.STAGE_KEY)
     assert stage["state"] == "in_review", stage["state"]
     rows = db.q(conn, "SELECT * FROM gate_result WHERE bundle_id = %s", (bundle["id"],))
-    assert len(rows) == 8, [row["gate_def_id"] for row in rows]
+    assert len(rows) == 9, [row["gate_def_id"] for row in rows]
     assert {row["source_tree_hash"] for row in rows} == {tree["tree_sha256"]}
     assert bundle["version_ids"], "the bundle carries the artifacts of the attempt"
 
