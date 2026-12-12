@@ -23,7 +23,7 @@ from pathlib import Path
 import pytest
 import wire_harness
 
-from pipe import activation, adapters, db, execution, paths, projects, quota, runner
+from pipe import activation, adapters, bundles, db, execution, paths, projects, quota, runner
 from pipe.adapters import transport as transport_mod
 from pipe.adapters.base import Request, TransportError, WireAnswer
 from pipe.adapters.transport import DormantAdapter, LiveTransport, PreparedRequest
@@ -263,6 +263,43 @@ def test_a_failed_call_releases_its_reservation_and_records_no_usage(conn, proje
     settled = [event["type"] for event in db.q(
         conn, "SELECT type FROM event_log WHERE type IN ('call.settled', 'call.released')")]
     assert settled == ["call.released"], "the path recorded a release, not a settlement"
+
+
+def test_a_call_that_reports_no_usage_fails_the_attempt_and_parks_the_stage(
+        conn, store, project, tmp_path, monkeypatch) -> None:
+    """The recorded decision is a hard failure, not a note (docs/m2-reconciliation.md section 4).
+
+    A call whose provider reported no usage cannot be reconciled, so the attempt fails with
+    reconciliation_unmeasured, the stage goes to waiting_reconciliation rather than carrying on, and
+    the bundle names the call instead of counting it. This is the planted negative for that rule:
+    without the check the call is recorded unavailable and the stage keeps authoring.
+    """
+    _pin_to_gemini(conn)
+    attempt = _attempt(conn, project)
+    # A well-formed completion with no usageMetadata at all: the answer parses, so nothing but the
+    # reconciliation rule can stop it.
+    answer = {"candidates": [{"content": {"parts": [{"text": "{\"summary\": \"ok\"}"}]},
+                              "finishReason": "STOP"}], "responseId": "no-usage"}
+    wire, _built = wire_harness.install(monkeypatch, answers={
+        "https://generativelanguage.googleapis.com/": (200, json.dumps(answer))})
+    monkeypatch.setattr("pipe.routed_call.authorization_for", lambda provider_id: _activation("gemini"))
+
+    from pipe import routed_call
+    with pytest.raises(routed_call.CallFailed) as caught:
+        execution.run(conn, attempt=attempt, stage_key="requirements", role="author",
+                      project=project, prompt_text=PROMPT)
+    assert caught.value.outcome["answer"].error_class == "reconciliation_unmeasured"
+    row = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt["id"],))
+    assert row["status"] == "ambiguous", row
+    assert row["error_class"] == "reconciliation_unmeasured", row
+    assert row["usage_available"] is False, "the attempt says nothing was measured"
+    stage = db.q1(conn, "SELECT * FROM stage WHERE id = %s", (attempt["stage_id"],))
+    assert stage["state"] == "waiting_reconciliation", (
+        "the stage waits on a decision rather than authoring on an unmeasured call")
+    block = "\n".join(bundles._reconciliation_section(conn, project))
+    assert f"call {attempt['id']} (requirements)" in block, block
+    assert "the provider reported no usage" in block
+    assert len(wire.calls) == 1, "the call happened once and was not retried"
 
 
 def test_a_stub_call_builds_no_adapter_and_reserves_nothing(conn, store, project, tmp_path,

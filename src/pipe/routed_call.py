@@ -43,7 +43,8 @@ class CallFailed(RuntimeError):
 
 # Only failures the taxonomy knows. An unexpected programming error is not in this tuple, so it
 # propagates untouched instead of becoming a retryable provider failure (R8-2, constraint A).
-CLASSIFIABLE = (TransportError, MalformedResponse, QuotaExhausted, failures.ContextOverflow)
+CLASSIFIABLE = (TransportError, MalformedResponse, QuotaExhausted, failures.ContextOverflow,
+                failures.ReconciliationUnmeasured)
 
 
 def call_classified(conn: psycopg.Connection, *, attempt: dict[str, Any], stage: dict[str, Any],

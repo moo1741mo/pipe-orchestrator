@@ -38,8 +38,13 @@ CLIENT_IDENTITY = "client_identity"
 # the capacity kind: the remedy is the wait the provider named, and only a request larger than the
 # whole window also has to come down.
 TOKEN_WINDOW_EXHAUSTED = "token_window_exhausted"
+# A call that answered but reported no usage at all. The recorded decision is a hard failure, not a
+# note: an unmeasured call cannot be reconciled, and carrying it as "unavailable" is how a stage gets
+# signed with tokens nobody counted.
+RECONCILIATION_UNMEASURED = "reconciliation_unmeasured"
 KINDS = (CAPACITY, CAPACITY_UNKNOWN, TRANSIENT, AMBIGUOUS, INVALID_OUTPUT, CONTEXT_OVERFLOW,
-         CLIENT_ERROR, REQUEST_TOO_LARGE, CLIENT_IDENTITY, OUTPUT_TRUNCATED)
+         CLIENT_ERROR, REQUEST_TOO_LARGE, CLIENT_IDENTITY, OUTPUT_TRUNCATED,
+         RECONCILIATION_UNMEASURED)
 
 # The provider's own code for a constrained decode that failed validation. It arrives as a 400 whose
 # body is not a completion at all: no usage, no choices, no id, and the model's raw text in
@@ -247,6 +252,13 @@ def classify(error: BaseException, *, resets_at: datetime | None = None,
                           retry_at=moment + timedelta(seconds=backoff(retries_used + 1, rng)),
                           retry_counted=True, retry_number=retries_used + 1,
                           reason=f"the provider answered {status}; a bounded retry, then waiting_provider")
+    if isinstance(error, ReconciliationUnmeasured):
+        return Answer(kind=RECONCILIATION_UNMEASURED, stage_state="waiting_reconciliation",
+                      attempt_status="ambiguous", error_class="reconciliation_unmeasured",
+                      retry_policy="held",
+                      reason="the provider reported no usage for this call, so nothing it spent can "
+                             "be reconciled: the attempt fails rather than being carried as "
+                             "unavailable, and the call is named in the bundle")
     if isinstance(error, TruncatedCompletion):
         # A cut answer is not a format failure. The model was still writing when the budget ran out,
         # so a repair call is cut at the same budget and proves nothing. It is its own class, held:
@@ -550,6 +562,16 @@ def _client_refusal(error: TransportError, status: int, *, moment: datetime,
                   reason=f"the provider refused the request with {status} and the taxonomy has no "
                          "policy for it: recorded loudly with its status, no retry, and no fallback "
                          "to another model")
+
+
+class ReconciliationUnmeasured(RuntimeError):
+    """The provider answered but reported no usage, so the call cannot be reconciled.
+
+    Raised from the execution path after the answer arrives, and classified here like every other
+    failure: the attempt fails with ``reconciliation_unmeasured``, the stage goes to
+    ``waiting_reconciliation``, and nothing retries it on its own. A retry would spend a second call
+    blind on a provider that has already shown it will not say what the first one cost.
+    """
 
 
 class ContextOverflow(RuntimeError):

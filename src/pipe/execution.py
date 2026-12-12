@@ -30,7 +30,7 @@ from typing import Any
 
 import psycopg
 
-from . import adapters, db, events, pins, prompt, quota, routed_call, router, usability
+from . import adapters, db, events, failures, pins, prompt, quota, routed_call, router, usability
 from .adapters.browser import BrowserAdapter
 from .adapters.transport import LiveTransport
 from .stubs import StubAgents
@@ -132,14 +132,25 @@ def run(conn: psycopg.Connection, *, attempt: dict[str, Any], stage_key: str, ro
         held["transport"] = transport
         held["adapter"] = adapter
         adapter.transport = transport
-        return adapter.call(request)
+        answer = adapter.call(request)
+        # The recorded decision is a hard failure: a call whose usage nobody measured cannot be
+        # reconciled, so it fails here rather than being recorded unavailable and carried on. The
+        # answer is kept on the held state so the settlement still records the attempt as measured-
+        # nothing rather than releasing the reservation as if no call had happened.
+        held["response"] = answer
+        if answer.usage.status != answer.usage.VALID:
+            raise failures.ReconciliationUnmeasured(
+                f"the provider reported no usage for {provider_id}/{model_row['model_id']}: "
+                f"{answer.usage.status}")
+        return answer
 
     response = None
     try:
         response = routed_call.call_classified(conn, attempt=attempt, stage=stage,
                                                call=_authorized_call)
     finally:
-        _settle(conn, attempt=attempt, held=held, response=response,
+        _settle(conn, attempt=attempt, held=held,
+                response=response if response is not None else held.get("response"),
                 project_id=project["id"], stage_id=stage["id"])
     usage = response.usage
     return {"decision": decision, "output": response.parsed, "response": response,

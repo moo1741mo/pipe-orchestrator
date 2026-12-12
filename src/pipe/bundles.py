@@ -1172,8 +1172,9 @@ def _reconciliation_section(conn: psycopg.Connection, project: dict[str, Any]) -
         (project["id"],),
     )
     if not attempts:
+        # No judged call, but a call that was never measured may still exist below, and it is the
+        # one a reviewer most needs to see, so this does not return here.
         lines.append("<no completed attempt in this project: there is nothing to reconcile>")
-        return lines
 
     def judge(rows_in: list[dict[str, Any]], usage_available: bool) -> dict[str, Any] | None:
         if not in_force:
@@ -1243,6 +1244,20 @@ def _reconciliation_section(conn: psycopg.Connection, project: dict[str, Any]) -
         if reasons:
             unjudged.append(f"call {attempt['id']} ({attempt['stage_key']}): "
                             + "; ".join(reasons))
+    # A call whose usage was never measured does not have to be an `ok` attempt: the hard-failure
+    # rule closes it as ambiguous, and it must still be named here rather than disappearing from the
+    # table because its status moved.
+    for row in db.q(
+        conn,
+        """
+        SELECT a.id, a.status, s.stage_key FROM attempt a JOIN stage s ON s.id = a.stage_id
+         WHERE s.project_id = %s AND NOT a.usage_available
+         ORDER BY s.stage_key, a.started_at
+        """,
+        (project["id"],),
+    ):
+        unjudged.append(f"call {row['id']} ({row['stage_key']}): the provider reported no usage, so "
+                        f"it is not reconciled and the attempt is {row['status']}")
     if unjudged:
         lines.append("calls not counted as reconciled:")
         lines.extend(f"- {line}" for line in unjudged)
