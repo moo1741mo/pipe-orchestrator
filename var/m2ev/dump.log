@@ -1,12 +1,1 @@
-pg_dump: error: connection to server on socket "/home/runner/work/_temp/m2-row-state/.s.PGSQL.5432" failed: No such file or directory
-	Is the server running locally and accepting connections on that socket?
-Traceback (most recent call last):
-  File "/home/runner/work/pipe-orchestrator/pipe-orchestrator/scripts/m2_row_state.py", line 349, in <module>
-    raise SystemExit(main())
-  File "/home/runner/work/pipe-orchestrator/pipe-orchestrator/scripts/m2_row_state.py", line 336, in main
-    manifest = dump(dsn=dsn, out_dir=args.out, run_id=args.run_id, commit=args.commit)
-  File "/home/runner/work/pipe-orchestrator/pipe-orchestrator/scripts/m2_row_state.py", line 246, in dump
-    subprocess.run(
-  File "/opt/hostedtoolcache/Python/3.10.22/x64/lib/python3.10/subprocess.py", line 526, in run
-    raise CalledProcessError(retcode, process.args,
-subprocess.CalledProcessError: Command '['/opt/hostedtoolcache/Python/3.10.22/x64/lib/python3.10/site-packages/pgserver/pginstall/bin/pg_dump', '--data-only', '--inserts', '--no-owner', '--no-privileges', '--disable-triggers', '--table', 'provider', '--table', 'stage_model_pin', '--table', 'quota_tolerance', '--table', 'quota_state', '--table', 'attempt', '--table', 'routing_decision', '--table', 'event_log', '--dbname', 'user=postgres dbname=pipe_gates host=/home/runner/work/_temp/m2-row-state']' returned non-zero exit status 1.
+refused: the database 'user=postgres dbname=pipe_gates host=/home/runner/work/_temp/m2-row-state' does not answer, so there is no row state to dump: the build and the dump have to read the same cluster, and this one is gone
