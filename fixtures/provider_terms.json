@@ -1,5 +1,5 @@
 {
-  "note": "The terms rows the seed writes, one per provider. Nothing here is an owner review: owner_review_ref and owner_reviewed_on are left null on purpose, so every row is a draft and the terms gate refuses it until the owner has reviewed the material points. groq and openrouter are bound to the decision records that activated them, not to docs/00-m0-decisions/02-provider-terms.md, because a row reviewed on a date later than the document it cites would be a review of nothing.",
+  "note": "The terms rows the seed writes, one per provider. A row is a draft until the owner's review is recorded on it: owner_review_ref and owner_reviewed_on stay null on a draft, and the terms gate refuses a draft for a live call. Two rows carry a review - groq and openrouter, reviewed on 2026-12-12 in docs/00-m0-decisions/15-terms-review-2026-12-12.md - and the rest are drafts. The two reviewed rows are bound to the decision records that activated them rather than to docs/00-m0-decisions/02-provider-terms.md, because a row reviewed on a date later than the document it cites would be a review of nothing. The drafts and the tests' stand-in are bound to this file, so correcting this note re-binds them: no term text changed and the reviewed rows were not touched.",
   "rows": [
     {
       "provider": "local-stub",
