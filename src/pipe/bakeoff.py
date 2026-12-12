@@ -23,7 +23,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
-from . import paths
+from . import paths, pins
 from .ids import stable_id
 
 THRESHOLDS_PATH = "fixtures/bakeoff_thresholds.json"
@@ -157,6 +157,13 @@ def record(conn: Any, *, provider_id: str, model_id: str, task: str, passed: boo
     from . import db
     from .ids import stable_id
 
+    if measured_on is not None:
+        from datetime import date as _date
+        if _date.fromisoformat(measured_on) > _date.today():
+            raise BakeoffRefused(
+                f"a measurement cannot be dated {measured_on}, which is in the future: the table "
+                "records when the call was made, and a date ahead of today reads as a fabricated "
+                "record to the first person who checks it")
     row_id = stable_id("bakeoff", model_id, task, measured_on or "")
     db.x(
         conn,
@@ -213,9 +220,14 @@ def table(conn: Any, *, measured_on: str | None = None, root: Path | None = None
     for model_id in sorted(by_model):
         measured = by_model[model_id]
         summary = summarise([(str(row["task"]), bool(row["passed"])) for row in measured])
-        judged = assess(summary["pass_rate"], thresholds, blockers=blockers.get(model_id, 0),
-                        repair_rounds=repairs.get(model_id, 0),
-                        scored_tasks=summary["tasks"])
+        try:
+            judged = assess(summary["pass_rate"], thresholds, blockers=blockers.get(model_id, 0),
+                            repair_rounds=repairs.get(model_id, 0),
+                            scored_tasks=summary["tasks"])
+        except BakeoffRefused as refused:
+            # A model under every floor is measured and unusable, which the record says explicitly.
+            # It must not take the other models' measurements off the table with it.
+            judged = {"tier": "no tier", "capped_by": [str(refused)], "provisional": True}
         out.append({
             "model_id": model_id,
             "tasks": summary["tasks"],
@@ -249,6 +261,29 @@ def author_output_is_well_formed(output: Any) -> bool:
     return isinstance(output.get("checklist"), list)
 
 
+def _move_pin(conn: Any, stage_key: str, role: str, model_id: str, *, why: str) -> None:
+    """Point a stage pin at another model, with the provenance a pin change requires.
+
+    The database refuses a pin that changes its model without restating the record and the reason, so
+    a bake-off run cannot quietly move a pin and leave the registry saying something it was not told.
+    """
+    from . import db
+
+    db.x(
+        conn,
+        """
+        UPDATE stage_model_pin
+           SET primary_model_id = %s, pinned_on = CURRENT_DATE,
+               record_path = %s,
+               basis = %s
+         WHERE stage_key = %s AND role = %s
+        """,
+        (model_id, "docs/00-m0-decisions/16-bakeoff-tiers-2026-12-12.md",
+         f"{why}: the pin names the candidate under test for the duration of the measurement",
+         stage_key, role),
+    )
+
+
 def drive(conn: Any, *, project: dict[str, Any], provider_id: str, models: list[str],
           tasks: list[str], prompt_text: str, measured_on: str | None = None,
           max_output_tokens: int = 1024, validator: Callable[[Any], bool] | None = None,
@@ -274,6 +309,12 @@ def drive(conn: Any, *, project: dict[str, Any], provider_id: str, models: list[
                     f"{model_id!r} is not in the registry, so it cannot be measured: a bake-off row "
                     "names a model the registry knows")
             stage = projects.stage_row(conn, project["id"], task)
+            # The call dials the model named in the stage pin, so the pin has to name the candidate
+            # for the duration of this measurement and be put back afterwards. Without this the row
+            # would name the candidate while another model answered, which is a false record.
+            pin_row = pins.pin(conn, task, "author")
+            if pin_row["primary_model_id"] != model_id:
+                _move_pin(conn, task, "author", model_id, why=f"the bake-off measures {model_id}")
             db.x(conn, "UPDATE stage SET state = 'authoring' WHERE id = %s", (stage["id"],))
             attempt_key = stable_id("bakeoff-key", model_id, task, measured_on or "")
             db.x(conn, """
@@ -303,6 +344,9 @@ def drive(conn: Any, *, project: dict[str, Any], provider_id: str, models: list[
                 # A call that could not be made is a failed task, not a missing one: the table has
                 # to show that the model was asked and did not answer.
                 error = f"{type(refusal).__name__}: {refusal}"[:400]
+            if pin_row["primary_model_id"] != model_id:
+                _move_pin(conn, task, "author", str(pin_row["primary_model_id"]),
+                          why=f"restore the pin after measuring {model_id}")
             record(conn, provider_id=provider_id, model_id=model_id, task=task, passed=passed,
                    tokens_in=tokens_in, tokens_out=tokens_out,
                    attempt_id=str(attempt["id"]) if attempt else None, measured_on=measured_on)

@@ -167,19 +167,19 @@ def test_the_driver_runs_the_production_path_and_records_what_it_measured(conn, 
 
     results = bakeoff.drive(conn, project=project, provider_id=model["provider_id"],
                             models=[model["id"]], tasks=["requirements"], prompt_text="ROLE\n",
-                            measured_on="2026-12-12", run_stage=fake_run)
+                            measured_on="2026-12-01", run_stage=fake_run)
     assert [call["stage"] for call in calls] == ["requirements"], calls
     assert results[0]["passed"] is True and results[0]["tokens_in"] == 120
     row = db.q1(conn, "SELECT * FROM bakeoff_result WHERE model_id = %s "
-                      "AND measured_on = '2026-12-12'", (model["id"],))
+                      "AND measured_on = '2026-12-01'", (model["id"],))
     assert row["passed"] is True and row["tokens_in"] == 120 and row["tokens_out"] == 40
     assert row["attempt_id"] is not None, "the measurement names the attempt that produced it"
 
     bakeoff.drive(conn, project=project, provider_id=model["provider_id"], models=[model["id"]],
-                  tasks=["requirements"], prompt_text="ROLE\n", measured_on="2026-12-13",
+                  tasks=["requirements"], prompt_text="ROLE\n", measured_on="2026-12-02",
                   validator=lambda output: False, run_stage=fake_run)
     failed = db.q1(conn, "SELECT * FROM bakeoff_result WHERE model_id = %s "
-                         "AND measured_on = '2026-12-13'", (model["id"],))
+                         "AND measured_on = '2026-12-02'", (model["id"],))
     assert failed["passed"] is False
 
     def refusing(conn, **kwargs):
@@ -187,8 +187,21 @@ def test_the_driver_runs_the_production_path_and_records_what_it_measured(conn, 
 
     results = bakeoff.drive(conn, project=project, provider_id=model["provider_id"],
                             models=[model["id"]], tasks=["requirements"], prompt_text="ROLE\n",
-                            measured_on="2026-12-14", run_stage=refusing)
+                            measured_on="2026-12-03", run_stage=refusing)
     assert results[0]["passed"] is False and "no capacity" in str(results[0]["error"])
     refused = db.q1(conn, "SELECT * FROM bakeoff_result WHERE model_id = %s "
-                          "AND measured_on = '2026-12-14'", (model["id"],))
+                          "AND measured_on = '2026-12-03'", (model["id"],))
     assert refused["passed"] is False, "a refused call is a failed task, not a missing row"
+
+
+def test_a_measurement_dated_in_the_future_is_refused(conn, project) -> None:
+    """A row dated ahead of today reads as a fabricated record, so it is refused."""
+    from pipe import db
+
+    model = db.q1(conn, "SELECT id, provider_id FROM model_registry "
+                        "WHERE provider_id = 'local-stub' ORDER BY id LIMIT 1")
+    with pytest.raises(bakeoff.BakeoffRefused, match="in the future"):
+        bakeoff.record(conn, provider_id=model["provider_id"], model_id=model["id"],
+                       task="requirements", passed=True, tokens_in=1, tokens_out=1,
+                       measured_on="2999-01-01")
+    assert db.q(conn, "SELECT * FROM bakeoff_result WHERE model_id = %s", (model["id"],)) == []
