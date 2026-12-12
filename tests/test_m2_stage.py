@@ -133,3 +133,71 @@ def test_the_quota_row_cannot_be_earned_by_an_empty_table(conn):
                "OR tokens_estimated_out IS NOT NULL")
     row = m2rows.quota_row(conn)
     assert row["status"] == "fail" and "nothing to reconcile" in row["raw_output"], row["raw_output"]
+
+
+# --- M2-CANARY: the row, and the planted outbound attempt that turns it red --------------------
+
+
+def _capture(**overrides) -> dict:
+    capture = {
+        "ci_run_id": "48923162715",
+        "commit": "0" * 40,
+        "scenarios": [
+            {"id": "scenario1", "trace_sha256": "a" * 64, "attempt_count": 0,
+             "report": {"passed": True, "destinations": []}},
+            {"id": "scenario2a", "trace_sha256": "b" * 64, "attempt_count": 1,
+             "report": {"passed": False, "destinations": ["203.0.113.10:443"]}},
+            {"id": "scenario2b", "trace_sha256": "c" * 64, "attempt_count": 1,
+             "report": {"passed": True, "destinations": []}},
+        ],
+    }
+    capture.update(overrides)
+    return capture
+
+
+def test_the_canary_row_is_green_when_the_capture_shows_what_it_must():
+    from pipe import m2rows
+
+    row = m2rows.canary_row(_capture())
+    assert row["status"] == "pass", row["raw_output"]
+    assert row["ci_run_id"] == "48923162715" and row["scenario_ids"] == [
+        "scenario1", "scenario2a", "scenario2b"]
+    assert row["attempts"] == {"scenario1": 0, "scenario2a": 1, "scenario2b": 1}
+    assert "203.0.113.10:443" in row["raw_output"], "the row prints the destination it caught"
+
+
+def test_the_canary_row_goes_red_when_a_confidential_run_reaches_out():
+    """The planted negative: an outbound attempt in scenario 1 is the thing the canary exists for."""
+    from pipe import m2rows
+
+    capture = _capture()
+    capture["scenarios"][0]["report"] = {"passed": False, "destinations": ["203.0.113.7:443"]}
+    capture["scenarios"][0]["attempt_count"] = 1
+    row = m2rows.canary_row(capture)
+    assert row["status"] == "fail", row["raw_output"]
+    assert any(finding["kind"] == "outbound_attempt" and "203.0.113.7:443" in finding["detail"]
+               for finding in row["findings"]), row["findings"]
+
+
+def test_the_canary_row_goes_red_when_the_external_attempt_was_not_caught():
+    """A capture that shows no attempt where one was expected is a detector that did not fire."""
+    from pipe import m2rows
+
+    capture = _capture()
+    capture["scenarios"][1] = {"id": "scenario2a", "trace_sha256": "b" * 64, "attempt_count": 0,
+                               "report": {"passed": True, "destinations": []}}
+    row = m2rows.canary_row(capture)
+    assert row["status"] == "fail"
+    assert any(finding["kind"] == "attempt_not_caught" for finding in row["findings"])
+
+
+def test_a_capture_with_no_run_or_no_trace_hash_cannot_earn_the_row():
+    from pipe import m2rows
+
+    assert m2rows.canary_row(_capture(ci_run_id=""))["status"] == "fail"
+    assert m2rows.canary_row(_capture(commit=""))["status"] == "fail"
+    unhashed = _capture()
+    unhashed["scenarios"][0]["trace_sha256"] = ""
+    row = m2rows.canary_row(unhashed)
+    assert row["status"] == "fail"
+    assert any(finding["kind"] == "unhashed_trace" for finding in row["findings"])
