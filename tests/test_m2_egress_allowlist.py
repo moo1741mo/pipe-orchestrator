@@ -179,3 +179,109 @@ def test_the_refusal_reaches_the_attempt_row_and_the_event(conn, project, monkey
     stage_after = db.q1(conn, "SELECT state FROM stage WHERE id = %s", (stage["id"],))
     assert stage_after["state"] == "waiting_provider", (
         "the stage waits on a provider that can serve it rather than authoring on")
+
+
+# --- the lookalikes, refused with no socket opened ---------------------------------------------
+#
+# The four shapes are the plant: a trailing dot, a subdomain of an allowed host, a different case
+# and an IP literal. Each is refused before a socket exists, and the proof is the socket counter
+# rather than the log line: a log line records what this module decided, and the counter records
+# that nothing dialled.
+
+
+@pytest.mark.parametrize("host, shape", [
+    ("API.GROQ.COM", "a different case"),
+    ("api.groq.com.", "a trailing dot"),
+    ("x.api.groq.com", "a subdomain"),
+    ("api.groq.com.evil.example", "labels appended"),
+    ("1.2.3.4", "an IP address"),
+])
+def test_a_lookalike_host_is_refused_before_a_socket_exists(monkeypatch, tmp_path, host, shape):
+    import socket
+
+    from pipe import paths
+    from pipe.adapters import transport as transport_mod
+
+    monkeypatch.setattr(paths, "ROOT", tmp_path)
+    _plant(tmp_path, ["api.groq.com"], {"groq": "api.groq.com"})
+    monkeypatch.setenv("PIPE_ALLOW_LIVE_PROVIDER", "1")
+    sockets: list[object] = []
+    real_socket = socket.socket
+    monkeypatch.setattr(socket, "socket",
+                        lambda *args, **kwargs: sockets.append(args) or real_socket(*args, **kwargs))
+    dialled: list[object] = []
+    monkeypatch.setattr(transport_mod, "_send", lambda prepared, timeout: dialled.append(prepared))
+
+    url = f"https://{host}/v1/chat"
+    transport = LiveTransport(activation=_activation("groq"), reservation=_reservation("groq"),
+                              endpoint=url, data_class="confidential")
+    with pytest.raises(egress.EgressRefused) as refusal:
+        transport.post(PreparedRequest(url, {}, b'{"model": "m"}'))
+    assert sockets == [], f"a socket was created for a refused host: {sockets}"
+    assert dialled == [], "nothing was sent"
+    assert shape in str(refusal.value), refusal.value
+
+
+def test_a_host_with_a_port_is_refused_at_the_check(monkeypatch, tmp_path) -> None:
+    """A port is not expressible through the transport, which strips it before the check.
+
+    ``host_of_url`` removes the port, so a confidential call to ``https://api.groq.com:443`` reaches
+    the check as the allowed host. That is a property of the URL parse and not of the allowlist, so
+    the port shape is proved on the check itself, and the load refuses an entry that carries one.
+    """
+    from pipe import paths
+
+    monkeypatch.setattr(paths, "ROOT", tmp_path)
+    _plant(tmp_path, ["api.groq.com"], {"groq": "api.groq.com"})
+    with pytest.raises(egress.EgressRefused, match="with a port"):
+        egress.check("api.groq.com:443", data_class="confidential", root=tmp_path)
+
+
+@pytest.mark.parametrize("entry, problem", [
+    ("*", "wildcard"),
+    ("API.groq.com", "not lowercase"),
+    ("api.groq.com.", "trailing dot"),
+    ("1.2.3.4", "IP address"),
+    ("api.groq.com:443", "port"),
+    ("https://api.groq.com", "path or scheme"),
+])
+def test_the_load_refuses_an_entry_that_is_not_a_bare_hostname(monkeypatch, tmp_path, entry,
+                                                               problem) -> None:
+    from pipe import paths
+
+    monkeypatch.setattr(paths, "ROOT", tmp_path)
+    _plant(tmp_path, [entry])
+    with pytest.raises(egress.EgressRefused, match=problem):
+        egress.load(tmp_path)
+
+
+def test_the_load_refuses_a_file_that_cannot_say_what_it_allows(monkeypatch, tmp_path) -> None:
+    from pipe import paths
+
+    monkeypatch.setattr(paths, "ROOT", tmp_path)
+    target = tmp_path / "fixtures" / "egress_allowlist.json"
+    target.parent.mkdir(parents=True, exist_ok=True)
+    target.write_text("{not json", encoding="utf-8")
+    with pytest.raises(egress.EgressRefused, match="not readable JSON"):
+        egress.load(tmp_path)
+    target.write_text('{"note": "no hosts key"}', encoding="utf-8")
+    with pytest.raises(egress.EgressRefused, match="no list of hosts"):
+        egress.load(tmp_path)
+
+
+def test_every_entry_cites_the_row_and_the_record_that_cleared_it(conn) -> None:
+    """An entry nobody can trace back to a row and a record is a host somebody typed."""
+    db.x(conn, "UPDATE provider SET allowed_data_classes = '{synthetic,public,confidential}' "
+               "WHERE id = 'groq'")
+    try:
+        rendered = egress.render(conn)
+    finally:
+        db.x(conn, "UPDATE provider SET allowed_data_classes = '{synthetic,public}' "
+                   "WHERE id = 'groq'")
+    entry = rendered["entries"][0]
+    assert entry["provider"] == "groq" and entry["host"] == "api.groq.com", entry
+    assert entry["endpoint"] == "https://api.groq.com/openai/v1/chat/completions", entry
+    assert entry["adapter"].endswith("Adapter"), entry
+    cited = entry["cleared_by"]
+    assert cited["terms_row"] and cited["record_path"] and cited["record_commit"], cited
+    assert cited["owner_review_ref"], cited

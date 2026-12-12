@@ -1,4 +1,5 @@
 {
+  "entries": [],
   "hosts": [],
   "note": "generated from the registry: one entry per provider whose recorded data classes include confidential, with the host read from the adapter that dials it. An empty list means no provider is cleared for confidential, which is a state, not a missing file.",
   "providers": {}
