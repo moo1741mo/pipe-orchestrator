@@ -309,3 +309,18 @@ def test_the_driver_does_not_wait_when_the_window_has_room(conn, project):
     waited = bakeoff.pace(conn, model["provider_id"], model["id"],
                           now=lambda: reset - timedelta(seconds=30), sleep=waits.append)
     assert waited == 0.0 and waits == [], (waited, waits)
+
+
+def test_a_window_with_no_recorded_ceiling_does_not_stop_the_driver(conn, project):
+    """A provider whose limit is not recorded in quota_state has nothing to wait for; the
+    reservation is what refuses a call that does not fit, and the driver must not crash on NULL."""
+    from pipe import db
+
+    model = db.q1(conn, "SELECT id, provider_id FROM model_registry "
+                        "WHERE provider_id = 'local-stub' ORDER BY id LIMIT 1")
+    db.x(conn, """INSERT INTO quota_state (provider_id, model_id, window_kind, used, reserved,
+                                           "limit", resets_at)
+                  VALUES (%s, %s, 'day', 0, 0, NULL, NULL)""",
+         (model["provider_id"], model["id"]))
+    assert bakeoff.pace(conn, model["provider_id"], model["id"],
+                        sleep=lambda seconds: pytest.fail(f"waited {seconds}s for no reason")) == 0.0

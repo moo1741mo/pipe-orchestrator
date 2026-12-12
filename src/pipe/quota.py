@@ -17,9 +17,11 @@ from . import budget, db
 WINDOWS = ("minute", "day")
 
 # Requests are counted in their own windows. A provider's token ceiling and its request ceiling are
-# different resources that run out at different times, and a 429 names both: the body names the
-# per-minute request ceiling, x-ratelimit-limit-requests names the day's budget. Holding only the
-# token window would let a reservation succeed locally and be refused by the provider with a 429.
+# different resources that run out at different times, and a 429 names one of them: the body says
+# whether it was tokens or requests per minute, and x-ratelimit-limit-requests names the day's
+# request budget. Holding only the token window would let a reservation succeed locally and be
+# refused by the provider with a 429; holding the token ceiling in the request window is the mirror
+# of that mistake, and it leaves the window the reservation actually checks with no ceiling at all.
 REQUEST_WINDOWS = ("minute_requests", "day_requests")
 
 RESERVED_FOR = ("synthetic", "public")
@@ -152,36 +154,70 @@ def roll_window(conn: psycopg.Connection, *, provider_id: str, model_id: str,
     return rolled
 
 
+def _learn_window(conn: psycopg.Connection, *, provider_id: str, model_id: str, window: str,
+                  wanted: int, moment: datetime) -> dict[str, Any]:
+    """Store one window's ceiling, never below what this process has already counted.
+
+    A ceiling below what has been counted is stored as what has been counted, so the window sits at
+    its limit and the next reservation is refused locally. The stored number is then the smaller of
+    the two facts, which is the safe direction: a local ceiling that is too high lets the provider
+    do the refusing, and that is the 429 this exists to avoid.
+    """
+    row = _state_row(conn, provider_id, model_id, window)
+    counted = (int(row["used"]) + int(row["reserved"])) if row else 0
+    ceiling = max(int(wanted), counted)
+    if row is None:
+        db.x(conn,
+             """
+             INSERT INTO quota_state (provider_id, model_id, window_kind, used, reserved,
+                                      "limit", resets_at)
+             VALUES (%s, %s, %s, 0, 0, %s, %s)
+             """,
+             (provider_id, model_id, window, ceiling, _next_reset(window, moment)))
+    else:
+        db.x(conn, 'UPDATE quota_state SET "limit" = %s WHERE provider_id = %s AND model_id = %s '
+                   "AND window_kind = %s", (ceiling, provider_id, model_id, window))
+    return {"window_kind": window, "limit": ceiling, "provider_said": int(wanted)}
+
+
 def learn_request_limits(conn: psycopg.Connection, *, provider_id: str, model_id: str,
                          per_minute: int | None = None, per_day: int | None = None,
                          at: datetime | None = None) -> list[dict[str, Any]]:
-    """Record the provider's own request ceilings, learned from what it said when it refused.
-
-    A ceiling below what this process has already counted is stored as what has been counted, so the
-    window sits at its limit and the next reservation is refused locally. The stored number is then
-    the smaller of the two facts, which is the safe direction: a local ceiling that is too high lets
-    the provider do the refusing, and that is the 429 this exists to avoid.
-    """
+    """Record the provider's own request ceilings, learned from what it said when it refused."""
     moment = at or datetime.now(timezone.utc)
     learned: list[dict[str, Any]] = []
     for window, wanted in (("minute_requests", per_minute), ("day_requests", per_day)):
-        if wanted is None:
-            continue
-        row = _state_row(conn, provider_id, model_id, window)
-        counted = (int(row["used"]) + int(row["reserved"])) if row else 0
-        ceiling = max(int(wanted), counted)
-        if row is None:
-            db.x(conn,
-                 """
-                 INSERT INTO quota_state (provider_id, model_id, window_kind, used, reserved,
-                                          "limit", resets_at)
-                 VALUES (%s, %s, %s, 0, 0, %s, %s)
-                 """,
-                 (provider_id, model_id, window, ceiling, _next_reset(window, moment)))
-        else:
-            db.x(conn, 'UPDATE quota_state SET "limit" = %s WHERE provider_id = %s AND model_id = %s '
-                       "AND window_kind = %s", (ceiling, provider_id, model_id, window))
-        learned.append({"window_kind": window, "limit": ceiling, "provider_said": int(wanted)})
+        if wanted is not None:
+            learned.append(_learn_window(conn, provider_id=provider_id, model_id=model_id,
+                                         window=window, wanted=wanted, moment=moment))
+    return learned
+
+
+def learn_refusal(conn: psycopg.Connection, *, provider_id: str, model_id: str, error: Any,
+                  at: datetime | None = None) -> list[dict[str, Any]]:
+    """Teach the reservation what a refusal said, on the window the refusal actually named.
+
+    Tokens per minute and requests per minute are different resources: a refusal about a token
+    window says nothing about how many calls fit, and recording a token ceiling as a request
+    ceiling leaves the token window with no ceiling at all. That is not a cosmetic difference: the
+    reservation checks the token window, so an unrecorded token ceiling lets every call through
+    locally and the provider refuses it with the 429 the accounting exists to avoid.
+    """
+    moment = at or datetime.now(timezone.utc)
+    kind = getattr(error, "window_kind", None)
+    limit = getattr(error, "window_limit", None)
+    if limit is None:
+        limit = getattr(error, "minute_limit", None)
+    learned: list[dict[str, Any]] = []
+    if limit is not None:
+        window = {"tokens_per_minute": "minute", "requests_per_minute": "minute_requests"}.get(
+            str(kind), "minute_requests")
+        learned.append(_learn_window(conn, provider_id=provider_id, model_id=model_id,
+                                     window=window, wanted=int(limit), moment=moment))
+    day = getattr(error, "day_limit", None)
+    if day is not None:
+        learned.append(_learn_window(conn, provider_id=provider_id, model_id=model_id,
+                                     window="day_requests", wanted=int(day), moment=moment))
     return learned
 
 

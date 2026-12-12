@@ -61,12 +61,13 @@ def call_classified(conn: psycopg.Connection, *, attempt: dict[str, Any], stage:
     except CLASSIFIABLE as error:
         # a refusal that names the provider's own ceilings teaches the reservation, so the next
         # attempt is refused locally instead of spending a call to be told the same thing
-        minute = getattr(error, "minute_limit", None)
-        day = getattr(error, "day_limit", None)
-        if minute is not None or day is not None:
-            quota.learn_request_limits(conn, provider_id=str(attempt["provider_id"]),
-                                       model_id=str(attempt["model_id"]),
-                                       per_minute=minute, per_day=day)
+        if (getattr(error, "minute_limit", None) is not None
+                or getattr(error, "window_limit", None) is not None
+                or getattr(error, "day_limit", None) is not None):
+            # The window the refusal named, not a guess: a tokens-per-minute refusal teaches the
+            # token window, a requests-per-minute refusal teaches the request window.
+            quota.learn_refusal(conn, provider_id=str(attempt["provider_id"]),
+                                model_id=str(attempt["model_id"]), error=error)
         answer = failures.classify(
             error,
             resets_at=getattr(error, "resets_at", None),

@@ -327,6 +327,11 @@ def pace(conn: Any, provider_id: str, model_id: str, *, now: Any = None,
     ask = db.q1(conn, "SELECT COALESCE(MAX(tokens_estimated_in + tokens_estimated_out), 1) AS ask "
                       "FROM attempt WHERE provider_id = %s AND model_id = %s "
                       "AND tokens_estimated_in IS NOT NULL", (provider_id, model_id))
+    if window["limit"] is None:
+        # A window with no recorded ceiling has nothing to wait for: the provider's own limits page
+        # is the authority for that provider, and the reservation is what refuses a call that does
+        # not fit. Reading NULL as a number would crash the driver instead of measuring anything.
+        return 0.0
     headroom = int(window["limit"]) - int(window["used"]) - int(window["reserved"])
     if headroom >= int((ask or {}).get("ask") or 1):
         return 0.0

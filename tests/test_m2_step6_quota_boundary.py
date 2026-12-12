@@ -295,3 +295,59 @@ def test_a_call_that_dies_keeps_its_hold_and_only_a_release_gives_it_back(conn) 
         "release credits nothing and hands the hold back")
     quota.reserve(conn, provider_id=PROVIDER, model_id=MODEL, tokens_in=200, tokens_out=0,
                   at=MOMENT)
+
+
+def test_a_token_ceiling_lands_on_the_token_window_not_the_request_window(conn) -> None:
+    """A 429 that names tokens per minute teaches the window the reservation checks for tokens.
+
+    Recording it as a request ceiling leaves the token window with no ceiling at all: every call
+    passes locally and the provider refuses the next one, which is the call this accounting exists
+    to avoid. The numbers are Groq's own, from the captures: 8000 tokens per minute, 30 requests.
+    """
+    from pipe.adapters.base import WireAnswer, http_error
+
+    tokens = http_error("groq", WireAnswer(status=429, raw=json.dumps({"error": {"message": (
+        "Rate limit reached for model `openai/gpt-oss-120b` in organization `org_x` service tier "
+        "`on_demand` on tokens per minute (TPM): Limit 8000, Used 7345, Requested 1050. Please try "
+        "again in 3.4s.")}}), headers={"retry-after": "3"}))
+    assert tokens.window_kind == "tokens_per_minute" and tokens.window_limit == 8000
+    learned = quota.learn_refusal(conn, provider_id=PROVIDER, model_id=MODEL, error=tokens,
+                                  at=MOMENT)
+    assert [entry["window_kind"] for entry in learned] == ["minute"], learned
+    token_window = db.q1(conn, "SELECT * FROM quota_state WHERE provider_id = %s AND model_id = %s "
+                               "AND window_kind = 'minute'", (PROVIDER, MODEL))
+    assert token_window["limit"] == 8000
+    assert db.q1(conn, "SELECT * FROM quota_state WHERE provider_id = %s AND model_id = %s "
+                       "AND window_kind = 'minute_requests'", (PROVIDER, MODEL)) is None, (
+        "a token ceiling is not a request ceiling")
+
+    requests = http_error("groq", WireAnswer(status=429, raw=json.dumps({"error": {"message": (
+        "Rate limit reached for model `openai/gpt-oss-120b` in organization `org_x` service tier "
+        "`on_demand` on requests per minute (RPM): Limit 30, Used 30, Requested 1.")}})))
+    learned = quota.learn_refusal(conn, provider_id=PROVIDER, model_id=MODEL, error=requests,
+                                  at=MOMENT)
+    assert [entry["window_kind"] for entry in learned] == ["minute_requests"], learned
+    request_window = db.q1(conn, "SELECT * FROM quota_state WHERE provider_id = %s AND "
+                                 "model_id = %s AND window_kind = 'minute_requests'",
+                           (PROVIDER, MODEL))
+    assert request_window["limit"] == 30
+    token_window = db.q1(conn, "SELECT * FROM quota_state WHERE provider_id = %s AND model_id = %s "
+                               "AND window_kind = 'minute'", (PROVIDER, MODEL))
+    assert token_window["limit"] == 8000, "the token ceiling is not overwritten by a request ceiling"
+
+
+def test_a_learned_token_ceiling_is_what_makes_the_driver_wait(conn) -> None:
+    """End to end on the two halves: the ceiling a refusal teaches is the one pace() reads."""
+    from pipe import bakeoff
+    from pipe.adapters.base import WireAnswer, http_error
+
+    refusal = http_error("groq", WireAnswer(status=429, raw=json.dumps({"error": {"message": (
+        "Rate limit reached for model `openai/gpt-oss-120b` on tokens per minute (TPM): "
+        "Limit 8000, Used 8000, Requested 1050.")}}), headers={"retry-after": "20"}))
+    quota.learn_refusal(conn, provider_id=PROVIDER, model_id=MODEL, error=refusal, at=MOMENT)
+    db.x(conn, 'UPDATE quota_state SET used = 8000, resets_at = %s WHERE provider_id = %s '
+               "AND model_id = %s AND window_kind = 'minute'",
+         (MOMENT + timedelta(seconds=20), PROVIDER, MODEL))
+    waits: list[float] = []
+    waited = bakeoff.pace(conn, PROVIDER, MODEL, now=lambda: MOMENT, sleep=waits.append)
+    assert waited > 0 and waits and waits[0] <= 65.0, (waited, waits)
