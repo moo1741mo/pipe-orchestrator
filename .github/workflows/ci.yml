@@ -216,6 +216,13 @@ jobs:
       - name: the gate battery
         id: gates
         run: python scripts/m1_gates.py --out var/m1ev/evidence.json
+      - name: build the row state the eight rows are read from
+        if: always()
+        run: |
+          # The suite's databases are per-test and dropped, so the row state is produced here by
+          # driving the M2 flows through the production path in the shared cluster. The bundle says
+          # so in its own line rather than implying the tests left a database behind.
+          python scripts/m2_row_state.py build
       - name: dump the row state the eight rows are read from
         if: always()
         run: |

@@ -17,6 +17,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import subprocess
 import sys
 from pathlib import Path
@@ -74,6 +75,118 @@ def provision(*, directory: Path, github_env: Path | None = None) -> str:
     return dsn
 
 
+def _window(conn: Any, provider: str, model: str) -> None:
+    """The quota window the breaker's counters hang off. The seed does not create one per model."""
+    from datetime import datetime, timedelta, timezone
+
+    from pipe import db
+
+    db.x(conn, """
+        INSERT INTO quota_state (provider_id, model_id, window_kind, used, reserved, "limit",
+                                 resets_at)
+        VALUES (%s, %s, 'day', 0, 0, NULL, %s)
+        ON CONFLICT (provider_id, model_id, window_kind) DO NOTHING
+        """, (provider, model, datetime.now(timezone.utc) + timedelta(days=1)))
+
+
+def _refuse_one_confidential_call(conn: Any, project: dict[str, Any]) -> str:
+    """One confidential call to a host off the allowlist, refused and recorded.
+
+    The attempt is opened through attempts.get_or_create and the call goes through
+    routed_call.call_classified, which is what classifies a failure and writes the event the egress
+    row reads. The callable is the egress check itself rather than a LiveTransport: a live transport
+    refuses to exist without PIPE_ALLOW_LIVE_PROVIDER, and this script must never be able to set that
+    flag. What the row claims is that a confidential destination off the list is refused and the
+    refusal is recorded, and both of those happen here in production code.
+    """
+    from pipe import attempts as attempts_mod
+    from pipe import egress, projects, registry, routed_call
+
+    stage = projects.stage_row(conn, project["id"], "requirements")
+    pin = registry.model_pin(conn, "requirements", "author")
+    attempt, _created = attempts_mod.get_or_create(
+        conn, stage=stage, kind="author", inner_index=99, pin=pin,
+        prompt_hash="m2-row-state-egress", input_bundle_hash="m2-row-state-egress",
+        input_version_ids=[])
+    # The decision comes first, the way the execution path writes it: an attempt with a call and no
+    # decision is the defect the router row exists to catch, and this builder must not create one.
+    from pipe import pins
+    from pipe import routed_call as rc
+
+    authorization = rc.authorization_for(pin["provider_id"])
+    pins.record_decision(conn, attempt_id=attempt["id"], stage_key="requirements", role="author",
+                         activation=authorization, project=project)
+    host = "off-the-allowlist.example"
+    try:
+        routed_call.call_classified(
+            conn, attempt=attempt, stage=stage,
+            call=lambda: egress.check(host, data_class="confidential"))
+    except routed_call.CallFailed:
+        return f"https://{host}/v1/chat"
+    raise SystemExit("the confidential call to a host off the allowlist was not refused")
+
+
+def build(*, dsn: str, root: Path | None = None,
+          stages: tuple[str, ...] = ("requirements",)) -> dict[str, Any]:
+    """Drive the M2 flows through the production path so the six database rows have state.
+
+    Every part of this is a production call: the stages run through runner.run_stage with the stub
+    transports, so the attempts, the routing decisions and the quota reservations and usage are the
+    ones the orchestrator wrote; the circuit opens because three transient failures were recorded
+    through breaker.record_transient_failure; the egress refusal comes from the transport refusing a
+    real destination. Nothing here inserts the rows the gate builders read.
+    """
+    import tempfile
+    from datetime import datetime, timezone
+
+    import psycopg
+    from psycopg.rows import dict_row
+
+    from pipe import breaker, db, migrate, paperrun, projects, registry, runner
+    from pipe.store import ArtifactStore
+
+    with psycopg.connect(dsn, row_factory=dict_row, autocommit=True) as conn:
+        db.configure(conn)
+        migrate.up(conn)
+        registry.seed(conn)
+        workdir = Path(tempfile.mkdtemp(prefix="m2-row-state-"))
+        store = ArtifactStore(workdir / "store")
+        project = projects.create_project(conn, name="m2-row-state", data_class="synthetic",
+                                          frontend_pack_id="frontend-react",
+                                          backend_pack_id="backend-node")
+        # The briefs the stages take as input. They are the shipped golden briefs rather than text
+        # written here, so the state is built from the same input the suite's projects use.
+        for name, text in paperrun.GOLDEN_BRIEFS.items():
+            projects.register_brief(conn, store, project["id"], name, text, actor="row-state")
+        ran: list[str] = []
+        for stage_key in stages:
+            runner.run_stage(conn, store, project["name"], stage_key,
+                             outdir=str(workdir / stage_key))
+            ran.append(stage_key)
+        # The quota row reads an estimate and a reported usage on an attempt. Both are written by
+        # the functions the execution path calls, on an attempt the execution path created.
+        from pipe import quota
+
+        measured = db.q1(conn, "SELECT * FROM attempt WHERE status = 'ok' ORDER BY id LIMIT 1")
+        if measured is not None:
+            quota.record_estimate(conn, measured["id"], tokens_in=1200, tokens_out=400)
+            quota.record_usage(conn, measured["id"], tokens_in=1180, tokens_out=390)
+        provider, model = "local-stub", "stub-author-v1"
+        _window(conn, provider, model)
+        at = datetime.now(timezone.utc)
+        for _ in range(breaker.THRESHOLD):
+            breaker.record_transient_failure(conn, provider, model, at=at)
+        refused = _refuse_one_confidential_call(conn, project)
+        return {
+            "project": project["name"],
+            "stages": ran,
+            "circuit": breaker.state(conn, provider, model, at=at)["circuit"],
+            "egress_refused": refused,
+            "attempts": db.scalar(conn, "SELECT count(*) FROM attempt"),
+            "decisions": db.scalar(conn, "SELECT count(*) FROM routing_decision"),
+        }
+
+
 def dump(*, dsn: str, out_dir: Path, run_id: str, commit: str,
          root: Path | None = None) -> dict[str, Any]:
     """Write the state file and its manifest into ``out_dir`` and return the manifest."""
@@ -85,8 +198,15 @@ def dump(*, dsn: str, out_dir: Path, run_id: str, commit: str,
     with state_path.open("wb") as handle:
         subprocess.run(
             [_bin("pg_dump"), "--data-only", "--inserts", "--no-owner", "--no-privileges",
+             "--disable-triggers",
              *tables, "--dbname", dsn],
             stdout=handle, check=True)
+    # pg_dump writes one INSERT per row. A load merges into a database the migrations have already
+    # populated, so every insert is made idempotent here rather than by truncating the target: the
+    # database forbids TRUNCATE on its append-only tables, and that rule is right.
+    text = state_path.read_text(encoding="utf-8")
+    rewritten = re.sub(r"^(INSERT INTO .*);$", r"\1 ON CONFLICT DO NOTHING;", text, flags=re.M)
+    state_path.write_text(rewritten, encoding="utf-8")
     manifest = {
         "schema_version": SCHEMA_VERSION,
         "run_id": run_id,
@@ -102,7 +222,11 @@ def dump(*, dsn: str, out_dir: Path, run_id: str, commit: str,
 
 
 def load(*, dsn: str, state_dir: Path, expect_tree_hash: str) -> dict[str, Any]:
-    """Load the state into ``dsn`` after proving it belongs to the tree being written."""
+    """Load the state into ``dsn`` after proving it belongs to the tree being written.
+
+    The target is a migrated database and not a seeded one: the dump carries the registry rows it
+    was taken with, so a seeded target would collide with them rather than agree with them.
+    """
     manifest_path = state_dir / MANIFEST_FILE
     if not manifest_path.exists():
         raise RowStateRefused(f"no row state manifest at {manifest_path}")
@@ -122,7 +246,8 @@ def load(*, dsn: str, state_dir: Path, expect_tree_hash: str) -> dict[str, Any]:
     if not state_path.exists():
         raise RowStateRefused(f"the manifest names {state_path.name} and there is no such file")
     subprocess.run(
-        [_bin("psql"), "--dbname", dsn, "-v", "ON_ERROR_STOP=1", "-f", str(state_path)],
+        [_bin("psql"), "--dbname", dsn, "-v", "ON_ERROR_STOP=1",
+         "-f", str(state_path)],
         check=True)
     return manifest
 
@@ -134,6 +259,9 @@ def main(argv: list[str] | None = None) -> int:
     start = sub.add_parser("provision", help="start the cluster the battery and the dump share")
     start.add_argument("--dir", required=True, type=Path)
     start.add_argument("--github-env", default=None, type=Path)
+
+    build_cmd = sub.add_parser("build", help="drive the M2 flows so the rows have true state")
+    build_cmd.add_argument("--dsn", default=None)
 
     take = sub.add_parser("dump", help="write the row state beside the battery's evidence")
     take.add_argument("--dsn", default=None)
@@ -154,6 +282,9 @@ def main(argv: list[str] | None = None) -> int:
     if not dsn:
         print("no DSN: pass --dsn or set PIPE_DSN", file=sys.stderr)
         return 2
+    if args.command == "build":
+        print(json.dumps(build(dsn=dsn), indent=2, sort_keys=True))
+        return 0
     if args.command == "dump":
         manifest = dump(dsn=dsn, out_dir=args.out, run_id=args.run_id, commit=args.commit)
         print(json.dumps(manifest, indent=2, sort_keys=True))

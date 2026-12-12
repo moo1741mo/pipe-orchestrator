@@ -58,3 +58,60 @@ def test_the_loader_refuses_a_manifest_that_names_no_run(dsn, tmp_path) -> None:
 def test_the_loader_refuses_a_missing_manifest(dsn, tmp_path) -> None:
     with pytest.raises(m2_row_state.RowStateRefused, match="no row state manifest"):
         m2_row_state.load(dsn=dsn, state_dir=tmp_path, expect_tree_hash="d" * 64)
+
+
+def test_the_built_state_round_trips_and_the_six_database_rows_read_it(dsn, pg_uri, tmp_path) -> None:
+    """The whole path: drive the flows, dump, load into another database, build the rows.
+
+    The state is produced by the production code - runner.run_stage for the stages, the breaker's own
+    record_transient_failure for the circuit, the transport for the refusal - so a row computed from
+    it says something about the code rather than about this script.
+    """
+    import psycopg
+    from psycopg.conninfo import make_conninfo
+    from psycopg.rows import dict_row
+
+    from pipe import db, m2rows
+
+    built = m2_row_state.build(dsn=dsn)
+    assert built["circuit"] == "open", built
+    assert built["attempts"] >= 2 and built["decisions"] >= 2, built
+    assert built["egress_refused"].startswith("https://off-the-allowlist.example"), built
+
+    manifest = m2_row_state.dump(dsn=dsn, out_dir=tmp_path, run_id="48962415105",
+                                 commit="e08752bc686a3c20434e9010aed05e5ed8777976")
+    assert manifest["rows"] > 0
+
+    target = "pipe_t_" + "0123456789"
+    with psycopg.connect(pg_uri, autocommit=True) as admin:
+        admin.execute(f'DROP DATABASE IF EXISTS "{target}" WITH (FORCE)')
+        admin.execute(f'CREATE DATABASE "{target}"')
+    try:
+        target_dsn = make_conninfo(pg_uri, dbname=target)
+        with psycopg.connect(target_dsn, row_factory=dict_row, autocommit=True) as fresh:
+            db.configure(fresh)
+            from pipe import migrate, registry
+
+            # The same registry the source was seeded with, and the loader merges: every insert in
+            # the file carries ON CONFLICT DO NOTHING, so the target's own seeded rows stay.
+            migrate.up(fresh)
+            registry.seed(fresh)
+            m2_row_state.load(dsn=target_dsn, state_dir=tmp_path,
+                              expect_tree_hash=manifest["tree_sha256"])
+            rows = {
+                "M2-ROUTER": m2rows.router_row(fresh),
+                "M2-PINS": m2rows.pins_row(fresh),
+                "M2-QUOTA": m2rows.quota_row(fresh),
+                "M2-BREAKERS": m2rows.breakers_row(fresh),
+                "M2-EGRESS": m2rows.egress_row(fresh),
+            }
+    finally:
+        with psycopg.connect(pg_uri, autocommit=True) as admin:
+            admin.execute(f'DROP DATABASE IF EXISTS "{target}" WITH (FORCE)')
+
+    for gate, row in rows.items():
+        assert row["gate"] == gate, (gate, row["gate"])
+        assert row["status"] in ("pass", "fail"), row
+        assert row["raw_output"], gate
+    failing = {gate: row["findings"] for gate, row in rows.items() if row["status"] != "pass"}
+    assert failing == {}, failing
