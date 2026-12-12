@@ -10,6 +10,8 @@ from __future__ import annotations
 
 import json
 
+import pytest
+
 from pipe import adapters, db, m2stage, paths, quota
 
 
@@ -484,7 +486,7 @@ def _rows_for_every_gate(*, tree_hash: str | None = None) -> list[dict]:
     tree_hash = tree_hash or selfbundle.source_tree(paths.ROOT)["tree_sha256"]
     return [{"gate": gate["id"], "version": gate["version"], "name": gate["name"],
              "status": "pass", "raw_output": f"{gate['id']}: recorded by the test",
-             "source_tree_hash": tree_hash}
+             "source": "state", "source_tree_hash": tree_hash}
             for gate in m2stage.gate_set()["gates"]]
 
 
@@ -532,3 +534,14 @@ def test_the_m2_bundle_names_what_this_stage_did_not_measure(conn, store):
     assert "test_scenario2_an_external_attempt_is_recorded_and_fails_the_canary" in unmeasured
     assert "test_scenario2_the_permitted_loopback_call_succeeds_and_registers" in unmeasured
     assert selfbundle.source_tree(paths.ROOT)["tree_sha256"] == result["tree"]["tree_sha256"]
+
+
+def test_a_row_that_cannot_say_where_its_numbers_came_from_is_refused(conn, store):
+    """A row whose source is missing or invented is a row a reader has to guess about."""
+    from pipe import m2stage, selfbundle
+
+    for bad in (None, "", "somewhere"):
+        rows = _rows_for_every_gate()
+        rows[0]["source"] = bad
+        with pytest.raises(selfbundle.BundleError, match="names no source"):
+            m2stage.build(conn, store, rows=rows, checklist=[], asks=[])

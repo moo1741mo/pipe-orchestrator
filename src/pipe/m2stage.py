@@ -91,6 +91,10 @@ def _evidence(rows: list[dict[str, Any]], *, tree_hash: str,
     moment = datetime.now(timezone.utc).isoformat()
     items: list[dict[str, Any]] = []
     for row in rows:
+        if str(row.get("source") or "") not in ("state", "tree", "capture"):
+            raise BundleError(
+                f"{row.get('gate')} names no source for its numbers: a row whose numbers cannot be "
+                "traced to the run's state, the tree or the run's capture is not recordable")
         items.append({
             "id": row["gate"], "version": int(row.get("version") or 1),
             "name": row["name"], "command": f"pipe m2 rows --gate {row['gate']}",

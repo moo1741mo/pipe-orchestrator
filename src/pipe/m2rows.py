@@ -61,6 +61,36 @@ def _table(rows: list[dict[str, Any]], tolerances: dict[str, dict[str, Any]]) ->
     return "\n".join(lines)
 
 
+SOURCE_MEANING = {
+    "state": ("the run's own state: the tables the battery wrote, dumped beside its evidence and "
+              "loaded into a migrated database"),
+    "tree": "the frozen tree: recorded fixtures replayed in process, no database and no network",
+    "capture": ("the run's canary capture: traces the canary job wrote, classified by "
+                "src/pipe/canary.py"),
+}
+
+
+def _with_source(kind: str) -> Any:
+    """Mark a row with where its numbers came from, in the row's own output.
+
+    A reader who cannot tell a constructed scenario from a live capture will read one as the other,
+    and the bundle is the artifact that gets signed, so the fact belongs in the row rather than in
+    the command that printed it.
+    """
+    def decorate(builder: Any) -> Any:
+        def wrapped(*args: Any, **kwargs: Any) -> dict[str, Any]:
+            row = builder(*args, **kwargs)
+            line = f"source: {kind} - {SOURCE_MEANING[kind]}"
+            row["source"] = kind
+            row["raw_output"] = line + "\n" + str(row.get("raw_output") or "")
+            return row
+        wrapped.__name__ = getattr(builder, "__name__", "row")
+        wrapped.__doc__ = getattr(builder, "__doc__", None)
+        return wrapped
+    return decorate
+
+
+@_with_source("state")
 def quota_row(conn: psycopg.Connection, *, tolerance: Any) -> dict[str, Any]:
     """The M2-QUOTA row: the tolerances, every judged call, and what could not be counted.
 
@@ -155,6 +185,7 @@ CANARY_EXPECTATIONS = {
 }
 
 
+@_with_source("capture")
 def canary_row(capture: dict[str, Any]) -> dict[str, Any]:
     """The M2-CANARY row, assembled from the harness's own per-scenario answers.
 
@@ -240,6 +271,7 @@ PINS_GATE_ID = "M2-PINS"
 ROUTER_VERSION = 1
 
 
+@_with_source("state")
 def egress_row(conn: psycopg.Connection, root: Any = None) -> dict[str, Any]:
     """The M2-EGRESS row: what the allowlist grants, where each grant comes from, and the refusals.
 
@@ -304,6 +336,7 @@ def egress_row(conn: psycopg.Connection, root: Any = None) -> dict[str, Any]:
     }
 
 
+@_with_source("state")
 def pins_row(conn: psycopg.Connection) -> dict[str, Any]:
     """The M2-PINS row: every pin is a row with its provenance, and every attempt names its route.
 
@@ -368,6 +401,7 @@ PACKER_GATE_ID = "M2-PACKER"
 ROUTER_GATE_ID = "M2-ROUTER"
 
 
+@_with_source("state")
 def router_row(conn: psycopg.Connection) -> dict[str, Any]:
     """The M2-ROUTER row: one decision per attempt, naming the model the attempt used.
 
@@ -455,6 +489,7 @@ def packer_findings(record: dict[str, Any], protected_keys: list[str],
     return findings
 
 
+@_with_source("tree")
 def packer_row(items: list[Any], budget: int, *, summarise: Any = None) -> dict[str, Any]:
     """The M2-PACKER row: what the model saw, and that no protected content was cut to fit.
 
@@ -505,6 +540,7 @@ def packer_row(items: list[Any], budget: int, *, summarise: Any = None) -> dict[
 ADAPTERS_GATE_ID = "M2-ADAPTERS"
 
 
+@_with_source("tree")
 def adapters_row(*, implemented: Any, build: Any, parser: Any = None) -> dict[str, Any]:
     """The M2-ADAPTERS row: each adapter's recorded cases, replayed, and every failure classified.
 
@@ -578,6 +614,7 @@ def adapters_row(*, implemented: Any, build: Any, parser: Any = None) -> dict[st
 BREAKERS_GATE_ID = "M2-BREAKERS"
 
 
+@_with_source("state")
 def breakers_row(conn: psycopg.Connection) -> dict[str, Any]:
     """The M2-BREAKERS row: every open circuit names its time and its failures, and none is a guess.
 
