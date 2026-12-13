@@ -1,9 +1,9 @@
 {
   "workflow": "ci",
   "job": "canary",
-  "run_id": "49115739003",
+  "run_id": "49125330072",
   "run_attempt": "1",
-  "commit": "9850a6c6b761479beb144e64fe21b386cf5a414c",
+  "commit": "9a1b26927d99c158af8eac9b8f7ee02772d85e42",
   "status": "passed",
   "precheck": "passed",
   "canary_step": "success",
