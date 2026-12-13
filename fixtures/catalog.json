@@ -151,7 +151,10 @@
       "rule": "Flags unquantified \u201cfast\u201d, \u201cuser-friendly\u201d, \u201cintuitive\u201d, \u201cscalable\u201d, \u201crobust\u201d, \u201cseamless\u201d, \u201cmodern\u201d, \u201csecure\u201d, \u201cetc.\u201d, \u201cand/or\u201d, \u201cas needed\u201d, \u201cappropriate\u201d, \u201cTBD\u201d",
       "blocking": true,
       "blocking_raw": "Yes",
-      "version": 1
+      "command": ["/usr/bin/python3", "-I", "-B", "/work/gates/g1_03_vague_words.py", "--prd", "/work/prd.json"],
+      "parser": "json",
+      "version": 2,
+      "version_reason": "M4: the placeholder is replaced by the real producer. v1 was the placeholder string pipe-gate G1-03 --stage requirements, which no executable ever provided; v2 names the sandboxed producer that lints the PRD for the catalogue's own banned terms."
     },
     {
       "id": "G1-04",

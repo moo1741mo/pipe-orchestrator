@@ -16,6 +16,7 @@ ROOT = Path(__file__).resolve().parents[1]
 STUB_FILES = ROOT / 'fixtures/stubs/requirements/files'
 CONTROL = ROOT / 'fixtures/m4/plants/clean/prd.json'
 PLANT = ROOT / 'fixtures/m4/plants/g1_01_missing_roles/prd.json'
+DECLARED = [('G1-01', 2), ('G1-02', 2), ('G1-03', 2)]
 
 
 def _tool_version() -> str:
@@ -39,7 +40,7 @@ def test_the_stage_one_artifact_passes_g1_01_in_the_live_dispatcher(conn, store,
     result = _run(conn, store, project, tmp_path, CONTROL)
     rows = gates.results_for_bundle(conn, result['bundle_id'])
     by_id = {row['gate_def_id']: row for row in rows}
-    assert sorted((row['gate_def_id'], row['gate_def_version']) for row in rows) == [('G1-01', 2), ('G1-02', 2)]
+    assert sorted((row['gate_def_id'], row['gate_def_version']) for row in rows) == DECLARED
     row = by_id['G1-01']
     assert row['status'] == 'pass' and row['exit_code'] == 0
     assert row['runtime_argv'] is None or row['runtime_argv'] == row['runtime_argv']
@@ -54,10 +55,11 @@ def test_the_plant_is_refused_by_the_live_gate_and_review_cannot_pass(conn, stor
         projects.register_brief(conn, store, second['id'], name, text, actor='test')
     result = _run(conn, store, second, tmp_path, PLANT)
     rows = {row['gate_def_id']: row for row in gates.results_for_bundle(conn, result['bundle_id'])}
-    assert sorted(rows) == ['G1-01', 'G1-02']
+    assert sorted(rows) == ['G1-01', 'G1-02', 'G1-03']
     row = rows['G1-01']
     assert row['status'] == 'fail' and row['exit_code'] == 1
     assert rows['G1-02']['status'] == 'pass', 'the criteria gate must not fire on a missing section'
+    assert rows['G1-03']['status'] == 'pass', 'the vague-word lint must not fire on a missing section'
     finding, = gates.findings_for(conn, row['id'])
     assert finding['rule_id'] == 'G1-01'
     assert finding['location'] == 'prd.json#/roles'

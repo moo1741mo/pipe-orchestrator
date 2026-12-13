@@ -34,6 +34,10 @@ CASES = {
                     PLANTS / 'clean/prd.json', []),
     'g1-02-plant': ('gates/g1_02_testable_criteria.py', ['--prd', '/work/prd.json'],
                     PLANTS / 'g1_02_untestable_criterion/prd.json', []),
+    'g1-03-clean': ('gates/g1_03_vague_words.py', ['--prd', '/work/prd.json'],
+                    PLANTS / 'clean/prd.json', []),
+    'g1-03-plant': ('gates/g1_03_vague_words.py', ['--prd', '/work/prd.json'],
+                    PLANTS / 'g1_03_vague_criterion/prd.json', []),
 }
 
 

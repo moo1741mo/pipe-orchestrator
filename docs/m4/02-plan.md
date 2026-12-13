@@ -248,3 +248,10 @@ is `fail`, and the recorded code is `native or 1`, so a producer exit of 0 becom
 process exit outside the declared diagnosis codes is `error`, never `fail`; and a clean exit with no
 findings is `pass`. So the producer's exit code says whether the tool ran, and the recorded status
 says what the gate decided.
+
+## G1-03 evidence, as built
+
+- Producer: `gates/g1_03_vague_words.py`, run as `/usr/bin/python3 -I -B /work/gates/g1_03_vague_words.py --prd /work/prd.json`.
+- Rule: the catalogue's own thirteen terms, matched on word boundaries. A term is unquantified when no digit appears in the same string; the same term beside a number is left alone, because the rule is about vagueness rather than about the word. This is a lexical rule and the evidence says so rather than implying semantic judgement.
+- Plant: `fixtures/m4/plants/g1_03_vague_criterion/prd.json`, derived from the control by one replacement, S2's criteria set to a Given/When/Then sentence containing `user-friendly` and no digit anywhere. It trips G1-03 only: G1-02 passes because the sentence keeps the Given/When/Then shape, G1-01 passes because the section is present and well typed, and G1-04 cannot fire because there is no number for it to judge.
+- Refusal: one finding, `rule_id` G1-03, location `prd.json#/stories/1/criteria/0`, message naming the term and quoting the string. Recorded status fail, recorded exit_code 1, `blocking_failures ['G1-03']`, and `review.record_review` refuses with "blocking gates did not pass".

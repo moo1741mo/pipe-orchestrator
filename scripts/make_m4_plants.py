@@ -24,6 +24,12 @@ PLANT_SPECS: dict[str, dict] = {
     'g1_02_untestable_criterion': {
         'set': {'path': ['stories', 0, 'criteria'], 'value': ['Works correctly.']},
     },
+    # No digit anywhere in the replacement, so G1-04's numeric check cannot also fire.
+    'g1_03_vague_criterion': {
+        'set': {'path': ['stories', 1, 'criteria'],
+                'value': ['Given an operator, when the list opens, then the interface is '
+                          'user-friendly.']},
+    },
 }
 
 
