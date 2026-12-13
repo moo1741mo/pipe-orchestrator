@@ -290,7 +290,8 @@ def test_the_first_file_fault_point_fires_after_exactly_one_file(conn, store, pr
             seen.append(int(db.scalar(conn, "SELECT count(*) FROM artifact_version")))
 
     monkeypatch.setattr(runner_mod, "_fault_point", record)
-    runner_mod.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner_mod.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path),
+                         replay_gates_for_test=True)
     assert seen and seen[0] == 1, (
         "the first time the point fires, exactly one file has been stored; with the comparison "
         f"flipped it fires after the last file instead: {seen}")

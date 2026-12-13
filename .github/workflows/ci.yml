@@ -412,6 +412,26 @@ jobs:
         run: |
           mkdir -p ci-artifacts/fast-gates
           python -m pytest --junitxml=ci-artifacts/fast-gates/junit.xml
+      - name: regenerate the unsigned M3 toy evidence on this source
+        id: m3-evidence
+        run: |
+          set -eu
+          test -x /usr/bin/strace
+          output="${RUNNER_TEMP}/m3-toy-evidence"
+          test ! -e "$output"
+          mkdir -p "$output"
+          tree=$(python -c 'from pipe import paths,selfbundle; print(selfbundle.source_tree(paths.ROOT)["tree_sha256"])')
+          PIPE_M3_EVIDENCE="$output/sidecars" python -m pytest -q tests/test_m3_*.py --junitxml="$output/junit.xml"
+          python scripts/m3_evidence.py --dir "$output/sidecars" --junit "$output/junit.xml" \
+            --out "$output/receipt.json" --source-commit "$GITHUB_SHA" --source-tree-sha256 "$tree"
+      - name: retain same-source unsigned M3 evidence
+        if: always() && steps.m3-evidence.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: m3-toy-evidence-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/m3-toy-evidence
+          if-no-files-found: error
+          retention-days: 30
       - name: claims - M1-CLAIMS
         run: python scripts/verify_claims.py --changelog fixtures/m1_changelog.json --junit ci-artifacts/fast-gates/junit.xml
       # M1-CHECKLIST moved to signature time: inside the battery it required the committed run

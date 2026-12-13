@@ -153,7 +153,10 @@ def test_decoded_network_capture_distinguishes_isolation_from_loopback_control(t
         listener.bind(('127.0.0.1', 0))
         listener.listen()
         address = listener.getsockname()
-        plant = f'import socket; s=socket.socket(); s.connect({address!r})'
+        off_namespace = ('192.0.2.1', 80)  # RFC 5737, no real public service or host-side dial.
+        dial = 'import socket; s=socket.socket(); s.connect_ex({!r}); s.close()'
+        loopback = dial.format(address)
+        both = loopback + '; ' + dial.format(off_namespace)
         sandbox_drive = (
             'import sys; from pathlib import Path; from pipe import gate_sandbox; '
             'r=gate_sandbox.run(["/usr/bin/python3", "-I", "-B", "-c", sys.argv[1]], Path(sys.argv[2])); '
@@ -162,22 +165,31 @@ def test_decoded_network_capture_distinguishes_isolation_from_loopback_control(t
         import sys
 
         drives = {
-            'isolated': [sys.executable, '-c', sandbox_drive, plant, str(tmp_path)],
-            'no-isolation-loopback-only': ['/usr/bin/python3', '-I', '-B', '-c', plant],
+            'isolated': [sys.executable, '-c', sandbox_drive, both, str(tmp_path)],
+            'no-isolation-loopback-only': ['/usr/bin/python3', '-I', '-B', '-c', loopback],
         }
         evidence = {}
         for name, argv in drives.items():
             raw = tmp_path / f'{name}.trace'
             run = subprocess.run(['/usr/bin/strace', '-f', '-s', '256', '-e', 'trace=connect',
                                   '-o', str(raw), *argv], check=False, capture_output=True, timeout=15)
-            attempts = [c for c in canary.parse_trace(raw.read_text()) if c.address == address[0]
-                        and c.port == address[1]]
-            assert len(attempts) == 1, raw.read_text()
-            evidence[name] = (attempts[0].destination, attempts[0].result, run.returncode)
-        assert evidence['isolated'][0] == evidence['no-isolation-loopback-only'][0]
-        assert any(code in evidence['isolated'][1] for code in ('ECONNREFUSED', 'ENETUNREACH'))
-        assert evidence['isolated'][2] != 0
-        assert evidence['no-isolation-loopback-only'][1] == '0'
-        assert evidence['no-isolation-loopback-only'][2] == 0
-        m3_evidence('sandbox-network', {'decoded': evidence, 'scope': 'per-process; no aggregate claim',
-                                       'raw_traces': {n: (tmp_path / f'{n}.trace').read_text() for n in drives}})
+            assert run.returncode == 0, run.stderr
+            targets = [address, off_namespace] if name == 'isolated' else [address]
+            attempts = [c for c in canary.parse_trace(raw.read_text()) if (c.address, c.port) in targets]
+            assert [(c.address, c.port) for c in attempts] == targets, raw.read_text()
+            assert len({c.pid for c in attempts}) == 1, 'the isolated probes must share the very same process'
+            evidence[name] = [{'destination': c.destination, 'kernel_result': c.result, 'pid': c.pid}
+                              for c in attempts]
+        inside, outside = evidence['isolated']
+        control, = evidence['no-isolation-loopback-only']
+        assert inside['destination'] == control['destination']
+        assert inside['kernel_result'].startswith('-1 ECONNREFUSED')
+        assert outside['kernel_result'].startswith('-1 ENETUNREACH')
+        assert control['kernel_result'] == '0'
+        m3_evidence('sandbox-network', {
+            'decoded': evidence, 'scope': 'per-process; no aggregate claim',
+            'interpretation': ('The loopback pair proves separate network stacks: the same listener is reachable '
+                               'without isolation. The non-loopback documentation address proves the isolated '
+                               'process has no route there. No host-side non-loopback request was sent: that control '
+                               'would not discriminate on a host that has no route either.'),
+            'raw_traces': {n: (tmp_path / f'{n}.trace').read_text() for n in drives}})
