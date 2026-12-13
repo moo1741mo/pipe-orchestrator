@@ -5,11 +5,11 @@ project_name: golden-synthetic
 data_class: synthetic
 stage: qa_security
 outer_round: 1 of 3
-bundle_hash: 36cf5e832c05204767de8b8566fe188f454510fe9f645220de509ee186e58aae
+bundle_hash: bb3a47e47152c7ac2c2a8925247239c77b5ccc911bae55c6da4a713681f37520
 hash_rule: bundle_hash = sha256 over the candidate's sorted artifact versions (logical_name, version_no, content_hash), per plan 2.6/2.7; render_hash = sha256 of this rendered text and is stored on the bundle row, so timing text never moves bundle_hash
 input_brief: this stage takes none
 source_commit: <none recorded>
-source_tree: 24eb48f5339f1ddc0d8defb797f7666a223d2a7d3c1f0ac4e2e037749fbe4a61 (from the gate rows the bundle carries)
+source_tree: 79b9dc3b887ea1033dc2f94ab9132b4c2cb6b06b8d186849b957fd1f09de7d2c (from the gate rows the bundle carries)
 working_tree: <not recorded> (no source tree artifact on this bundle)
 providers: activated not recorded in this bundle (it names no commit); dormant (implemented, not activated) groq, local-escalation-author, local-stub, local-stub-critic, openrouter; terms reviewed groq, openrouter; terms draft, no owner review local-escalation-author, local-stub, local-stub-critic; the evidence is section 9, the token arithmetic section 10
 live_validation: none (replay-only evidence: every one of the 13 gate rows is a stub replay, so no command ran; the tree hash above is the tree the replay was recorded for, not a validated run)
@@ -20,14 +20,14 @@ rounds_so_far: 1 of 3
 round_source: outer_round is derived from the review rows for this stage (one row per review, highest round + 1 for the next bundle), not from a counter
 attempts:
 --- context reduction ---
-- attempt=e4621c06-5e34-56fd-b21d-3e1f7d697eb4 pack=f42bb988bccf reduced=no tokens=6123 removed=- summarised=- kept_protected=p1-packs
+- attempt=67f39793-d5a1-5eae-868b-312bfa204632 pack=a77f1b67da25 reduced=no tokens=6503 removed=- summarised=- kept_protected=p1-packs
 --- model deviations ---
 served calls in this round: 1 (live 0, stub 1, browser 0)
 deviating served calls: 0 (live 0, stub 0, browser 0)
 zero-deviation statement: no attempt in this round served a model other than the one it was pinned to, so there is no deviating served call to enumerate.
-- id=e4621c06-5e34-56fd-b21d-3e1f7d697eb4 kind=author round=1 inner=0 tier=T3 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=f42bb988bccf pinned=stub-author-v1@local-stub serving=stub-author-v1@local-stub transport=stub deviation=no prompt_hash=f42bb988bccf input_bundle_hash=fc7f9f6fd85c
+- id=67f39793-d5a1-5eae-868b-312bfa204632 kind=author round=1 inner=0 tier=T3 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=a77f1b67da25 pinned=stub-author-v1@local-stub serving=stub-author-v1@local-stub transport=stub deviation=no prompt_hash=a77f1b67da25 input_bundle_hash=5d5161edf195
 --- routing decision ---
-attempt e4621c06-5e34-56fd-b21d-3e1f7d697eb4 role author: refused
+attempt 67f39793-d5a1-5eae-868b-312bfa204632 role author: refused
   pin model: stub-author-v1, provider: local-stub, pinned on: 2026-12-05
   capabilities required: ['json_schema'], model declares: ['json_schema'], capability ok: True
   data class: synthetic, provider allows: ['public', 'synthetic'], data class ok: True
@@ -190,36 +190,144 @@ C7-13 | done | evidence: qa_security/asvs-checklist.json#L1 | reason: -
   ]
 }
 --- end requirements/agent_output.json ---
---- requirements/feasibility.json | v2 | kind=doc | status=submitted | sha256=fbdad85c9a14 | mode=full ---
+--- requirements/feasibility.json | v2 | kind=doc | status=submitted | sha256=e1b801e14c1d | mode=full ---
 {
   "flags": [
     {
-      "id": "F1",
-      "topic": "file upload",
-      "flag": "10 MB uploads need object storage and a scanning decision",
       "decision": "accept",
-      "note": "single bucket, size limit enforced at the edge"
+      "flag": "10 MB uploads need object storage and a scanning decision",
+      "id": "F1",
+      "note": "single bucket, size limit enforced at the edge",
+      "topic": "file upload"
     },
     {
-      "id": "F2",
-      "topic": "reporting",
-      "flag": "cross-tenant reporting was requested in the intake call",
       "decision": "scope out",
-      "note": "not in the confirmed requirements"
+      "flag": "cross-tenant reporting was requested in the intake call",
+      "id": "F2",
+      "note": "not in the confirmed requirements",
+      "topic": "reporting"
     },
     {
-      "id": "F3",
-      "topic": "stack",
-      "flag": "the client asked for a coming_soon mobile pack",
       "decision": "reject",
-      "note": "recorded as a waitlist request; web pair offered"
+      "flag": "the client asked for a coming_soon mobile pack",
+      "id": "F3",
+      "note": "recorded as a waitlist request; web pair offered",
+      "topic": "stack"
     }
   ]
 }
 --- end requirements/feasibility.json ---
---- requirements/prd.json | v2 | kind=doc | status=submitted | sha256=98f6cb4c1692 | mode=full ---
+--- requirements/prd.json | v2 | kind=doc | status=submitted | sha256=4f8931514994 | mode=full ---
 {
-  "project": "golden-synthetic",
+  "assumptions": [
+    {
+      "owner": "client",
+      "text": "Orders are never hard-deleted before the tax retention period."
+    }
+  ],
+  "entities": [
+    {
+      "name": "account",
+      "pii": [
+        "billing_email"
+      ],
+      "retention": "life of contract",
+      "tenant_key": true
+    },
+    {
+      "name": "order",
+      "pii": [],
+      "retention": "7 years (tax)",
+      "tenant_key": true
+    },
+    {
+      "name": "attachment",
+      "pii": [],
+      "retention": "2 years",
+      "tenant_key": true
+    }
+  ],
+  "feasibility": [
+    {
+      "decision": "accept",
+      "flag": "10 MB uploads need object storage and a scanning decision",
+      "id": "F1",
+      "note": "single bucket, size limit enforced at the edge",
+      "topic": "file upload"
+    },
+    {
+      "decision": "scope out",
+      "flag": "cross-tenant reporting was requested in the intake call",
+      "id": "F2",
+      "note": "not in the confirmed requirements",
+      "topic": "reporting"
+    },
+    {
+      "decision": "reject",
+      "flag": "the client asked for a coming_soon mobile pack",
+      "id": "F3",
+      "note": "recorded as a waitlist request; web pair offered",
+      "topic": "stack"
+    }
+  ],
+  "nfrs": {
+    "accessibility": "WCAG 2.2 AA",
+    "availability": "99.5% monthly",
+    "p95_latency_ms": 300,
+    "peak_concurrent_users": 50,
+    "retention": "see data inventory",
+    "rpo_minutes": 15,
+    "rto_minutes": 60
+  },
+  "non_goals": [
+    "No mobile application in release 1.",
+    "No payment processing; totals are recorded, not charged.",
+    "No multi-currency in release 1."
+  ],
+  "open_questions": [],
+  "permissions": [
+    {
+      "actions": [
+        "read",
+        "create",
+        "update"
+      ],
+      "entity": "order",
+      "role": "owner"
+    },
+    {
+      "actions": [
+        "read",
+        "create"
+      ],
+      "entity": "invoice",
+      "role": "owner"
+    },
+    {
+      "actions": [
+        "read",
+        "update"
+      ],
+      "entity": "order",
+      "role": "operator"
+    }
+  ],
+  "project": {
+    "name": "golden-synthetic",
+    "summary": "Order and invoice tracking for a cleaning company; synthetic."
+  },
+  "risks": [
+    {
+      "id": "R1",
+      "mitigation": "10 MB per file, enforced at the edge",
+      "risk": "receipt uploads outgrow the storage quota"
+    },
+    {
+      "id": "R2",
+      "mitigation": "retention is per entity and recorded in the data inventory",
+      "risk": "the tax retention rule differs per country"
+    }
+  ],
   "roles": [
     {
       "name": "owner",
@@ -238,73 +346,30 @@ C7-13 | done | evidence: qa_security/asvs-checklist.json#L1 | reason: -
       ]
     }
   ],
-  "entities": [
-    {
-      "name": "account",
-      "tenant_key": true,
-      "pii": [
-        "billing_email"
-      ],
-      "retention": "life of contract"
-    },
-    {
-      "name": "order",
-      "tenant_key": true,
-      "pii": [],
-      "retention": "7 years (tax)"
-    },
-    {
-      "name": "attachment",
-      "tenant_key": true,
-      "pii": [],
-      "retention": "2 years"
-    }
-  ],
+  "stack": {
+    "backend": "backend-node",
+    "frontend": "frontend-react"
+  },
   "stories": [
     {
-      "id": "S1",
-      "role": "owner",
-      "story": "As an owner I can create an order with a total in minor units and attach one file.",
       "criteria": [
         "Given a valid order payload, when the owner submits it, then the order is stored with status draft.",
         "Given a total of 0, when the owner submits it, then the request is rejected with 422."
-      ]
+      ],
+      "id": "S1",
+      "role": "owner",
+      "story": "As an owner I can create an order with a total in minor units and attach one file."
     },
     {
-      "id": "S2",
-      "role": "operator",
-      "story": "As an operator I can list my tenant's orders one page at a time.",
       "criteria": [
         "Given 60 orders, when the operator requests page 1 with page_size 20, then 20 rows and a next cursor are returned.",
         "Given an order from another tenant, when the operator requests it, then the response is 404."
-      ]
+      ],
+      "id": "S2",
+      "role": "operator",
+      "story": "As an operator I can list my tenant's orders one page at a time."
     }
-  ],
-  "nfrs": {
-    "p95_latency_ms": 300,
-    "availability": "99.5% monthly",
-    "rpo_minutes": 15,
-    "rto_minutes": 60,
-    "peak_concurrent_users": 50,
-    "retention": "see data inventory",
-    "accessibility": "WCAG 2.2 AA"
-  },
-  "non_goals": [
-    "No mobile application in release 1.",
-    "No payment processing; totals are recorded, not charged.",
-    "No multi-currency in release 1."
-  ],
-  "open_questions": [],
-  "assumptions": [
-    {
-      "text": "Orders are never hard-deleted before the tax retention period.",
-      "owner": "client"
-    }
-  ],
-  "stack": {
-    "frontend": "frontend-react",
-    "backend": "backend-node"
-  }
+  ]
 }
 --- end requirements/prd.json ---
 --- design/agent_output.json | v1 | kind=doc | status=submitted | sha256=af7ee95b38a1 | mode=full ---
@@ -1165,7 +1230,7 @@ provider groq: state reviewed, owner review docs/00-m0-decisions/15-terms-review
   training: Groq is not permitted to use Inputs or Outputs for training or fine-tuning any AI Model Services or other models, unless explicitly granted permission or instructed by Customer (services agreement section 4.2, read 2026-12-11)
   retention: not retained by default; reliability and abuse logs up to 30 days; batch files 30 days; fine-tuning data until deleted; Zero Data Retention available in Data Controls (data page, read 2026-12-11)
   quota: free tier: the account's own limits page is authoritative; the published table is the base
-  record docs/00-m0-decisions/11-owner-decisions-2026-12-09.md at 17e65a0c0b50, sha256 9669c02f1f7a
+  record docs/00-m0-decisions/11-owner-decisions-2026-12-09.md at 7fe68a8b7ecd, sha256 9669c02f1f7a
   the record on disk matches the row: yes
   the terms row and the provider row agree on the data classes: yes
   a live call would pass the terms gate today: yes
@@ -1173,7 +1238,7 @@ provider local-escalation-author: state draft, DRAFT, no owner review recorded; 
   training: no network: the escalation author is a local slot and never reaches a provider, so there are no terms to read
   retention: nothing leaves the process, so nothing is retained by anyone
   quota: no provider quota: the local slot spends nothing
-  record fixtures/provider_terms.json at 17e65a0c0b50, sha256 493a8bfbd968
+  record fixtures/provider_terms.json at 7fe68a8b7ecd, sha256 493a8bfbd968
   the record on disk matches the row: yes
   the terms row and the provider row agree on the data classes: yes
   a live call would be refused today by the terms gate: the terms table for 'local-escalation-author' is a draft: the owner's review is not recorded, and a builder reading terms is not the owner reviewing them
@@ -1181,7 +1246,7 @@ provider local-stub: state draft, DRAFT, no owner review recorded; terms read on
   training: no network: the stub adapter answers in process and never reaches a provider, so there are no terms to read
   retention: nothing leaves the process, so nothing is retained by anyone
   quota: no provider quota: the stub spends nothing
-  record fixtures/provider_terms.json at 17e65a0c0b50, sha256 493a8bfbd968
+  record fixtures/provider_terms.json at 7fe68a8b7ecd, sha256 493a8bfbd968
   the record on disk matches the row: yes
   the terms row and the provider row agree on the data classes: yes
   a live call would be refused today by the terms gate: the terms table for 'local-stub' is a draft: the owner's review is not recorded, and a builder reading terms is not the owner reviewing them
@@ -1189,7 +1254,7 @@ provider local-stub-critic: state draft, DRAFT, no owner review recorded; terms 
   training: no network: the stub adapter answers in process and never reaches a provider, so there are no terms to read
   retention: nothing leaves the process, so nothing is retained by anyone
   quota: no provider quota: the stub spends nothing
-  record fixtures/provider_terms.json at 17e65a0c0b50, sha256 493a8bfbd968
+  record fixtures/provider_terms.json at 7fe68a8b7ecd, sha256 493a8bfbd968
   the record on disk matches the row: yes
   the terms row and the provider row agree on the data classes: yes
   a live call would be refused today by the terms gate: the terms table for 'local-stub-critic' is a draft: the owner's review is not recorded, and a builder reading terms is not the owner reviewing them
@@ -1197,7 +1262,7 @@ provider openrouter: state reviewed, owner review docs/00-m0-decisions/15-terms-
   training: OpenRouter's own terms say some models may store or train on inputs and that, where possible, OpenRouter has opted out; both pinned model pages were re-read on 2026-12-12 and state no model-level training or retention terms, so the per-model position is unread rather than closed; the pages list the serving providers with a privacy indicator each, which on Muse Ember 1.1 read Safety Retention for Google Vertex and Logs for Meta. Approved for synthetic and public only
   retention: account toggles observed 2026-12-12: free endpoints that train on request data ON, paid endpoints that train on request data OFF, free endpoints that publish prompts OFF, the one percent data discount OFF. Free-endpoint models may therefore retain and train on prompts and completions; the licence that grants is accepted because the data class is synthetic and public only, and no internal or confidential data may reach this provider. The per-model position stays unread: both pinned model pages were re-read on 2026-12-12 and state no model-level retention terms
   quota: free tier: 50 requests a day and 20 a minute for this account, measured; failed attempts count toward the daily 50
-  record docs/00-m0-decisions/14-openrouter-free-2026-12-10.md at 17e65a0c0b50, sha256 fe1b5c3fc4eb
+  record docs/00-m0-decisions/14-openrouter-free-2026-12-10.md at 7fe68a8b7ecd, sha256 fe1b5c3fc4eb
   the record on disk matches the row: yes
   the terms row and the provider row agree on the data classes: yes
   a live call would pass the terms gate today: yes
@@ -1223,27 +1288,27 @@ not measured: this bundle does not measure the model bake-off, the canary, the e
 tolerance on input: 10.00% from tolerance row initial-input (source proposal, set on 2026-12-11), applied to every stage below
 tolerance on output: 5.00% from tolerance row initial-output (source proposal, set on 2026-12-11), applied to every stage below
 stage | calls measured | estimated in | reported in | delta in | delta in % | verdict in | estimated out | reported out | delta out | delta out % | verdict out | call verdict
-backend | 2 | 0 | 4623 | - | - | unestimated | 0 | 400 | - | - | unestimated | unestimated
-contract_schema | 2 | 0 | 2993 | - | - | unestimated | 0 | 400 | - | - | unestimated | unestimated
-design | 2 | 0 | 2584 | - | - | unestimated | 0 | 400 | - | - | unestimated | unestimated
-frontend | 2 | 0 | 5601 | - | - | unestimated | 0 | 400 | - | - | unestimated | unestimated
-integration | 2 | 0 | 6036 | - | - | unestimated | 0 | 400 | - | - | unestimated | unestimated
-qa_security | 1 | 0 | 6695 | - | - | unestimated | 0 | 400 | - | - | unestimated | unestimated
+backend | 2 | 0 | 5003 | - | - | unestimated | 0 | 400 | - | - | unestimated | unestimated
+contract_schema | 2 | 0 | 3373 | - | - | unestimated | 0 | 400 | - | - | unestimated | unestimated
+design | 2 | 0 | 2964 | - | - | unestimated | 0 | 400 | - | - | unestimated | unestimated
+frontend | 2 | 0 | 5981 | - | - | unestimated | 0 | 400 | - | - | unestimated | unestimated
+integration | 2 | 0 | 6416 | - | - | unestimated | 0 | 400 | - | - | unestimated | unestimated
+qa_security | 1 | 0 | 7075 | - | - | unestimated | 0 | 400 | - | - | unestimated | unestimated
 requirements | 3 | 0 | 1573 | - | - | unestimated | 0 | 800 | - | - | unestimated | unestimated
 calls not counted as reconciled:
-- call 4d17b7ee-59ae-5f05-ad0e-5cb0273d0d28 (backend): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
-- call e44756da-4474-51a0-a178-99ffb717ca02 (backend): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
-- call 24dd4759-de8b-5aeb-9478-73b711d570d7 (contract_schema): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
-- call 0b0354ea-b019-5b26-ae43-4231a2886016 (contract_schema): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
-- call 3eb47a05-7cbd-548d-9b25-0b51d6919ee4 (design): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
-- call 2df3872f-a093-5b49-bea4-16546379fb06 (design): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
-- call e1128281-b5e0-55ad-b414-019801f65aa3 (frontend): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
-- call 27941ac8-a9b6-5593-a740-e637ad020e3c (frontend): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
-- call 9040e8c2-4d2e-5492-8b08-a0d714c5ebd4 (integration): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
-- call 7ad502a7-6ef1-5539-81e0-4ec2a6ae7347 (integration): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
-- call e4621c06-5e34-56fd-b21d-3e1f7d697eb4 (qa_security): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
+- call 357598de-6925-5b61-ad62-700f4496e8bf (backend): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
+- call 0db4860b-3666-5905-8ca0-1d68970ae2e4 (backend): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
+- call 8ae0af18-eed6-538f-9582-6c6fde7aa058 (contract_schema): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
+- call 028e0396-947c-5ff7-9cd3-418064e34a98 (contract_schema): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
+- call da608813-a0a8-5569-9a62-0e5c14443cb6 (design): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
+- call fe1c4ca8-424a-5c72-94a1-37196902624e (design): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
+- call 62086a37-36d9-5c86-bb0b-83b59127686a (frontend): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
+- call f6039165-0527-5078-91cf-f83f7695e449 (frontend): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
+- call 358fd52f-f880-52a4-a035-38492381247c (integration): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
+- call 700f4324-b3dc-5b41-8fde-dc17eb2ef52a (integration): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
+- call 67f39793-d5a1-5eae-868b-312bfa204632 (qa_security): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
 - call 590376b2-649d-5298-ba7a-c8b2e98974d3 (requirements): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
 - call a7aacc0a-02c8-5cf8-a566-d04d7e82bbea (requirements): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
-- call 9d7a091a-00c9-596a-a7f3-a74adbaa2fa0 (requirements): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
+- call cd0ac33e-5a0c-5dcf-bcd5-9c6ea7fbdc8c (requirements): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
 
 === END BUNDLE ===

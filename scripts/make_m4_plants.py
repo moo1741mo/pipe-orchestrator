@@ -12,6 +12,9 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PLANTS = ROOT / 'fixtures/m4/plants'
+# The control is the stage-1 artifact itself: the PRD the requirements stub produces. Copying it
+# rather than authoring a second PRD is what makes a green gate a statement about stage output.
+CONTROL_SOURCE = ROOT / 'fixtures/stubs/requirements/files/prd.json'
 
 # plant directory -> (control directory, the single section removed)
 PLANT_SPECS = {
@@ -28,8 +31,13 @@ def derive(control: Path, section: str) -> dict:
 
 
 def main() -> None:
+    source = CONTROL_SOURCE.read_bytes()
     for plant, (control_name, section) in PLANT_SPECS.items():
         control = PLANTS / control_name
+        control.mkdir(parents=True, exist_ok=True)
+        (control / 'prd.json').write_bytes(source)
+        if (control / 'prd.json').read_bytes() != source:
+            raise SystemExit(f'{control}: the control is not the stage-1 artifact byte for byte')
         document = derive(control, section)
         target = PLANTS / plant
         target.mkdir(parents=True, exist_ok=True)

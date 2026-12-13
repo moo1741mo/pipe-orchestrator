@@ -30,3 +30,18 @@ separate commit, never merged.
 Appendix C and D are committed as M4 artifacts at `docs/m4/03-appendix-c-checklist.md` and
 `docs/m4/04-appendix-d-known-mistakes.md`, and their presence in the tree is a stated condition of
 M4-PROMPT-BINDING being claimable, because a checklist that does not exist cannot be filled.
+
+## Repository state this work rests on
+
+The M4 work sits on the shared working branch `m2-router-and-adapters`. `main` is a strict prefix
+of it at `e1b4a81` (2026-12-10 11:27 +02:00): the merge base of `main` and the working branch is
+`main`'s own tip, `git rev-list 6151122..main` is empty and `git rev-list main..6151122` is 295, and
+no merge commit has ever been recorded on `main`. `main` therefore holds the M1 work up to
+2026-12-07 (the closure matrix and the review bundles) but not `docs/evidence/`, and nothing after
+2026-12-10.
+
+Whether the signed milestones reach `main`, and in what shape, is **open and awaiting the owner's
+decision**. There is no merge policy in the repository's docs, so no standing rule applies. Do not
+fast-forward or merge `main` on the strength of this record: a fast-forward would carry 295 commits,
+including unsigned in-progress work, and landing signed work and landing unsigned work are different
+acts.

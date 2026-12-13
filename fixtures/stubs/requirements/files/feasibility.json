@@ -1,25 +1,25 @@
 {
   "flags": [
     {
-      "id": "F1",
-      "topic": "file upload",
-      "flag": "10 MB uploads need object storage and a scanning decision",
       "decision": "accept",
-      "note": "single bucket, size limit enforced at the edge"
+      "flag": "10 MB uploads need object storage and a scanning decision",
+      "id": "F1",
+      "note": "single bucket, size limit enforced at the edge",
+      "topic": "file upload"
     },
     {
-      "id": "F2",
-      "topic": "reporting",
-      "flag": "cross-tenant reporting was requested in the intake call",
       "decision": "scope out",
-      "note": "not in the confirmed requirements"
+      "flag": "cross-tenant reporting was requested in the intake call",
+      "id": "F2",
+      "note": "not in the confirmed requirements",
+      "topic": "reporting"
     },
     {
-      "id": "F3",
-      "topic": "stack",
-      "flag": "the client asked for a coming_soon mobile pack",
       "decision": "reject",
-      "note": "recorded as a waitlist request; web pair offered"
+      "flag": "the client asked for a coming_soon mobile pack",
+      "id": "F3",
+      "note": "recorded as a waitlist request; web pair offered",
+      "topic": "stack"
     }
   ]
 }
