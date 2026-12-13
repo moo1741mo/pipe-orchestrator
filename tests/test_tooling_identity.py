@@ -17,13 +17,15 @@ import json
 import subprocess
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 RUNNER = "var/followup/tooling_identity.py"
 # Supplied to the check from outside the runner it identifies. A runner that rewrote its own manifest
 # could report a valid identity; it cannot rewrite these three values without changing its own bytes,
 # which the first of them covers.
-RUNNER_SHA256 = "0e4e13a3ce03b4db7a07fb095372054420c9f392d338b7d3e091c0761f92ce47"
-RUNNER_COMMIT = "b0971fb4b62e2b9687464050dccc2b9450f99e13"
+RUNNER_SHA256 = "0bdee49af9bc585ceff260376a4b5bc00f0215d95302699df50fa155957f6c75"
+RUNNER_COMMIT = "08d61d9976b510a0d6995ce0f68fecb34b587897"
 RUNNER_DEFINITION = "tooling-v1"
 
 
@@ -217,3 +219,20 @@ def test_the_runner_is_pinned_by_a_value_it_cannot_rewrite():
         assert merger().check_runner_pin(ROOT, runner_path=copy) == 2
     finally:
         copy.unlink()
+
+
+def test_exact_toy_tool_classification_does_not_cover_a_new_sibling(tmp_path, capsys):
+    tree = mini_tree(tmp_path)
+    module = configure(runner())
+    literal = 'scripts/m3_pack_contract.py'
+    sibling = 'scripts/m3_pack_contract_extra.py'
+    real_classification = real().CLASSIFIED_OUTSIDE
+    module.CLASSIFIED_OUTSIDE = {**module.CLASSIFIED_OUTSIDE, **real_classification}
+    (tree / literal).write_text('LOCAL_TOOL = True\n')
+    identity = module.identity(tree)
+    assert literal in identity['files']
+    assert literal in identity['classified_outside']
+    (tree / sibling).write_text('LOCAL_TOOL = True\n')
+    with pytest.raises(SystemExit, match='unclassified'):
+        module.identity(tree)
+    assert f'{sibling} is tooling by rule' in capsys.readouterr().err
