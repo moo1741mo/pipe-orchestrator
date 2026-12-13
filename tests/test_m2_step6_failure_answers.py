@@ -1193,7 +1193,7 @@ def _cut_then_retry(conn, store, project, tmp_path, monkeypatch) -> dict:
     cut = captures["truncation_24"]
     wire.responses[GROQ_ENDPOINT] = (cut["status"], cut["body"])
     with pytest.raises(runner.RunRefused):
-        runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+        runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
 
     first = db.q1(conn, "SELECT * FROM attempt WHERE stage_id = %s AND error_class = "
                         "'output_truncated' ORDER BY started_at LIMIT 1", (stage["id"],))
@@ -1201,7 +1201,7 @@ def _cut_then_retry(conn, store, project, tmp_path, monkeypatch) -> dict:
     state.transition(conn, parked, "ready", actor="orchestrator", reason="the retry is due")
     whole = json.dumps(runner.StubAgents().author_output("requirements"))
     wire.responses[GROQ_ENDPOINT] = (200, _answer("stop", reasoning=None, text=whole))
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     authored = db.q(conn, "SELECT * FROM attempt WHERE stage_id = %s AND kind = 'author' "
                           "AND error_class IS DISTINCT FROM 'request_too_large' "
                           "ORDER BY started_at", (stage["id"],))

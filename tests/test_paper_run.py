@@ -67,7 +67,7 @@ def test_prompt_is_rebuilt_from_stored_artifacts_and_is_stable(conn, store, proj
     assert "CHECKLIST (fill every item)" in first
     assert "C1-01" in first
 
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     design = projects.stage_row(conn, project["id"], "design")
     upstream = prompt.upstream_versions(conn, project, design)
     assert [v["logical_name"] for v in upstream] == [
@@ -92,7 +92,7 @@ def test_cli_covers_the_operator_flow(seeded, dsn, tmp_path, monkeypatch):
     intake.write_text("SYNTHETIC TEST BRIEF: a members-and-records sample app for tests only.")
     assert cli.main(["--dsn", dsn, "project", "brief", "golden-synthetic", "--name", "intake",
                      "--file", str(intake)]) == 0
-    assert cli.main(["--dsn", dsn, "run", "golden-synthetic", "requirements"]) == 0
+    assert cli.main(["--dsn", dsn, "run", "golden-synthetic", "requirements"], replay_gates_for_test=True) == 0
     assert cli.main(["--dsn", dsn, "status", "golden-synthetic"]) == 0
     assert cli.main(["--dsn", dsn, "bundle", "golden-synthetic", "requirements"]) == 0
     defects = tmp_path / "defects.json"
@@ -105,14 +105,14 @@ def test_cli_covers_the_operator_flow(seeded, dsn, tmp_path, monkeypatch):
 
 
 def test_cli_refuses_to_run_a_stage_that_is_in_review(conn, store, project, tmp_path, dsn, monkeypatch):
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     monkeypatch.setenv("PIPE_STORE", str(tmp_path / "store"))
     with pytest.raises(runner.RunRefused):
-        cli.main(["--dsn", dsn, "run", project["name"], "requirements"])
+        cli.main(["--dsn", dsn, "run", project["name"], "requirements"], replay_gates_for_test=True)
 
 
 def test_status_reports_stage_states_and_bundle_counts(conn, store, project, tmp_path):
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     report = projects.status(conn, projects.require_project(conn, project["name"]))
     assert report["project"]["data_class"] == "synthetic"
     assert report["stages"][0]["state"] == "in_review"
@@ -122,7 +122,7 @@ def test_status_reports_stage_states_and_bundle_counts(conn, store, project, tmp
 
 def test_store_and_db_are_the_only_places_state_lives(conn, store, project, tmp_path):
     """A second connection sees the same state: nothing is held in process memory."""
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     with psycopg.connect(conn.info.dsn, row_factory=dict_row) as other:
         db.configure(other)
         stage = projects.stage_row(other, project["id"], "requirements")

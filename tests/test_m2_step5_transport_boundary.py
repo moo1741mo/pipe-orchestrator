@@ -86,7 +86,8 @@ def test_a_stub_stage_executes_without_a_live_provider(conn, store, project, tmp
     allowlist = paths.ROOT / activation.ALLOWLIST_PATH
     before = activation.entries_at(paths.ROOT)
     before_text = allowlist.read_text(encoding="utf-8")
-    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path),
+                              replay_gates_for_test=True)
     assert result["state"] == "in_review"
     assert activation.entries_at(paths.ROOT) == before, "the run touched the committed allowlist"
     assert allowlist.read_text(encoding="utf-8") == before_text, \

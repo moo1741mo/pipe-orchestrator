@@ -45,7 +45,8 @@ def _paper_run(conn, store, tmp_path) -> dict:
 
 
 def test_bundle_has_the_plan_sections_and_the_provider_evidence_in_the_fixed_order(conn, store, project, tmp_path):
-    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path),
+                              replay_gates_for_test=True)
     text = Path(result["bundle_path"]).read_text()
     assert text.startswith("=== REVIEW BUNDLE ===\n")
     assert text.rstrip("\n").endswith("=== END BUNDLE ===")
@@ -79,7 +80,7 @@ def test_failing_gate_output_is_shown_first_with_its_command(conn, store, projec
 
     stub.gate_scenario = always_failing  # type: ignore[assignment]
     result = runner.run_stage(conn, store, project["name"], "requirements", stubs=stub,
-                              outdir=str(tmp_path))
+                              outdir=str(tmp_path), replay_gates_for_test=True)
     text = Path(result["bundle_path"]).read_text()
     raw_section = text.split("4. RAW GATE OUTPUT")[1].split("5. CHECKLIST")[0]
     first_entry = raw_section.strip().splitlines()[0]
@@ -95,7 +96,8 @@ def test_waivers_and_scored_gates_appear_in_the_bundle(conn, store, project, tmp
 
     gates.add_waiver(conn, project_id=project["id"], fingerprint="fp-123", reason="accepted risk",
                      approver="owner", expires_at=datetime.now(timezone.utc) + timedelta(days=30))
-    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path),
+                              replay_gates_for_test=True)
     text = Path(result["bundle_path"]).read_text()
     assert "fp-123 | accepted risk | owner |" in text
 
@@ -135,7 +137,7 @@ def test_findings_are_capped_and_the_omission_is_stated(conn, store, project, tm
 
     stub.gate_scenario = many_findings  # type: ignore[assignment]
     result = runner.run_stage(conn, store, project["name"], "requirements", stubs=stub,
-                              outdir=str(tmp_path))
+                              outdir=str(tmp_path), replay_gates_for_test=True)
     text = Path(result["bundle_path"]).read_text()
     assert "omitted: 5" in text
     assert "... 5 more findings omitted (cap 40 per gate)" in text
@@ -217,7 +219,8 @@ def test_every_stage_bundle_matches_its_golden_file(conn, store, project, tmp_pa
 
 
 def test_bundle_hash_covers_the_artifact_versions(conn, store, project, tmp_path):
-    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path),
+                              replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     bundle = bundles.current_bundle(conn, stage["id"])
     assert bundle is not None
@@ -228,7 +231,7 @@ def test_bundle_hash_covers_the_artifact_versions(conn, store, project, tmp_path
 
 
 def test_review_records_defects_and_the_next_round_reads_them(conn, store, project, tmp_path):
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     outcome = review.record_review(
         conn, store, stage, verdict="fail",
@@ -263,7 +266,7 @@ def test_checklist_item_without_evidence_is_shown_as_missing(conn, store, projec
     monkeypatch.setattr(stub, "repair_output",
                         lambda stage_key, defects: blank_checklist(stage_key))
     result = runner.run_stage(conn, store, project["name"], "requirements", stubs=stub,
-                              outdir=str(tmp_path))
+                              outdir=str(tmp_path), replay_gates_for_test=True)
     text = Path(result["bundle_path"]).read_text()
     assert "| MISSING | evidence: - | reason: item not filled by the author" in text
     assert result["checklist_gaps"], "and the run names the item it could not get filled"
@@ -280,7 +283,7 @@ def test_asks_are_capped_at_five(conn, store, project, tmp_path, monkeypatch):
 
     monkeypatch.setattr(stub, "author_output", chatty)
     result = runner.run_stage(conn, store, project["name"], "requirements", stubs=stub,
-                              outdir=str(tmp_path))
+                              outdir=str(tmp_path), replay_gates_for_test=True)
     text = Path(result["bundle_path"]).read_text()
     asks = text.split("8. ASKS")[1]
     assert asks.count("question ") == 5
@@ -288,7 +291,8 @@ def test_asks_are_capped_at_five(conn, store, project, tmp_path, monkeypatch):
 
 
 def test_bundle_text_is_stored_for_audit(conn, store, project, tmp_path):
-    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path),
+                              replay_gates_for_test=True)
     text = Path(result["bundle_path"]).read_text()
     assert store.get(result["text_ref"]) == text
 
@@ -300,7 +304,8 @@ def test_the_bundle_hash_is_recomputed_after_a_timing_change(conn, store, projec
     hashes from their inputs, and shows that the timing text cannot be edited afterwards
     because a result attached to a bundle is immutable.
     """
-    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path),
+                              replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     bundle = bundles.current_bundle(conn, stage["id"])
     assert bundles.compute_bundle_hash(conn, bundle["version_ids"]) == bundle["bundle_hash"]
@@ -319,7 +324,7 @@ def test_the_bundle_hash_is_recomputed_after_a_timing_change(conn, store, projec
 
 def test_the_bundle_hash_is_canonical_over_order_and_newlines(conn, store, project, tmp_path):
     """D-24: round 3 tested order only, with one newline case untested."""
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     bundle = bundles.current_bundle(conn, stage["id"])
     ids = list(bundle["version_ids"])
@@ -354,7 +359,7 @@ def _tree_of_the_gates(conn: psycopg.Connection) -> set[str]:
 def test_the_gate_rows_name_the_tree_the_gates_ran_on(conn, store, project, tmp_path):
     from pipe import paths, selfbundle
 
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     expected = selfbundle.source_tree(paths.ROOT)["tree_sha256"]
     assert _tree_of_the_gates(conn) == {expected}
     assert expected != sha256_text(f"{project['id']}|requirements|stub-replay")
@@ -380,12 +385,12 @@ def test_the_runner_hands_the_bundle_the_tree_the_gates_recorded(conn, store, pr
         return original(conn_, stage_, store_, expected_tree_hash=expected_tree_hash)
 
     monkeypatch.setattr(runner.bundles, "create_bundle", recording)
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     assert seen["expected"] == real, "the bundle was built without being told which tree it is for"
 
 
 def test_a_bundle_claiming_another_tree_is_refused(conn, store, project, tmp_path):
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     with pytest.raises(bundles.BundleError, match="evidence is from tree"):
         bundles.create_bundle(conn, stage, store, expected_tree_hash="0" * 64)
@@ -394,7 +399,8 @@ def test_a_bundle_claiming_another_tree_is_refused(conn, store, project, tmp_pat
 def test_the_header_reads_the_tree_from_the_gate_rows(conn, store, project, tmp_path):
     from pipe import paths, selfbundle
 
-    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path),
+                              replay_gates_for_test=True)
     text = Path(result["bundle_path"]).read_text()
     expected = selfbundle.source_tree(paths.ROOT)["tree_sha256"]
     assert f"source_tree: {expected} (from the gate rows the bundle carries)" in text
@@ -408,7 +414,8 @@ def test_the_header_states_that_replay_evidence_is_not_a_validation(conn, store,
     that a matching digest means the gates were run. The line says replay-only and names the
     stub marker, and it is read from the rows rather than from a fixture.
     """
-    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path),
+                              replay_gates_for_test=True)
     text = Path(result["bundle_path"]).read_text()
     assert "live_validation: none (replay-only evidence" in text
     assert "no command ran" in text
@@ -432,7 +439,7 @@ def test_a_live_validation_claim_is_refused_on_replay_only_evidence(conn, store,
     must not be read as validation. The second half flips the tool version to a live one
     and the claim goes through, so the refusal is about the replay and not about the tree.
     """
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     bundle = bundles.current_bundle(conn, stage["id"])
     assert bundle is not None
@@ -571,13 +578,13 @@ def test_a_tree_that_changes_during_a_run_refuses_the_bundle(conn, store, projec
     """
     monkeypatch.setitem(runner._RUN_TREE, "tree_sha256", "0" * 64)
     with pytest.raises(runner.RunRefused, match="the tree changed during the run"):
-        runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+        runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
 
 
 def test_a_bundle_whose_artifact_tree_differs_says_which_tree_the_gates_ran_on(
         conn, store, project, tmp_path, monkeypatch):
     """One line naming both trees, compared as values rather than as rendered lines."""
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     bundle = bundles.current_bundle(conn, stage["id"])
     assert bundle is not None

@@ -27,7 +27,8 @@ BLOCKS = [
 
 
 def _bundle_text(conn, store, project, tmp_path: Path) -> str:
-    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path),
+                              replay_gates_for_test=True)
     return Path(result["bundle_path"]).read_text()
 
 

@@ -25,7 +25,7 @@ def test_a_free_text_reason_does_not_satisfy_the_invalidation_guard(conn, projec
 
 def test_an_escalation_needs_the_reviewers_reference_not_the_bundles_hash(conn, store, project, tmp_path):
     """D-44c: the system's own bundle hash is not a reason a person gave."""
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     with pytest.raises(state.TransitionRefused, match="not the bundle's own hash"):
         review.record_review(conn, store, stage, verdict="escalate", defects=[])
@@ -36,12 +36,12 @@ def test_an_escalation_needs_the_reviewers_reference_not_the_bundles_hash(conn, 
 
 def test_a_stage_mid_run_is_invalidated_when_its_input_changes(conn, store, project, tmp_path):
     """D-44d: the cascade used to stop at the review states, leaving a running stage stale."""
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     review.record_review(conn, store, stage, verdict="pass", defects=[])
     stage = projects.stage_row(conn, project["id"], "requirements")
     review.record_approval(conn, stage, store, approver="client", role="client", evidence_ref="paper:1")
-    runner.run_stage(conn, store, project["name"], "design", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "design", outdir=str(tmp_path), replay_gates_for_test=True)
     design = _set_stage(conn, projects.stage_row(conn, project["id"], "design"), state="authoring")
     assert design["state"] == "authoring"
     artifact = db.q1(conn, "SELECT a.id FROM artifact a WHERE a.logical_name = 'requirements/prd.json'")

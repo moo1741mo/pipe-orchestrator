@@ -137,3 +137,42 @@ else:
         while seen & descendant_pids() and time.monotonic() < deadline:
             time.sleep(.03)
         assert not (seen & descendant_pids()), 'sandbox descendant survived timeout'
+
+
+def test_decoded_network_capture_distinguishes_isolation_from_loopback_control(tmp_path):
+    import socket
+    import subprocess
+
+    from pipe import canary
+
+    # The no-isolation control targets only our own temporary loopback listener, never an
+    # external endpoint. The trace must show the same destination but a different kernel result.
+    with socket.socket() as listener:
+        listener.bind(('127.0.0.1', 0))
+        listener.listen()
+        address = listener.getsockname()
+        plant = f'import socket; s=socket.socket(); s.connect({address!r})'
+        sandbox_drive = (
+            'import sys; from pathlib import Path; from pipe import gate_sandbox; '
+            'r=gate_sandbox.run(["/usr/bin/python3", "-I", "-B", "-c", sys.argv[1]], Path(sys.argv[2])); '
+            'raise SystemExit(r.exit_code)'
+        )
+        import sys
+
+        drives = {
+            'isolated': [sys.executable, '-c', sandbox_drive, plant, str(tmp_path)],
+            'no-isolation-loopback-only': ['/usr/bin/python3', '-I', '-B', '-c', plant],
+        }
+        evidence = {}
+        for name, argv in drives.items():
+            raw = tmp_path / f'{name}.trace'
+            run = subprocess.run(['/usr/bin/strace', '-f', '-s', '256', '-e', 'trace=connect',
+                                  '-o', str(raw), *argv], check=False, capture_output=True, timeout=15)
+            attempts = [c for c in canary.parse_trace(raw.read_text()) if c.address == address[0]
+                        and c.port == address[1]]
+            assert len(attempts) == 1, raw.read_text()
+            evidence[name] = (attempts[0].destination, attempts[0].result, run.returncode)
+        assert evidence['isolated'][0] == evidence['no-isolation-loopback-only'][0]
+        assert ('ECONNREFUSED' in evidence['isolated'][1] or 'ENETUNREACH' in evidence['isolated'][1]) and evidence['isolated'][2] != 0
+        assert evidence['no-isolation-loopback-only'][1] in ('0', '-1 EINPROGRESS (Operation now in progress)')
+        assert evidence['no-isolation-loopback-only'][2] == 0

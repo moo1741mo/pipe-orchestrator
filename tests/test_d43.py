@@ -9,7 +9,7 @@ from pipe import db, projects, protected, repair, review, runner
 def test_the_repair_brief_carries_the_previous_version_and_the_real_protected_list(conn, store, project,
                                                                                    tmp_path):
     """D-43: the brief named versions and hashes only, and listed eight of ~60 patterns."""
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     review.record_review(conn, store, stage, verdict="fail",
                          defects=[{"id": "D1", "severity": "major", "location": "prd.json:3",
@@ -32,7 +32,7 @@ def test_the_repair_brief_carries_the_previous_version_and_the_real_protected_li
 
 def test_a_repair_change_log_is_a_list_of_entries(conn, store, project, tmp_path):
     """D-43: REPAIR_ROLE asks for a list; the stub and the runner used a map keyed by id."""
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     row = db.q1(
         conn,
         "SELECT v.storage_ref FROM artifact_version v JOIN artifact a ON a.id = v.artifact_id "

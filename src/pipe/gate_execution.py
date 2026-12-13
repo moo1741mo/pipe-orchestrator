@@ -16,7 +16,9 @@ from .store import ArtifactStore
 def record(conn: psycopg.Connection, store: ArtifactStore, *, attempt_id: str, gate_def: dict[str, Any],
            argv: Sequence[str], workspace: Path, source_tree_hash: str, tool_version: str,
            diagnosis_codes: frozenset[int] = frozenset(),
-           limits: gate_sandbox.Limits = gate_sandbox.Limits()) -> dict[str, Any]:
+           limits: gate_sandbox.Limits = gate_sandbox.Limits(),
+           manifest_sha256: str | None = None, resolved_entrypoint: str | None = None,
+           runtime_argv: list[str] | None = None) -> dict[str, Any]:
     """Only a declared diagnostic exit code may produce `fail`; crashes and parser errors block."""
     start = datetime.now(timezone.utc)
     clock = time.monotonic()
@@ -24,7 +26,7 @@ def record(conn: psycopg.Connection, store: ArtifactStore, *, attempt_id: str, g
     try:
         result = gate_sandbox.run(argv, workspace, limits=limits)
     except gate_sandbox.SandboxUnavailable as exc:
-        status, code, raw = 'error', 125, str(exc)
+        status, code, raw = 'error', 125, f'native exit: unavailable (not launched)\nstderr:\n{exc}'
     else:
         native = result.exit_code
         raw = (f'native exit: {native}; wall timeout: {result.timed_out}\nstdout:\n{result.stdout}'
@@ -55,5 +57,6 @@ def record(conn: psycopg.Connection, store: ArtifactStore, *, attempt_id: str, g
     return gates.record_gate_result(conn, store, attempt_id=attempt_id, gate_def=gate_def,
                                     raw_output=raw, exit_code=code, started_at=start,
                                     tool_version=tool_version, source_tree_hash=source_tree_hash,
-                                    status=status, findings=findings,
+                                    status=status, findings=findings, manifest_sha256=manifest_sha256,
+                                    resolved_entrypoint=resolved_entrypoint, runtime_argv=runtime_argv,
                                     duration_ms=int((time.monotonic() - clock) * 1000))

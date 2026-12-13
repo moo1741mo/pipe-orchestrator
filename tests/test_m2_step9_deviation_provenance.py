@@ -220,7 +220,7 @@ def _render(conn, store, project) -> tuple[dict[str, Any], str]:
 
 
 def test_the_bundle_states_zero_deviation_when_there_is_none(conn, store, project, tmp_path):
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     _stage, text = _render(conn, store, project)
     section = _section(text)
     assert "zero-deviation statement: no attempt in this round served a model other than" in section
@@ -230,7 +230,7 @@ def test_the_bundle_states_zero_deviation_when_there_is_none(conn, store, projec
 
 
 def test_the_bundle_enumerates_every_deviating_served_call(conn, store, project, tmp_path):
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     deviating = _insert_attempt(conn, stage, serving_model=OTHER, serving_provider=OTHER_PROVIDER,
                                 transport="stub", is_deviation=True, inner_index=1,
@@ -254,7 +254,7 @@ def test_the_bundle_enumerates_every_deviating_served_call(conn, store, project,
 
 def test_deviation_and_reduced_context_are_independent(conn, store, project, tmp_path):
     """All four combinations, each visible in one rendered bundle, none implied by another."""
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     reduced = {"pack_hash": "pack-abc", "reduced": True, "tokens": 900, "removed": ["history"],
                "summarised": ["prior-round"], "kept_protected": ["contract"]}

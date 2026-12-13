@@ -17,7 +17,7 @@ from pipe.ids import stable_id
 @pytest.fixture()
 def attached(conn, store, project, tmp_path):
     """One real run, so the evidence is attached the way the orchestrator attaches it."""
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     bundle = bundles.current_bundle(conn, stage["id"])
     result = db.q1(conn, "SELECT * FROM gate_result WHERE bundle_id = %s ORDER BY gate_def_id LIMIT 1",

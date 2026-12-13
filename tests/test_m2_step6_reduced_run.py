@@ -42,7 +42,7 @@ def test_a_reduced_run_is_marked_and_cannot_be_mistaken_for_a_full_one(conn, sto
     full_hash = hashing.sha256_text(full_text)
 
     _set_window(conn, 400)  # a budget of 300 tokens: enough for the protected content, not the rest
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
 
     attempt = _author_attempt(conn, project)
     record = attempt["reduction_record"]
@@ -66,7 +66,7 @@ def test_a_full_run_says_so_and_carries_no_reduction(conn, store, project, tmp_p
                                            catalog=_catalog(), upstream_versions=[],
                                            brief=projects.latest_brief(conn, store, project["id"], "intake"))
     _set_window(conn, 100000)
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
 
     attempt = _author_attempt(conn, project)
     record = attempt["reduction_record"]
@@ -82,7 +82,7 @@ def test_a_full_run_says_so_and_carries_no_reduction(conn, store, project, tmp_p
 def test_no_window_means_no_budget_and_the_prompt_is_built_whole(conn, store, project,
                                                                 tmp_path) -> None:
     _set_window(conn, None)
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     attempt = _author_attempt(conn, project)
     assert attempt["pack_hash"] is None and attempt["reduction_record"] is None
 
@@ -134,7 +134,7 @@ def _to_repairing(conn, store, project, tmp_path):
     """A stage that has been reviewed and rejected, which is the state a repair runs in."""
     from pipe import review
 
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     review.record_review(
         conn, store, stage, verdict="fail",
@@ -163,7 +163,7 @@ def test_the_author_call_asks_for_the_declared_answer_and_not_the_window(conn, s
     for it as a completion is exactly the defect this replaced."""
     _set_window(conn, WINDOW)
     seen = _watch_the_call(monkeypatch)
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
 
     calls = _author_calls(seen)
     assert len(calls) == 1, "one author call, so the value asserted below is the one that ran"
@@ -176,7 +176,7 @@ def test_the_author_call_asks_for_the_declared_answer_with_no_window(conn, store
                                                                     tmp_path, monkeypatch) -> None:
     _set_window(conn, None)
     seen = _watch_the_call(monkeypatch)
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
 
     calls = _author_calls(seen)
     assert len(calls) == 1
@@ -189,7 +189,7 @@ def test_the_repair_call_asks_for_the_declared_answer_and_not_the_window(conn, s
     _to_repairing(conn, store, project, tmp_path)
     _set_window(conn, WINDOW)
     seen = _watch_the_call(monkeypatch)
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
 
     calls = _repair_calls(seen)
     assert calls, "the repair call was made"
@@ -204,7 +204,7 @@ def test_the_repair_call_asks_for_the_declared_answer_with_no_window(conn, store
     _to_repairing(conn, store, project, tmp_path)
     _set_window(conn, None)
     seen = _watch_the_call(monkeypatch)
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
 
     calls = _repair_calls(seen)
     assert calls, "the repair call was made"
@@ -230,7 +230,7 @@ def test_both_call_paths_ask_for_effort_with_the_pinned_model(conn, store, proje
 
     monkeypatch.setattr(runner, "_answer_effort", spy)
     _watch_the_call(monkeypatch)
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
 
     assert seen, "both the author and the repair call ask for effort"
     assert seen == ["stub-author-v1"] * len(seen), seen

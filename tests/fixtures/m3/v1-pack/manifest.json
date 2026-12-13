@@ -1,0 +1,12 @@
+{
+  "manifest_version": 1,
+  "pack": {"id": "toy-python", "version": "1.0.0", "kind": "pack"},
+  "provides": {"stages": ["requirements"], "templates": []},
+  "requires": {"packs": [], "tools": []},
+  "gates": [
+    {"id": "contract-check", "version": 1, "stage": "requirements", "command": ["gates/check.py", "contract"], "parser": "json", "blocking": true},
+    {"id": "readme-check", "version": 1, "stage": "requirements", "command": ["gates/check.py", "readme"], "parser": "json", "blocking": true},
+    {"id": "config-check", "version": 1, "stage": "requirements", "command": ["gates/check.py", "config"], "parser": "json", "blocking": true}
+  ],
+  "contract": {"contract_version": 1, "export": "pack.py", "hooks": ["client_codegen", "drift_check"]}
+}

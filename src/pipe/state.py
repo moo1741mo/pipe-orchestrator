@@ -112,6 +112,15 @@ def _blocking_gates_pass(conn: psycopg.Connection, stage: dict[str, Any], to_sta
     bundle = current_bundle(conn, stage["id"])
     if bundle is None:
         raise TransitionRefused(f"{stage['stage_key']}: no bundle to pass; run the stage first")
+    from . import gates, live_gates
+
+    rows = gates.results_for_bundle(conn, bundle['id'])
+    try:
+        for attempt_id in {row['attempt_id'] for row in rows}:
+            attached = [row for row in rows if row['attempt_id'] == attempt_id]
+            live_gates.assert_pinned_results(conn, attempt_id, attached)
+    except gates.GateEvidenceError as exc:
+        raise TransitionRefused(f"{stage['stage_key']}: {exc}") from exc
     failing = db.q(
         conn,
         """

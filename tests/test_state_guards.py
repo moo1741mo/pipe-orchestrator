@@ -75,7 +75,7 @@ def test_stage_without_approval_never_waits_for_one(conn, store, project, tmp_pa
 
 
 def test_stage_with_approval_cannot_skip_it(conn, store, project, tmp_path):
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     review.record_review(conn, store, stage, verdict="pass", defects=[])
     stage = projects.stage_row(conn, project["id"], "requirements")
@@ -85,7 +85,7 @@ def test_stage_with_approval_cannot_skip_it(conn, store, project, tmp_path):
 
 
 def test_inner_repair_budget_guard(conn, store, project, tmp_path):
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     stage = _set_stage(conn, stage, state="gating", inner_repairs_used=3)
     with pytest.raises(state.TransitionRefused, match="inner repair budget spent"):
@@ -106,7 +106,7 @@ def test_invalidation_needs_a_reason(conn, project):
 
 
 def test_escalation_paths(conn, store, project, tmp_path):
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     with pytest.raises(state.TransitionRefused, match="needs a recorded reason"):
         review.record_review(conn, store, stage, verdict="escalate", defects=[])
@@ -138,7 +138,7 @@ def test_review_refuses_a_verdict_for_a_stage_without_a_critic(conn, store, proj
 
 
 def test_approval_refused_when_the_bundle_has_stale_versions(conn, store, project, tmp_path):
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     review.record_review(conn, store, stage, verdict="pass", defects=[])
     stage = projects.stage_row(conn, project["id"], "requirements")
@@ -151,7 +151,7 @@ def test_approval_refused_when_the_bundle_has_stale_versions(conn, store, projec
 def test_invalidation_of_a_stage_that_never_started_is_a_no_op(conn, store, project, tmp_path):
     from pipe import invalidation
 
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     artifact = db.q1(conn, "SELECT a.id FROM artifact a JOIN artifact_version v ON v.artifact_id = a.id "
                            "WHERE a.logical_name = 'requirements/prd.json'")
     assert artifact is not None
@@ -197,7 +197,7 @@ def test_a_predecessor_that_is_not_approved_blocks_the_next_stage(conn, project)
 
 
 def test_the_inner_budget_allows_the_last_repair(conn, store, project, tmp_path):
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     stage = _set_stage(conn, stage, state="gating",
                        inner_repairs_used=stage["max_inner_repairs"] - 1)
@@ -211,7 +211,7 @@ def test_the_last_outer_round_can_still_repair(conn, project):
 
 
 def test_a_stage_that_needs_approval_can_wait_for_one(conn, store, project, tmp_path):
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     review.record_review(conn, store, stage, verdict="pass", defects=[])
     stage = projects.stage_row(conn, project["id"], "requirements")
@@ -219,7 +219,7 @@ def test_a_stage_that_needs_approval_can_wait_for_one(conn, store, project, tmp_
 
 
 def test_only_an_approve_decision_counts(conn, store, project, tmp_path):
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     review.record_review(conn, store, stage, verdict="pass", defects=[])
     stage = projects.stage_row(conn, project["id"], "requirements")
@@ -254,7 +254,8 @@ def test_a_version_already_stale_is_not_marked_again(conn, store, project, tmp_p
     # a second version of the requirement, authored after design ran: the design stage's
     # versions were built from version 1, so they are downstream of version 2
     _set_stage(conn, projects.stage_row(conn, project["id"], "requirements"), state="ready")
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path / "again"))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path / "again"),
+                     replay_gates_for_test=True)
     version = db.q1(conn, "SELECT id, version_no FROM artifact_version WHERE artifact_id = %s "
                           "ORDER BY version_no DESC LIMIT 1", (artifact["id"],))
     assert version["version_no"] > 1, "the second run wrote a new version"
@@ -272,7 +273,7 @@ def test_a_version_already_stale_is_not_marked_again(conn, store, project, tmp_p
 
 def test_the_approval_refusal_quotes_twelve_characters_of_the_bundle_hash(conn, store, project, tmp_path):
     """D-35: the slice length is observable text, so it is pinned rather than called equivalent."""
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = _set_stage(conn, projects.stage_row(conn, project["id"], "requirements"),
                        state="awaiting_approval")
     with pytest.raises(state.TransitionRefused, match=r"bundle [0-9a-f]{12}$"):

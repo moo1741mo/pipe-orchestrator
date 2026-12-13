@@ -13,6 +13,7 @@ from datetime import datetime
 from typing import Any
 
 import psycopg
+from psycopg.types.json import Jsonb
 
 from . import db
 from .hashing import finding_fingerprint
@@ -42,6 +43,9 @@ def record_gate_result(
     score: float | None = None,
     duration_ms: int = 0,
     bundle_id: str | None = None,
+    manifest_sha256: str | None = None,
+    resolved_entrypoint: str | None = None,
+    runtime_argv: list[str] | None = None,
 ) -> dict[str, Any]:
     """Record one gate run.
 
@@ -76,24 +80,33 @@ def record_gate_result(
         differing = sorted(
             field for field, value in (("status", status), ("exit_code", exit_code),
                                        ("source_tree_hash", source_tree_hash),
-                                       ("tool_version", tool_version))
-            if existing[field] != value)
+                                       ("tool_version", tool_version),
+                                       ("manifest_sha256", manifest_sha256),
+                                       ("resolved_entrypoint", resolved_entrypoint),
+                                       ("runtime_argv", runtime_argv))
+            if existing.get(field) != value)
         if differing:
             raise GateEvidenceError(
                 f"gate {gate_def['id']}: a result for this attempt is already recorded with a "
                 f"different {', '.join(differing)}; a recorded result is evidence and is not rewritten")
         return existing
     _, raw_ref = store.put(raw_output)
+    params: tuple[Any, ...] = (result_id, attempt_id, bundle_id, gate_def["id"], gate_def["version"], status,
+              raw_ref, score, duration_ms, exit_code, started_at, tool_version, source_tree_hash)
+    manifest_column, manifest_parameter = "", ""
+    if manifest_sha256 is not None:
+        manifest_column = ", manifest_sha256, resolved_entrypoint, runtime_argv"
+        manifest_parameter = ", %s, %s, %s"
+        params += (manifest_sha256, resolved_entrypoint, Jsonb(runtime_argv) if runtime_argv is not None else None)
     db.x(
         conn,
-        """
+        f"""
         INSERT INTO gate_result (id, attempt_id, bundle_id, gate_def_id, gate_def_version, status,
                                  raw_output_ref, score, duration_ms, exit_code, started_at,
-                                 tool_version, source_tree_hash)
-        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
+                                 tool_version, source_tree_hash{manifest_column})
+        VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s{manifest_parameter})
         """,
-        (result_id, attempt_id, bundle_id, gate_def["id"], gate_def["version"], status,
-         raw_ref, score, duration_ms, exit_code, started_at, tool_version, source_tree_hash),
+        params,
     )
     db.x(conn, "DELETE FROM finding WHERE gate_result_id = %s", (result_id,))
     for index, finding in enumerate(findings):
@@ -328,3 +341,25 @@ def assert_live_validation(conn: psycopg.Connection, bundle_id: str,
             f"(replayed gates: {', '.join(row['gate_def_id'] for row in replay[:4])}"
             f"{', ...' if len(replay) > 4 else ''})")
     return expected_tree_hash
+
+
+def round_finding_diff(conn: psycopg.Connection, *, previous_attempt_id: str,
+                       current_attempt_id: str, project_id: str) -> dict[str, list[str]]:
+    """Compare stored findings for two attempts of the same project stage."""
+    rows = db.q(conn, 'SELECT a.id, a.stage_id, s.project_id FROM attempt a '
+                      'JOIN stage s ON s.id=a.stage_id WHERE a.id = ANY(%s::uuid[])',
+                ([previous_attempt_id, current_attempt_id],))
+    if (len(rows) != 2 or {r['project_id'] for r in rows} != {project_id}
+            or len({r['stage_id'] for r in rows}) != 1):
+        raise GateEvidenceError('finding comparison requires two attempts of the same project stage')
+
+    def fingerprints(attempt: str) -> set[str]:
+        return {row['fingerprint'] for row in db.q(
+            conn, 'SELECT f.fingerprint FROM finding f JOIN gate_result g ON g.id=f.gate_result_id '
+                  'WHERE g.attempt_id=%s', (attempt,))}
+
+    before, after = fingerprints(previous_attempt_id), fingerprints(current_attempt_id)
+    unchanged = before & after
+    waived = {row['finding_fingerprint'] for row in active_waivers(conn, project_id)}
+    return {'added': sorted(after - before), 'removed': sorted(before - after), 'unchanged': sorted(unchanged),
+            'unchanged_waived': sorted(unchanged & waived)}

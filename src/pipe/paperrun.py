@@ -43,7 +43,7 @@ def run_paper(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
                         "bundles": bundles_written, "stopped_at": key}
             if stage["state"] in ("pending", "ready", "repairing", "gating", "invalidated"):
                 result = runner.run_stage(conn, store, project["name"], key, stubs=stubs,
-                                          outdir=outdir, serve_with=serve_with)
+                                          outdir=outdir, serve_with=serve_with, replay_gates_for_test=True)
                 log.append({"stage": key, "action": "run", "state": result["state"],
                             "bundle": result["bundle_path"], "inner_repairs_used": result["inner_repairs_used"]})
                 bundles_written.append({"stage": key, "path": result["bundle_path"],

@@ -34,7 +34,7 @@ def test_the_reader_rejects_a_mutated_golden() -> None:
 def test_gate_result_must_name_an_existing_gate_definition(conn, store, project, tmp_path):
     from pipe import runner
 
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     attempt = db.q1(conn, "SELECT * FROM attempt WHERE kind = 'author'")
     assert attempt is not None
     with pytest.raises(psycopg.errors.ForeignKeyViolation):
@@ -199,7 +199,7 @@ def test_every_rendered_timestamp_is_utc(conn, store, project, tmp_path):
     """GG-11: a reviewer must never have to compare two offsets."""
     import re as _re
 
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     bundle = bundles.current_bundle(conn, stage["id"])
     text = bundles.render_bundle(conn, store, bundle["id"])

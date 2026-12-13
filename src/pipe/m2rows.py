@@ -832,7 +832,8 @@ def _probe_timeout_paths(conn: psycopg.Connection) -> dict[str, Any]:
                 projects.register_brief(conn, store, project["id"], name, text, actor="m2-evidence")
             stubs = TimeoutOnce(phase)
             with contextlib.suppress(runner.RunRefused):
-                runner.run_stage(conn, store, project["name"], "requirements", stubs=stubs, outdir=out)
+                runner.run_stage(conn, store, project["name"], "requirements", stubs=stubs, outdir=out,
+                                 replay_gates_for_test=True)
             stage = projects.stage_row(conn, project["id"], "requirements")
             query = ("SELECT id, status, retry_count, error_class, retry_policy, "
                      "(SELECT count(*) FROM artifact_version WHERE produced_by_attempt_id=a.id) AS published "
@@ -842,10 +843,12 @@ def _probe_timeout_paths(conn: psycopg.Connection) -> dict[str, Any]:
             if (phase == "connect" and stage["next_attempt_at"] is not None
                     and first.get("retry_policy") == "scheduled"):
                 failures.require_retry_ready(stage, now=stage["next_attempt_at"])
-                runner.run_stage(conn, store, project["name"], "requirements", stubs=stubs, outdir=out)
+                runner.run_stage(conn, store, project["name"], "requirements", stubs=stubs, outdir=out,
+                                 replay_gates_for_test=True)
             elif phase == "read":
                 with contextlib.suppress(runner.RunRefused):
-                    runner.run_stage(conn, store, project["name"], "requirements", stubs=stubs, outdir=out)
+                    runner.run_stage(conn, store, project["name"], "requirements", stubs=stubs, outdir=out,
+                                     replay_gates_for_test=True)
             after = db.q(conn, query, (stage["id"],))
             last = after[0] if len(after) == 1 else {}
             same = bool(first and last and first["id"] == last["id"])

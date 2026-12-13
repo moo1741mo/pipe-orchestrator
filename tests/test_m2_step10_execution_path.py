@@ -308,7 +308,8 @@ def test_a_stub_call_builds_no_adapter_and_reserves_nothing(conn, store, project
         raise AssertionError("the stub path constructed a live transport")
 
     monkeypatch.setattr(execution, "LiveTransport", refuse)
-    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path),
+                              replay_gates_for_test=True)
     assert result["state"] == "in_review"
     assert db.q(conn, "SELECT * FROM quota_state") == [], "a stub reserved capacity"
 
@@ -318,7 +319,7 @@ def test_a_pin_on_an_implemented_provider_with_no_activation_stops_the_run(
     _pin_to_gemini(conn)
     wire, built = wire_harness.install(monkeypatch)
     with pytest.raises(runner.RunRefused, match="refused before any transport was constructed"):
-        runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+        runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     assert built == [] and wire.calls == []
 
 
@@ -472,7 +473,7 @@ def test_a_stage_can_be_served_by_the_browser_worker(conn, store, project, tmp_p
 
     monkeypatch.setattr(execution, "LiveTransport", refuse)
     result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path),
-                              serve_with="browser")
+                              serve_with="browser", replay_gates_for_test=True)
     assert result["state"] == "in_review", "the browser answer did not carry the stage forward"
     assert db.q(conn, "SELECT * FROM quota_state") == [], (
         "the browser route reserved provider capacity for a call that spends nothing")
@@ -504,7 +505,7 @@ def test_a_page_that_does_not_answer_in_the_requested_shape_fails_the_stage(
     _install_browser_worker(monkeypatch, tmp_path, mode="not_json")
     with pytest.raises(runner.RunRefused):
         runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path),
-                         serve_with="browser")
+                         serve_with="browser", replay_gates_for_test=True)
     logged = db.q(conn, "SELECT payload_json FROM event_log WHERE type = 'call.failed_detail' "
                         "ORDER BY ts DESC LIMIT 3")
     said = " ".join(json.dumps(row["payload_json"]) for row in logged)

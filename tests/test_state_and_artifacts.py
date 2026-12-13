@@ -54,7 +54,8 @@ def test_stage_cannot_start_before_its_predecessors_are_approved(conn, project):
 
 
 def test_happy_path_transitions_and_bundle(conn, store, project, tmp_path):
-    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path),
+                              replay_gates_for_test=True)
     assert result["state"] == "in_review"
     assert result["inner_repairs_used"] == 1  # the scripted vague-word failure is repaired once
     stage = projects.stage_row(conn, project["id"], "requirements")
@@ -67,7 +68,7 @@ def test_happy_path_transitions_and_bundle(conn, store, project, tmp_path):
 
 
 def test_approval_needs_the_right_role(conn, store, project, tmp_path):
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     review.record_review(conn, store, stage, verdict="pass", defects=[])
     stage = projects.stage_row(conn, project["id"], "requirements")
@@ -76,7 +77,7 @@ def test_approval_needs_the_right_role(conn, store, project, tmp_path):
 
 
 def test_approval_against_an_old_bundle_is_refused(conn, store, project, tmp_path):
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     review.record_review(conn, store, stage, verdict="pass", defects=[])
     stage = projects.stage_row(conn, project["id"], "requirements")
@@ -92,7 +93,8 @@ def test_approval_against_an_old_bundle_is_refused(conn, store, project, tmp_pat
 
 def test_inner_budget_is_three_then_the_candidate_goes_to_review_as_a_fail_bundle(conn, store, project, tmp_path):
     stub = AlwaysFailingGates()
-    result = runner.run_stage(conn, store, project["name"], "requirements", stubs=stub, outdir=str(tmp_path))
+    result = runner.run_stage(conn, store, project["name"], "requirements", stubs=stub, outdir=str(tmp_path),
+                              replay_gates_for_test=True)
     assert result["state"] == "in_review"
     assert result["inner_repairs_used"] == 3
     assert result["blocking_failures"] == ["G1-03"]
@@ -108,7 +110,8 @@ def test_inner_budget_is_three_then_the_candidate_goes_to_review_as_a_fail_bundl
 def test_three_failed_rounds_escalate_the_stage(conn, store, project, tmp_path):
     stub = AlwaysFailingGates()
     for round_no in (1, 2, 3):
-        runner.run_stage(conn, store, project["name"], "requirements", stubs=stub, outdir=str(tmp_path))
+        runner.run_stage(conn, store, project["name"], "requirements", stubs=stub, outdir=str(tmp_path),
+                         replay_gates_for_test=True)
         stage = projects.stage_row(conn, project["id"], "requirements")
         outcome = review.record_review(conn, store, stage, verdict="fail",
                                        defects=[{"id": "D1", "severity": "blocker", "location": "prd.json",
@@ -122,7 +125,7 @@ def test_three_failed_rounds_escalate_the_stage(conn, store, project, tmp_path):
 def test_review_fail_produces_a_repair_brief_with_the_defects(conn, store, project, tmp_path):
     from pipe import repair
 
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     review.record_review(conn, store, stage, verdict="fail",
                          defects=[{"id": "D1", "severity": "major", "location": "prd.json:3",
@@ -221,7 +224,7 @@ def test_acknowledging_a_change_returns_the_stage_to_ready(conn, store, project,
                                    logical_name="requirements/prd.json", content="{}\n")
     # re-run and re-approve the changed stage first: a stage cannot go ready while a
     # predecessor is still invalidated
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     review.record_review(conn, store, stage, verdict="pass", defects=[])
     stage = projects.stage_row(conn, project["id"], "requirements")
@@ -240,7 +243,7 @@ def test_run_refuses_when_an_input_artifact_is_stale(conn, store, project, tmp_p
     runner.new_version_for_artifact(conn, store, project_ref=project["name"],
                                    logical_name="requirements/prd.json", content="{}\n")
     with pytest.raises(runner.RunRefused):
-        runner.run_stage(conn, store, project["name"], "backend", outdir=str(tmp_path))
+        runner.run_stage(conn, store, project["name"], "backend", outdir=str(tmp_path), replay_gates_for_test=True)
 
 
 def test_change_request_records_its_impact(conn, project, tmp_path, store):
@@ -295,7 +298,7 @@ def test_the_first_file_fault_point_fires_after_exactly_one_file(conn, store, pr
 
 def test_a_failing_stub_gate_records_the_replay_duration(conn, store, project, tmp_path):
     """D-33: the replay duration of a scripted failing gate is a pinned number, not a loose one."""
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     durations = {row["duration_ms"] for row in db.q(
         conn, "SELECT duration_ms FROM gate_result WHERE status <> 'pass'")}
     assert durations == {55}, f"the scripted duration moved: {sorted(durations)}"
@@ -304,7 +307,7 @@ def test_a_failing_stub_gate_records_the_replay_duration(conn, store, project, t
 def test_a_spent_inner_budget_says_so_in_the_transition_reason(conn, store, project, tmp_path):
     """D-33: the reason on the move to review distinguishes spent budget from a clean pass."""
     db.x(conn, "UPDATE stage_def SET max_inner_repairs = 0 WHERE key = 'requirements'")
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     row = db.q1(conn, "SELECT payload_json FROM event_log WHERE type = 'stage.transition' "
                       "ORDER BY id DESC LIMIT 1")
     assert row["payload_json"]["reason"] == "inner repair budget spent"
@@ -341,7 +344,7 @@ def test_each_gate_status_records_its_own_exit_code(conn, store, project, tmp_pa
     """
     db.x(conn, "UPDATE stage_def SET max_inner_repairs = 0 WHERE key = 'requirements'")
     runner.run_stage(conn, store, project["name"], "requirements",
-                     stubs=MixedGateStatuses(), outdir=str(tmp_path))
+                     stubs=MixedGateStatuses(), outdir=str(tmp_path), replay_gates_for_test=True)
     rows = {row["gate_def_id"]: (row["status"], row["exit_code"]) for row in db.q(
         conn, "SELECT gate_def_id, status, exit_code FROM gate_result")}
     assert rows["G1-02"] == ("fail", 1), rows
@@ -352,7 +355,7 @@ def test_each_gate_status_records_its_own_exit_code(conn, store, project, tmp_pa
 
 def test_the_stub_attempt_records_its_token_counts(conn, store, project, tmp_path):
     """D-33: the author attempt and the repair attempt record the stub's own token counts."""
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     rows = db.q(conn, "SELECT kind, status, tokens_in, tokens_out FROM attempt ORDER BY inner_index, kind")
     assert rows, "the run recorded no attempt"
     finished = [row for row in rows if row["status"] == "ok"]
@@ -363,7 +366,7 @@ def test_the_stub_attempt_records_its_token_counts(conn, store, project, tmp_pat
 
 def test_a_passing_stub_gate_records_the_replay_duration(conn, store, project, tmp_path):
     """D-33: a passing gate records the stub's own 40 ms, which is not a failure's 55 ms."""
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     durations = {row["duration_ms"] for row in db.q(
         conn, "SELECT duration_ms FROM gate_result WHERE status = 'pass'")}
     assert durations == {40}, f"the passing replay duration moved: {sorted(durations)}"
@@ -371,7 +374,7 @@ def test_a_passing_stub_gate_records_the_replay_duration(conn, store, project, t
 
 def test_the_summary_artifact_is_written_with_sorted_keys(conn, store, project, tmp_path):
     """D-33: agent_output.json is canonical JSON, so the same run writes the same bytes."""
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     row = db.q1(
         conn,
         "SELECT v.storage_ref FROM artifact_version v JOIN artifact a ON a.id = v.artifact_id "
@@ -387,7 +390,7 @@ def test_the_author_attempt_counts_its_prompt_in_quarter_tokens(conn, store, pro
     from pipe import prompt as prompt_mod
     from pipe.hashing import sha256_text
 
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     row = db.q1(conn, "SELECT * FROM attempt WHERE kind = 'author' AND status = 'ok' "
                       "ORDER BY inner_index LIMIT 1")
     stage = projects.stage_row(conn, project["id"], "requirements")
@@ -403,22 +406,22 @@ def test_the_author_attempt_counts_its_prompt_in_quarter_tokens(conn, store, pro
 
 def test_a_failed_stage_is_refused_with_the_state_it_is_in(conn, store, project, tmp_path):
     """D-33: a stage that cannot be run names its own state instead of falling through."""
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     state.transition(conn, stage, "failed", actor="reviewer", reason="review failed")
     with pytest.raises(runner.RunRefused, match="failed and cannot be run"):
-        runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+        runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
 
 
 def test_a_review_repair_writes_the_change_log_onto_each_defect(conn, store, project, tmp_path):
     """D-33: a repair prompted by a failing review records what it changed on the defect."""
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     review.record_review(conn, store, stage, verdict="fail",
                          defects=[{"id": "D1", "severity": "major", "location": "prd.json:3",
                                    "description": "missing role", "required_fix": "add the support role"}])
     assert projects.stage_row(conn, project["id"], "requirements")["state"] == "repairing"
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     row = db.q1(conn, "SELECT change_log FROM defect WHERE local_id = 'D1'")
     assert row["change_log"] is not None, "the repair recorded nothing on the defect it was asked to fix"
     assert row["change_log"]["status"] == "fixed", row["change_log"]
@@ -439,7 +442,7 @@ def test_the_repair_attempt_counts_its_prompt_in_quarter_tokens(conn, store, pro
         return text
 
     monkeypatch.setattr(prompt_mod, "build_repair_prompt", record)
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     assert seen, "the run built no repair prompt"
     rows = db.q(conn, "SELECT * FROM attempt WHERE kind = 'repair' AND status = 'ok' ORDER BY inner_index")
     assert len(rows) == len(seen), (len(rows), len(seen))
@@ -453,7 +456,7 @@ def test_a_gate_spec_without_a_duration_uses_the_replay_default(conn, store, pro
     """D-33: a scripted gate that states no duration records the stub's 55 ms default."""
     db.x(conn, "UPDATE stage_def SET max_inner_repairs = 0 WHERE key = 'requirements'")
     runner.run_stage(conn, store, project["name"], "requirements",
-                     stubs=MixedGateStatuses(), outdir=str(tmp_path))
+                     stubs=MixedGateStatuses(), outdir=str(tmp_path), replay_gates_for_test=True)
     durations = {row["duration_ms"] for row in db.q(
         conn, "SELECT duration_ms FROM gate_result WHERE status <> 'pass'")}
     assert durations == {55}, f"the default replay duration moved: {sorted(durations)}"

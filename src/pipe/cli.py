@@ -262,7 +262,7 @@ def _run_policy(args: argparse.Namespace, database: db.Database) -> int:
     return 0
 
 
-def main(argv: list[str] | None = None) -> int:
+def main(argv: list[str] | None = None, *, replay_gates_for_test: bool = False) -> int:
     args = build_parser().parse_args(argv)
     database = db.Database(args.dsn)
     store = _store()
@@ -310,7 +310,7 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "run":
         with database.autocommit() as conn:
             result = runner.run_stage(conn, store, args.project, args.stage, outdir=args.out,
-                                      serve_with=args.serve_with)
+                                      serve_with=args.serve_with, replay_gates_for_test=replay_gates_for_test)
         print(json.dumps(result, indent=2, sort_keys=True))
         return 0
 

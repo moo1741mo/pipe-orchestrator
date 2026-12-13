@@ -17,7 +17,7 @@ from typing import Any, cast
 
 import psycopg
 
-from . import activation, artifacts, budget, db, gates, paths, projects, terms
+from . import activation, artifacts, budget, db, gates, live_gates, paths, projects, terms
 from .hashing import canonical_hash, sha256_text
 from .ids import stable_id
 from .pgvalues import as_list as _as_list
@@ -198,23 +198,28 @@ def check_evidence(conn: psycopg.Connection, stage: dict[str, Any], attempt: dic
     results = gates.results_for_attempt(conn, attempt["id"])
     if not results:
         raise BundleError(f"{stage_key}: the candidate attempt has no gate results")
-    rendered = {row["gate_def_id"]: row["gate_def_version"] for row in results}
-    expected = expected_gate_set(conn, stage_key)
-    missing = sorted(set(expected) - set(rendered))
-    extra = sorted(set(rendered) - set(expected))
-    if missing or extra:
-        raise BundleError(
-            f"{stage_key}: gate set does not match the expected set "
-            f"(missing {missing or 'none'}, unexpected {extra or 'none'})")
-    # D-37: an id is not enough. A result from a different version of the definition, or one
-    # whose blocking flag differs, is a different gate and does not stand in.
-    for row in results:
-        want = expected[row["gate_def_id"]]
-        if row["gate_def_version"] != want["version"] or bool(row["blocking"]) != want["blocking"]:
+    try:
+        live = live_gates.assert_pinned_results(conn, attempt['id'], results)
+    except gates.GateEvidenceError as exc:
+        raise BundleError(str(exc)) from exc
+    if not live:
+        rendered = {row["gate_def_id"]: row["gate_def_version"] for row in results}
+        expected = expected_gate_set(conn, stage_key)
+        missing = sorted(set(expected) - set(rendered))
+        extra = sorted(set(rendered) - set(expected))
+        if missing or extra:
             raise BundleError(
-                f"{stage_key}: gate {row['gate_def_id']} ran as v{row['gate_def_version']} "
-                f"(blocking={bool(row['blocking'])}); the expected set is v{want['version']} "
-                f"(blocking={want['blocking']}). A bundle does not mix gate versions.")
+                f"{stage_key}: gate set does not match the expected set "
+                f"(missing {missing or 'none'}, unexpected {extra or 'none'})")
+        # D-37: an id is not enough. A result from a different version of the definition, or one
+        # whose blocking flag differs, is a different gate and does not stand in.
+        for row in results:
+            want = expected[row["gate_def_id"]]
+            if row["gate_def_version"] != want["version"] or bool(row["blocking"]) != want["blocking"]:
+                raise BundleError(
+                    f"{stage_key}: gate {row['gate_def_id']} ran as v{row['gate_def_version']} "
+                    f"(blocking={bool(row['blocking'])}); the expected set is v{want['version']} "
+                    f"(blocking={want['blocking']}). A bundle does not mix gate versions.")
     hashes = gates.evidence_hashes(conn, attempt["id"])
     if len(hashes) != 1 or "" in hashes:
         raise BundleError(

@@ -86,7 +86,7 @@ def test_the_run_stops_before_any_attempt_when_every_provider_is_disabled(conn, 
     for provider in ("local-stub", "local-stub-critic", "local-escalation-author"):
         policy.set_provider_status(conn, provider, "disabled", owner="owner", reason="breach drill")
     with pytest.raises(runner.RunRefused, match="no active enabled provider"):
-        runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+        runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
 
 
 # --- D-40: the CLI entry point, insert-only seeding, and the real enum ------------

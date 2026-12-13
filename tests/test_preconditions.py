@@ -57,5 +57,5 @@ def test_a_clean_project_has_no_preconditions_outstanding(conn, project):
 def test_a_refused_precondition_stops_the_run_before_any_attempt(conn, store, project, tmp_path):
     db.x(conn, "DELETE FROM pack_pair")
     with pytest.raises(Exception, match="certified"):
-        runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+        runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     assert db.scalar(conn, "SELECT count(*) FROM attempt") == 0

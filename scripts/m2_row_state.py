@@ -261,7 +261,7 @@ def build(*, dsn: str, root: Path | None = None,
         ran: list[str] = []
         for stage_key in stages:
             runner.run_stage(conn, store, project["name"], stage_key,
-                             outdir=str(workdir / stage_key))
+                             outdir=str(workdir / stage_key), replay_gates_for_test=True)
             ran.append(stage_key)
         # The quota row reads an estimate and a reported usage on an attempt. Both are written by
         # the functions the execution path calls, on an attempt the execution path created.

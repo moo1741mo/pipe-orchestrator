@@ -147,7 +147,7 @@ def test_the_author_path_reaches_the_boundary_and_applies_once(conn, store, proj
     monkeypatch.setattr(stub, "author_output", failing)
     with pytest.raises(runner.RunRefused, match="bounded retry"):
         runner.run_stage(conn, store, project["name"], "requirements", stubs=stub,
-                         outdir=str(tmp_path))
+                         outdir=str(tmp_path), replay_gates_for_test=True)
     row = db.q1(conn, "SELECT * FROM attempt WHERE kind = 'author'")
     assert row["error_class"] == "provider_unavailable"
     assert row["retry_count"] == 1, "the runner did not apply the same failure a second time"

@@ -50,7 +50,8 @@ def spawn(dsn: str, project_name: str, tmp_path: Path, *, point: str | None = No
         env["PIPE_KILL_AT"] = point
         env["PIPE_KILL_MARKER"] = str(tmp_path / f"marker-{point}")
     return subprocess.Popen(
-        [sys.executable, "-m", "pipe.cli", "--dsn", dsn, "run", project_name, STAGE],
+        [sys.executable, "-c", "from pipe.cli import main; raise SystemExit(main(replay_gates_for_test=True))",
+         "--dsn", dsn, "run", project_name, STAGE],
         cwd=ROOT, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True)
 
 
@@ -97,7 +98,8 @@ def test_a_sigkill_at_a_named_point_resumes_without_duplicate_work(
     assert before["distinct_keys"] == before["attempts"]
 
     store = ArtifactStore(tmp_path / "store")
-    result = runner.run_stage(conn, store, project["name"], STAGE, outdir=str(tmp_path / "bundles"))
+    result = runner.run_stage(conn, store, project["name"], STAGE, outdir=str(tmp_path / "bundles"),
+                              replay_gates_for_test=True)
     assert result["state"] == "in_review"
 
     after = counts(conn)
@@ -145,7 +147,7 @@ def test_a_signal_at_a_random_point_and_moment_never_duplicates_work(conn, dsn, 
         assert stage["state"] in ("ready", "authoring", "gating", "repairing")
         store = ArtifactStore(tmp_path / f"run{index}" / "store")
         result = runner.run_stage(conn, store, project["name"], STAGE,
-                                  outdir=str(tmp_path / f"run{index}" / "bundles"))
+                                  outdir=str(tmp_path / f"run{index}" / "bundles"), replay_gates_for_test=True)
         assert result["state"] == "in_review", f"{point}: the run did not finish after a kill"
 
         rows = db.q(
@@ -215,7 +217,8 @@ def test_a_kill_between_two_files_resumes_with_the_complete_output_set(conn, dsn
     assert len(names) == 1, f"the kill should land after one file, not {sorted(names)}"
 
     store = ArtifactStore(tmp_path / "store")
-    result = runner.run_stage(conn, store, project["name"], STAGE, outdir=str(tmp_path / "bundles"))
+    result = runner.run_stage(conn, store, project["name"], STAGE, outdir=str(tmp_path / "bundles"),
+                              replay_gates_for_test=True)
     assert result["state"] == "in_review"
     names = {row["logical_name"] for row in db.q(
         conn,

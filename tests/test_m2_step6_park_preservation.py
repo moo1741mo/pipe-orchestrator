@@ -32,7 +32,7 @@ def test_a_waiting_provider_park_preserves_tier_data_class_identity_and_complete
     # the first call creates the author attempt and schedules a retry; the stage is not parked yet
     with pytest.raises(runner.RunRefused):
         runner.run_stage(conn, store, project["name"], "requirements", stubs=stub,
-                         outdir=str(tmp_path))
+                         outdir=str(tmp_path), replay_gates_for_test=True)
     first = _author_attempt(conn)
     assert first is not None
     stage = projects.stage_row(conn, project["id"], "requirements")
@@ -61,7 +61,7 @@ def test_a_waiting_provider_park_preserves_tier_data_class_identity_and_complete
     for _ in range(3):
         with pytest.raises(runner.RunRefused):
             runner.run_stage(conn, store, project["name"], "requirements", stubs=stub,
-                             outdir=str(tmp_path))
+                             outdir=str(tmp_path), replay_gates_for_test=True)
 
     after_stage = projects.stage_row(conn, project["id"], "requirements")
     after_attempt = _author_attempt(conn)

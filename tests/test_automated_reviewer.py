@@ -21,7 +21,7 @@ def _awaiting_automated(conn, store, project, tmp_path: Path):
                             approval_role=review.AUTOMATED_REVIEWER, max_inner_repairs=3,
                             max_outer_rounds=3, owner="owner-for-test",
                             reason="the automated reviewer covers this stage in this test")
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     review.record_review(conn, store, stage, verdict="pass", defects=[])
     stage = projects.stage_row(conn, project["id"], "requirements")

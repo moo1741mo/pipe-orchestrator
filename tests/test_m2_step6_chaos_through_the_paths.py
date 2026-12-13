@@ -131,7 +131,7 @@ def test_each_fault_reaches_classification_through_the_author_path(conn, store, 
     monkeypatch.setattr(stub, "author_output", failing)
     with pytest.raises(runner.RunRefused):
         runner.run_stage(conn, store, project["name"], "requirements", stubs=stub,
-                         outdir=str(tmp_path))
+                         outdir=str(tmp_path), replay_gates_for_test=True)
     row = db.q1(conn, "SELECT * FROM attempt WHERE kind = 'author'")
     assert row["status"] == spec["status"], "the attempt carries the fault's own status"
     assert row["retry_count"] == spec["retries"], "applied once, not twice"
@@ -174,7 +174,7 @@ def test_a_full_outage_reaches_waiting_provider_through_the_author_path(conn, st
     for call_number in range(1, 5):
         with pytest.raises(runner.RunRefused):
             runner.run_stage(conn, store, project["name"], "requirements", stubs=stub,
-                             outdir=str(tmp_path))
+                             outdir=str(tmp_path), replay_gates_for_test=True)
         stage = projects.stage_row(conn, project["id"], "requirements")
         if call_number < 4:
             assert stage["state"] != "waiting_provider"

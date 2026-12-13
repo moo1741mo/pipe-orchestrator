@@ -22,7 +22,7 @@ from pipe import bundles, db, gates, projects, runner
 def test_a_gate_result_that_differs_from_the_expected_definition_refuses_the_bundle(
         conn, store, project, tmp_path, monkeypatch, field, value, expected):
     """A bundle does not mix gate versions or blocking flags (D-37)."""
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     real = bundles.expected_gate_set
 
@@ -67,7 +67,7 @@ def test_a_gate_result_without_its_run_is_refused(conn, store):
 
 def test_a_recorded_result_is_not_rewritten(conn, store, project, tmp_path):
     """The other half of D-37: a result that exists for this attempt is compared, not replaced."""
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     row = db.q1(
         conn,
         """

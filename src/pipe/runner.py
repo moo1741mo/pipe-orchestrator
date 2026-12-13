@@ -26,6 +26,7 @@ from . import (
     gates,
     headroom,
     invalidation,
+    live_gates,
     paths,
     projects,
     prompt,
@@ -150,7 +151,7 @@ def _link_edges(conn: psycopg.Connection, upstream: list[dict[str, Any]], versio
             artifacts.add_edge(conn, source["id"], version_id)
 
 
-def _record_gates(conn: psycopg.Connection, store: ArtifactStore, stage: dict[str, Any],
+def _record_replay_gates(conn: psycopg.Connection, store: ArtifactStore, stage: dict[str, Any],
                   attempt: dict[str, Any], stubs: StubAgents, scenario_index: int,
                   *, source_tree_hash: str) -> list[dict[str, Any]]:
     scenario = stubs.gate_scenario(stage["stage_key"], scenario_index)
@@ -192,6 +193,22 @@ def _record_gates(conn: psycopg.Connection, store: ArtifactStore, stage: dict[st
         _fault_point("gates-between-results")
     _fault_point("gates")
     return results
+
+
+def _record_gates(conn: psycopg.Connection, store: ArtifactStore, stage: dict[str, Any],
+                  attempt: dict[str, Any], stubs: StubAgents, scenario_index: int, *,
+                  source_tree_hash: str, gate_plan: live_gates.PlanForAttempt | None = None,
+                  replay_gates_for_test: bool = False) -> list[dict[str, Any]]:
+    if gate_plan is not None and not replay_gates_for_test:
+        result = live_gates.record(conn, store, stage_key=stage["stage_key"], attempt_id=attempt["id"],
+                                   source_tree_hash=source_tree_hash, plan=gate_plan(attempt),
+                                   after_result=lambda: _fault_point("gates-between-results"))
+        _fault_point("gates")
+        return result
+    if replay_gates_for_test and gate_plan is None:
+        return _record_replay_gates(conn, store, stage, attempt, stubs, scenario_index,
+                                    source_tree_hash=source_tree_hash)
+    raise RunRefused("exactly one reviewed live gate plan or explicit test replay is required")
 
 
 def _context_budget(pin: dict[str, Any]) -> int | None:
@@ -694,7 +711,9 @@ def _capacity_park(conn: psycopg.Connection, project: dict[str, Any], stage: dic
 
 def run_stage(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
               stage_key: str, stubs: StubAgents | None = None,
-              outdir: str | None = None, serve_with: str | None = None) -> dict[str, Any]:
+              outdir: str | None = None, serve_with: str | None = None, *,
+              gate_plan: live_gates.PlanForAttempt | None = None,
+              replay_gates_for_test: bool = False) -> dict[str, Any]:
     """Run one stage. A refused transition is reported as a refused run.
 
     ``serve_with="browser"`` serves the stage from the browser worker instead of the pinned
@@ -702,14 +721,18 @@ def run_stage(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
     """
     try:
         return _run_stage(conn, store, project_ref, stage_key, stubs=stubs, outdir=outdir,
-                          serve_with=serve_with)
-    except state.TransitionRefused as exc:
+                          serve_with=serve_with, gate_plan=gate_plan, replay_gates_for_test=replay_gates_for_test)
+    except (state.TransitionRefused, gates.GateEvidenceError) as exc:
         raise RunRefused(str(exc)) from exc
 
 
 def _run_stage(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
                stage_key: str, stubs: StubAgents | None = None,
-               outdir: str | None = None, serve_with: str | None = None) -> dict[str, Any]:
+               outdir: str | None = None, serve_with: str | None = None, *,
+              gate_plan: live_gates.PlanForAttempt | None = None,
+              replay_gates_for_test: bool = False) -> dict[str, Any]:
+    if (gate_plan is not None) == replay_gates_for_test:
+        raise RunRefused("exactly one reviewed live gate plan or explicit test replay is required")
     stubs = stubs or StubAgents()
     catalog = _catalog()
     project = projects.require_project(conn, project_ref)
@@ -758,7 +781,8 @@ def _run_stage(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
         if attempt is None:
             raise RunRefused(f"{stage_key}: no attempt to gate")
         _record_gates(conn, store, stage, attempt, stubs, stage["inner_repairs_used"],
-                      source_tree_hash=_run_tree())
+                      source_tree_hash=_run_tree(), gate_plan=gate_plan,
+                      replay_gates_for_test=replay_gates_for_test)
         failures = gates.blocking_failures(conn, attempt["id"])
         checklist_gaps = checklist.gaps(conn, store, stage, catalog)
         if (failures or checklist_gaps) and stage["inner_repairs_used"] < stage["max_inner_repairs"]:

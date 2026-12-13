@@ -35,7 +35,7 @@ def test_the_author_request_carries_the_changed_brief_and_the_bundle_records_its
     new_words = "SYNTHETIC TEST BRIEF v2: a quiet, dense, premium-feeling members app."
     projects.register_brief(conn, store, project["id"], "intake", new_words, actor="test")
     seen = _watch(monkeypatch)
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
 
     author = [call for call in seen if "defects" not in call]
     assert len(author) == 1
@@ -60,7 +60,7 @@ def test_a_stage_without_its_brief_refuses_and_does_not_fall_back(conn, store, s
                                    frontend_pack_id="frontend-react", backend_pack_id="backend-node")
     seen = _watch(monkeypatch)
     with pytest.raises(runner.RunRefused, match="needs a intake brief"):
-        runner.run_stage(conn, store, bare["name"], "requirements", outdir=str(tmp_path))
+        runner.run_stage(conn, store, bare["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     assert seen == [], "no call may be made for a stage that has no brief"
 
 
@@ -77,7 +77,7 @@ def test_a_repair_is_made_against_the_same_brief_revision_as_the_author(
 
     first = projects.latest_brief(conn, store, project["id"], "intake")
     seen = _watch(monkeypatch)
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     review.record_review(
         conn, store, stage, verdict="fail",
@@ -86,7 +86,7 @@ def test_a_repair_is_made_against_the_same_brief_revision_as_the_author(
     # a newer revision is registered between the author call and the repair call
     later = "SYNTHETIC TEST BRIEF v2: words the author never saw."
     projects.register_brief(conn, store, project["id"], "intake", later, actor="test")
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
 
     author = [c for c in seen if "defects" not in c]
     repair = [c for c in seen if "repairing a rejected submission" in c["prompt_text"]]
@@ -101,7 +101,7 @@ def test_a_repair_is_made_against_the_same_brief_revision_as_the_author(
 def test_the_bundle_prints_the_exact_brief_next_to_its_hash(conn, store, project, tmp_path) -> None:
     words = "SYNTHETIC TEST BRIEF v2: line one.\nLine two with a matrix | a | b |"
     projects.register_brief(conn, store, project["id"], "intake", words, actor="test")
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     bundle = next(tmp_path.glob("requirements-r1.bundle.txt")).read_text()
     marker = f"--- input brief intake v2 | sha256={_sha(words)} ---\n"
     assert marker in bundle
@@ -120,7 +120,8 @@ def test_the_bundle_prints_the_exact_brief_next_to_its_hash(conn, store, project
 
 
 def test_only_the_revision_the_run_used_is_printed(conn, store, project, tmp_path) -> None:
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path / "one"))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path / "one"),
+                     replay_gates_for_test=True)
     projects.register_brief(conn, store, project["id"], "intake", "A LATER REVISION nobody ran.",
                             actor="test")
     from pipe import bundles, db

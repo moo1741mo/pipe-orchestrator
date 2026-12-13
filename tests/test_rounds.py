@@ -21,16 +21,16 @@ def _fail(conn, store, project, defect_id="D1", reviewer="critic"):
 
 
 def test_three_recorded_rounds_are_derived_from_the_review_rows(conn, store, project, tmp_path):
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     assert projects.stage_row(conn, project["id"], "requirements")["outer_round"] == 1
 
     _fail(conn, store, project, "D1")
     stage = projects.stage_row(conn, project["id"], "requirements")
     assert stage["outer_round"] == 2, "the round after a failed review is the next one"
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
 
     _fail(conn, store, project, "D2")
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     assert stage["outer_round"] == 3
 
@@ -44,16 +44,17 @@ def test_three_recorded_rounds_are_derived_from_the_review_rows(conn, store, pro
 
 
 def test_the_header_round_is_the_derived_round_and_says_so(conn, store, project, tmp_path):
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     _fail(conn, store, project)
-    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path),
+                              replay_gates_for_test=True)
     text = Path(result["bundle_path"]).read_text()
     assert "outer_round: 2 of 3" in text
     assert "round_source: outer_round is derived from the review rows" in text
 
 
 def test_the_round_column_is_a_cache_not_the_source_of_truth(conn, store, project, tmp_path):
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     _fail(conn, store, project)
     stage = projects.stage_row(conn, project["id"], "requirements")
     db.x(conn, "UPDATE stage SET outer_round = 9 WHERE id = %s", (stage["id"],))
@@ -62,7 +63,7 @@ def test_the_round_column_is_a_cache_not_the_source_of_truth(conn, store, projec
 
 
 def test_the_reviewer_and_verdict_are_stored_as_recorded(conn, store, project, tmp_path):
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     _fail(conn, store, project, reviewer="claude")
     row = db.q1(conn, "SELECT reviewer, verdict, evidence_ref FROM review ORDER BY outer_round DESC LIMIT 1")
     assert row["reviewer"] == "claude"
@@ -71,7 +72,7 @@ def test_the_reviewer_and_verdict_are_stored_as_recorded(conn, store, project, t
 
 
 def test_the_attempt_records_the_pinned_author_not_a_stub_default(conn, store, project, tmp_path):
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     attempt = db.q1(conn, "SELECT provider_id, model_id FROM attempt WHERE kind = 'author'")
     pin = registry.model_pin(conn, "requirements", "author")
     assert (attempt["provider_id"], attempt["model_id"]) == (pin["provider_id"], pin["model_id"])
@@ -91,7 +92,7 @@ def test_versions_accumulate_across_rounds_instead_of_resetting(conn, store, pro
     from pipe import paths
     from pipe.stubs import StubAgents
 
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     first = [row["version_no"] for row in db.q(
         conn,
         "SELECT v.version_no FROM artifact_version v JOIN artifact a ON a.id = v.artifact_id "
@@ -104,7 +105,7 @@ def test_versions_accumulate_across_rounds_instead_of_resetting(conn, store, pro
     prd = fixtures / "stubs" / "requirements" / "files" / "prd.json"
     prd.write_text(prd.read_text(encoding="utf-8") + "\n")
     runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path),
-                     stubs=StubAgents(fixtures))
+                     stubs=StubAgents(fixtures), replay_gates_for_test=True)
     versions = db.q(
         conn,
         "SELECT v.version_no FROM artifact_version v JOIN artifact a ON a.id = v.artifact_id "
@@ -117,9 +118,10 @@ def test_versions_accumulate_across_rounds_instead_of_resetting(conn, store, pro
 
 
 def test_the_prior_round_section_reads_the_recorded_review(conn, store, project, tmp_path):
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     _fail(conn, store, project, "D7")
-    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path),
+                              replay_gates_for_test=True)
     text = Path(result["bundle_path"]).read_text()
     prior = text.split("6. PRIOR ROUND")[1].split("7. ARTIFACTS")[0]
     assert "round 1 verdict fail" in prior

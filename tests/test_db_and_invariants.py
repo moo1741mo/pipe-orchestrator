@@ -79,7 +79,8 @@ def test_invariant_1_allows_a_provider_cleared_for_the_class(seeded, project):
 def test_invariant_2_approval_must_reference_the_current_bundle(conn, store, project, tmp_path):
     from pipe import bundles, review, runner
 
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path / "b"))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path / "b"),
+                     replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     review.record_review(conn, store, stage, verdict="pass", defects=[])
     stage = projects.stage_row(conn, project["id"], "requirements")
@@ -163,7 +164,7 @@ def test_invariant_6_protected_paths_fail_the_attempt_before_gates(conn, store, 
 
     monkeypatch.setattr(stub, "author_output", tampered)
     with pytest.raises(runner.RunRefused, match="before gates"):
-        runner.run_stage(conn, store, project["name"], "requirements", stubs=stub)
+        runner.run_stage(conn, store, project["name"], "requirements", stubs=stub, replay_gates_for_test=True)
     attempt = conn.execute("SELECT * FROM attempt").fetchone()
     assert attempt["status"] == "invalid_output"
     assert attempt["error_class"] == "protected_path"

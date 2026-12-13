@@ -38,7 +38,7 @@ class _NeverFillsChecklist(_EmptyChecklistAuthor):
 def test_an_empty_checklist_is_repaired_before_the_stage_reaches_review(
         conn: psycopg.Connection, store, project, tmp_path: Path) -> None:
     result = runner.run_stage(conn, store, project["name"], "requirements",
-                              stubs=_EmptyChecklistAuthor(), outdir=str(tmp_path))
+                              stubs=_EmptyChecklistAuthor(), outdir=str(tmp_path), replay_gates_for_test=True)
     assert result["inner_repairs_used"] >= 1, "the unfilled checklist costs a repair, not a pass"
     from pipe import db
 
@@ -63,7 +63,7 @@ def test_the_repair_brief_names_the_items_that_were_not_answered(
 
     monkeypatch.setattr(repair_mod, "build_repair_brief", capture)
     runner.run_stage(conn, store, project["name"], "requirements",
-                     stubs=_EmptyChecklistAuthor(), outdir=str(tmp_path))
+                     stubs=_EmptyChecklistAuthor(), outdir=str(tmp_path), replay_gates_for_test=True)
     assert seen and seen[0], "the brief carries the gaps instead of an empty defect list"
     assert any(gap.startswith("C1-01") for gap in seen[0])
 
@@ -71,7 +71,7 @@ def test_the_repair_brief_names_the_items_that_were_not_answered(
 def test_a_spent_budget_reaches_review_with_the_gaps_named_not_hidden(
         conn: psycopg.Connection, store, project, tmp_path: Path) -> None:
     result = runner.run_stage(conn, store, project["name"], "requirements",
-                              stubs=_NeverFillsChecklist(), outdir=str(tmp_path))
+                              stubs=_NeverFillsChecklist(), outdir=str(tmp_path), replay_gates_for_test=True)
     assert result["state"] == "in_review"
     assert len(result["checklist_gaps"]) == 14, "every unanswered item is named in the result"
     text = Path(result["bundle_path"]).read_text()
@@ -94,7 +94,7 @@ def test_an_incomplete_bundle_cannot_be_approved(conn: psycopg.Connection, store
     from pipe import projects, review
 
     runner.run_stage(conn, store, project["name"], "requirements",
-                     stubs=_NeverFillsChecklist(), outdir=str(tmp_path))
+                     stubs=_NeverFillsChecklist(), outdir=str(tmp_path), replay_gates_for_test=True)
     stage = _to_awaiting_approval(conn, store, project)
     with pytest.raises(review.ApprovalRefused) as refused:
         review.record_approval(conn, stage, store, approver="the owner", role="client",
@@ -108,7 +108,7 @@ def test_a_complete_bundle_can_still_be_approved(conn: psycopg.Connection, store
                                                  tmp_path: Path) -> None:
     from pipe import projects, review
 
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = _to_awaiting_approval(conn, store, project)
     outcome = review.record_approval(conn, stage, store, approver="the owner", role="client",
                                      evidence_ref="review of the bundle", bundle_hash=None)

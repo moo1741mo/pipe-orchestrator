@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def test_the_rendered_set_equals_the_catalogs_set(conn, store, project, tmp_path):
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = __import__("pipe.projects", fromlist=["stage_row"]).stage_row(conn, project["id"], "requirements")
     bundle = bundles.current_bundle(conn, stage["id"])
     diff = bundles.gate_set_diff(conn, bundle["id"])
@@ -32,7 +32,7 @@ def test_a_gate_omitted_from_the_evidence_refuses_the_bundle(conn, store, projec
     presented to the check directly: that is the situation the check exists for, and a
     test that had to break the database to reach it would not be a test of the check.
     """
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     real = bundles.gates.results_for_attempt
 
@@ -46,13 +46,13 @@ def test_a_gate_omitted_from_the_evidence_refuses_the_bundle(conn, store, projec
 
 def test_a_gate_result_attached_to_a_bundle_cannot_be_deleted(conn, store, project, tmp_path):
     """D-37: what a reviewer was shown is immutable."""
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     with pytest.raises(psycopg.errors.RaiseException, match="evidence is immutable"):
         db.x(conn, "DELETE FROM gate_result WHERE gate_def_id = 'G1-01'")
 
 
 def test_an_unexpected_gate_refuses_the_bundle(conn, store, project, tmp_path):
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = __import__("pipe.projects", fromlist=["stage_row"]).stage_row(conn, project["id"], "requirements")
     attempt = bundles.candidate_attempts(conn, stage)[-1]
     db.x(
@@ -112,7 +112,7 @@ def test_the_expected_set_comes_from_the_fixture_not_the_caller(conn, project):
 
 def test_a_second_review_of_the_same_round_is_refused_by_the_database(conn, store, project, tmp_path):
     """D-37: review is unique per (stage, round); history is not overwritten or duplicated."""
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     db.x(conn, """
         INSERT INTO review (id, stage_id, outer_round, reviewer, bundle_id, verdict, evidence_ref)
@@ -130,7 +130,7 @@ def test_a_second_review_of_the_same_round_is_refused_by_the_database(conn, stor
 def test_a_bundle_refuses_a_result_from_another_gate_version(conn, store, project, tmp_path,
                                                              monkeypatch):
     """D-37: comparing gate ids is not enough; a version or blocking change is a refusal."""
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, project["id"], "requirements")
     expected = bundles.expected_gate_set(conn, "requirements")
     bumped = {gate_id: dict(value) for gate_id, value in expected.items()}

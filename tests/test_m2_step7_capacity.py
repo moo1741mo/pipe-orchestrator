@@ -82,7 +82,8 @@ def test_a_confidential_project_parks_through_the_runner(conn, store, project, t
     secret = confidential_project(conn, store)
     before = projects.stage_row(conn, secret["id"], "requirements")
 
-    result = runner.run_stage(conn, store, secret["name"], "requirements", outdir=str(tmp_path))
+    result = runner.run_stage(conn, store, secret["name"], "requirements", outdir=str(tmp_path),
+                              replay_gates_for_test=True)
 
     assert result["parked"] is True
     assert result["state"] == "waiting_capacity"
@@ -100,7 +101,7 @@ def test_a_confidential_project_parks_through_the_runner(conn, store, project, t
 
 def test_the_park_records_the_classification_it_was_made_from(conn, store, tmp_path):
     secret = confidential_project(conn, store)
-    runner.run_stage(conn, store, secret["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, secret["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     logged = db.q(conn, "SELECT payload_json FROM event_log WHERE type = 'stage.capacity_park'")
     assert len(logged) == 1
     payload = logged[0]["payload_json"]
@@ -127,12 +128,13 @@ def test_a_disabled_registry_cannot_park_a_stage(conn, store):
 
 def test_recovery_requires_a_provider_that_may_serve_the_class(conn, store, tmp_path):
     secret = confidential_project(conn, store)
-    runner.run_stage(conn, store, secret["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, secret["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     stage = projects.stage_row(conn, secret["id"], "requirements")
     assert stage["state"] == "waiting_capacity"
 
     # still ineligible: the run re-classifies and stays parked, and the return edge refuses
-    again = runner.run_stage(conn, store, secret["name"], "requirements", outdir=str(tmp_path))
+    again = runner.run_stage(conn, store, secret["name"], "requirements", outdir=str(tmp_path),
+                             replay_gates_for_test=True)
     assert again["parked"] is True
     with pytest.raises(state.TransitionRefused, match="no active enabled provider"):
         state.transition(conn, projects.stage_row(conn, secret["id"], "requirements"), "ready",
@@ -141,7 +143,8 @@ def test_recovery_requires_a_provider_that_may_serve_the_class(conn, store, tmp_
     # the policy changes: the stub may now serve confidential, and the runner resumes
     db.x(conn, "UPDATE provider SET allowed_data_classes = '{synthetic,public,confidential}' "
                "WHERE id = 'local-stub'")
-    resumed = runner.run_stage(conn, store, secret["name"], "requirements", outdir=str(tmp_path))
+    resumed = runner.run_stage(conn, store, secret["name"], "requirements", outdir=str(tmp_path),
+                               replay_gates_for_test=True)
     assert resumed["state"] == "in_review"
     assert projects.stage_row(conn, secret["id"], "requirements")["state"] == "in_review"
 
@@ -165,7 +168,8 @@ def test_a_parked_attempt_is_left_exactly_as_it_was(conn, store, tmp_path):
     db.x(conn, "UPDATE provider SET allowed_data_classes = '{synthetic,public}'")
     set_stage(conn, stage, state="waiting_capacity")
 
-    result = runner.run_stage(conn, store, secret["name"], "requirements", outdir=str(tmp_path))
+    result = runner.run_stage(conn, store, secret["name"], "requirements", outdir=str(tmp_path),
+                              replay_gates_for_test=True)
 
     assert result["parked"] is True
     after = db.q1(conn, "SELECT * FROM attempt WHERE id = %s", (attempt_id,))
@@ -182,13 +186,13 @@ def test_hard_refusals_stay_refusals(conn, store, project, tmp_path):
     # a disabled provider is a refusal, not capacity, for a project that needs it
     db.x(conn, "UPDATE provider SET status = 'disabled'")
     with pytest.raises(runner.RunRefused, match="no active enabled provider"):
-        runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+        runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
 
     # a broken precondition is a refusal too
     db.x(conn, "UPDATE provider SET status = 'active'")
     db.x(conn, "DELETE FROM pack_pair")
     with pytest.raises(runner.RunRefused, match="certified"):
-        runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+        runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     assert db.scalar(conn, "SELECT count(*) FROM attempt") == 0
 
 

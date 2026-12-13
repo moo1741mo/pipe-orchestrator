@@ -127,7 +127,7 @@ def test_a_reduced_run_records_its_budget_and_the_bundle_renders_as_before(conn,
     """The step 8 fields are stored on the attempt and deliberately not rendered, so a bundle
     written before step 8 renders byte for byte as it did."""
     _set_window(conn, 400)  # a budget of 300 tokens: enough for the protected content, not the rest
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
 
     attempt = _author_attempt(conn, project)
     record = attempt["reduction_record"]

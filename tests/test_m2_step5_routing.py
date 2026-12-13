@@ -12,7 +12,8 @@ from pipe import db, projects, runner
 
 
 def test_run_stage_records_the_decision_and_the_bundle_carries_it(conn, store, project, tmp_path):
-    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path),
+                              replay_gates_for_test=True)
     text = Path(result["bundle_path"]).read_text()
     stage = projects.stage_row(conn, project["id"], "requirements")
     rows = db.q(
@@ -36,7 +37,8 @@ def test_run_stage_records_the_decision_and_the_bundle_carries_it(conn, store, p
 
 
 def test_the_decision_is_inside_the_bundle_hash(conn, store, project, tmp_path):
-    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path),
+                              replay_gates_for_test=True)
     text = Path(result["bundle_path"]).read_text()
     bundle = db.q1(conn, "SELECT * FROM bundle WHERE id = %s", (result["bundle_id"],))
     assert bundle["render_hash"] == hashlib.sha256(text.encode()).hexdigest()
@@ -51,7 +53,8 @@ def test_the_decision_is_inside_the_bundle_hash(conn, store, project, tmp_path):
 
 def test_a_refusal_is_rendered_rather_than_hidden(conn, store, project, tmp_path):
     """No provider is activated, so the decision is a refusal and the bundle says so."""
-    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    result = runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path),
+                              replay_gates_for_test=True)
     text = Path(result["bundle_path"]).read_text()
     row = db.q1(
         conn,
@@ -68,7 +71,7 @@ def test_a_refusal_is_rendered_rather_than_hidden(conn, store, project, tmp_path
 def test_the_decision_is_immutable_once_written(conn, store, project, tmp_path):
     import psycopg
     import pytest
-    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path))
+    runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     row = db.q1(conn, "SELECT * FROM routing_decision ORDER BY id LIMIT 1")
     with pytest.raises(psycopg.errors.RaiseException, match="immutable"):
         db.x(conn, "UPDATE routing_decision SET decision = 'allowed' WHERE id = %s", (row["id"],))
