@@ -185,7 +185,7 @@ def assert_pinned_results(conn: psycopg.Connection, attempt_id: str,
     if canonical_hash(receipt) != pin['plan_hash']:
         raise gates.GateEvidenceError('live gate plan receipt does not match its digest')
     expected = {(g['definition']['id'], g['definition']['version']): g for g in receipt['gates']}
-    observed = {(r['gate_def_id'], r['gate_def_version']): r for r in rows}
+    observed = {(r['gate_def_id'], r['gate_def_version']): r for r in rows if r['attempt_id'] == attempt_id}
     if len(observed) != len(rows) or expected.keys() != observed.keys():
         raise gates.GateEvidenceError('bundle is missing or mixing expected live gate results')
     for key, row in observed.items():

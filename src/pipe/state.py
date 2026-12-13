@@ -107,7 +107,7 @@ def _inner_budget_left(conn: psycopg.Connection, stage: dict[str, Any], to_state
 
 def _blocking_gates_pass(conn: psycopg.Connection, stage: dict[str, Any], to_state: str,
                          ctx: dict[str, Any]) -> None:
-    from .bundles import current_bundle
+    from .bundles import candidate_attempts, current_bundle
 
     bundle = current_bundle(conn, stage["id"])
     if bundle is None:
@@ -116,9 +116,9 @@ def _blocking_gates_pass(conn: psycopg.Connection, stage: dict[str, Any], to_sta
 
     rows = gates.results_for_bundle(conn, bundle['id'])
     try:
-        for attempt_id in {row['attempt_id'] for row in rows}:
-            attached = [row for row in rows if row['attempt_id'] == attempt_id]
-            live_gates.assert_pinned_results(conn, attempt_id, attached)
+        candidates = candidate_attempts(conn, stage)
+        if candidates:
+            live_gates.assert_pinned_results(conn, candidates[-1]['id'], rows)
     except gates.GateEvidenceError as exc:
         raise TransitionRefused(f"{stage['stage_key']}: {exc}") from exc
     failing = db.q(

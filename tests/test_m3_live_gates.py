@@ -325,3 +325,20 @@ def test_ordinary_cli_refuses_before_authoring_and_scope_names_all_placeholders(
     receipt = pack_gates.scope_receipt(conn)
     assert receipt['excluded_placeholder_count'] == 95 and receipt['excluded_requirements_count'] == 11
     assert 'No ordinary project' in receipt['scope']
+
+
+def test_database_refuses_mutating_new_pack_provenance(conn, store, project, tmp_path):
+    import psycopg
+
+    manifest = _load(FIXTURE)
+    _registry(conn, manifest.data)
+    expect = json.loads((FIXTURE / 'expected.json').read_text())['gates']
+    plan = pack_gates.bind(conn, manifest, FIXTURE, stage_key='requirements',
+                          expected={k: v['version'] for k, v in expect.items()},
+                          inputs=CLEAN, tool_version=_python_version())
+    result = _run(conn, store, project, tmp_path, plan)
+    row = gates.results_for_bundle(conn, result['bundle_id'])[0]
+    with pytest.raises(psycopg.errors.RaiseException, match='committed live gate evidence is immutable'):
+        db.x(conn, 'UPDATE gate_result SET manifest_sha256=%s WHERE id=%s', ('0' * 64, row['id']))
+    with pytest.raises(psycopg.errors.RaiseException, match='attempt live gate plan is immutable'):
+        db.x(conn, 'UPDATE attempt_gate_plan SET plan_hash=%s WHERE attempt_id=%s', ('changed', row['attempt_id']))
