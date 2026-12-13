@@ -1,6 +1,6 @@
 {
-  "ci_run_id": "49083563117",
-  "commit": "4ea0d450724171a4d7eb3ced04ca793d0a38276e",
+  "ci_run_id": "49090650622",
+  "commit": "279a11ad515d7ad8b634413f159f2dbc036f3ed9",
   "scenarios": [
     {
       "attempt_count": 0,
@@ -10,7 +10,7 @@
         "message": "no destination outside loopback",
         "passed": true
       },
-      "trace_sha256": "3e1b0f7f5a0b438e1f6e1619abf9ae20cb3fdd183db589f53ea98f5060136b78"
+      "trace_sha256": "c193ca483fd2853babd4007b9d3fffab5efd7c14788526df9947c8a730d15fa8"
     },
     {
       "attempt_count": 1,
@@ -22,7 +22,7 @@
         "message": "the run reached 192.0.2.1:80",
         "passed": false
       },
-      "trace_sha256": "029cc2f20a0a8ec1b2edb320dbd48fee00c21ebbf2adad0bcc65c1d145ab4352"
+      "trace_sha256": "d481a4b6a66062135ed43f5a509bacdb898b0f58bc11815c4bf905483170b354"
     },
     {
       "attempt_count": 1,
@@ -32,7 +32,7 @@
         "message": "no destination outside loopback",
         "passed": true
       },
-      "trace_sha256": "c578b71490cfe3fadb88e2318cbd0edd2733078bcb3a84c2eb953f5e941cdae4"
+      "trace_sha256": "f858ed08b364e3b428aa19455db415262cd34e640683cca626253b50bcd0cebd"
     }
   ],
   "schema_version": 1
