@@ -55,8 +55,8 @@ ROOT = Path(__file__).resolve().parents[2]
 # checked by a test inside the measured set.
 RUNNER_PIN = {
     "path": "var/followup/tooling_identity.py",
-    "sha256": "0bdee49af9bc585ceff260376a4b5bc00f0215d95302699df50fa155957f6c75",
-    "commit": "08d61d9976b510a0d6995ce0f68fecb34b587897",
+    "sha256": "d5eef66e7d830ec11d23054ac5d70a4587ac2104f12e1eca18202646d326e1ea",
+    "commit": "0aa49b142300fc25533ebbae7846242cd20b154b",
     "definition": "tooling-v1",
 }
 

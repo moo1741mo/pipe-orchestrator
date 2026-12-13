@@ -92,11 +92,13 @@ def test_crash_skips_and_expected_failures_persist_the_right_status(conn, store,
     assert evidence in store.get(result['raw_output_ref'])
 
 
-def test_cpu_and_address_space_limits_are_enforced_not_only_reported(tmp_path):
+def test_cpu_and_address_space_limits_are_enforced_not_only_reported(tmp_path, m3_evidence):
     cpu = _python('while True: pass', tmp_path, limits=gate_sandbox.Limits(cpu_seconds=1, wall_seconds=4))
     assert cpu.exit_code != 0 and not cpu.timed_out, cpu
     mem = _python('bytearray(200 * 1024 * 1024)', tmp_path)
     assert mem.exit_code != 0 and 'MemoryError' in mem.stderr, mem
+    m3_evidence('sandbox-limits', {'scope': 'per-process, not aggregate',
+                                      'cpu': vars(cpu), 'address_space': vars(mem)})
 
 
 def test_timeout_kills_descendant_in_own_session(tmp_path):
@@ -139,7 +141,7 @@ else:
         assert not (seen & descendant_pids()), 'sandbox descendant survived timeout'
 
 
-def test_decoded_network_capture_distinguishes_isolation_from_loopback_control(tmp_path):
+def test_decoded_network_capture_distinguishes_isolation_from_loopback_control(tmp_path, m3_evidence):
     import socket
     import subprocess
 
@@ -177,3 +179,5 @@ def test_decoded_network_capture_distinguishes_isolation_from_loopback_control(t
         assert evidence['isolated'][2] != 0
         assert evidence['no-isolation-loopback-only'][1] == '0'
         assert evidence['no-isolation-loopback-only'][2] == 0
+        m3_evidence('sandbox-network', {'decoded': evidence, 'scope': 'per-process; no aggregate claim',
+                                       'raw_traces': {n: (tmp_path / f'{n}.trace').read_text() for n in drives}})

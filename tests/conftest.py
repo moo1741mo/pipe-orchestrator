@@ -238,3 +238,22 @@ def seed_stand_in_terms(conn, provider_id: str, *, terms_url: str = "https://exa
          "stand-in: nothing was read, so nothing is claimed about retention",
          "stand-in: no quota was measured", "fixtures/provider_terms.json", commit, sha,
          STAND_IN_REVIEW_REF, date(2026, 12, 11)))
+
+
+@pytest.fixture()
+def m3_evidence(request):
+    """Opt-in JSON sidecars from the actual evidence drives, never inputs to their assertions."""
+    import hashlib
+    import json
+
+    def save(kind, payload):
+        folder = os.environ.get('PIPE_M3_EVIDENCE')
+        if folder:
+            directory = Path(folder)
+            directory.mkdir(parents=True, exist_ok=True)
+            suffix = hashlib.sha256(request.node.nodeid.encode()).hexdigest()[:12]
+            (directory / f'{kind}-{suffix}.json').write_text(json.dumps({
+                'test': request.node.nodeid, 'kind': kind, 'observations': payload,
+            }, sort_keys=True, indent=2, default=str) + '\n')
+
+    return save

@@ -1,0 +1,1 @@
+{"findings":[{"rule_id":"J1","location":"fixture.py:2","severity":"warning","message":"planted diagnostic"}]}

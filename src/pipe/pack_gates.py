@@ -1,13 +1,14 @@
 """Bind a reviewed pack to the real stage gate dispatcher without interpreting its arguments."""
 from __future__ import annotations
 
+import hashlib
 import json
 from collections.abc import Mapping
 from pathlib import Path
 
 import psycopg
 
-from . import db, gate_sandbox, live_gates, pack_manifest
+from . import db, gate_sandbox, live_gates, pack_manifest, paths
 
 _CONTRACT_DRIVE = b'''import importlib.util
 import json
@@ -108,3 +109,34 @@ def sarif_evidence_mode(gate_parsers: Mapping[str, str], native_producers: set[s
     if missing := sorted(required - native_producers):
         raise pack_manifest.PackRefused(f'SARIF native producer evidence required for {", ".join(missing)}')
     return 'native producer' if required else 'fixture-only'
+
+
+def catalog_parser_receipt() -> dict[str, str]:
+    """Bind the fixture-only status to the actual versioned catalog bytes."""
+    source = paths.fixtures_dir() / 'catalog.json'
+    catalog = source.read_bytes()
+    commands = {f"{g['id']}@{g['version']}": g.get('parser', 'json') for g in json.loads(catalog)['gates']}
+    return {'catalog_sha256': hashlib.sha256(catalog).hexdigest(),
+            'SARIF': sarif_evidence_mode(commands, set())}
+
+
+def scope_receipt(conn: psycopg.Connection) -> dict[str, object]:
+    """Derive the excluded ordinary-stage scope from the signed catalog and its actual registry rows."""
+    catalog = json.loads((paths.fixtures_dir() / 'catalog.json').read_bytes())
+    by_stage: dict[str, list[dict[str, object]]] = {}
+    for gate in catalog['gates']:
+        row = db.q1(conn, 'SELECT command FROM gate_def WHERE id=%s AND version=%s AND stage_key=%s',
+                    (gate['id'], gate['version'], gate['stage_key']))
+        placeholder = f"pipe-gate {gate['id']} --stage {gate['stage_key']}"
+        if row is None or row['command'] != placeholder:
+            raise pack_manifest.PackRefused(f"scope changed: {gate['id']} no longer has its ordinary placeholder")
+        by_stage.setdefault(gate['stage_key'], []).append(
+            {'id': gate['id'], 'version': gate['version'], 'command': row['command'], 'placeholder': True})
+    count = sum(map(len, by_stage.values()))
+    requirements = len(by_stage.get('requirements', []))
+    return {'scope': (f'M3 proves the mechanism on an in-house toy pack in a disposable database with no '
+                      f'provider. The shipped catalog has {count} placeholder-backed stage gate definitions, '
+                      f'including {requirements} for ordinary requirements. These are out of scope. No ordinary '
+                      f'project can be certified on the strength of this record.'),
+            'excluded_placeholder_count': count, 'excluded_requirements_count': requirements,
+            'placeholders_by_stage': by_stage}

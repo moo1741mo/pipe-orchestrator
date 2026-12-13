@@ -57,3 +57,59 @@ def test_sarif_fixture_only_refuses_the_moment_the_catalog_declares_a_producer()
     assert pack_gates.sarif_evidence_mode({'junit-check': 'junit'}, set()) == 'fixture-only'
     with pytest.raises(pack_manifest.PackRefused, match='native producer evidence required for code-check'):
         pack_gates.sarif_evidence_mode({'code-check': 'sarif'}, set())
+
+
+def test_parser_receipt_hashes_catalog_and_refuses_declared_sarif(tmp_path, monkeypatch):
+    import hashlib
+    import json
+
+    from pipe import pack_gates, pack_manifest, paths
+
+    source = paths.fixtures_dir() / 'catalog.json'
+    receipt = pack_gates.catalog_parser_receipt()
+    assert receipt == {'catalog_sha256': hashlib.sha256(source.read_bytes()).hexdigest(), 'SARIF': 'fixture-only'}
+    plant = json.loads(source.read_bytes())
+    gate = plant['gates'][0]
+    gate['parser'] = 'sarif'
+    (tmp_path / 'catalog.json').write_text(json.dumps(plant))
+    monkeypatch.setattr(paths, 'fixtures_dir', lambda: tmp_path)
+    with pytest.raises(pack_manifest.PackRefused, match='native producer evidence required'):
+        pack_gates.catalog_parser_receipt()
+
+
+@pytest.mark.parametrize(('kind', 'relative', 'severity'), [
+    ('sarif', 'example.sarif', 'minor'), ('junit', 'parsers/example.xml', 'major'),
+    ('json', 'parsers/example.json', 'minor'),
+])
+def test_parser_fixture_cardinality_and_malformed_evidence(kind, relative, severity, m3_evidence, monkeypatch):
+    import hashlib
+    import json
+    import xml.etree.ElementTree as e_tree
+
+    data = (Path(__file__).parent / 'fixtures/m3' / relative).read_bytes()
+    text = data.decode()
+    if kind == 'sarif':
+        expected = sum(len(r['results']) for r in json.loads(text)['runs'])
+    elif kind == 'junit':
+        expected = len(e_tree.fromstring(text).findall('.//failure'))
+    else:
+        expected = len(json.loads(text)['findings'])
+    checked = gate_parsers.parse_report(kind, text).findings
+    assert len(checked) == expected == 1
+    assert all(x['severity'] == severity and len(x['fingerprint']) == 32 for x in checked)
+    with pytest.raises(gate_parsers.ParseError) as refusal:
+        gate_parsers.parse_report(kind, text[:len(text) // 2])
+
+    def assert_no_drop():
+        output = gate_parsers.parse_report(kind, text)
+        if len(output.findings) != expected:
+            raise ValueError('fixture findings were silently dropped')
+
+    assert_no_drop()
+    with monkeypatch.context() as m:
+        m.setattr(gate_parsers, 'parse_report', lambda *_: gate_parsers.Parsed([]))
+        with pytest.raises(ValueError, match='silently dropped'):
+            assert_no_drop()
+    m3_evidence('parsers', {'format': kind, 'fixture_sha256': hashlib.sha256(data).hexdigest(),
+                           'findings_in': expected, 'findings_out': checked, 'malformed': str(refusal.value),
+                           'coverage': 'fixture-only' if kind == 'sarif' else 'fixture plus named producer test'})

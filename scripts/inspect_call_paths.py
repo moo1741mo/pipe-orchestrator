@@ -163,6 +163,7 @@ _AUTHORING = ("authoring, analysis or one-off proof script: on no evidence path,
               "the same production invariants below")
 
 TOOLING: dict[str, str] = {
+    "scripts/m3_evidence.py": ("unsigned M3 evidence assembly; reads native artifacts but never launches a gate"),
     "scripts/m3_pack_contract.py": (
         "stand-alone local toy-pack certification; no production import or direct subprocess call"),
     "scripts/run_bakeoff.py": (

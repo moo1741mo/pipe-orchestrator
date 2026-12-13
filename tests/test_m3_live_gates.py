@@ -42,10 +42,11 @@ def _run(conn, store, project, tmp_path, plan):
 
 
 @pytest.mark.parametrize('defect', [None, *DEFECTS])
-def test_real_stage_records_clean_and_exact_plants(conn, store, project, tmp_path, defect):
+def test_real_stage_records_clean_and_exact_plants(conn, store, project, tmp_path, defect, m3_evidence):
     manifest = _load(FIXTURE)
     _registry(conn, manifest.data)
-    assert pack_gates.check_contract(manifest, FIXTURE) == {
+    contract = pack_gates.check_contract(manifest, FIXTURE)
+    assert contract == {
         'called': ['client_codegen', 'drift_check'], 'not_called': ['extra_hook']}
     expectations = json.loads((FIXTURE / 'expected.json').read_text())['gates']
     expected = {key: val['version'] for key, val in expectations.items()}
@@ -71,10 +72,18 @@ def test_real_stage_records_clean_and_exact_plants(conn, store, project, tmp_pat
         stage = projects.stage_row(conn, project['id'], 'requirements')
         with pytest.raises(state.TransitionRefused, match='blocking gates did not pass'):
             review.record_review(conn, store, stage, verdict='pass', defects=[])
+    m3_evidence('cert-defects', {'planted': defect, 'manifest_sha256': manifest.sha256,
+                               'expected_sha256': hashlib.sha256((FIXTURE / 'expected.json').read_bytes()).hexdigest(),
+                               'parser_evidence': pack_gates.catalog_parser_receipt(), 'contract': contract,
+                               'verdict': 'refused' if result['blocking_failures'] else 'toy candidate passed',
+                               'uncovered_example': 'access control behavior is not checked by the toy gate set',
+                               'scope': pack_gates.scope_receipt(conn), 'rows': [
+                                   {**r, 'findings': gates.findings_for(conn, r['id']),
+                                    'raw': store.get(r['raw_output_ref'])} for r in rows]})
 
 
 @pytest.mark.parametrize('omitted', list(DEFECTS))
-def test_removing_each_gate_refuses_using_independent_expected_set(conn, tmp_path, omitted):
+def test_removing_each_gate_refuses_using_independent_expected_set(conn, tmp_path, omitted, m3_evidence):
     root = tmp_path / 'pack'
     shutil.copytree(FIXTURE, root)
     manifest = _load(root).data
@@ -82,11 +91,12 @@ def test_removing_each_gate_refuses_using_independent_expected_set(conn, tmp_pat
     manifest['gates'] = [g for g in manifest['gates'] if g['id'] != omitted]
     (root / 'manifest.json').write_text(json.dumps(manifest))
     expect = json.loads((FIXTURE / 'expected.json').read_text())['gates']
-    with pytest.raises(pack_manifest.PackRefused, match=f'gates: missing.*{omitted}'):
+    with pytest.raises(pack_manifest.PackRefused, match=f'gates: missing.*{omitted}') as refusal:
         pack_gates.bind(conn, _load(root), root, stage_key='requirements',
                         expected={k: v['version'] for k, v in expect.items()}, inputs=CLEAN,
                         tool_version=_python_version())
     assert not db.q(conn, 'SELECT * FROM gate_result')
+    m3_evidence('cert-gateset', {'omitted': omitted, 'refusal': str(refusal.value), 'gate_results': 0})
 
 
 @pytest.mark.parametrize(('plant', 'match'), [
@@ -95,7 +105,7 @@ def test_removing_each_gate_refuses_using_independent_expected_set(conn, tmp_pat
     ('missing-dependency', r'requires.packs: required pack.*absent-pack'),
     ('outside-first-argv', r'command\[0\].*inside the pack surface'),
 ])
-def test_manifest_refuses_and_names_actual_field(tmp_path, plant, match):
+def test_manifest_refuses_and_names_actual_field(tmp_path, plant, match, m3_evidence):
     root = tmp_path / 'pack'
     shutil.copytree(FIXTURE, root)
     payload = _load(root).data
@@ -108,16 +118,18 @@ def test_manifest_refuses_and_names_actual_field(tmp_path, plant, match):
     else:
         payload['gates'][0]['command'][0] = '/usr/bin/python3'
     (root / 'manifest.json').write_text(json.dumps(payload))
-    with pytest.raises(pack_manifest.PackRefused, match=match):
+    with pytest.raises(pack_manifest.PackRefused, match=match) as refusal:
         _load(root)
+    m3_evidence('pack-manifest', {'plant': plant, 'refusal': str(refusal.value)})
 
 
-def test_export_missing_required_hook_refuses_with_name(tmp_path):
+def test_export_missing_required_hook_refuses_with_name(tmp_path, m3_evidence):
     root = tmp_path / 'pack'
     shutil.copytree(FIXTURE, root)
     (root / 'pack.py').write_text('HOOKS = {}\n')
-    with pytest.raises(pack_manifest.PackRefused, match='missing required hook client_codegen'):
+    with pytest.raises(pack_manifest.PackRefused, match='missing required hook client_codegen') as refusal:
         pack_gates.check_contract(_load(root), root)
+    m3_evidence('pack-contract', {'missing_hook': 'client_codegen', 'refusal': str(refusal.value)})
 
 
 @pytest.mark.parametrize(('mode', 'script', 'native', 'stored', 'stderr'), [
@@ -129,7 +141,7 @@ def test_export_missing_required_hook_refuses_with_name(tmp_path):
     ('failed-launch', b'pass', 'unavailable (not launched)', 125, 'bubblewrap is required'),
 ])
 def test_native_error_blocks_review_and_resume_does_not_rerun(
-        conn, store, project, tmp_path, monkeypatch, mode, script, native, stored, stderr):
+        conn, store, project, tmp_path, monkeypatch, mode, script, native, stored, stderr, m3_evidence):
     from pipe import gate_execution
 
     tool_version = _python_version()
@@ -186,6 +198,7 @@ def test_native_error_blocks_review_and_resume_does_not_rerun(
     with pytest.raises(state.TransitionRefused, match=r'blocking gates did not pass.*live-crash-check=error'):
         review.record_review(conn, store, stage, verdict='pass', defects=[])
     assert not db.q(conn, 'SELECT * FROM review WHERE stage_id=%s', (stage['id'],))
+    m3_evidence('crash', {'mode': mode, 'row': after, 'raw': raw, 'review_advance': 'refused'})
 
 
 @pytest.mark.parametrize('bad', ['stale', 'replay'])
@@ -254,7 +267,7 @@ def test_pack_entrypoint_confinement_at_load_and_after_materialization(
     assert len(seen) == 3 and (path, 'contract-check.command[0] in materialized snapshot') in seen
 
 
-def test_live_initial_and_repair_attempts_prove_round_fingerprint_diff(conn, store, project, tmp_path):
+def test_live_initial_and_repair_attempts_prove_round_fingerprint_diff(conn, store, project, tmp_path, m3_evidence):
     argv = ('/usr/bin/python3', '-I', '-B', '/work/tool.py')
     gate_id = 'fingerprint-check'
     db.x(conn, "INSERT INTO gate_def(id,version,stage_key,name,command,parser,blocking) "
@@ -292,7 +305,23 @@ def test_live_initial_and_repair_attempts_prove_round_fingerprint_diff(conn, sto
 
     gates.add_waiver(conn, project_id=project['id'], fingerprint=persisted[1]['same'], reason='fixture waiver',
                      approver='test', expires_at=datetime.now(timezone.utc) + timedelta(hours=1))
-    assert gates.round_finding_diff(conn, previous_attempt_id=attempts[1]['id'],
-                                    current_attempt_id=attempts[2]['id'], project_id=project['id']) == {
+    diff = gates.round_finding_diff(conn, previous_attempt_id=attempts[1]['id'],
+                                    current_attempt_id=attempts[2]['id'], project_id=project['id'])
+    assert diff == {
         'added': [persisted[2]['added']], 'removed': [persisted[1]['removed']],
         'unchanged': [persisted[1]['same']], 'unchanged_waived': [persisted[1]['same']]}
+    m3_evidence('fingerprint', {'attempts': attempts, 'stored': persisted, 'diff': diff})
+
+
+def test_ordinary_cli_refuses_before_authoring_and_scope_names_all_placeholders(
+        conn, dsn, store, project, tmp_path, monkeypatch):
+    from pipe import cli
+
+    monkeypatch.setenv('PIPE_STORE', str(tmp_path / 'cli-store'))
+    with pytest.raises(runner.RunRefused, match='reviewed live gate plan'):
+        cli.main(['--dsn', dsn, 'run', project['name'], 'requirements'])
+    stage = projects.stage_row(conn, project['id'], 'requirements')
+    assert stage['state'] == 'ready' and not db.q(conn, 'SELECT * FROM attempt')
+    receipt = pack_gates.scope_receipt(conn)
+    assert receipt['excluded_placeholder_count'] == 95 and receipt['excluded_requirements_count'] == 11
+    assert 'No ordinary project' in receipt['scope']
