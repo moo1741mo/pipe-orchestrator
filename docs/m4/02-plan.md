@@ -1,0 +1,216 @@
+# M4 build plan, gate by gate
+
+Written against `docs/m4/01-gate-definitions.md` (reviewer v1.2, 18,690 bytes, SHA-256
+`0e21b011a5f835a73b5c4579102c5d12f57229f196bcdb27e9e456601dae9d67`, committed verbatim) and
+`docs/reference/pipeline-build-plan.txt` at `37026ce0261075b69f9200e168ea4b6b8a7258e5`, blob
+`555708112f63`, 4,050 lines. Plan coordinates used here are the raw-bytes ones: M4 at 1245-1261,
+the two rules from M4 onward at 1166, section 4.4 at 995, 4.5 at 1017, 4.6 at 1035, Appendix A at
+1354-1477, Appendix B at 1478, Appendix C at 3244-3459, Appendix D at 3460-3496.
+
+No code is written against this plan until the parent approves it.
+
+## 1. What exists today, measured
+
+Every line below is a fact from the tree at `6151122`, not a summary of one.
+
+| Claim | Evidence |
+| --- | --- |
+| All 20 G1/G2 gate definitions are seeded with a placeholder command `pipe-gate <ID> --stage <stage>` and parser `json` | `src/pipe/registry.py:162`, `:167-183` |
+| No `pipe-gate` executable exists anywhere; the placeholder is a string, so a live G1/G2 run is impossible by construction | `rg pipe-gate` finds only the seed, the scope receipt and fixture raw text |
+| A live gate plan refuses any command whose argv[0] is not under `/usr/bin/`, and refuses a command that differs from the pinned `gate_def.command` | `src/pipe/live_gates.py:54-100` |
+| `gate_def` is immutable on `(id, version)`; giving a gate a real command is a new version with a recorded reason | `src/pipe/registry.py:167-183`, `migrations/0001_init.up.sql:171-182` |
+| M3's scope receipt refuses to build if any catalog gate has lost its ordinary placeholder, so implementing G1/G2 changes what that receipt can produce | `src/pipe/pack_gates.py:126-142` |
+| Gate results are already immutable, fingerprinted and pinned to a source tree hash and an attempt | `src/pipe/gates.py:30-130`, `src/pipe/gate_execution.py:16-60` |
+| The sandbox runs only preinstalled tools, in a fresh network/PID/mount namespace, with per-process limits defaulting to 2 CPU-seconds, 4 wall-seconds, 128 MB address space, 256 KB output | `src/pipe/gate_sandbox.py:17-22`, `:35-52` |
+| Parsers accept `json`, `sarif` and `junit`; a JSON finding needs `rule_id`, `location`, `message`, `severity` | `src/pipe/gate_parsers.py:56-61`, `:116-131` |
+| Runtime dependency is `psycopg` only; dev adds pytest, mypy, ruff, pgserver, PyYAML. There is no JSON-Schema library, no node, no axe, no Playwright, no html-validate | `requirements.txt`, `requirements-dev.txt`, `rg playwright\|axe-core\|html-validate` over src/tests/fixtures |
+| `waitlist_request` exists as a table and nothing in `src/` writes it | `migrations/0001_init.up.sql:59-65`; `rg waitlist_request src/` is empty |
+| `create_project` already refuses a pack that is not `available` and a pair that is not certified, naming the pack and its status | `src/pipe/projects.py:38-44` |
+| Author, critic and repair prompts exist as Python constants, not as versioned artifacts, and there is no A.4 intake questionnaire at all | `src/pipe/prompt.py:20`, `:59`, `:288`; no questionnaire text in the tree |
+| `attempt.prompt_hash` is `NOT NULL` and holds a hash of the rendered prompt text, not of a file in the tree | `migrations/0001_init.up.sql:116`, `src/pipe/attempts.py:85-91` |
+| The critic-family control already exists as a database trigger, and the stub models are in two distinct families | `migrations/0001_init.up.sql:358-385`; `fixtures/registry.json` models `stub-author-v1` / `stub-critic-v1` |
+| The requirements stub PRD has 9 sections: project, stack, roles, stories, entities, nfrs, non_goals, assumptions, open_questions. It has no permissions matrix, no risk list and no feasibility decisions inside the PRD (feasibility lives in a sibling file) | `fixtures/stubs/requirements/files/prd.json`, 2,185 bytes; `fixtures/stubs/requirements/files/feasibility.json` |
+| The design stub produces a sitemap only: 615 bytes, no screens, no HTML, no states, no screenshots | `fixtures/stubs/design/files/sitemap.json`; `fixtures/stubs/design/output.json` |
+| The seeded-defect suite is 17 canned rows whose gate output is fixture text beginning `$ pipe-gate ...` | `fixtures/m1_defects.json`; `fixtures/stubs/scenarios.json` |
+| CI has three jobs, canary, gates and fast-gates; none is path-filtered on prompts, pins, gates, packs or skeletons | `.github/workflows/ci.yml:29`, `:172`, `:367` |
+| The sample-request fixture holds 23 rows, not 20; four are waitlist, and only two of those name coming-soon packs | `fixtures/sample_requests.json`; `docs/00-m0-decisions/06-sample-requests.md` |
+
+Two facts that resolve questions v1.2 left open:
+
+- The catalogue identifier for the critic-report component is `G1-11`, name "Critic pass", rule
+  "Structured critic report; any blocker-severity item blocks" (`fixtures/catalog.json`). The
+  reviewer's ruling stands unchanged and only needed this confirmation.
+- Appendix C and Appendix D both exist: C is lines 3244-3459 (216 lines, 9,513 bytes, SHA-256
+  `46e8d75dae6c77cf500e5ae14cac329741c29f99490d6252b2f775913f95183a`), D is lines 3460-3496
+  (37 lines, 4,274 bytes, SHA-256 `a9958657c3a220dba3114c05016b967c0fe18c86b25e9e99318a7442d4eaa831`),
+  each starting at its own heading and ending where the next appendix begins. Both are extracted and
+  attached for the bundle as referenced material.
+
+## 2. The one structural change every gate row depends on
+
+A gate stops being a placeholder when three things are true together: a producer exists, the
+`gate_def` row carries its command at a new version, and the live plan can launch it. The shape that
+keeps the producer's own bytes inside the evidence is the M3 one: the producer is a file in the
+plan's `files`, materialised read-only at `/work/...`, launched as
+`/usr/bin/python3 -I -B /work/<path>`, and the plan receipt hashes every file it ships
+(`src/pipe/live_gates.py:88-100`). A producer's stdout is a JSON object
+`{"findings": [{rule_id, location, message, severity}]}`; empty findings with exit 0 is a pass, any
+finding is a fail, and any exit code that is not a declared diagnosis code is `error`, never `fail`
+(`src/pipe/gate_execution.py:34-50`).
+
+Consequences I will carry through every gate below:
+
+1. Each implemented gate gets a new `gate_def` version with a reason recorded in
+   `fixtures/catalog.json`, because the definition is immutable.
+2. Each producer is hashed in the plan, so the evidence names the exact bytes that judged the
+   artifact.
+3. Each refusal must name the component, the location and, where the rule is measurable, the
+   measurement. A bare "failed" does not satisfy any row.
+4. Each gate ships with a plant that trips it and a clean artifact that does not. Where a plant
+   could trip two components, the plant is rewritten until exactly one fires.
+5. M3's scope receipt cannot be regenerated on an M4 tree while it asserts that all 95 ordinary
+   gates are placeholders. The M3 receipt stays valid for the source it was generated on
+   (`37026ce`); on an M4 tree the receipt must count implemented and placeholder gates separately.
+   That is a change to `src/pipe/pack_gates.py` and its test, and it touches an M3 artifact, so it
+   is listed here for approval rather than done quietly.
+
+## 3. G1, gate by gate
+
+Input for all of G1 is the stage-1 artifact set: `prd.json`, `feasibility.json`, the critic report.
+Every producer is stdlib Python, because there is no JSON-Schema library in the image and the
+sandbox has no network.
+
+| Gate | Computes | Refusal names | Plant that trips it (exactly one component) | Clean control |
+| --- | --- | --- | --- | --- |
+| G1-01 PRD schema | Validates `prd.json` against a committed schema whose stack enum is generated from the pack registry | the missing or wrong field path plus its section | a PRD with `roles` removed | the stub PRD as it stands |
+| G1-02 Testable criteria | every story has at least one Given/When/Then criterion | story id, criterion index | story with a criterion reading "works correctly" | stub stories |
+| G1-03 Vague-word lint | the catalogue's banned list, unquantified | term, location | an acceptance criterion containing "user-friendly" with no number | stub stories |
+| G1-04 Numeric NFRs | each named NFR carries a number or a named standard | NFR key | an NFR that states a latency requirement with no number and no banned vague word, so G1-03 stays clean | stub NFRs |
+| G1-05 Open questions closed | no open question survives; every assumption has an owner and a confirm-by date | question id | `open_questions` entry with an empty answer | stub assumptions |
+| G1-06 Role coverage | every story's role is in the matrix, every matrix role has a story, every role has a permission per entity | role name, entity | a story naming `support` while the matrix has no `support` row and the schema is still valid | stub roles |
+| G1-07 Data inventory | every entity has a PII class and a retention rule | entity name | entity with `pii_class` absent | stub entities |
+| G1-08 REQ-STACK | the chosen pair is in `pack_pair` and both packs are `available` | pair and the offending pack with its status | a PRD naming `frontend-vue` + `backend-php` | `frontend-react` + `backend-node` |
+| G1-09 Feasibility decisions | every flag has accept, scope out or reject | flag id | flag with no decision | stub feasibility file |
+| G1-10 Standard requirements | auth, audit trail, deletion and export, error handling, notifications each present as a story or an explicit non-goal | the missing requirement | `non_goals` with deletion removed and no deletion story | stub PRD |
+| G1-11 Critic pass | the critic report's structured defects; any blocker blocks, and for the contradiction case the refusal names both story ids | defect id, severity, both story ids | a critic report carrying one blocker naming S1 and S3 | a clean report with the empty-list-plus-checks-ran line |
+
+What M4 cannot prove about G1-11, stated now rather than at review: no provider call is allowed
+(entry condition 5), so the critic runs on the stub model. The gate's refusal is real code over a
+real report shape, but whether a model finds a semantic contradiction is not measurable in M4. The
+plant therefore proves the gate refuses a blocker and names both ids; it does not prove a model
+finds one. If the reviewer wants that distinction drawn differently in the row, this is the place to
+say so.
+
+## 4. G2, gate by gate, and the one decision that blocks four of them
+
+The design stage today has no mockups at all: the stub emits a 615-byte sitemap and nothing else. So
+M4-DESIGN-SYSTEM is not a gate task first, it is a content task: a token file, a component set with
+states, a screen manifest, and rendered screens for the golden project. G2 is then run over that.
+
+| Gate | Computes | Needs a browser | Refusal names | Plant | Clean control |
+| --- | --- | --- | --- | --- | --- |
+| G2-01 Accessibility scan | axe-core over every mockup in every state; serious and critical block | yes | rule id, selector, impact | a screen with a control that has no accessible name | clean screens |
+| G2-02 Token lint | no hard-coded colour, font size or spacing outside the tokens | no | file, line, the literal | one `#1a73e8` literal in a screen | clean screens |
+| G2-03 Contrast | every text/background token pair meets WCAG AA, ratio printed next to the threshold | no | pair, measured ratio, threshold | a pair at 3.1:1 | tokens as designed |
+| G2-04 Responsive | screenshots at 360, 768 and 1280 px; no horizontal overflow, no clipped text | yes | viewport, element, measured width | a fixed 420 px card | clean screens |
+| G2-05 Keyboard | scripted tab-through reaches every interactive element, visible focus, no trap | yes | element, tab index, where focus got stuck | a modal that swallows Tab | clean screens |
+| G2-06 Touch targets | interactive targets meet the WCAG 2.2 minimum | yes | element, measured size | a 20 px icon button | clean screens |
+| G2-07 State manifest | every screen declares and renders empty, loading, error, success, forbidden where applicable | no | screen, missing state | a screen with no error state | clean screens |
+| G2-08 Traceability | every requirement maps to a screen and every screen to a requirement | no | requirement id or screen id | a screen mapped to nothing | clean screens |
+| G2-09 HTML hygiene | html-validate passes, no external network references, no placeholder text | no (parser only) | file, rule, line | a `<script src="https://...">` | clean screens |
+
+Four gates, G2-01, G2-04, G2-05 and G2-06, need a real rendering engine. There is none in the image,
+the sandbox has no network, and the default limits are 2 CPU-seconds, 4 wall-seconds and 128 MB,
+which no browser launch fits. Three options, and this is a decision for the reviewer rather than
+mine:
+
+- **A, preferred.** Pin a toolchain (node, chromium, axe-core, html-validate) at exact versions,
+  install it in the CI setup step where the network exists, make it reachable at `/usr/bin/`, and
+  give the four gates their own recorded `Limits` (a browser run needs seconds and hundreds of MB,
+  not 4 and 128). The producer stays a hashed Python driver; `tool_version` names the exact
+  toolchain versions, so the evidence says which engine judged the screens.
+- **B.** Implement static equivalents in Python and re-version the four gate definitions with rule
+  text that says what they actually do. This changes the plan's own words ("axe-core",
+  "Playwright screenshots"), so it needs the reviewer's explicit sign-off, and it is weaker evidence
+  for overflow and keyboard traps than a rendered check.
+- **C.** Build the five static gates now and report G2-01, G2-04, G2-05 and G2-06 as blocked. Then
+  the clean-mockup control cannot pass, so M4-G2-RULES is not claimable and M4 stops short of its
+  own DoD.
+
+Until this is settled I can build G2-02, G2-03, G2-07, G2-08 and G2-09 and the design-system
+content, and I will not write a stand-in for axe or Playwright and call it either name.
+
+## 5. The other seven rows
+
+- **M4-INTAKE.** A.4's questions become a versioned questionnaire artifact. The stack question is
+  generated from the registry: `available` and certified pairs selectable, `coming_soon` packs
+  present and `disabled`. A submission naming a disabled pack writes `waitlist_request` with the
+  request text, the pack, the kind, the timestamp and the A.4 answers, and never creates a project
+  or a stage row, so the "no PRD version exists" half of the row is answered from the artifact store
+  rather than a log line. Two planted requests: sample rows 12 and 13, which are the only two that
+  name coming-soon packs (`frontend-vue` + `backend-php`, `frontend-angular`). Row 14 names packs
+  that do not exist and row 23 is an uncertified pair, so they exercise different refusals and are
+  not the row's two plants.
+- **M4-PRD-SCHEMA.** The schema is a committed JSON file; the stack enum is generated by a script
+  from `fixtures/registry.json` and the generator is tested by regenerating and comparing bytes. The
+  required list is the reviewer's nine sections, which means the stub PRD must grow a permissions
+  matrix, a risk list and feasibility decisions to be a valid clean control.
+- **M4-PROMPT-BINDING.** Four prompt artifacts in the tree (A.1, A.2, A.3, A.4), each with an id and
+  a hash; the rendered prompt records those ids and hashes on the attempt, and the recorded hash
+  must equal the file's hash, which today it does not because the hash covers rendered text. The
+  critic family control already exists in the database and the stub families differ, so the A.2
+  control is checkable without a provider. The clean-critic control is the empty list plus the line
+  naming the checks run.
+- **M4-DESIGN-SYSTEM.** Tokens with a computed contrast matrix (computation, not a table), a
+  component set whose declared states are checked against the rendered component, and the golden
+  project's screens. This is the largest content item in M4.
+- **M4-SAMPLE-BATCH.** 23 requests exist with expected outcomes; the plan says 20. Open question 1
+  below. Each request runs stage 1 through the stub author and critic, real gate producers judge
+  the candidates, repairs run up to the catalogue's `max_inner_repairs` of 3, and each request gets a
+  record of attempts used, final G1 output, verdict and count, plus a written analysis for every
+  miss. The rate will be labelled as a mechanism measurement on stub-authored candidates, not a
+  model-quality measurement, because entry condition 5 forbids a provider call.
+- **M4-BUNDLE-REHEARSAL.** Bundles come from the existing renderer (`src/pipe/bundles.py`), carrying
+  raw gate output first, artifact versions with hashes, three-viewport screenshots for design, and
+  the asks section. First three: requirements for the golden project, design for the golden project,
+  and requirements for a second request. The reviewer's verdicts and every format change are
+  recorded with the date they took effect.
+- **M4-REGRESSION.** A script computes the changed paths against the certified parent, classifies
+  any touch of prompts, model pins, gates, packs or skeletons, and refuses acceptance unless both
+  suite evidence files exist and name the same source tree hash. A CI job runs both suites on
+  changes to those paths. The mechanism is proved by planting a missing suite and a stale-source
+  suite and watching both be refused.
+
+## 6. Order of work
+
+1. Design-system content and the token/contrast computation, because G2 needs something to judge.
+2. G1 producers with plants and controls, one gate at a time, each with its new `gate_def` version.
+3. The five static G2 producers, then the four browser gates once section 4 is settled.
+4. Intake questionnaire and waitlist capture.
+5. PRD schema plus generator, and the stub PRD extended to satisfy it.
+6. Prompt artifacts and attempt binding.
+7. Sample batch, bundle rehearsal, regression mechanism.
+8. The nine-row evidence pack for the reviewer, regenerated by a named job on one source.
+
+## 7. Questions that need an answer before the affected work starts
+
+1. **20 or 23.** The plan's M0 line 1186 asks for 20 sample requests; the repository holds 23 with
+   expected outcomes (`docs/00-m0-decisions/06-sample-requests.md`). Which is the batch M4-SAMPLE-BATCH
+   records, 23 as they exist, or a named 20-row subset? My recommendation is all 23, with the row's
+   count reported as 23 and the plan's 20 noted as a floor, because dropping three would discard
+   planted outcomes that already exist.
+2. **The browser toolchain**, section 4, options A, B or C. Four G2 gates depend on it and the
+   clean-mockup control cannot pass without it.
+3. **M3's scope receipt**, section 2 item 5: implementing G1/G2 changes what `pack_gates.scope_receipt`
+   can produce on an M4 tree. My recommendation is to keep the M3 receipt pinned to `37026ce` and to
+   split the receipt into implemented and placeholder counts from M4 on, with a test for each.
+4. **Appendix C and D** are extracted and attached as referenced material for the bundle, per v1.2's
+   note. If the reviewer wants them inside the repository as M4 artifacts rather than bundle
+   attachments, say so and I will commit them the way Appendix A was handled.
+
+## 8. What this plan will not do
+
+No push, no rerun, no certification claim without the parent's approval. No gate weakened to reach a
+pass, and no plant rewritten to fit a gate. No claim of equivalence or unreachability without a
+written reason a reader can check. No prompt, pin, gate, pack or skeleton change lands without both
+the sample-request suite and the seeded-defect suite running on the same source.
