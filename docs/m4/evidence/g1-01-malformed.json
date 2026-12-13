@@ -1,0 +1,16 @@
+{
+  "argv": [
+    "/usr/bin/python3",
+    "-I",
+    "-B",
+    "/work/gates/g1_01_prd_schema.py",
+    "--prd",
+    "/work/prd.json",
+    "--schema",
+    "/work/schemas/prd.schema.json"
+  ],
+  "exit_code": 65,
+  "stderr": "G1-01: input is not valid JSON: Expecting value at line 1 column 12\n",
+  "stdout": "",
+  "timed_out": false
+}
