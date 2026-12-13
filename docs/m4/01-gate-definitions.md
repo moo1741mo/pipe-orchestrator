@@ -1,4 +1,4 @@
-# M4 gate definitions, v1.3
+# M4 gate definitions, v1.4
 
 Reviewer-issued definition of the rows M4 is certified against. Issued 13 December 2026.
 
@@ -9,6 +9,8 @@ Revision note for v1.2. v1.0 cited the M4 section at lines 1137 to 1153. Those c
 v1.2 adds what Appendix A actually says, now that its text has been read rather than inferred: the four prompt skeletons and the fields each one must carry. That changes M4-INTAKE and M4-PROMPT-BINDING from claims about prompts existing to claims about specific required content, and it settles the contradictory-stories question, because Appendix A's critic procedure is where a semantic contradiction is caught.
 
 v1.3 records three rulings that came out of the builder's gate-by-gate plan. The four G2 gates that need a rendering engine are certified under a pinned toolchain with their own recorded limits, on conditions set out in M4-G2-RULES and in Environment declarations. The sample batch is the 23 requests that exist, with the plan's 20 as a floor and a stated denominator. And the critic's model half is recorded as unproven under the stub, because M4 proves the gate and not the model. v1.3 also adds the receipt rule for the implemented-against-placeholder split.
+
+v1.4 changes one paragraph and nothing else. The closing note on Appendix C and D still said, from v1.2, that they belong in the bundle as referenced material, which contradicted Receipts item 3 in the same document. It now states the commitment with both line ranges and hashes, and keeps the part that was true and worth keeping: no row is defined on their content, but their presence is a condition of M4-PROMPT-BINDING being claimable. A reader who diffs v1.3 against v1.4 should see that paragraph and no other change.
 
 Nothing here adds scope to the milestone. Every row names something the plan already promises, and where I could not read a promised detail the row says so instead of inventing it.
 
@@ -212,4 +214,6 @@ A row's claim is about what a check asserts, not about the machine that hosted i
 
 Appendix A is lines 1354 to 1477 of the plan, 124 lines, 5,134 bytes, SHA-256 3190f244a36797245c7eae1d1aba1d7dd82c30a50ae855ef20b955b93d2f8ce6. It holds four skeletons: A.1 the author prompt, A.2 the critic prompt on a different model family, A.3 the repair brief, and A.4 the requirements intake questionnaire. The rows above cite the fields each skeleton must carry, so a reader can check a prompt artifact against the plan without opening the plan.
 
-What M4 does not require from Appendix A: the known-mistakes list in Appendix D and the checklist in Appendix C, which both prompts reference. They are inputs to the prompts rather than M4 deliverables, and if they are missing the prompts will produce output that cannot be checked, so they belong in the M4 bundle as referenced material even though no row is defined on their content.
+What M4 requires of Appendix C and D, and what it does not. Both are committed as M4 artifacts in the tree with their source line range and hash, as Receipts item 3 says, because a prompt that cites an appendix living only in a message thread is not reproducible. Appendix C, the checklist, is lines 3244 to 3459 of the plan, 216 lines, 9,513 bytes, SHA-256 46e8d75dae6c77cf500e5ae14cac329741c29f99490d6252b2f775913f95183a. Appendix D, the known-mistakes list, is lines 3460 to 3496, 37 lines, 4,274 bytes, SHA-256 a9958657c3a220dba3114c05016b967c0fe18c86b25e9e99318a7442d4eaa831.
+
+No row is defined on their content, and that stays true. The rows judge the prompts, the gates and the evidence, not whether the known-mistakes list is well chosen. But their absence would make every prompt artifact untestable, since a checklist that does not exist cannot be filled and a known-mistakes list that does not exist cannot be checked against. So their presence in the tree is a condition of M4-PROMPT-BINDING being claimable, recorded there rather than as a row of its own.
