@@ -1,10 +1,12 @@
 # M3 gate definitions
 
-**version 1.1, 13 December 2026.** Supersedes 1.0 of 12 December on two clauses of ruling 3 only:
-the `command` clause and the `hooks` clause. Rulings A and B below are the replacement text and are
-part of the definition. Everything else in 1.0 stands unchanged.
+**version 1.2, 13 December 2026.** Supersedes 1.1 of 13 December on two clauses only: the environment
+clause of ruling B and the import clause of ruling A, both replaced by the single execution model in
+ruling C. Everything else in 1.1 stands unchanged.
 
-1.0 hash retained in the record: sha256 04f5fc91f76627194b4ced8f00002d93c14217badcdc8d78f126a0a73020dd37.
+Hashes retained in the record:
+1.0 sha256 04f5fc91f76627194b4ced8f00002d93c14217badcdc8d78f126a0a73020dd37
+1.1 sha256 0b600c7111f60f9c648630aaa7548f720b8fe705e203e3645aaa7b5e80a8f6e4
 
 This file is the canonical definition. `docs/m3/02-prototype-review.md` is a status report against it, not a definition.
 Any change to a row goes through main and comes back to the reviewer, as with M2's gate set.
@@ -48,7 +50,7 @@ Required by `kind`:
 - `kind: pack` declares at least one producer hook, `client_codegen` or `server_stub`, and must declare `drift_check`. Missing either refuses, naming the missing hook.
 - `kind: tool` declares `drift_check` and must not declare a producer hook. A tool claiming `client_codegen` refuses, because a tool is a checker and not a producer.
 
-Export file format: a Python module inside the pack root, named by `contract.export`, declaring a module-level dict `HOOKS` mapping hook name to a callable. The contract check imports that module with the pack root as the only `sys.path` entry, then asserts: `HOOKS` exists and is a dict; every declared hook is a key in `HOOKS`; every key in `HOOKS` is a declared hook; every value is callable. A declared hook missing from `HOOKS` is the "missing required hook" refusal and names the hook. A callable exported but not declared is not an error and is never called; the certification record lists it as not called, which is what makes M3-PACK-CONTRACT's negative provable.
+Export file format: a Python module inside the pack root, named by `contract.export`, declaring a module-level dict `HOOKS` mapping hook name to a callable. The contract check loads that module by explicit file path with `spec_from_file_location` and asserts on its `HOOKS` dict without touching `sys.path`, then asserts: `HOOKS` exists and is a dict; every declared hook is a key in `HOOKS`; every key in `HOOKS` is a declared hook; every value is callable. A declared hook missing from `HOOKS` is the "missing required hook" refusal and names the hook. A callable exported but not declared is not an error and is never called; the certification record lists it as not called, which is what makes M3-PACK-CONTRACT's negative provable.
 
 The toy pack declares: `kind: pack`, `contract_version` 1, `export` "pack.py", `hooks` ["client_codegen", "drift_check"], with both present in `HOOKS` and callable, and its three gates declared separately as gates, not as hooks. Do not conflate the two lists: the toy pack's contract-check, readme-check and config-check are gates, they run as commands, and they are not hooks.
 
@@ -64,9 +66,55 @@ The argv the runner actually executes inside the sandbox, for a toy gate whose m
 /usr/bin/python3 -I -B /work/gates/readme_check.py
 ```
 
-with the pack mounted read-only at `/work`, cwd `/work`, `PYTHONPATH` containing the pack root and nothing else, and no environment inherited from the runner beyond `PATH=/usr/bin:/bin` and `HOME` set to the sandbox scratch. `-I` so the interpreter ignores `PYTHON*` environment variables and user site, and `-B` so the pack cannot leave bytecode behind. The manifest never names `/usr/bin/python3` and could not, because an absolute first element refuses.
+with the pack mounted read-only at `/work`, cwd `/work`, no `PYTHONPATH`, and no environment inherited from the runner beyond `PATH=/usr/bin:/bin` and `HOME` set to the sandbox scratch. Imports resolve from the entrypoint's own directory, because the interpreter is isolated and `sys.path[0]` is that directory. `-I` so the interpreter ignores `PYTHON*` environment variables and user site, and `-B` so the pack cannot leave bytecode behind. The manifest never names `/usr/bin/python3` and could not, because an absolute first element refuses.
 
 That is also the answer to the fixed-runtime question in the sandbox row: the launcher runs one executable path, and the pack's only freedom is which file inside itself the interpreter opens.
+
+Confinement is a load-time obligation, not a guard obligation, and it is enforced in the manifest loader
+before any argv is built: resolve the entrypoint with realpath; refuse unless it is a regular file inside
+the pack root; refuse if any component is `..`; refuse an absolute path; refuse a symlink whose target
+resolves outside; refuse a symlink chain that ends outside; and refuse a resolved path that is not a `.py`
+file. Record the resolved path in the `gate_result` so the evidence shows what actually ran.
+
+The negatives to prove are `../x.py`, `a/../../x.py`, an absolute path, a symlink to outside, a symlink
+chain that ends outside, and a directory that is not a file; each must refuse at load, before a sandbox is
+created, so a refusal cannot be mistaken for a sandbox finding.
+
+The AST predicate is the second line of defence: full-module equality plus the pack-specific builder
+pinning the interpreter, the flags, the `/work` prefix and the absence of any fallback. It is not the
+thing that keeps a path inside the pack.
+
+
+## Ruling C: a pack is executed, never imported for the purpose of calling it
+
+There is one launch path for gates and hooks. The cleared launcher argv is unchanged from 1.0 and
+carries no `PYTHONPATH`; the guard pin does not move for this model.
+
+A gate runs its entrypoint:
+
+```
+/usr/bin/python3 -I -B /work/gates/readme_check.py <literal args>
+```
+
+A hook is called by executing the export module as a script with the hook name as the first argument:
+
+```
+/usr/bin/python3 -I -B /work/pack.py drift_check /work/ctx/context.json
+```
+
+and `pack.py`'s `__main__` block dispatches through its own `HOOKS` dict. `sys.path[0]` is then the
+entrypoint's own directory, so a script at the root imports its root-level siblings and a gate at
+`gates/` imports its own neighbours, with no `PYTHONPATH` and no inherited environment at all.
+
+The contract check is the one place that imports rather than executes, and it does so by explicit file
+path with `spec_from_file_location`, never by adding anything to `sys.path`, so it needs no `PYTHONPATH`
+either.
+
+One consequence is an assumption that can rot and is therefore recorded rather than relied on: this
+model depends on `sys.path[0]` being the script's directory, which holds on the pinned 3.10 runtime and
+on 3.11 and later only while `-P` is not passed. The interpreter's exact version is recorded on every
+`gate_result`, so an upgrade that changes path semantics shows up in the evidence rather than as a
+`ModuleNotFoundError` weeks later.
 
 ## The eight rows
 
