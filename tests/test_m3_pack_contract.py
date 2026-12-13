@@ -1,10 +1,14 @@
+import importlib.util
 import json
 import shutil
 from pathlib import Path
 
 import pytest
 
-from pipe import pack_contract
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location('m3_pack_contract', ROOT / 'scripts/m3_pack_contract.py')
+pack_contract = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(pack_contract)
 
 FIXTURE = Path(__file__).parent / 'fixtures/m3/toy-pack'
 

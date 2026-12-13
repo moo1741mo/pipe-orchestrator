@@ -23,7 +23,7 @@ class Parsed:
 
 
 class ParseError(ValueError):
-    """Output is absent, malformed, ambiguous, or unsupported."""
+    """Output is absent, malformed, ambiguous, or not recognized."""
 
 
 def _object(value: Any) -> dict[str, Any]:
@@ -125,7 +125,7 @@ def parse_report(kind: str, text: str) -> Parsed:
         if isinstance(exc, ParseError):
             raise
         raise ParseError(f'malformed {kind} diagnostic output') from exc
-    raise ParseError(f'unsupported diagnostic format {kind!r}')
+    raise ParseError(f'unrecognized diagnostic format {kind!r}')
 
 
 def parse(kind: str, text: str) -> list[dict[str, str]]:

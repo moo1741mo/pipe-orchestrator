@@ -52,6 +52,10 @@ KNOWN_DIRS = {".github", "docs", "fixtures", "migrations", "scripts", "src", "te
 # file means adding its path here, which is a change to this script and so a change to the tooling
 # identity. A file under tests/ that is not listed fails the run.
 TEST_FILES: frozenset[str] = frozenset({
+    "tests/fixtures/m3/toy-pack/tool.py",
+    "tests/test_m3_gate_parsers.py",
+    "tests/test_m3_gate_sandbox.py",
+    "tests/test_m3_pack_contract.py",
     "tests/test_data_class_parser.py",
     "tests/test_m2_breaker.py",
     "tests/test_m2_capture.py",
@@ -156,6 +160,8 @@ _AUTHORING = ("authoring, analysis or one-off proof script: on no evidence path,
               "the same production invariants below")
 
 TOOLING: dict[str, str] = {
+    "scripts/m3_pack_contract.py": (
+        "stand-alone local toy-pack certification; no production import or direct subprocess call"),
     "scripts/run_bakeoff.py": (
         "the bake-off driver: it makes live provider calls through the production execution path to "
         "measure pass rates and tokens per stage, and writes the measurements the gate cites. It is "
@@ -531,7 +537,7 @@ def scan_file(path: str, text: str) -> dict[str, list[Site]]:
                         part.value for argument in child.args
                         for part in ast.walk(argument) if isinstance(part, ast.Constant)
                         and isinstance(part.value, str))
-                    if words:
+                    if words or qualified.startswith("subprocess."):
                         found["network_subprocess"].append(
                             Site(path, name, child.lineno, f"{qualified}: {words[:100]}"))
                 if called in ("urlopen", "urlretrieve", "Session", "request") and (
@@ -649,6 +655,24 @@ def browser_worker_shape(sources: dict[str, str]) -> tuple[bool, str]:
     return True, f"one list argv, no shell, command from {BROWSER_WORKER_ENV}"
 
 
+_SANDBOX_PATH = "src/pipe/gate_sandbox.py"
+# Exact reviewed AST, not an exemption by filename. Any change to executable source or
+# launch construction requires reviewing the boundary again. Line and comment edits are free.
+_SANDBOX_REVIEWED_AST = "785ad7f956f8bc2de05bd28dd763c90a57cc53612ce1b3a98061da86ee32e491"
+
+
+def sandbox_worker_shape(sources: dict[str, str]) -> tuple[bool, str]:
+    """One reviewed fixed-path bubblewrap launch, with no second spawn or shell fallback."""
+    text = sources.get(_SANDBOX_PATH)
+    if text is None:
+        return False, "reviewed sandbox launcher is missing"
+    tree = ast.parse(text)
+    fingerprint = hashlib.sha256(ast.dump(tree, include_attributes=False).encode()).hexdigest()
+    if fingerprint != _SANDBOX_REVIEWED_AST:
+        return False, "sandbox launcher differs from the reviewed single isolated invocation"
+    return True, "one fixed /usr/bin:/bin bubblewrap lookup and isolated no-shell argv"
+
+
 def boundary_clauses(found: dict[str, list[Site]], inventory: dict[str, str],
                      sources: dict[str, str]) -> list[tuple[str, bool, str]]:
     """The composite invariant, computed from the findings rather than described.
@@ -732,9 +756,12 @@ def boundary_clauses(found: dict[str, list[Site]], inventory: dict[str, str],
            not imported_tooling, f"{imported_tooling or 'nothing'}")
     subprocesses = {site.path for site in found["network_subprocess"]
                     if site.path.startswith("src/")}
-    clause("the only subprocesses in src/ are local git and the browser worker",
-           subprocesses <= GIT_CALLERS | BROWSER_WORKER_CALLERS,
+    sandbox_ok, sandbox_detail = sandbox_worker_shape(sources)
+    allowed_subprocesses = GIT_CALLERS | BROWSER_WORKER_CALLERS | ({_SANDBOX_PATH} if sandbox_ok else set())
+    clause("the only subprocesses in src/ are local git, browser worker and the reviewed sandbox invocation",
+           subprocesses <= allowed_subprocesses,
            f"{sorted(subprocesses) or 'nothing'}")
+    clause("the sandbox subprocess matches the reviewed launch boundary", sandbox_ok, sandbox_detail)
     shape_holds, shape_detail = browser_worker_shape(sources)
     clause("the browser worker subprocess is one list argv, no shell, command from the env",
            shape_holds, shape_detail)
@@ -957,10 +984,13 @@ def main(argv: list[str]) -> int:
             f"{[f'{site.path}:{site.line}' for site in fetched] or 'nothing'}")
     pipeline_subprocesses = {site.path for site in found["network_subprocess"]
                              if site.path.startswith("src/")}
-    require(pipeline_subprocesses <= GIT_CALLERS | BROWSER_WORKER_CALLERS,
+    sandbox_ok, sandbox_detail = sandbox_worker_shape(sources)
+    require(sandbox_ok, sandbox_detail)
+    allowed_subprocesses = GIT_CALLERS | BROWSER_WORKER_CALLERS | ({_SANDBOX_PATH} if sandbox_ok else set())
+    require(pipeline_subprocesses <= allowed_subprocesses,
             f"the only subprocesses the pipeline itself reaches are git reading local history in "
             f"{sorted(GIT_CALLERS)} and the browser worker in "
-            f"{sorted(BROWSER_WORKER_CALLERS)} "
+            f"{sorted(BROWSER_WORKER_CALLERS)}, and the exact reviewed sandbox invocation "
             f"(found {sorted(pipeline_subprocesses) or 'nothing'})")
     shape_holds, shape_detail = browser_worker_shape(sources)
     require(shape_holds,

@@ -20,6 +20,8 @@ import subprocess
 import sys
 from pathlib import Path
 
+import pytest
+
 ROOT = Path(__file__).resolve().parents[1]
 SCRIPT = ROOT / "scripts" / "inspect_call_paths.py"
 
@@ -257,3 +259,18 @@ def test_the_enumeration_equals_the_test_files_on_disk() -> None:
     stale = sorted(entry for entry in module.TEST_FILES if not (ROOT / entry).is_file())
     assert not missing, f"test files on disk with no TEST_FILES entry: {missing}"
     assert not stale, f"TEST_FILES entries that are not on disk: {stale}"
+
+
+@pytest.mark.parametrize(('old', 'new'), [
+    ("path='/usr/bin:/bin'", "path='/tmp:/usr/bin:/bin'"),
+    ("'--unshare-all'", "'--unshare-user'"),
+    ('    launcher = require_launcher()', '    subprocess.Popen(argv)\n    launcher = require_launcher()'),
+])
+def test_sandbox_launch_boundary_refuses_changed_argv_or_second_spawn(old, new):
+    module = _module()
+    path = 'src/pipe/gate_sandbox.py'
+    source = (ROOT / path).read_text(encoding='utf-8')
+    assert module.sandbox_worker_shape({path: source})[0]
+    assert old in source
+    mutated = source.replace(old, new, 1)
+    assert not module.sandbox_worker_shape({path: mutated})[0]

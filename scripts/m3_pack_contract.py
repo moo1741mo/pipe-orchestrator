@@ -6,7 +6,7 @@ import re
 from pathlib import Path
 from typing import Any
 
-from . import gate_parsers, gate_sandbox
+from pipe import gate_parsers, gate_sandbox
 
 
 class PackRefused(ValueError):
@@ -39,7 +39,7 @@ def load(manifest: Path) -> dict[str, Any]:
         raise PackRefused('toy pack manifest is unreadable') from exc
     doc = _object(payload, {'schema_version', 'pack_id', 'contract', 'gates'}, 'manifest')
     if type(doc['schema_version']) is not int or doc['schema_version'] != 1:
-        raise PackRefused('unsupported toy pack manifest version')
+        raise PackRefused('toy pack manifest version is not recognized')
     _ident(doc['pack_id'])
     contract = _object(doc['contract'], {'source', 'export'}, 'contract')
     _input_path(contract['source'])
