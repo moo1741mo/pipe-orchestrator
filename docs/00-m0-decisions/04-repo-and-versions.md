@@ -4,7 +4,7 @@
 
 ```
 pipe-orchestrator/
-  migrations/            SQL migrations, up and down: 0001 to 0033, the schema and its
+  migrations/            SQL migrations, up and down: 0001 to 0034, the schema and its
                          invariants through the M2 round's tables
   src/pipe/              the orchestrator package
   tests/                 unit, integration, golden-bundle, mutation tests
