@@ -173,6 +173,7 @@ def test_decoded_network_capture_distinguishes_isolation_from_loopback_control(t
             assert len(attempts) == 1, raw.read_text()
             evidence[name] = (attempts[0].destination, attempts[0].result, run.returncode)
         assert evidence['isolated'][0] == evidence['no-isolation-loopback-only'][0]
-        assert ('ECONNREFUSED' in evidence['isolated'][1] or 'ENETUNREACH' in evidence['isolated'][1]) and evidence['isolated'][2] != 0
-        assert evidence['no-isolation-loopback-only'][1] in ('0', '-1 EINPROGRESS (Operation now in progress)')
+        assert any(code in evidence['isolated'][1] for code in ('ECONNREFUSED', 'ENETUNREACH'))
+        assert evidence['isolated'][2] != 0
+        assert evidence['no-isolation-loopback-only'][1] == '0'
         assert evidence['no-isolation-loopback-only'][2] == 0

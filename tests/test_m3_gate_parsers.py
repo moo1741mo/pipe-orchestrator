@@ -49,3 +49,11 @@ def test_real_pytest_producer_emits_junit_that_normalizes(tmp_path):
     assert (report.executed, report.skipped, report.xfail) == (2, 1, 1)
     finding, = report.findings
     assert finding['rule_id'] == 'junit.failure' and 'planted diagnostic' in finding['message']
+
+
+def test_sarif_fixture_only_refuses_the_moment_the_catalog_declares_a_producer():
+    from pipe import pack_gates, pack_manifest
+
+    assert pack_gates.sarif_evidence_mode({'junit-check': 'junit'}, set()) == 'fixture-only'
+    with pytest.raises(pack_manifest.PackRefused, match='native producer evidence required for code-check'):
+        pack_gates.sarif_evidence_mode({'code-check': 'sarif'}, set())

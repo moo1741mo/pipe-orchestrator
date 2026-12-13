@@ -86,7 +86,8 @@ def check_contract(manifest: pack_manifest.Manifest, snapshot: Path) -> dict[str
         export.parent.mkdir(parents=True, exist_ok=True)
         export.write_bytes(entrypoint.read_bytes())
         (workspace / '_pipe_contract_drive.py').write_bytes(_CONTRACT_DRIVE)
-        result = gate_sandbox.run(_python('_pipe_contract_drive.py', name, *contract['hooks']), workspace)
+        contract_argv = _python('_pipe_contract_drive.py', name, *contract['hooks'])
+        result = gate_sandbox.run(contract_argv, workspace)
         if result.exit_code != 0 or result.timed_out:
             raise pack_manifest.PackRefused(f'contract.export refused: {result.stderr}')
         summary: dict[str, list[str]] = json.loads(result.stdout)
@@ -99,3 +100,11 @@ def check_contract(manifest: pack_manifest.Manifest, snapshot: Path) -> dict[str
                 raise pack_manifest.PackRefused(f'contract.hooks: {hook} failed: {output.stderr}')
             called.append(hook)
     return {'called': called, 'not_called': summary['not_called']}
+
+
+def sarif_evidence_mode(gate_parsers: Mapping[str, str], native_producers: set[str]) -> str:
+    """A signed SARIF definition requires its own actual producer, not a converter or fixture."""
+    required = {gate_id for gate_id, parser in gate_parsers.items() if parser == 'sarif'}
+    if missing := sorted(required - native_producers):
+        raise pack_manifest.PackRefused(f'SARIF native producer evidence required for {", ".join(missing)}')
+    return 'native producer' if required else 'fixture-only'

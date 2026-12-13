@@ -102,9 +102,17 @@ def gate_set_diff(conn: psycopg.Connection, bundle_id: str) -> dict[str, Any]:
     stage = db.q1(conn, "SELECT * FROM stage WHERE id = %s", (bundle["stage_id"],))
     assert stage is not None
     stage_key = stage["stage_key"]
+    gate_rows = gates.results_for_bundle(conn, bundle_id)
     expected = expected_gate_set(conn, stage_key)
+    if gate_rows and live_gates.assert_pinned_results(conn, gate_rows[0]['attempt_id'], gate_rows):
+        pin = db.q1(conn, 'SELECT plan_json FROM attempt_gate_plan WHERE attempt_id=%s',
+                    (gate_rows[0]['attempt_id'],))
+        assert pin is not None
+        expected = {g['definition']['id']: {'version': g['definition']['version'],
+                                           'blocking': g['definition']['blocking']}
+                    for g in pin['plan_json']['gates']}
     rendered = {row["gate_def_id"]: {"version": row["gate_def_version"], "blocking": bool(row["blocking"])}
-                for row in gates.results_for_bundle(conn, bundle_id)}
+                for row in gate_rows}
     label, previous = previous_gate_set(conn, bundle, stage_key)
     missing = sorted(set(expected) - set(rendered))
     extra = sorted(set(rendered) - set(expected))
