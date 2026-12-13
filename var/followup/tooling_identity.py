@@ -65,6 +65,7 @@ PINNED_EXTERNALS: dict[str, str] = {
 # Manifest files no operation reaches, each with the reason it is still tooling. Anything else that
 # no operation reaches is refused.
 CLASSIFIED_OUTSIDE: dict[str, str] = {
+    "scripts/m3_evidence.py": ("independent unsigned M3 artifact indexer; no measured gate operation reaches it"),
     "scripts/m3_pack_contract.py": (
         "stand-alone toy-pack certification; no evidence operation reaches it, but it remains "
         "in the manifest so changes alter the tooling identity"),
