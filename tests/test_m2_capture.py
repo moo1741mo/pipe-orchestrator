@@ -81,3 +81,21 @@ def test_the_assembler_writes_the_capture_beside_the_traces(tmp_path) -> None:
                             "--commit", "b" * 40]) == 0
     written = json.loads((root / m2_capture.CAPTURE_FILE).read_text(encoding="utf-8"))
     assert written["ci_run_id"] == "7" and len(written["scenarios"]) == 3
+
+
+def test_canary_does_not_describe_a_successful_connect_as_refused(tmp_path):
+    from pipe import canary, m2rows
+
+    capture = m2_capture.assemble(trace_dirs=sorted((_artifact(tmp_path) / 'traces').glob('*')),
+                                  run_id='1', commit='a' * 40)
+    control = next(s for s in capture['scenarios'] if s['id'] == 'scenario2a')
+    assert control['report']['passed'] is False
+    assert 'attempted (connect): refused, -1 ENETUNREACH' in control['report']['message']
+    row = m2rows.canary_row(capture)
+    assert '| fail (attempt detected) | pass' in row['raw_output']
+    connected = ('1 connect(4, {sa_family=AF_INET, sin_port=htons(80), '
+                 'sin_addr=inet_addr("192.0.2.1")}, 16) = 0')
+    control['report'] = canary.verdict(canary.classify(connected))
+    assert 'refused' not in control['report']['message'] and 'attempted' in control['report']['message']
+    failed = m2rows.canary_row(capture)
+    assert failed['status'] == 'fail' and any(f['kind'] == 'refusal_not_proven' for f in failed['findings'])

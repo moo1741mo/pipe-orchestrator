@@ -180,7 +180,9 @@ def assert_record_matches(root: Path | None = None, *, record_dir: Path | None =
         raise BundleError("the CI record does not show one successful execution per gate on its named tree")
     return {"tree_sha256": recorded_tree, "commit": manifest.get("commit"),
             "run_id": manifest.get("run_id"), "gates": sorted(proved),
-            "bundle_gates": sorted(bundle_gates or [])}
+            "bundle_gates": sorted(bundle_gates or []),
+            "source_working_tree_clean": evidence.get("source_working_tree_clean"),
+            "source_checkout_status": evidence.get("source_checkout_status")}
 
 
 def build(conn: psycopg.Connection, store: Any, *, rows: list[dict[str, Any]],
@@ -227,6 +229,8 @@ def build(conn: psycopg.Connection, store: Any, *, rows: list[dict[str, Any]],
         raise BundleError(f"the CI snapshot has no rows for required sources: {', '.join(missing)}")
     source_project = None
     rollback: dict[str, Any] | None = None
+    capture_text: str | None = None
+    trace_payloads: dict[str, str] = {}
     if restored_snapshot:
         source_project = projects.require_project(conn, SNAPSHOT_PROJECT)
         if source_project["data_class"] != "synthetic":
@@ -245,6 +249,40 @@ def build(conn: psycopg.Connection, store: Any, *, rows: list[dict[str, Any]],
         if "project" not in touched or "attempt" not in touched:
             raise BundleError("M2-CHAOS did not show probe project and attempt writes inside the transaction")
         rollback = {"before": before, "inside": inside, "after": post_probe, "changed_inside": touched}
+        from .m2rows import canary_row
+
+        try:
+            capture_text = (record / "capture.json").read_bytes().decode("utf-8")
+            capture = json.loads(capture_text)
+        except (OSError, ValueError) as exc:
+            raise BundleError("the exact native canary capture is missing or unreadable") from exc
+        if "\r" in capture_text or not isinstance(capture, dict):
+            raise BundleError("the exact native canary capture must be a UTF-8/LF JSON object")
+        from . import canary
+        from .m2rows import CANARY_EXPECTATIONS
+
+        scenarios = {row["id"]: row for row in capture.get("scenarios", [])}
+        if set(scenarios) != set(CANARY_EXPECTATIONS):
+            raise BundleError("native canary capture must name exactly the three scenarios")
+        from hashlib import sha256
+
+        for sid, scenario in scenarios.items():
+            matches = [path for path in (record / "canary" / "traces").rglob(f"{sid}.trace")
+                       if sha256(path.read_bytes()).hexdigest() == scenario.get("trace_sha256")]
+            if len(matches) != 1:
+                raise BundleError(f"native canary scenario {sid} has no unique trace matching its capture digest")
+            text = matches[0].read_bytes().decode("utf-8")
+            if "\r" in text:
+                raise BundleError(f"native canary scenario {sid} trace is not exact UTF-8/LF")
+            report = canary.classify(text)
+            connects = sum(c.syscall == "connect" and c.family != "AF_UNIX" for c in report.calls)
+            if canary.verdict(report) != scenario.get("report") or connects != scenario.get("attempt_count"):
+                raise BundleError(f"native canary scenario {sid} report differs from its hashed trace")
+            trace_payloads[sid] = text
+        actual_canary = canary_row(capture)
+        supplied_canary = next((row for row in rows if row["gate"] == "M2-CANARY"), {})
+        if any(supplied_canary.get(key) != value for key, value in actual_canary.items()):
+            raise BundleError("M2-CANARY producer output does not match the exact capture")
     producer_fields = {
         "M2-ROUTER": {"attempts"}, "M2-PINS": {"pins", "attempts", "unrouted"},
         "M2-QUOTA": {"project_id", "uncounted", "outside_tolerance"},
@@ -299,6 +337,8 @@ def build(conn: psycopg.Connection, store: Any, *, rows: list[dict[str, Any]],
         "snapshot_gate_def_count": expected.get("gate_def", {}).get("rows") if restored_snapshot else None,
         "snapshot_sql_sha256": manifest.get("sql_sha256") if restored_snapshot else None,
         "snapshot_manifest_sha256": sha256_text(manifest_text) if restored_snapshot else None,
+        "canary_capture_sha256": sha256_text(capture_text) if capture_text is not None else None,
+        "canary_trace_sha256": {sid: sha256_text(text) for sid, text in trace_payloads.items()},
         "chaos_rollback_sha256": (sha256_text(json.dumps(rollback, indent=2, sort_keys=True) + "\n")
                                   if rollback else None),
         "raw_gate_output_sha256": {item["id"]: sha256_text(item["raw_output"]) for item in items},
@@ -426,6 +466,16 @@ def build(conn: psycopg.Connection, store: Any, *, rows: list[dict[str, Any]],
     if restored_snapshot:
         doc = selfbundle._version(conn, store, project_id=project["id"],
                                   logical_name=f"{STAGE_KEY}/m2-row-state.json", content=manifest_text,
+                                  attempt_id=attempt["id"])
+        output_ids.append(doc["id"])
+    if capture_text is not None:
+        doc = selfbundle._version(conn, store, project_id=project["id"],
+                                  logical_name=f"{STAGE_KEY}/m2-canary-capture.json", content=capture_text,
+                                  attempt_id=attempt["id"])
+        output_ids.append(doc["id"])
+    for sid, text in sorted(trace_payloads.items()):
+        doc = selfbundle._version(conn, store, project_id=project["id"],
+                                  logical_name=f"{STAGE_KEY}/m2-canary-{sid}.trace", content=text,
                                   attempt_id=attempt["id"])
         output_ids.append(doc["id"])
     if rollback:

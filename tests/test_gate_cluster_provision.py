@@ -93,3 +93,15 @@ def test_a_replacement_that_does_not_answer_stops_the_run(tmp_path, monkeypatch)
     with pytest.raises(SystemExit) as stopped:
         gates.provision_cluster(tmp_path)
     assert "does not answer" in str(stopped.value)
+
+
+def test_battery_checkout_distinguishes_untracked_output_from_covered_source(tmp_path):
+    import subprocess
+
+    subprocess.run(['git', 'init', '-q', str(tmp_path)], check=True)
+    (tmp_path / 'var').mkdir()
+    (tmp_path / 'var' / 'run.json').write_text('{}')
+    (tmp_path / 'future.py').write_text('pass\n')
+    status = _load_gates().start_checkout_status(tmp_path, {'files': [['future.py', 'digest']]})
+    assert status == {'untracked_paths': ['future.py', 'var/run.json'], 'modified_tracked_paths': [],
+                      'untracked_outside_digest_roots': ['var'], 'untracked_covered_paths': ['future.py']}

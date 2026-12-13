@@ -8,6 +8,7 @@ is the shape of a transcription, and that is what this refuses.
 """
 from __future__ import annotations
 
+import gzip
 import json
 from pathlib import Path
 
@@ -150,12 +151,34 @@ def _capture(**overrides) -> dict:
             {"id": "scenario1", "trace_sha256": "a" * 64, "attempt_count": 0,
              "report": {"passed": True, "destinations": []}},
             {"id": "scenario2a", "trace_sha256": "b" * 64, "attempt_count": 1,
-             "report": {"passed": False, "destinations": ["203.0.113.10:443"]}},
+             "report": {"passed": False, "destinations": ["203.0.113.10:443"],
+                        "observed": [{"syscall": "connect", "destination": "203.0.113.10:443",
+                                      "result": "-1 ENETUNREACH"}]}},
             {"id": "scenario2b", "trace_sha256": "c" * 64, "attempt_count": 1,
              "report": {"passed": True, "destinations": []}},
         ],
     }
     capture.update(overrides)
+    return capture
+
+
+def _write_canary_fixture(record: Path, *, run_id: str, commit: str) -> dict:
+    from hashlib import sha256
+
+    from pipe import canary
+
+    capture = _capture(ci_run_id=run_id, commit=commit)
+    directory = record / 'canary' / 'traces'
+    directory.mkdir(parents=True)
+    for scenario in capture['scenarios']:
+        name = scenario['id']
+        trace = gzip.decompress((paths.ROOT / 'tests' / 'fixtures' / 'canary-traces' / f'{name}.trace.gz').read_bytes())
+        (directory / f'{name}.trace').write_bytes(trace)
+        scenario['trace_sha256'] = sha256(trace).hexdigest()
+        report = canary.classify(trace.decode())
+        scenario['report'] = canary.verdict(report)
+        scenario['attempt_count'] = sum(c.syscall == 'connect' and c.family != 'AF_UNIX' for c in report.calls)
+    (record / 'capture.json').write_text(json.dumps(capture), encoding='utf-8')
     return capture
 
 
@@ -869,6 +892,11 @@ def test_m2_render_scope_is_backed_by_verified_baseline(conn, store, tmp_path):
         inside = {**expected, **{table: {'rows': expected[table]['rows'] + 1, 'sha256': 'a' * 64}
                                   for table in live_subset}}
         chaos['transaction_fingerprints'] = {'before': expected, 'inside': inside}
+        cap = _write_canary_fixture(record, run_id=manifest['run_id'], commit=manifest['commit'])
+        canary = next(row for row in rows if row['gate'] == 'M2-CANARY')
+        with pytest.raises(m2stage.BundleError, match='producer output does not match'):
+            m2stage.build(conn, store, rows=rows, checklist=[], asks=[], record_dir=record, restored_snapshot=True)
+        canary.update(m2rows.canary_row(cap))
         with pytest.raises(m2stage.BundleError, match='lacks structured producer results'):
             m2stage.build(conn, store, rows=rows, checklist=[], asks=[], record_dir=record, restored_snapshot=True)
         fixture_results = {
@@ -876,8 +904,7 @@ def test_m2_render_scope_is_backed_by_verified_baseline(conn, store, tmp_path):
             'M2-QUOTA': {'uncounted': [], 'outside_tolerance': []}, 'M2-BREAKERS': {'circuits': 0, 'parked': 0},
             'M2-EGRESS': {'allowlist_sha256': 'c' * 64, 'hosts': [], 'refusals': 0},
             'M2-ADAPTERS': {'cases': 1}, 'M2-PACKER': {'protected_keys': ['brief']},
-            'M2-CANARY': {'ci_run_id': manifest['run_id'], 'commit': manifest['commit'],
-                          'scenario_ids': [], 'attempts': {}}, 'M2-CHAOS': {'faults': {}},
+            'M2-CANARY': {}, 'M2-CHAOS': {'faults': {}},
         }
         for row in rows:
             row.update(fixture_results[row['gate']], findings=[])

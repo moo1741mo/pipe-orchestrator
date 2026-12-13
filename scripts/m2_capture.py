@@ -65,8 +65,7 @@ def assemble(*, trace_dirs: list[Path], run_id: str, commit: str) -> dict[str, A
             "id": scenario,
             "trace_sha256": hashlib.sha256(text.encode("utf-8")).hexdigest(),
             "attempt_count": attempts(report),
-            "report": {"passed": bool(answer["passed"]), "destinations": list(report.destinations),
-                       "message": answer["message"]},
+            "report": answer,
         })
     return {"schema_version": 1, "ci_run_id": run_id, "commit": commit, "scenarios": scenarios}
 

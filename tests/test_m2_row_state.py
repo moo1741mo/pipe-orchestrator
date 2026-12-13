@@ -183,7 +183,7 @@ def test_m2_assembler_exports_real_producer_output_from_a_disposable_restore(dsn
 
     import psycopg
     from psycopg.conninfo import make_conninfo
-    from test_m2_stage import _capture, _record
+    from test_m2_stage import _record, _write_canary_fixture
 
     from pipe import m2stage, selfbundle
 
@@ -191,8 +191,7 @@ def test_m2_assembler_exports_real_producer_output_from_a_disposable_restore(dsn
     record = _record(tmp_path, tree_hash=tree['tree_sha256'])
     m2_row_state.build(dsn=dsn)
     manifest = m2_row_state.dump(dsn=dsn, out_dir=record, run_id='48966614497', commit=tree['commit'])
-    (record / 'capture.json').write_text(json.dumps(_capture(ci_run_id=manifest['run_id'],
-                                                             commit=tree['commit'])), encoding='utf-8')
+    _write_canary_fixture(record, run_id=manifest['run_id'], commit=tree['commit'])
     with psycopg.connect(pg_uri, autocommit=True) as admin:
         admin.execute('CREATE DATABASE m2_renderer_integration')
     try:
@@ -204,6 +203,12 @@ def test_m2_assembler_exports_real_producer_output_from_a_disposable_restore(dsn
         files = {Path(name).name: Path(name).read_bytes() for name in result['evidence_paths']}
         assert {name: hashlib.sha256(body).hexdigest() for name, body in files.items()} == receipt[
             'evidence_files_sha256']
+        capture = next(body for name, body in files.items() if name.endswith('.canary-capture.json'))
+        assert capture == (record / 'capture.json').read_bytes()
+        for scenario in json.loads(capture)['scenarios']:
+            sid = scenario['id']
+            payload = next(body for name, body in files.items() if name.endswith(f'.canary-{sid}.trace'))
+            assert hashlib.sha256(payload).hexdigest() == scenario['trace_sha256']
         raw = json.loads(next(body for name, body in files.items() if name.endswith('.gate-outputs.json')))
         assert len(raw) == 9 and all(len(output.splitlines()) > 3 for output in raw.values())
         assert 'completed attempts without estimates' in raw['M2-QUOTA']

@@ -513,6 +513,17 @@ def _header(conn: psycopg.Connection, store: ArtifactStore, bundle: dict[str, An
                          "battery executions on the named tree. Start times and exit codes are in "
                          "the run's evidence.json, not in the attached battery summary. "
                          "This is separate from the M2 results and claims no live provider call.")
+            checkout = record.get("source_checkout_status")
+            if checkout is not None:
+                paths_out = ", ".join(checkout["untracked_outside_digest_roots"]) or "none"
+                paths_in = ", ".join(checkout["untracked_covered_paths"]) or "none"
+                tracked = ", ".join(checkout["modified_tracked_paths"]) or "none"
+                lines.append(f"Native battery checkout at start (clean={record['source_working_tree_clean']}): "
+                             f"untracked paths outside the covered digest were under {paths_out}; "
+                             f"untracked paths inside the digest: {paths_in}; modified tracked paths: {tracked}. "
+                             "This is distinct from the assembly checkout above.")
+                untracked = ", ".join(checkout["untracked_paths"]) or "none"
+                lines.append(f"Exact untracked paths at native battery start: {untracked}.")
         else:
             lines.append("live_validation: unknown (matching CI battery record not attached; "
                          "no live provider call is claimed)")
@@ -1689,10 +1700,16 @@ def write_bundle(conn: psycopg.Connection, store: ArtifactStore, bundle_id: str,
         evidence_payloads[raw_path] = raw_bytes
         evidence_files[raw_path.name] = sha256(raw_bytes).hexdigest()
         if provenance.get("snapshot_project_id"):
-            for name, suffix, digest_key in (
-                ("m2-row-state.json", ".row-state.json", "snapshot_manifest_sha256"),
-                ("m2-chaos-rollback.json", ".chaos-rollback.json", "chaos_rollback_sha256"),
-            ):
+            traces = provenance.get("canary_trace_sha256", {})
+            if set(traces) != {"scenario1", "scenario2a", "scenario2b"}:
+                raise BundleError("verified M2 restore must bind all three canary traces")
+            evidence_specs = [
+                ("m2-row-state.json", ".row-state.json", provenance.get("snapshot_manifest_sha256")),
+                ("m2-chaos-rollback.json", ".chaos-rollback.json", provenance.get("chaos_rollback_sha256")),
+                ("m2-canary-capture.json", ".canary-capture.json", provenance.get("canary_capture_sha256")),
+            ] + [(f"m2-canary-{sid}.trace", f".canary-{sid}.trace", digest)
+                 for sid, digest in sorted(traces.items())]
+            for name, suffix, expected_digest in evidence_specs:
                 artifact = db.q1(conn, "SELECT v.storage_ref FROM artifact_version v "
                                  "JOIN artifact a ON a.id=v.artifact_id WHERE a.logical_name=%s AND v.id=ANY(%s)",
                                  (f"m2_gate/{name}", list(bundle["version_ids"])))
@@ -1700,7 +1717,7 @@ def write_bundle(conn: psycopg.Connection, store: ArtifactStore, bundle_id: str,
                     raise BundleError(f"verified M2 restore has no candidate {name}")
                 payload = store.get(artifact["storage_ref"]).encode("utf-8")
                 digest = sha256(payload).hexdigest()
-                if digest != provenance.get(digest_key):
+                if digest != expected_digest:
                     raise BundleError(f"stored M2 {name} does not reproduce its evidence digest")
                 evidence_path = path.with_suffix(suffix)
                 evidence_payloads[evidence_path] = payload

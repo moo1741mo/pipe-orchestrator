@@ -249,6 +249,31 @@ def provision_cluster(workdir: Path) -> str:
     return uri
 
 
+def start_checkout_status(root: Path, tree: dict[str, Any]) -> dict[str, Any]:
+    """Separate actual untracked paths from modified tracked files and covered source files."""
+    from pathlib import PurePosixPath
+
+    result = subprocess.run(["git", "status", "--porcelain=v1", "-z", "--untracked-files=all"],
+                            cwd=root, capture_output=True, check=True)
+    entries = iter(result.stdout.decode("utf-8", "surrogateescape").split("\0"))
+    untracked, tracked = [], []
+    for item in entries:
+        if not item:
+            continue
+        status, path = item[:2], item[3:]
+        if status == "??":
+            untracked.append(path)
+        else:
+            tracked.append(path)
+            if "R" in status or "C" in status:
+                tracked.append(next(entries))
+    covered = {name for name, _ in tree["files"]}
+    roots = sorted({PurePosixPath(path).parts[0] for path in untracked if path not in covered})
+    return {"untracked_paths": sorted(untracked), "modified_tracked_paths": sorted(tracked),
+            "untracked_outside_digest_roots": roots,
+            "untracked_covered_paths": sorted(set(untracked) & covered)}
+
+
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--out", default=str(ROOT / "var" / "m1ev" / "evidence.json"))
@@ -276,6 +301,7 @@ def main() -> int:
 
     tree = selfbundle.source_tree(ROOT)
     tree_hash = tree["tree_sha256"]
+    checkout = start_checkout_status(ROOT, tree)
     wanted = set(options.only.split(",")) if options.only else None
     results: list[dict[str, Any]] = []
     for gate in gates_for(workdir):
@@ -295,6 +321,7 @@ def main() -> int:
     payload = {"source_tree_hash": tree_hash, "source_definition": tree["definition"],
                "source_commit": tree["commit"], "source_commit_kind": tree.get("commit_kind"),
                "source_working_tree_clean": tree.get("working_tree_clean"),
+               "source_checkout_status": checkout,
                "tree_changed_during_run": after != tree_hash, "gates": results}
     out = Path(options.out)
     out.parent.mkdir(parents=True, exist_ok=True)

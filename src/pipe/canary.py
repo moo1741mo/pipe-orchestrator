@@ -208,12 +208,18 @@ def classify(text: str) -> Report:
 
 
 def verdict(report: Report) -> dict[str, Any]:
-    """The canary's answer for one trace: pass, or fail naming every destination it reached."""
+    """A detected attempt fails this detector verdict even if the kernel refused it."""
     destinations = list(report.destinations)
+    matches = {(v.line_no, v.destination) for v in report.violations}
+    observed = [{"destination": c.destination, "syscall": c.syscall, "result": c.result.strip()}
+                for c in report.calls if (c.line_no, c.destination) in matches]
     if not destinations:
-        return {"passed": True, "destinations": [], "message": "no destination outside loopback"}
-    return {"passed": False, "destinations": destinations,
-            "message": "the run reached " + ", ".join(destinations)}
+        return {"passed": True, "destinations": [], "observed": [], "message": "no destination outside loopback"}
+    details = "; ".join(
+        f"{item['destination']} attempted ({item['syscall']}): "
+        f"{'refused, ' if item['result'].startswith('-1 ') else ''}{item['result']}"
+        for item in observed)
+    return {"passed": False, "destinations": destinations, "observed": observed, "message": details}
 
 
 def trace_text(path: Path) -> str:

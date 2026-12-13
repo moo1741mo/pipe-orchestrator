@@ -43,6 +43,11 @@
       "reason": "the boundary is proved from the network side: a confidential run makes no internet-family call, an external attempt is caught, and a permitted loopback call succeeds"
     },
     {
+      "id": "M2-CANARY",
+      "change": "version 2, blocking=true",
+      "reason": "The negative control needs the observed failed connect result, not just a destination count; detector and scenario verdicts stay separate and the capture and exact traces travel with the receipt."
+    },
+    {
       "id": "M2-CHAOS",
       "change": "added at version 1, blocking=true, after the first draft of the set",
       "reason": "The reviewer found the set missing the property M2 exists for: a provider can rate-limit, time out, return garbage, exhaust quota or vanish mid-stage and no task is lost or duplicated, the artifacts stay valid, and the stage parks rather than quietly dropping to a weaker model. Twenty-one chaos tests passing in a suite is not a row that names the run and the seven faults, so the set is nine rather than eight. It is its own gate and not part of M2-BREAKERS: the breaker is the circuit opening, chaos is the seven faults and the no-lost-task invariant, and one row proving neither is worse than two."

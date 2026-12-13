@@ -53,7 +53,7 @@
     },
     {
       "id": "M2-CANARY",
-      "version": 1,
+      "version": 2,
       "blocking": true,
       "name": "the boundary canary proved from the network side, with its capture, scenarios and attempt count",
       "checklist": "M2-08"

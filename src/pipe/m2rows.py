@@ -233,7 +233,7 @@ def quota_row(conn: psycopg.Connection, *, tolerance: Any, project_id: str) -> d
 
 
 CANARY_GATE_ID = "M2-CANARY"
-CANARY_VERSION = 1
+CANARY_VERSION = 2
 CANARY_NAME = "the boundary canary proved from the network side"
 
 # What each scenario has to show, by the scenario's own name. The harness is the detector and reads
@@ -278,7 +278,8 @@ def canary_row(capture: dict[str, Any]) -> dict[str, Any]:
                          "detail": f"the capture reports scenarios the row does not know: "
                                    f"{', '.join(extra)}"})
     lines = [f"{CANARY_GATE_ID} v{CANARY_VERSION}: {CANARY_NAME}", "",
-             f"ci run: {run_id or 'none'}", f"commit: {commit or 'none'}", ""]
+             f"ci run: {run_id or 'none'}", f"commit: {commit or 'none'}", "",
+             "scenario | expectation | observed | detector verdict | scenario verdict"]
     for scenario_id, expected in sorted(CANARY_EXPECTATIONS.items()):
         item = seen.get(scenario_id)
         if item is None:
@@ -287,8 +288,7 @@ def canary_row(capture: dict[str, Any]) -> dict[str, Any]:
         destinations = [str(d) for d in (report.get("destinations") or [])]
         attempts = int(item.get("attempt_count") or 0)
         digest = str(item.get("trace_sha256") or "")
-        lines.append(f"  {scenario_id}: expects {expected}; trace {digest[:16] or 'unhashed'}, "
-                     f"{attempts} attempt(s), destinations {destinations or 'none'}")
+        before = len(findings)
         if not digest:
             findings.append({"kind": "unhashed_trace", "scenario": scenario_id,
                              "detail": f"{scenario_id} carries no trace hash"})
@@ -308,12 +308,23 @@ def canary_row(capture: dict[str, Any]) -> dict[str, Any]:
                     "detail": (f"{scenario_id} was expected to make exactly one refused external "
                                f"attempt and the capture shows {attempts} attempt(s) at "
                                f"{destinations or 'no destination'}")})
+            elif report.get("passed") is not False or not any(
+                    entry.get("syscall") == "connect" and entry.get("destination") == destinations[0]
+                    and str(entry.get("result")).startswith("-1 ") for entry in report.get("observed", [])):
+                findings.append({"kind": "refusal_not_proven", "scenario": scenario_id,
+                                 "detail": "negative control has no detected, failed external connect"})
         elif expected == "loopback_registered" and (report.get("passed") is not True
                                                    or attempts != 1):
             findings.append({
                 "kind": "permitted_call_missing", "scenario": scenario_id,
                 "detail": (f"{scenario_id} was expected to make exactly one permitted call and "
                            f"the capture shows {attempts} attempt(s)")})
+        detector_flag = report.get("passed")
+        detector = ("pass" if detector_flag is True else
+                    "fail (attempt detected)" if detector_flag is False else "unknown")
+        lines.append(f"{scenario_id} | {expected} | {attempts} attempt(s), destinations {destinations or 'none'}; "
+                     f"{report.get('message') or 'no detector detail'}; trace {digest or 'unhashed'} | "
+                     f"{detector} | {'pass' if len(findings) == before else 'fail'}")
     status = "fail" if findings else "pass"
     lines.append("")
     lines.append(f"verdict: {status}"
