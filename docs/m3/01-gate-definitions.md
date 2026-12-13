@@ -1,12 +1,12 @@
 # M3 gate definitions
 
-**version 1.2, 13 December 2026.** Supersedes 1.1 of 13 December on two clauses only: the environment
-clause of ruling B and the import clause of ruling A, both replaced by the single execution model in
-ruling C. Everything else in 1.1 stands unchanged.
+**version 1.3, 13 December 2026.** Supersedes 1.2 on one sentence of ruling C, the import-path sentence,
+and restates the consequence that followed from it. Everything else in 1.2 stands unchanged.
 
 Hashes retained in the record:
 1.0 sha256 04f5fc91f76627194b4ced8f00002d93c14217badcdc8d78f126a0a73020dd37
 1.1 sha256 0b600c7111f60f9c648630aaa7548f720b8fe705e203e3645aaa7b5e80a8f6e4
+1.2 sha256 11cd198a15b60674124e043c68e38b1d0ee8ff31efc5149a7f2ba17a01a1a0f5
 
 This file is the canonical definition. `docs/m3/02-prototype-review.md` is a status report against it, not a definition.
 Any change to a row goes through main and comes back to the reviewer, as with M2's gate set.
@@ -102,19 +102,24 @@ A hook is called by executing the export module as a script with the hook name a
 /usr/bin/python3 -I -B /work/pack.py drift_check /work/ctx/context.json
 ```
 
-and `pack.py`'s `__main__` block dispatches through its own `HOOKS` dict. `sys.path[0]` is then the
-entrypoint's own directory, so a script at the root imports its root-level siblings and a gate at
-`gates/` imports its own neighbours, with no `PYTHONPATH` and no inherited environment at all.
+and `pack.py`'s `__main__` block dispatches through its own `HOOKS` dict.
+
+With `-I` the interpreter also applies `-P`, so the entrypoint's own directory is not placed on
+`sys.path` and an adjacent module is not importable by default. An entrypoint that needs siblings adds
+its own directory to `sys.path` at the top of its own file; an entrypoint that needs nothing may be a
+single self-contained file. Both are permitted. The boundary does not depend on this: only `/usr`
+read-only, the pack snapshot at `/work` read-only, a created `/proc` and `/dev`, and scratch exist in
+the namespace, so a path added from outside the pack resolves to nothing. The pack is already inside
+the trust boundary once it executes, so putting its own directory on its import path grants it no
+capability it did not already have.
 
 The contract check is the one place that imports rather than executes, and it does so by explicit file
 path with `spec_from_file_location`, never by adding anything to `sys.path`, so it needs no `PYTHONPATH`
 either.
 
-One consequence is an assumption that can rot and is therefore recorded rather than relied on: this
-model depends on `sys.path[0]` being the script's directory, which holds on the pinned 3.10 runtime and
-on 3.11 and later only while `-P` is not passed. The interpreter's exact version is recorded on every
-`gate_result`, so an upgrade that changes path semantics shows up in the evidence rather than as a
-`ModuleNotFoundError` weeks later.
+The flags decide this, not the version: `-I` implies `-P`, so no implicit script directory is available
+on any supported runtime. The interpreter's exact version and the pinned argv are recorded on every
+`gate_result`, because together they are what make the import behaviour reproducible.
 
 ## The eight rows
 
