@@ -93,7 +93,7 @@ def test_a_stub_stage_executes_without_a_live_provider(conn, store, project, tmp
         "the run wrote to the allowlist in the working tree"
 
 
-def test_a_live_call_with_no_activation_refuses_before_construction(conn, project,
+def test_fixture_only_gemini_is_refused_by_name_before_construction(conn, project,
                                                                    monkeypatch) -> None:
     _pin_to_gemini(conn)
     attempt = _attempt(conn, project)
@@ -105,7 +105,7 @@ def test_a_live_call_with_no_activation_refuses_before_construction(conn, projec
     assert built == [], "no adapter was built"
     assert wire.calls == [], "no provider call was made"
     decision = db.q1(conn, "SELECT * FROM routing_decision WHERE attempt_id = %s", (attempt["id"],))
-    assert decision["decision"] == "refused"
+    assert decision["decision"] == "refused" and decision["provider_id"] == "gemini"
     assert "no provider is activated" in decision["reason"]
 
 

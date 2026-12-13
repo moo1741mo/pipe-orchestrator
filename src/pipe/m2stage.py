@@ -12,7 +12,7 @@ row built on it would say "this model is good enough" while the sample says noth
 from __future__ import annotations
 
 import json
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from pathlib import Path
 from typing import Any
 
@@ -30,6 +30,7 @@ from .selfbundle import BundleError
 # only, by ensure_stage_def below.
 STAGE_KEY = "m2_gate"
 PROJECT_NAME = "pipe-orchestrator-m2"
+SNAPSHOT_PROJECT = "m2-row-state"
 STAGE_TITLE = "M2 gate: the router and the routed call"
 GATE_SET = "M2"
 
@@ -95,15 +96,21 @@ def project_for(conn: psycopg.Connection, name: str = PROJECT_NAME) -> dict[str,
 def _evidence(rows: list[dict[str, Any]], *, tree_hash: str,
               tool_version: str) -> list[dict[str, Any]]:
     """The rows as the evidence items the recorder takes, one per gate."""
+    from .m2rows import DRIVE_TABLES, SOURCE_MEANING, STATE_TABLES
+
     moment = datetime.now(timezone.utc).isoformat()
+    known_kinds = {**dict.fromkeys(STATE_TABLES, "state"), **dict.fromkeys(DRIVE_TABLES, "drive"),
+                   "M2-ADAPTERS": "tree", "M2-PACKER": "tree", "M2-CANARY": "capture"}
     items: list[dict[str, Any]] = []
     for row in rows:
-        from .m2rows import SOURCE_MEANING
-
         if str(row.get("source") or "") not in SOURCE_MEANING:
             raise BundleError(
                 f"{row.get('gate')} names no source for its numbers: a row whose numbers cannot be "
                 f"traced to one of {sorted(SOURCE_MEANING)} is not recordable")
+        if row["source"] != known_kinds.get(row["gate"]):
+            raise BundleError(f"{row['gate']} has the wrong evidence source: {row['source']}")
+        if not str(row.get("raw_output") or "").strip():
+            raise BundleError(f"{row['gate']} has no gate output before provenance is added")
         items.append({
             "id": row["gate"], "version": int(row.get("version") or 1),
             "name": row["name"], "command": f"pipe m2 rows --gate {row['gate']}",
@@ -179,7 +186,8 @@ def assert_record_matches(root: Path | None = None, *, record_dir: Path | None =
 def build(conn: psycopg.Connection, store: Any, *, rows: list[dict[str, Any]],
           checklist: list[dict[str, Any]],
           asks: list[str], root: Path | None = None,
-          tool_version: str = "m2-script-driven/v1", record_dir: Path | None = None) -> dict[str, Any]:
+          tool_version: str = "m2-script-driven/v1", record_dir: Path | None = None,
+          restored_snapshot: bool = False) -> dict[str, Any]:
     """Write the nine rows for the frozen tree and produce the bundle that names its own commit.
 
     The path is the M1 gate stage's path, not a second one: an attempt for the stage, the evidence
@@ -191,7 +199,7 @@ def build(conn: psycopg.Connection, store: Any, *, rows: list[dict[str, Any]],
     whose source tree is not this tree, and bundles.check_evidence refuses a bundle whose gate set,
     versions or tree disagree with the fixture and with the artifact.
     """
-    from . import bundles, selfbundle, state
+    from . import activation, adapters, bundles, selfbundle, state, terms
     from . import registry as registry_mod
     from .hashing import sha256_text
 
@@ -207,7 +215,8 @@ def build(conn: psycopg.Connection, store: Any, *, rows: list[dict[str, Any]],
     if tree["commit_kind"] == "git" and str(tree["commit"]) != battery["commit"]:
         raise BundleError("the CI record does not name this source commit")
     record = record_dir if record_dir is not None else root_path / "var" / "m2ev"
-    manifest = json.loads((record / "m2-row-state.json").read_text(encoding="utf-8"))
+    manifest_text = (record / "m2-row-state.json").read_bytes().decode("utf-8")
+    manifest = json.loads(manifest_text)
     from .m2rows import DRIVE_TABLES, STATE_TABLES
 
     expected = manifest.get("table_fingerprints", {})
@@ -216,21 +225,156 @@ def build(conn: psycopg.Connection, store: Any, *, rows: list[dict[str, Any]],
     missing = sorted(t for t in required_nonempty if expected.get(t, {}).get("rows", 0) <= 0)
     if missing:
         raise BundleError(f"the CI snapshot has no rows for required sources: {', '.join(missing)}")
+    source_project = None
+    rollback: dict[str, Any] | None = None
+    if restored_snapshot:
+        source_project = projects.require_project(conn, SNAPSHOT_PROJECT)
+        if source_project["data_class"] != "synthetic":
+            raise BundleError("the restored row-state project must be synthetic")
+        from .m2rows import table_fingerprints
+
+        post_probe = table_fingerprints(conn, expected)
+        if not expected or post_probe != expected:
+            raise BundleError("the post-CHAOS fingerprints do not match the restored snapshot manifest")
+        chaos = next((row for row in rows if row["gate"] == "M2-CHAOS"), {})
+        observed = chaos.get("transaction_fingerprints") or {}
+        before, inside = observed.get("before"), observed.get("inside")
+        if before != expected or not isinstance(inside, dict) or set(inside) != set(expected):
+            raise BundleError("M2-CHAOS is missing the matching before/inside probe fingerprints")
+        touched = sorted(table for table in expected if inside[table] != expected[table])
+        if "project" not in touched or "attempt" not in touched:
+            raise BundleError("M2-CHAOS did not show probe project and attempt writes inside the transaction")
+        rollback = {"before": before, "inside": inside, "after": post_probe, "changed_inside": touched}
+    producer_fields = {
+        "M2-ROUTER": {"attempts"}, "M2-PINS": {"pins", "attempts", "unrouted"},
+        "M2-QUOTA": {"project_id", "uncounted", "outside_tolerance"},
+        "M2-BREAKERS": {"circuits", "parked"}, "M2-EGRESS": {"allowlist_sha256", "hosts", "refusals"},
+        "M2-ADAPTERS": {"cases"}, "M2-PACKER": {"protected_keys"},
+        "M2-CANARY": {"ci_run_id", "commit", "scenario_ids", "attempts"}, "M2-CHAOS": {"faults"},
+    }
+    producer_results = {}
     for row, item in zip(rows, items, strict=True):
+        if restored_snapshot:
+            fields = producer_fields[row["gate"]] | {"findings"}
+            if fields - row.keys():
+                raise BundleError(f"{row['gate']} lacks structured producer results: {sorted(fields - row.keys())}")
+            if row["gate"] == "M2-CANARY" and (str(row["ci_run_id"]) != str(manifest["run_id"])
+                                                or row["commit"] != manifest["commit"]):
+                raise BundleError("M2-CANARY capture identity does not match the restored manifest")
+            producer_results[row["gate"]] = {key: row[key] for key in sorted(fields)}
+        if (source_project and row["gate"] == "M2-QUOTA"
+                and row.get("project_id") != str(source_project["id"])):
+            raise BundleError("M2-QUOTA is not scoped to the verified restored project")
         names = {**STATE_TABLES, **DRIVE_TABLES}.get(str(row["gate"]), ())
         if names:
             claimed = row.get("state_tables") or {}
             if set(claimed) != set(names) or any(claimed.get(t) != expected.get(t) for t in names):
                 raise BundleError(f"{row['gate']} did not read the table counts and hashes in the CI snapshot")
-            item["raw_output"] += "\nSource snapshot verified against loaded CI tables."
+        origin = {
+            "state": ("restored same-run synthetic row-state export; not a battery test database"
+                      if restored_snapshot else "database evidence input; no verified manifest or project attached; "
+                                              "restore context not recorded"),
+            "drive": ("post-restore exercise in the assembler process; probe writes rolled back; "
+                      "fingerprints describe the baseline only"
+                      if rollback else "in-process exercise; post-restore rollback not recorded"),
+            "capture": ("same-run CI canary artifact; classifications read from the capture"
+                        if restored_snapshot else "classified canary capture as identified in the gate output"),
+            "tree": ("recorded adapter fixtures replayed in-process on the covered tree; no provider call"
+                     if row["gate"] == "M2-ADAPTERS" else
+                     "controlled context packer exercise in-process on the covered tree; no provider call"),
+        }[row["source"]]
+        item["raw_output"] = f"evidence origin: {origin}\n" + item["raw_output"]
+        if row["gate"] == "M2-CHAOS" and rollback:
+            item["raw_output"] += (
+                f"\nRollback verified: all {len(expected)} post-probe fingerprints match the restored manifest "
+                "and pre-probe fingerprints. Changed inside the transaction: "
+                + ", ".join(rollback["changed_inside"]) + ". See m2-chaos-rollback.json for all three measurements.")
+    provenance = {
+        "mode": "restored synthetic row state" if restored_snapshot else "restore unverified",
+        "run_id": manifest["run_id"],
+        "snapshot_project_id": str(source_project["id"]) if source_project else None,
+        "snapshot_project_name": source_project["name"] if source_project else None,
+        "snapshot_artifact_version": expected.get("artifact_version") if restored_snapshot else None,
+        "snapshot_pin_count": expected.get("stage_model_pin", {}).get("rows") if restored_snapshot else None,
+        "snapshot_gate_def_count": expected.get("gate_def", {}).get("rows") if restored_snapshot else None,
+        "snapshot_sql_sha256": manifest.get("sql_sha256") if restored_snapshot else None,
+        "snapshot_manifest_sha256": sha256_text(manifest_text) if restored_snapshot else None,
+        "chaos_rollback_sha256": (sha256_text(json.dumps(rollback, indent=2, sort_keys=True) + "\n")
+                                  if rollback else None),
+        "raw_gate_output_sha256": {item["id"]: sha256_text(item["raw_output"]) for item in items},
+        "structured_gate_results": producer_results,
+        "origins": {item["id"]: item["raw_output"].split("\n", 1)[0].removeprefix("evidence origin: ")
+                    for item in items},
+    }
+    if restored_snapshot and (not manifest.get("sql_sha256") or "\r" in manifest_text):
+        raise BundleError("restored manifest must carry the SQL digest and be UTF-8/LF")
     recorded_rows = {row["gate"]: row for row in rows}
+    fixture_only = "gemini"
+    try:
+        allowlist = {str(entry["provider"]) for entry in activation.entries_at(root_path, str(tree["commit"]))
+                     if entry.get("provider")}
+    except activation.ActivationRefused:
+        allowlist = None
+    gemini_rows = any(db.scalar(conn, statement, (fixture_only,)) for statement in (
+        "SELECT count(*) FROM provider WHERE id=%s",
+        "SELECT count(*) FROM model_registry WHERE provider_id=%s",
+        "SELECT count(*) FROM provider_terms WHERE provider_id=%s",
+    ))
+    fixture_exclusion = (fixture_only in adapters.implemented() and not gemini_rows
+                         and allowlist is not None and fixture_only not in allowlist)
+    if fixture_exclusion:
+        provenance["fixture_only_provider"] = {
+            "id": fixture_only,
+            "basis": "Replay only: no provider, model or terms row and no committed activation.",
+            "guard_test": "tests/test_m2_step5_transport_boundary.py::"
+                          "test_fixture_only_gemini_is_refused_by_name_before_construction",
+            "first_live_use": "M3 prerequisite if the owner opts in: grounded provider/model registry entries, "
+                              "current reviewed terms with source URL and read date, permitted data classes, "
+                              "and owner-authorized activation. No permission is granted here.",
+        }
+    provider_ids = {p["id"] for p in db.q(conn, "SELECT id FROM provider")}
+    local = sorted(p for p in provider_ids if p.startswith("local-"))
+    network = (provider_ids - set(local)) | set(adapters.implemented()) | (allowlist or set())
+    if fixture_exclusion:
+        network.discard(fixture_only)
+    reviewed: list[str] = []
+    pending: list[str] = []
+    if allowlist is None:
+        pending.append("the committed provider allowlist is not readable")
+    if not fixture_exclusion and fixture_only in adapters.implemented():
+        pending.append("gemini: fixture-only exclusion no longer proven; review the changed scope")
+    for provider in sorted(network):
+        if provider not in provider_ids:
+            pending.append(f"{provider}: no registry/terms row (adapter replay is separate)")
+            continue
+        try:
+            terms.assert_usable(conn, provider, on=date.today(), root=root_path)
+        except terms.TermsRefused as refused:
+            pending.append(f"{provider}: {refused}")
+        else:
+            reviewed.append(provider)
+    c02 = {"status": "blocked" if pending else "done", "reason": "; ".join(pending),
+                 "evidence": (f"Current network terms gate passes: {', '.join(reviewed) or 'none'}. "
+                           f"Local-only slots (no external terms claim): {', '.join(local) or 'none'}. "
+                           "See section 9 for terms rows, dates and source URLs. "
+                           + ("Gemini explicitly excluded: replay only; see the first-live-use "
+                              "prerequisite and refusal test in section 9." if fixture_exclusion else ""))}
+    provenance["c02_provider_terms"] = c02
     gate_for_item = {gate["checklist"]: gate["id"] for gate in gate_set()["gates"]}
     checklist = [dict(entry) for entry in checklist]
     for entry in checklist:
         gate_id = gate_for_item.get(entry["id"])
-        if entry["id"] == "M2-C04":
+        if entry["id"] == "M2-04" and gate_id in recorded_rows:
+            row = recorded_rows[gate_id]
+            entry.update(status="done" if row["status"] == "pass" else "blocked",
+                         reason="" if row["status"] == "pass" else "the sampled quota row did not pass",
+                         evidence="M2-QUOTA: estimated cohort only; exclusions and tolerance IDs in the row. "
+                                  "No all-attempt or live provider reconciliation claim.")
+        elif entry["id"] == "M2-C04":
             entry.update(status="done", reason="", evidence=(
                 f"CI run {battery['run_id']}: {len(battery['gates'])} checks passed at {battery['commit']}"))
+        elif entry["id"] == "M2-C02":
+            entry.update(c02)
         elif gate_id and gate_id in recorded_rows:
             pass_row = recorded_rows[gate_id]["status"] == "pass"
             entry.update(status="done" if pass_row else "blocked",
@@ -269,9 +413,21 @@ def build(conn: psycopg.Connection, store: Any, *, rows: list[dict[str, Any]],
             ("source_tree.json", json.dumps(tree, indent=2, sort_keys=True) + "\n"),
             ("m1-battery-record.json", json.dumps(battery, indent=2, sort_keys=True) + "\n"),
             ("m2-checklist.json", json.dumps(checklist, indent=2, sort_keys=True) + "\n"),
+            ("m2-provenance.json", json.dumps(provenance, indent=2, sort_keys=True) + "\n"),
             ("m2-asks.json", json.dumps(asks, indent=2, sort_keys=True) + "\n")):
         doc = selfbundle._version(conn, store, project_id=project["id"],
                                   logical_name=f"{STAGE_KEY}/{name}", content=content,
+                                  attempt_id=attempt["id"])
+        output_ids.append(doc["id"])
+    if restored_snapshot:
+        doc = selfbundle._version(conn, store, project_id=project["id"],
+                                  logical_name=f"{STAGE_KEY}/m2-row-state.json", content=manifest_text,
+                                  attempt_id=attempt["id"])
+        output_ids.append(doc["id"])
+    if rollback:
+        doc = selfbundle._version(conn, store, project_id=project["id"],
+                                  logical_name=f"{STAGE_KEY}/m2-chaos-rollback.json",
+                                  content=json.dumps(rollback, indent=2, sort_keys=True) + "\n",
                                   attempt_id=attempt["id"])
         output_ids.append(doc["id"])
     attempts.finish(conn, attempt["id"], status="ok", output_version_ids=output_ids,

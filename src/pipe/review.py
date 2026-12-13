@@ -28,6 +28,32 @@ class ApprovalRefused(ReviewError):
     pass
 
 
+def _m2_render_reference(store: ArtifactStore, bundle: dict[str, Any], render_hash: str | None) -> str:
+    if not render_hash or not _VERDICT_HASH.fullmatch(render_hash) or render_hash != bundle["render_hash"]:
+        raise ApprovalRefused("M2 review requires the exact frozen render_hash from the export receipt")
+    from .store import StoreError
+
+    try:
+        text = store.get(f"store:{render_hash[:2]}/{render_hash}")
+    except StoreError as exc:
+        raise ApprovalRefused("the exact M2 render is not in the artifact store") from exc
+    if sha256_text(text) != render_hash:
+        raise ApprovalRefused("the stored M2 render does not reproduce its receipt hash")
+    return f"bundle:{bundle['bundle_hash']};render:{render_hash}"
+
+
+def _require_m2_c02(output: dict[str, Any], provenance: dict[str, Any]) -> None:
+    terms_entry: dict[str, Any] = next((entry for entry in output.get("checklist", [])
+                        if entry.get("id") == "M2-C02"), {})
+    if not terms_entry:
+        raise ApprovalRefused("M2-C02 provider terms criterion is absent from the submitted checklist")
+    computed_terms = provenance.get("c02_provider_terms") or {}
+    if (terms_entry.get("status") != "done" or computed_terms.get("status") != "done"
+            or not terms_entry.get("evidence")
+            or terms_entry.get("evidence") != computed_terms.get("evidence")):
+        raise ApprovalRefused("M2-C02 provider terms criterion is not done with matching computed evidence")
+
+
 def _activate_next(conn: psycopg.Connection, project_id: str, current_ord: int) -> str | None:
     rows = [s for s in projects.stages(conn, project_id) if s["ord"] == current_ord + 1]
     if not rows:
@@ -62,6 +88,7 @@ def _record_review(
     actor: str = "critic",
     prompt_hash: str | None = None,
     evidence_ref: str = "",
+    render_hash: str | None = None,
 ) -> dict[str, Any]:
     if verdict not in ("pass", "fail", "escalate"):
         raise ReviewError(f"unknown verdict {verdict!r}")
@@ -72,6 +99,11 @@ def _record_review(
     if bundle is None:
         raise ReviewError(f"{stage['stage_key']} has no bundle to review")
 
+    if stage["stage_key"] == "m2_gate":
+        binding = _m2_render_reference(store, bundle, render_hash)
+        if evidence_ref:
+            binding += f";evidence:{evidence_ref}"
+        evidence_ref = binding
     pin = registry.model_pin(conn, stage["stage_key"], "critic")
     if pin is None:
         # staging_acceptance has no critic: the gates are the only automated check and
@@ -274,6 +306,7 @@ def record_approval(
     evidence_ref: str,
     comment: str = "",
     bundle_hash: str | None = None,
+    render_hash: str | None = None,
     actor: str = "operator",
 ) -> dict[str, Any]:
     if decision not in ("approve", "reject", "changes"):
@@ -309,6 +342,35 @@ def record_approval(
         raise ApprovalRefused(
             "approval needs the artifact store: the submission's checklist has to be read before "
             "the bundle can be approved")
+    if stage["stage_key"] == "m2_gate":
+        binding = _m2_render_reference(store, bundle, render_hash)
+        if decision == "approve":
+            cited = db.q1(conn, "SELECT evidence_ref FROM review WHERE bundle_id=%s AND verdict='pass' "
+                         "ORDER BY outer_round DESC LIMIT 1", (bundle["id"],))
+            if not cited or not (cited["evidence_ref"] == binding
+                                 or cited["evidence_ref"].startswith(binding + ";evidence:")):
+                raise ApprovalRefused("M2 approval requires a pass review bound to the same exact render")
+            source = bundles._source_tree(conn, store, bundle, stage) or {}
+            if source.get("commit_kind") != "git" or source.get("working_tree_clean") is not True:
+                raise ApprovalRefused("M2 approval requires evidence from a clean committed tree")
+            output = bundles._bundle_agent_output(conn, store, stage, bundle)
+            provenance = bundles._m2_provenance(conn, store, bundle)
+            if not all(provenance.get(key) for key in ("snapshot_project_id", "snapshot_manifest_sha256",
+                                                        "chaos_rollback_sha256")):
+                raise ApprovalRefused("M2 approval requires a verified restored snapshot, manifest and rollback")
+            from . import gates
+
+            results = gates.results_for_bundle(conn, bundle["id"])
+            expected = bundles.expected_gate_set(conn, stage["stage_key"])
+            if ({r["gate_def_id"] for r in results} != set(expected)
+                    or any(r["status"] != "pass" for r in results)):
+                raise ApprovalRefused("M2 approval requires the full passing gate set")
+            if (provenance.get("fixture_only_provider")
+                    and "scope:C02-gemini-fixture-only" not in evidence_ref.split(";")):
+                raise ApprovalRefused("M2 approval must explicitly cite acceptance of the C02 Gemini exclusion "
+                                      "with scope:C02-gemini-fixture-only in the evidence reference")
+            _require_m2_c02(output, provenance)
+        evidence_ref = f"{binding};evidence:{evidence_ref}"
     gaps = checklist.gaps(conn, store, stage, checklist.catalog(), bundle=bundle)
     if gaps:
         # A human may read an incomplete bundle; nobody may approve it. The bundle keeps printing

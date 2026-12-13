@@ -243,7 +243,9 @@ def build(*, dsn: str, root: Path | None = None,
         registry.seed(conn)
         workdir = Path(tempfile.mkdtemp(prefix="m2-row-state-"))
         store = ArtifactStore(workdir / "store")
-        project = projects.create_project(conn, name="m2-row-state", data_class="synthetic",
+        from pipe.m2stage import SNAPSHOT_PROJECT
+
+        project = projects.create_project(conn, name=SNAPSHOT_PROJECT, data_class="synthetic",
                                           frontend_pack_id="frontend-react",
                                           backend_pack_id="backend-node")
         # The stages are pinned to the stub slots, as rows, before they run. The shipped registry
@@ -402,8 +404,9 @@ def assemble(*, dsn: str, record: Path, out: Path) -> dict[str, Any]:
         capture = json.loads((record / "capture.json").read_text(encoding="utf-8"))
         if capture.get("commit") != manifest["commit"] or str(capture.get("ci_run_id")) != str(manifest["run_id"]):
             raise RowStateRefused("the canary capture is not from the snapshot's run and commit")
+        source = projects.require_project(conn, m2stage.SNAPSHOT_PROJECT)
         rows = [m2rows.router_row(conn), m2rows.pins_row(conn),
-                m2rows.quota_row(conn, tolerance=quota.tolerance(conn)),
+                m2rows.quota_row(conn, tolerance=quota.tolerance(conn), project_id=source["id"]),
                 m2rows.breakers_row(conn), m2rows.egress_row(conn), m2rows.canary_row(capture),
                 m2rows.adapters_row(implemented=adapters.implemented, build=adapters.build),
                 m2rows.packer_row([context.Item(key="brief", priority="P0", text="a" * 400),
@@ -411,20 +414,28 @@ def assemble(*, dsn: str, record: Path, out: Path) -> dict[str, Any]:
                                    context.Item(key="notes", priority="P3", text="c" * 4000)], budget=300)]
         # The probe writes synthetic stage/attempt/artifact rows. Fingerprint the source first,
         # then roll those writes back so the provider counts in the final bundle remain honest.
-        snapshot = m2rows.table_fingerprints(conn, m2rows.DRIVE_TABLES["M2-CHAOS"])
+        snapshot = m2rows.table_fingerprints(conn, manifest["table_fingerprints"])
         with conn.transaction(force_rollback=True):
             project = projects.create_project(conn, name="m2-chaos-evidence", data_class="synthetic",
                                               frontend_pack_id="frontend-react",
                                               backend_pack_id="backend-node")
-            rows.append(m2rows.chaos_row(conn, project_id=project["id"], source_snapshot=snapshot))
+            probe_baseline = {table: snapshot[table] for table in m2rows.DRIVE_TABLES["M2-CHAOS"]}
+            chaos = m2rows.chaos_row(conn, project_id=project["id"], source_snapshot=probe_baseline)
+            chaos["transaction_fingerprints"] = {
+                "before": snapshot,
+                "inside": m2rows.table_fingerprints(conn, snapshot),
+            }
+        rows.append(chaos)
         store = ArtifactStore(out / "store")
         fixtures = paths.fixtures_dir()
-        result = m2stage.build(conn, store, rows=rows, record_dir=record,
+        result = m2stage.build(conn, store, rows=rows, record_dir=record, restored_snapshot=True,
                                checklist=json.loads((fixtures / "m2_checklist.json").read_text()),
                                asks=json.loads((fixtures / "m2_asks.json").read_text()))
         bundle = result["bundle"]
         written = bundles.write_bundle(conn, store, bundle["id"], outdir=str(out))
         return {"bundle_id": str(bundle["id"]), "bundle_hash": bundle["bundle_hash"], "path": written["path"],
+                "render_hash": written["render_hash"], "render_receipt": written["render_receipt"],
+                "evidence_paths": written["evidence_paths"],
                 "rows": [{key: row[key] for key in ("gate", "status", "source")} for row in rows]}
 
 

@@ -9,6 +9,7 @@ is the shape of a transcription, and that is what this refuses.
 from __future__ import annotations
 
 import json
+from pathlib import Path
 
 import pytest
 
@@ -69,7 +70,7 @@ def test_the_asks_name_who_has_to_answer_them() -> None:
 # --- M2-QUOTA: the row, and the negative that turns it red for the reason it exists ------------
 
 
-def _attempt(conn, project, *, key: str, estimated_in: int, estimated_out: int,
+def _attempt(conn, project, *, key: str, estimated_in: int | None, estimated_out: int | None,
              reported_in: int | None, reported_out: int | None, usage: bool = True) -> str:
     from pipe import projects
     from pipe.ids import stable_id
@@ -80,9 +81,10 @@ def _attempt(conn, project, *, key: str, estimated_in: int, estimated_out: int,
         INSERT INTO attempt (id, stage_id, outer_round, inner_index, kind, tier, provider_id,
                              model_id, prompt_hash, input_bundle_hash, idempotency_key, status,
                              tokens_estimated_in, tokens_estimated_out, tokens_in, tokens_out,
-                             usage_available)
+                             usage_available, pinned_provider_id, pinned_model_id,
+                             serving_provider_id, serving_model_id, serving_transport)
         VALUES (%s, %s, 1, 0, 'author', 'T1', 'local-stub', 'stub-author-v1', 'p', 'i', %s, 'ok',
-                %s, %s, %s, %s, %s)
+                %s, %s, %s, %s, %s, 'local-stub', 'stub-author-v1', 'local-stub', 'stub-author-v1', 'stub')
         ON CONFLICT (id) DO NOTHING
         """, (attempt_id, stage["id"], key, estimated_in, estimated_out,
               reported_in or 0, reported_out or 0, usage))
@@ -94,7 +96,7 @@ def test_the_quota_row_is_green_when_every_call_is_counted_and_inside_tolerance(
 
     _attempt(conn, project, key="quota-green", estimated_in=100, estimated_out=100,
              reported_in=100, reported_out=103)
-    row = m2rows.quota_row(conn, tolerance=quota.tolerance(conn))
+    row = m2rows.quota_row(conn, tolerance=quota.tolerance(conn), project_id=project["id"])
     assert row["gate"] == "M2-QUOTA" and row["status"] == "pass", row["raw_output"]
     assert row["uncounted"] == [] and row["outside_tolerance"] == []
     assert "could not be counted: none" in row["raw_output"]
@@ -109,7 +111,7 @@ def test_the_quota_row_goes_red_when_a_call_reports_no_usage(conn, project):
              reported_in=100, reported_out=100)
     uncounted = _attempt(conn, project, key="quota-uncounted", estimated_in=100, estimated_out=100,
                          reported_in=None, reported_out=None, usage=False)
-    row = m2rows.quota_row(conn, tolerance=quota.tolerance(conn))
+    row = m2rows.quota_row(conn, tolerance=quota.tolerance(conn), project_id=project["id"])
     assert row["status"] == "fail", row["raw_output"]
     assert row["uncounted"] == [uncounted], row["uncounted"]
     assert any(finding["kind"] == "uncounted_call" and finding["attempt_id"] == uncounted
@@ -122,18 +124,18 @@ def test_the_quota_row_goes_red_when_a_call_falls_outside_its_tolerance(conn, pr
 
     outside = _attempt(conn, project, key="quota-outside", estimated_in=100, estimated_out=100,
                        reported_in=100, reported_out=400)
-    row = m2rows.quota_row(conn, tolerance=quota.tolerance(conn))
+    row = m2rows.quota_row(conn, tolerance=quota.tolerance(conn), project_id=project["id"])
     assert row["status"] == "fail", row["raw_output"]
     assert row["outside_tolerance"] == [f"{outside} (output)"], row["outside_tolerance"]
     assert row["uncounted"] == [], "an outside-tolerance call is counted, and judged outside"
 
 
-def test_the_quota_row_cannot_be_earned_by_an_empty_table(conn):
+def test_the_quota_row_cannot_be_earned_by_an_empty_table(conn, project):
     from pipe import m2rows
 
     db.x(conn, "DELETE FROM attempt WHERE tokens_estimated_in IS NOT NULL "
                "OR tokens_estimated_out IS NOT NULL")
-    row = m2rows.quota_row(conn, tolerance=quota.tolerance(conn))
+    row = m2rows.quota_row(conn, tolerance=quota.tolerance(conn), project_id=project["id"])
     assert row["status"] == "fail" and "nothing to reconcile" in row["raw_output"], row["raw_output"]
 
 
@@ -487,7 +489,8 @@ def _rows_for_every_gate(*, tree_hash: str | None = None) -> list[dict]:
     tree_hash = tree_hash or selfbundle.source_tree(paths.ROOT)["tree_sha256"]
     return [{"gate": gate["id"], "version": gate["version"], "name": gate["name"],
              "status": "pass", "raw_output": f"{gate['id']}: recorded by the test",
-             "source": "state", "source_tree_hash": tree_hash,
+             "source": ({"M2-CANARY": "capture", "M2-CHAOS": "drive", "M2-ADAPTERS": "tree",
+                         "M2-PACKER": "tree"}.get(gate["id"], "state")), "source_tree_hash": tree_hash,
              "state_tables": {t: {"rows": 1, "sha256": "a" * 64} for t in
                               {**m2rows.STATE_TABLES, **m2rows.DRIVE_TABLES}.get(gate["id"], ())}}
             for gate in m2stage.gate_set()["gates"]]
@@ -540,7 +543,19 @@ def test_the_m2_bundle_names_what_this_stage_did_not_measure(conn, store, tmp_pa
     assert "18 calls" in unmeasured, unmeasured
     assert "the first three are separate gates" not in unmeasured
     assert "31 successful battery executions" in body
-    assert "this line claims no live provider call" in body
+    assert "claims no live provider call" in body
+    assert "metadata output only" in body and "routing_decisions=0" in body
+    assert "served calls in this round:" not in body
+    assert "zero-deviation statement:" not in body
+    assert "tokens per call for m2_gate" not in body
+    assert "Assembly-local evidence writing: no token usage" in body
+    assert "No verified restored snapshot project is attached" in body
+    assert "probe writes rolled back" not in body
+    assert "post-restore rollback not recorded" in body
+    assert "Global stage-key pin rows: verified restored baseline not recorded" in body
+    assert "snapshot-project applicable references not established" in body
+    assert "M2 definition: fixtures/m2_gate_set.json" in body
+    assert "change record: fixtures/m2_gate_set_changes.json" in body
     assert "test_scenario2_an_external_attempt_is_recorded_and_fails_the_canary" in unmeasured
     assert "test_scenario2_the_permitted_loopback_call_succeeds_and_registers" in unmeasured
     assert selfbundle.source_tree(paths.ROOT)["tree_sha256"] == result["tree"]["tree_sha256"]
@@ -715,3 +730,242 @@ def test_the_bundle_refuses_a_state_row_with_a_different_table_hash(conn, store,
     target["state_tables"]["stage_model_pin"]["sha256"] = "b" * 64
     with pytest.raises(selfbundle.BundleError, match="M2-PINS did not read"):
         m2stage.build(conn, store, rows=rows, checklist=[], asks=[], record_dir=record)
+
+
+def test_m2_source_kind_is_verified_per_gate(conn, store):
+    rows = _rows_for_every_gate()
+    next(row for row in rows if row['gate'] == 'M2-CHAOS')['source'] = 'state'
+    with pytest.raises(m2stage.BundleError, match="M2-CHAOS has the wrong evidence source"):
+        m2stage.build(conn, store, rows=rows, checklist=[], asks=[])
+
+
+def test_m2_fixture_not_exported_gate_rows_defines_the_expected_versions(conn, store, tmp_path, monkeypatch):
+    from pipe import bundles, selfbundle
+
+    definition = _fixture('m2_gate_set.json')
+    target = next(g for g in definition['gates'] if g['id'] == 'M2-CANARY')
+    assert not db.q(conn, "SELECT id FROM gate_def WHERE id LIKE 'M2-%%'")
+    record = _record(tmp_path, tree_hash=selfbundle.source_tree(paths.ROOT)['tree_sha256'])
+    bundle = m2stage.build(conn, store, rows=_rows_for_every_gate(), checklist=[], asks=[],
+                           record_dir=record)['bundle']
+    assert not bundles.gate_set_diff(conn, bundle['id'])['problems']
+    before = db.q1(conn, 'SELECT version FROM gate_def WHERE id=%s', (target['id'],))
+    local = tmp_path / 'changed-fixtures'
+    local.mkdir()
+    target['version'] += 1
+    (local / 'm2_gate_set.json').write_text(json.dumps(definition), encoding='utf-8')
+    monkeypatch.setattr(paths, 'fixtures_dir', lambda: local)
+    assert bundles.gate_set_diff(conn, bundle['id'])['version_changed'] == [target['id']]
+    assert db.q1(conn, 'SELECT version FROM gate_def WHERE id=%s', (target['id'],)) == before
+
+
+def test_m2_exact_render_is_frozen_and_gates_review(conn, store, tmp_path, monkeypatch):
+    from hashlib import sha256
+
+    from pipe import bundles, projects, review, selfbundle
+
+    record = _record(tmp_path, tree_hash=selfbundle.source_tree(paths.ROOT)['tree_sha256'])
+    result = m2stage.build(conn, store, rows=_rows_for_every_gate(), checklist=[], asks=[], record_dir=record)
+    bundle = result['bundle']
+    stage = projects.stage_row(conn, result['project']['id'], m2stage.STAGE_KEY)
+    written = bundles.write_bundle(conn, store, bundle['id'], outdir=str(tmp_path))
+    receipt = json.loads(Path(written['render_receipt']).read_bytes())
+    assert receipt['bundle_hash'] == bundle['bundle_hash']
+    assert receipt['render_hash'] == sha256(Path(written['path']).read_bytes()).hexdigest()
+    assert len(receipt['evidence_files_sha256']) == 1
+    raw_name, raw_digest = next(iter(receipt['evidence_files_sha256'].items()))
+    raw = (tmp_path / raw_name).read_bytes()
+    assert sha256(raw).hexdigest() == raw_digest
+    assert set(json.loads(raw)) == {row['gate'] for row in _rows_for_every_gate()}
+    assert 'UNVERIFIED RESTORE' in Path(written['path']).read_text(encoding='utf-8')
+    with pytest.raises(review.ApprovalRefused, match='exact frozen render_hash'):
+        review.record_review(conn, store, stage, verdict='pass', defects=[], render_hash=bundle['bundle_hash'])
+    original_renderer = bundles.render_bundle
+    monkeypatch.setattr(bundles, 'render_bundle', lambda *args: original_renderer(*args) + 'changed\n')
+    with pytest.raises(bundles.BundleError, match='differs from the frozen export'):
+        bundles.write_bundle(conn, store, bundle['id'], outdir=str(tmp_path))
+    assert receipt == json.loads(Path(written['render_receipt']).read_bytes())
+    ref = review._m2_render_reference(store, bundles.current_bundle(conn, stage['id']), receipt['render_hash'])
+    assert ref == f"bundle:{bundle['bundle_hash']};render:{receipt['render_hash']}"
+    Path(store.path_for(written['text_ref'])).write_text('changed\n', encoding='utf-8')
+    with pytest.raises(review.ApprovalRefused, match='does not reproduce'):
+        review.record_review(conn, store, stage, verdict='pass', defects=[], render_hash=receipt['render_hash'])
+
+
+def test_m2_quota_prints_completed_stub_without_estimate_outside_sample(conn, project):
+    from pipe import m2rows
+
+    measured = _attempt(conn, project, key='measured', estimated_in=100, estimated_out=100,
+                        reported_in=100, reported_out=100)
+    other = _attempt(conn, project, key='outside-cohort', estimated_in=None, estimated_out=None,
+                     reported_in=None, reported_out=None)
+    row = m2rows.quota_row(conn, tolerance=quota.tolerance(conn), project_id=project["id"])
+    assert row['status'] == 'pass' and not row['uncounted']
+    assert measured in row['raw_output']
+    assert f'completed attempts without estimates, not reconciled: {other} (stub)' in row['raw_output']
+
+
+def test_m2_snapshot_counts_use_the_attached_project_id(conn, project):
+    from pipe import bundles, projects
+
+    source = projects.create_project(conn, name=m2stage.SNAPSHOT_PROJECT, data_class='synthetic',
+                                     frontend_pack_id='frontend-react', backend_pack_id='backend-node')
+    other = _attempt(conn, project, key='other-project', estimated_in=None, estimated_out=None,
+                     reported_in=None, reported_out=None)
+    kept = _attempt(conn, source, key='snapshot-project', estimated_in=None, estimated_out=None,
+                    reported_in=None, reported_out=None)
+    view = '\n'.join(bundles._m2_snapshot_attempts(conn, source['id']))
+    assert kept in view and other not in view
+    assert '1 attempts, 0 routing decisions' in view and '0 recorded live/browser provider calls' in view
+
+
+def test_m2_checklist_explicitly_excludes_gemini_only_when_replay_only(conn, store, tmp_path):
+    from pipe import bundles, selfbundle
+
+    record = _record(tmp_path, tree_hash=selfbundle.source_tree(paths.ROOT)['tree_sha256'])
+    result = m2stage.build(conn, store, rows=_rows_for_every_gate(), checklist=_fixture('m2_checklist.json'),
+                           asks=[], record_dir=record)
+    body = bundles.render_bundle(conn, store, result['bundle']['id'])
+    assert 'C02 scoped exclusion: gemini' in body and 'M3 prerequisite' in body
+    assert 'gemini: fixture replay only' in body and 'Local slots are not external providers' in body
+
+
+def test_m2_render_scope_is_backed_by_verified_baseline(conn, store, tmp_path):
+    from pipe import bundles, m2rows, projects, selfbundle
+
+    source = projects.create_project(conn, name=m2stage.SNAPSHOT_PROJECT, data_class='synthetic',
+                                     frontend_pack_id='frontend-react', backend_pack_id='backend-node')
+    record = _record(tmp_path, tree_hash=selfbundle.source_tree(paths.ROOT)['tree_sha256'])
+    manifest_path = record / 'm2-row-state.json'
+    manifest = json.loads(manifest_path.read_bytes())
+    rows = _rows_for_every_gate()
+    # This is a renderer/recorder integration fixture, not a replay of the nine gates.
+    # Required nonempty source tables retain fixture claims; actual bound baseline fingerprints
+    # still come from a live query for the control below.
+    fingerprints = m2rows.table_fingerprints(conn, ('project', 'stage_model_pin', 'gate_def'))
+    manifest['table_fingerprints'].update(fingerprints)
+    manifest['sql_sha256'] = 'b' * 64
+    next(row for row in rows if row['gate'] == 'M2-QUOTA')['project_id'] = source['id']
+    for row in rows:
+        row['state_tables'].update({t: fingerprints[t] for t in row['state_tables'] if t in fingerprints})
+    manifest_path.write_text(json.dumps(manifest), encoding='utf-8')
+    with pytest.raises(m2stage.BundleError, match='post-CHAOS fingerprints do not match'):
+        m2stage.build(conn, store, rows=rows, checklist=[], asks=[], record_dir=record,
+                      restored_snapshot=True)
+
+    # Replace only the measurement function for this positive fixture; the preceding check
+    # proves that the production recorder rejects the mock manifest against the actual database.
+    from unittest.mock import patch
+
+    expected = manifest['table_fingerprints']
+    chaos = next(row for row in rows if row['gate'] == 'M2-CHAOS')
+    with patch.object(m2rows, 'table_fingerprints', return_value=expected):
+        with pytest.raises(m2stage.BundleError, match='missing the matching before/inside'):
+            m2stage.build(conn, store, rows=rows, checklist=[], asks=[], record_dir=record, restored_snapshot=True)
+        chaos['transaction_fingerprints'] = {'before': expected, 'inside': expected}
+        with pytest.raises(m2stage.BundleError, match='did not show probe project and attempt writes'):
+            m2stage.build(conn, store, rows=rows, checklist=[], asks=[], record_dir=record, restored_snapshot=True)
+        live_subset = ('project', 'attempt')
+        inside = {**expected, **{table: {'rows': expected[table]['rows'] + 1, 'sha256': 'a' * 64}
+                                  for table in live_subset}}
+        chaos['transaction_fingerprints'] = {'before': expected, 'inside': inside}
+        with pytest.raises(m2stage.BundleError, match='lacks structured producer results'):
+            m2stage.build(conn, store, rows=rows, checklist=[], asks=[], record_dir=record, restored_snapshot=True)
+        fixture_results = {
+            'M2-ROUTER': {'attempts': 1}, 'M2-PINS': {'pins': 1, 'attempts': 1, 'unrouted': []},
+            'M2-QUOTA': {'uncounted': [], 'outside_tolerance': []}, 'M2-BREAKERS': {'circuits': 0, 'parked': 0},
+            'M2-EGRESS': {'allowlist_sha256': 'c' * 64, 'hosts': [], 'refusals': 0},
+            'M2-ADAPTERS': {'cases': 1}, 'M2-PACKER': {'protected_keys': ['brief']},
+            'M2-CANARY': {'ci_run_id': manifest['run_id'], 'commit': manifest['commit'],
+                          'scenario_ids': [], 'attempts': {}}, 'M2-CHAOS': {'faults': {}},
+        }
+        for row in rows:
+            row.update(fixture_results[row['gate']], findings=[])
+        result = m2stage.build(conn, store, rows=rows, checklist=[], asks=[], record_dir=record,
+                               restored_snapshot=True)
+    provenance = bundles._m2_provenance(conn, store, result['bundle'])
+    assert provenance['snapshot_project_id'] == source['id']
+    assert provenance['fixture_only_provider']['id'] == 'gemini'
+    assert provenance['c02_provider_terms']['status'] in ('done', 'blocked')
+    body = bundles.render_bundle(conn, store, result['bundle']['id'])
+    assert 'M2-CHAOS | yes | pass' in body and 'probe writes rolled back' in body
+    assert 'M2-ROUTER | yes | pass' in body and 'not a battery test database' in body
+    written = bundles.write_bundle(conn, store, result['bundle']['id'], outdir=str(tmp_path / 'export'))
+    receipt = json.loads(Path(written['render_receipt']).read_bytes())
+    manifest_name = next(name for name in receipt['evidence_files_sha256'] if name.endswith('.row-state.json'))
+    assert (tmp_path / 'export' / manifest_name).read_bytes() == manifest_path.read_bytes()
+    assert receipt['evidence_files_sha256'][manifest_name] == provenance['snapshot_manifest_sha256']
+    rollback_name = next(name for name in receipt['evidence_files_sha256'] if name.endswith('.chaos-rollback.json'))
+    rollback_path = tmp_path / 'export' / rollback_name
+    rollback = json.loads(rollback_path.read_bytes())
+    assert rollback['before'] == rollback['after'] == expected
+    assert rollback['changed_inside'] == ['attempt', 'project']
+    assert receipt['evidence_files_sha256'][rollback_name] == provenance['chaos_rollback_sha256']
+
+
+def test_m2_quota_does_not_judge_estimates_from_another_project(conn, project):
+    from pipe import m2rows, projects
+
+    source = projects.create_project(conn, name=m2stage.SNAPSHOT_PROJECT, data_class='synthetic',
+                                     frontend_pack_id='frontend-react', backend_pack_id='backend-node')
+    foreign = _attempt(conn, project, key='foreign-bad', estimated_in=100, estimated_out=100,
+                       reported_in=1000, reported_out=1000)
+    kept = _attempt(conn, source, key='source-good', estimated_in=100, estimated_out=100,
+                    reported_in=100, reported_out=100)
+    resolved = quota.tolerance(conn)
+    row = m2rows.quota_row(conn, tolerance=resolved, project_id=source['id'])
+    assert row['status'] == 'pass' and row['project_id'] == source['id']
+    assert kept in row['raw_output'] and foreign not in row['raw_output']
+    control = m2rows.quota_row(conn, tolerance=resolved, project_id=project['id'])
+    assert control['status'] == 'fail' and foreign in control['raw_output']
+
+
+def test_m2_c02_exclusion_expires_if_gemini_enters_the_allowlist(conn, store, tmp_path, monkeypatch):
+    from pipe import activation, bundles, selfbundle
+
+    record = _record(tmp_path, tree_hash=selfbundle.source_tree(paths.ROOT)['tree_sha256'])
+    real_entries = activation.entries_at
+    monkeypatch.setattr(activation, 'entries_at',
+                        lambda *args: [*real_entries(*args), {'provider': 'gemini'}])
+    result = m2stage.build(conn, store, rows=_rows_for_every_gate(), checklist=_fixture('m2_checklist.json'),
+                           asks=[], record_dir=record)
+    assert 'fixture_only_provider' not in bundles._m2_provenance(conn, store, result['bundle'])
+    stage = db.q1(conn, 'SELECT * FROM stage WHERE id=%s', (result['bundle']['stage_id'],))
+    output = bundles._bundle_agent_output(conn, store, stage, result['bundle'])
+    assert next(item for item in output['checklist'] if item['id'] == 'M2-C02')['status'] == 'blocked'
+
+
+def test_m2_refuses_provenance_as_a_substitute_for_gate_output(conn, store):
+    rows = _rows_for_every_gate()
+    next(row for row in rows if row['gate'] == 'M2-CANARY')['raw_output'] = '\n'
+    with pytest.raises(m2stage.BundleError, match='M2-CANARY has no gate output'):
+        m2stage.build(conn, store, rows=rows, checklist=[], asks=[])
+
+
+def test_chaos_fingerprint_probe_observes_transaction_and_rollback(conn):
+    from pipe import m2rows, projects
+
+    tables = ('project', 'attempt', 'stage')
+    before = m2rows.table_fingerprints(conn, tables)
+    with conn.transaction(force_rollback=True):
+        probe = projects.create_project(conn, name='rollback-fingerprint-fixture', data_class='synthetic',
+                                        frontend_pack_id='frontend-react', backend_pack_id='backend-node')
+        _attempt(conn, probe, key='temporary-probe-attempt', estimated_in=None, estimated_out=None,
+                 reported_in=None, reported_out=None)
+        inside = m2rows.table_fingerprints(conn, tables)
+        assert all(inside[table] != before[table] for table in tables)
+    after = m2rows.table_fingerprints(conn, tables)
+    assert after == before
+
+
+def test_m2_approval_terms_guard_refuses_missing_and_not_done_checklist():
+    from pipe import review
+
+    provenance = {'c02_provider_terms': {'status': 'done', 'evidence': 'computed evidence'}}
+    with pytest.raises(review.ApprovalRefused, match='criterion is absent'):
+        review._require_m2_c02({'checklist': []}, provenance)
+    item = {'id': 'M2-C02', 'status': 'blocked', 'evidence': 'computed evidence'}
+    with pytest.raises(review.ApprovalRefused, match='not done with matching computed evidence'):
+        review._require_m2_c02({'checklist': [item]}, provenance)
+    item['status'] = 'done'
+    review._require_m2_c02({'checklist': [item]}, provenance)

@@ -67,13 +67,11 @@ def _table(rows: list[dict[str, Any]], tolerances: dict[str, dict[str, Any]]) ->
 
 
 SOURCE_MEANING = {
-    "state": ("the run's own state: the tables the battery wrote, dumped beside its evidence and "
-              "loaded into a migrated database"),
+    "state": "database rows read by this gate; production of that state is separate from this check",
     "tree": "the frozen tree: recorded fixtures replayed in process, no database and no network",
     "capture": ("the run's canary capture: traces the canary job wrote, classified by "
                 "src/pipe/canary.py"),
-    "drive": ("the production code driven in process against the run's loaded database: the row "
-              "plants the fault and the stage it lands on, and the code answers it"),
+    "drive": "production code exercised in process; the baseline fingerprints are not probe results",
 }
 
 
@@ -141,7 +139,7 @@ def _with_source(kind: str) -> Callable[[Callable[..., dict[str, Any]]],
 
 
 @_with_source("state")
-def quota_row(conn: psycopg.Connection, *, tolerance: Any) -> dict[str, Any]:
+def quota_row(conn: psycopg.Connection, *, tolerance: Any, project_id: str) -> dict[str, Any]:
     """The M2-QUOTA row: the tolerances, every judged call, and what could not be counted.
 
     The tolerances are passed in rather than read here: quota.tolerance reads the rows the run's
@@ -153,17 +151,22 @@ def quota_row(conn: psycopg.Connection, *, tolerance: Any) -> dict[str, Any]:
     rows = db.q(
         conn,
         """
-        SELECT id, provider_id, model_id, status, tokens_estimated_in, tokens_estimated_out,
-               tokens_in, tokens_out, usage_available
-          FROM attempt
-         WHERE tokens_estimated_in IS NOT NULL OR tokens_estimated_out IS NOT NULL
-         ORDER BY id
-        """,
+        SELECT a.id, a.provider_id, a.model_id, a.status, a.tokens_estimated_in, a.tokens_estimated_out,
+               a.tokens_in, a.tokens_out, a.usage_available, a.serving_transport
+          FROM attempt a JOIN stage s ON s.id=a.stage_id
+         WHERE s.project_id=%s
+         ORDER BY a.id
+        """, (project_id,),
     )
     judged: list[dict[str, Any]] = []
     uncounted: list[str] = []
     outside: list[str] = []
+    without_estimate: list[str] = []
     for row in rows:
+        if row["tokens_estimated_in"] is None and row["tokens_estimated_out"] is None:
+            if row["status"] == "ok" and row["serving_transport"] is not None:
+                without_estimate.append(f"{row['id']} ({row['serving_transport']})")
+            continue
         verdict = budget.reconciliation_verdict(
             float(tolerances["input"]["tolerance_pct"]),
             float(tolerances["output"]["tolerance_pct"]),
@@ -184,8 +187,11 @@ def quota_row(conn: psycopg.Connection, *, tolerance: Any) -> dict[str, Any]:
     if not judged:
         return {
             "gate": GATE_ID, "version": GATE_VERSION, "name": GATE_NAME, "status": "fail",
-            "raw_output": (f"{GATE_ID}: no call has reserved an estimate, so there is nothing to "
-                           "reconcile and the row cannot be earned by an empty table"),
+            "project_id": str(project_id),
+            "raw_output": (f"{GATE_ID} project {project_id}: no call has reserved an estimate, so there is nothing to "
+                           "reconcile and the row cannot be earned by an empty table. "
+                           "Completed attempts without estimates, not reconciled: "
+                           + (", ".join(without_estimate) or "none")),
             "findings": [{"kind": "no_calls", "detail": "no attempt carries an estimate"}],
             "uncounted": [], "outside_tolerance": [],
         }
@@ -208,13 +214,18 @@ def quota_row(conn: psycopg.Connection, *, tolerance: Any) -> dict[str, Any]:
         })
     status = "fail" if findings else "pass"
     table = _table(judged, tolerances)
+    table += (f"\nScope: project {project_id}, attempts carrying either estimate. "
+              "Recorded values are not proof of live usage."
+              "\ncompleted attempts without estimates, not reconciled: "
+              + (", ".join(without_estimate) or "none"))
     if uncounted:
-        table += ("\n\ncould not be counted (" + str(len(uncounted)) + "): "
+        table += ("\n\nestimated attempts that could not be counted (" + str(len(uncounted)) + "): "
                   + ", ".join(uncounted))
     else:
-        table += "\n\ncould not be counted: none"
+        table += "\n\nestimated attempts that could not be counted: none"
     return {
         "gate": GATE_ID, "version": GATE_VERSION, "name": GATE_NAME, "status": status,
+        "project_id": str(project_id),
         "raw_output": table, "findings": findings,
         "uncounted": uncounted, "outside_tolerance": outside,
         "tolerance_ids": {direction: tolerances[direction]["id"] for direction in tolerances},

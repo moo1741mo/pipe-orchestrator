@@ -95,6 +95,8 @@ def build_parser() -> argparse.ArgumentParser:
     record.add_argument("project")
     record.add_argument("stage")
     record.add_argument("--verdict", required=True, choices=["pass", "fail", "escalate"])
+    record.add_argument("--render", default=None, help="exact render hash required for M2")
+    record.add_argument("--evidence", default="", help="reference to the review evidence")
     record.add_argument("--defects", default=None, help="JSON file with a list of defects")
     record.add_argument("--reviewer", default="critic", choices=["critic", "claude", "human"])
 
@@ -119,6 +121,7 @@ def build_parser() -> argparse.ArgumentParser:
                          choices=["client", "owner", "human_reviewer", "automated_reviewer"])
     approve.add_argument("--evidence", required=True)
     approve.add_argument("--comment", default="")
+    approve.add_argument("--render", default=None, help="exact render hash required for M2")
     approve.add_argument("--bundle", default=None, help="bundle hash the approval is for")
 
     artifact = sub.add_parser("artifact", help="artifacts")
@@ -340,7 +343,8 @@ def main(argv: list[str] | None = None) -> int:
             project = projects.require_project(conn, args.project)
             stage = projects.stage_row(conn, project["id"], args.stage)
             outcome = review.record_review(conn, store, stage, verdict=args.verdict,
-                                           defects=defects, reviewer=args.reviewer)
+                                           defects=defects, reviewer=args.reviewer,
+                                           render_hash=args.render, evidence_ref=args.evidence)
             if outcome["state"] == "repairing":
                 brief = repair.build_repair_brief(conn, store, projects.stage_row(
                     conn, project["id"], args.stage))
@@ -354,7 +358,7 @@ def main(argv: list[str] | None = None) -> int:
             stage = projects.stage_row(conn, project["id"], args.stage)
             outcome = review.record_approval(
                 conn, stage, store, approver=args.by, role=args.role, evidence_ref=args.evidence,
-                comment=args.comment, bundle_hash=args.bundle,
+                comment=args.comment, bundle_hash=args.bundle, render_hash=args.render,
             )
         print(json.dumps(outcome, indent=2, sort_keys=True))
         return 0

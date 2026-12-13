@@ -71,10 +71,10 @@
   },
   {
     "id": "M2-C02",
-    "text": "every provider data class set by hand from its current terms",
-    "status": "done",
-    "evidence": "docs/00-m0-decisions/15-terms-review-2026-12-12.md, rows flipped to owner_reviewed_on 2026-12-12",
-    "reason": ""
+    "text": "Every registered or activatable network provider has reviewed current terms and data classes. Gemini may be excluded only while its adapter is fixture-only, with no provider/model/terms row or activation. A scoped exclusion does not authorize live use.",
+    "status": "open",
+    "evidence": "current terms gate and section 9 provider inventory",
+    "reason": "evaluate the implemented network adapters and registered network providers at assembly"
   },
   {
     "id": "M2-C03",

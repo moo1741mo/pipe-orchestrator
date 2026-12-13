@@ -104,7 +104,9 @@ def test_the_built_state_round_trips_and_the_six_database_rows_read_it(dsn, pg_u
             rows = {
                 "M2-ROUTER": m2rows.router_row(fresh),
                 "M2-PINS": m2rows.pins_row(fresh),
-                "M2-QUOTA": m2rows.quota_row(fresh, tolerance=quota.tolerance(fresh)),
+                "M2-QUOTA": m2rows.quota_row(fresh, tolerance=quota.tolerance(fresh),
+                                             project_id=fresh.execute("SELECT id FROM project WHERE name=%s",
+                                                                      (built["project"],)).fetchone()["id"]),
                 "M2-BREAKERS": m2rows.breakers_row(fresh),
                 "M2-EGRESS": m2rows.egress_row(fresh),
             }
@@ -173,3 +175,41 @@ def test_the_cluster_the_build_starts_outlives_the_build_process(tmp_path) -> No
         f"a second process could not reach the cluster the build started: {answer.stderr[-800:]}")
     assert int(answer.stdout.strip()) >= 1, (
         "the cluster answered but the build's rows are not in it, so the dump would read nothing")
+
+
+def test_m2_assembler_exports_real_producer_output_from_a_disposable_restore(dsn, pg_uri, tmp_path):
+    """Build/dump/restore locally. Only the CI summary and canary input are fixtures, not carrier proof."""
+    import hashlib
+
+    import psycopg
+    from psycopg.conninfo import make_conninfo
+    from test_m2_stage import _capture, _record
+
+    from pipe import m2stage, selfbundle
+
+    tree = selfbundle.source_tree(ROOT)
+    record = _record(tmp_path, tree_hash=tree['tree_sha256'])
+    m2_row_state.build(dsn=dsn)
+    manifest = m2_row_state.dump(dsn=dsn, out_dir=record, run_id='48966614497', commit=tree['commit'])
+    (record / 'capture.json').write_text(json.dumps(_capture(ci_run_id=manifest['run_id'],
+                                                             commit=tree['commit'])), encoding='utf-8')
+    with psycopg.connect(pg_uri, autocommit=True) as admin:
+        admin.execute('CREATE DATABASE m2_renderer_integration')
+    try:
+        target = make_conninfo(pg_uri, dbname='m2_renderer_integration')
+        result = m2_row_state.assemble(dsn=target, record=record, out=tmp_path / 'export')
+        assert {row['gate'] for row in result['rows']} == {g['id'] for g in m2stage.gate_set()['gates']}
+        assert all(row['status'] == 'pass' for row in result['rows']), result['rows']
+        receipt = json.loads(Path(result['render_receipt']).read_bytes())
+        files = {Path(name).name: Path(name).read_bytes() for name in result['evidence_paths']}
+        assert {name: hashlib.sha256(body).hexdigest() for name, body in files.items()} == receipt[
+            'evidence_files_sha256']
+        raw = json.loads(next(body for name, body in files.items() if name.endswith('.gate-outputs.json')))
+        assert len(raw) == 9 and all(len(output.splitlines()) > 3 for output in raw.values())
+        assert 'completed attempts without estimates' in raw['M2-QUOTA']
+        rollback = json.loads(next(body for name, body in files.items() if name.endswith('.chaos-rollback.json')))
+        assert rollback['before'] == rollback['after'] == manifest['table_fingerprints']
+        assert {'project', 'attempt'}.issubset(rollback['changed_inside'])
+    finally:
+        with psycopg.connect(pg_uri, autocommit=True) as admin:
+            admin.execute('DROP DATABASE m2_renderer_integration WITH (FORCE)')
