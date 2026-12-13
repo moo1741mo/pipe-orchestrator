@@ -143,7 +143,7 @@ def test_a_growing_suite_with_every_baseline_id_passes_the_m1_02_check():
     present = set(BASELINE["tests"]) | {"tests/test_b.py::test_new"}
     recorded = "3 tests ran, 0 failed, 0 errored, from the JUnit report of the battery run"
     code, messages = evidence.check_m1_02(
-        recorded, {"tests": 3, "failures": 0, "errors": 0}, present, BASELINE)
+        recorded, {"tests": 3, "failures": 0, "errors": 0}, present, BASELINE, set())
     assert code == 0
     assert "this run's own total (3 tests ran" in messages[0]
     assert "1 tests added since that baseline" in messages[0]
@@ -153,7 +153,7 @@ def test_a_checklist_total_that_disagrees_with_the_junit_report_fails_the_m1_02_
     present = set(BASELINE["tests"]) | {"tests/test_b.py::test_new"}
     recorded = "367 tests ran, 0 failed, 0 errored, from the JUnit report of the battery run"
     code, messages = evidence.check_m1_02(
-        recorded, {"tests": 3, "failures": 0, "errors": 0}, present, BASELINE)
+        recorded, {"tests": 3, "failures": 0, "errors": 0}, present, BASELINE, set())
     assert code == 1
     assert "checklist: 367 tests ran" in messages[0]
     assert "this run's JUnit report: 3 tests ran" in messages[0]
@@ -163,7 +163,7 @@ def test_a_lost_baseline_test_fails_the_m1_02_check():
     present = {"tests/test_a.py::test_one"}
     recorded = "1 tests ran, 0 failed, 0 errored, from the JUnit report of the battery run"
     code, messages = evidence.check_m1_02(
-        recorded, {"tests": 1, "failures": 0, "errors": 0}, present, BASELINE)
+        recorded, {"tests": 1, "failures": 0, "errors": 0}, present, BASELINE, set())
     assert code == 1
     assert "the M1 baseline is not intact" in messages[0]
 
@@ -175,7 +175,7 @@ SUB_BASELINE = {
     "count": 2, "commit": "f29112d", "replaced_rule": "append-only",
     "replaced": [{"old": "tests/test_a.py::test_two",
                   "new": "tests/test_a.py::test_two_again",
-                  "commit": "abc1234",
+                  "commit": "7afe4a3",
                   "reason": "the same property, asserted more strictly"}],
     "tests": ["tests/test_a.py::test_one", "tests/test_a.py::test_two"],
 }
@@ -228,7 +228,7 @@ def test_a_substitution_that_changes_the_required_count_without_moving_the_count
     broken = json.loads(json.dumps(SUB_BASELINE))
     broken["replaced"].append({"old": "tests/test_a.py::test_retired",
                                "new": "tests/test_a.py::test_replacement",
-                               "commit": "abc1234", "reason": "a second substitution"})
+                               "commit": "7afe4a3", "reason": "a second substitution"})
     with pytest.raises(evidence.RunRefused) as caught:
         _check_with(broken, {"tests/test_a.py::test_one", "tests/test_a.py::test_two_again",
                              "tests/test_a.py::test_replacement"})
@@ -238,7 +238,7 @@ def test_a_substitution_that_changes_the_required_count_without_moving_the_count
 def test_the_substitution_clause_names_the_count_and_both_ids():
     clause = evidence.substitution_text(SUB_BASELINE)
     assert clause.startswith("; 1 declared baseline substitution: ")
-    for text in ("tests/test_a.py::test_two", "tests/test_a.py::test_two_again", "abc1234",
+    for text in ("tests/test_a.py::test_two", "tests/test_a.py::test_two_again", "7afe4a3",
                  "the same property, asserted more strictly"):
         assert text in clause
 
@@ -355,3 +355,34 @@ def test_a_target_without_its_evidence_is_refused(tmp_path):
     with pytest.raises(evidence.RunRefused) as refusal:
         evidence.load_run(run_dir, "0" * 64)
     assert "junit.xml" in str(refusal.value) and "gone" in str(refusal.value)
+
+
+def test_baseline_commit_must_resolve_and_be_in_head_history(tmp_path, monkeypatch):
+    import subprocess
+
+    def git(*args):
+        return subprocess.run(['git', *args], cwd=tmp_path, check=True, capture_output=True, text=True).stdout.strip()
+
+    git('init', '-q')
+    git('config', 'user.name', 'Fixture')
+    git('config', 'user.email', 'fixture@example.invalid')
+    git('commit', '--allow-empty', '-qm', 'base')
+    base = git('rev-parse', 'HEAD')
+    git('commit', '--allow-empty', '-qm', 'sibling')
+    sibling = git('rev-parse', 'HEAD')
+    git('switch', '--detach', base)
+    git('commit', '--allow-empty', '-qm', 'checked out')
+    monkeypatch.setattr(evidence, 'ROOT', tmp_path)
+    baseline = json.loads(json.dumps(SUB_BASELINE))
+    for revision, message in (('0' * 40, 'does not resolve'), (sibling, 'not provably an ancestor')):
+        baseline['replaced'][0]['commit'] = revision
+        with pytest.raises(evidence.RunRefused, match=message):
+            evidence.baseline_substitutions(baseline)
+    baseline['replaced'][0]['commit'] = base[:10]
+    assert evidence.baseline_substitutions(baseline)[0]['commit'] == base[:10]
+
+
+def test_m1_02_requires_explicit_skipped_evidence():
+    import inspect
+
+    assert inspect.signature(evidence.check_m1_02).parameters['skipped'].default is inspect.Parameter.empty

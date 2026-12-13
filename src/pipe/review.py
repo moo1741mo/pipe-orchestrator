@@ -54,6 +54,23 @@ def _require_m2_c02(output: dict[str, Any], provenance: dict[str, Any]) -> None:
         raise ApprovalRefused("M2-C02 provider terms criterion is not done with matching computed evidence")
 
 
+def _require_m2_scope(provenance: dict[str, Any], commit: str, evidence_ref: str) -> None:
+    from . import m2_scope, paths
+
+    try:
+        policy, digest = m2_scope.load(paths.ROOT, commit=commit)
+    except m2_scope.ScopeError as exc:
+        raise ApprovalRefused(str(exc)) from exc
+    proof = provenance.get("fixture_only_provider")
+    if provenance.get("c02_scope_policy_sha256") != digest or not isinstance(proof, dict):
+        raise ApprovalRefused("M2 approval requires bound C02 fixture-only scope proof")
+    for key, value in policy.items():
+        if proof.get("id" if key == "provider_id" else key) != value:
+            raise ApprovalRefused("bound C02 fixture-only proof differs from the committed policy")
+    if policy["approval_token"] not in evidence_ref.split(";"):
+        raise ApprovalRefused(f"M2 approval must explicitly cite {policy['approval_token']} in the evidence reference")
+
+
 def _activate_next(conn: psycopg.Connection, project_id: str, current_ord: int) -> str | None:
     rows = [s for s in projects.stages(conn, project_id) if s["ord"] == current_ord + 1]
     if not rows:
@@ -365,10 +382,7 @@ def record_approval(
             if ({r["gate_def_id"] for r in results} != set(expected)
                     or any(r["status"] != "pass" for r in results)):
                 raise ApprovalRefused("M2 approval requires the full passing gate set")
-            if (provenance.get("fixture_only_provider")
-                    and "scope:C02-gemini-fixture-only" not in evidence_ref.split(";")):
-                raise ApprovalRefused("M2 approval must explicitly cite acceptance of the C02 Gemini exclusion "
-                                      "with scope:C02-gemini-fixture-only in the evidence reference")
+            _require_m2_scope(provenance, str(source["commit"]), evidence_ref)
             _require_m2_c02(output, provenance)
         evidence_ref = f"{binding};evidence:{evidence_ref}"
     gaps = checklist.gaps(conn, store, stage, checklist.catalog(), bundle=bundle)

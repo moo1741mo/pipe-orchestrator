@@ -969,3 +969,38 @@ def test_m2_approval_terms_guard_refuses_missing_and_not_done_checklist():
         review._require_m2_c02({'checklist': [item]}, provenance)
     item['status'] = 'done'
     review._require_m2_c02({'checklist': [item]}, provenance)
+
+
+def test_m2_approval_scope_is_checked_against_committed_policy(tmp_path, monkeypatch):
+    import subprocess
+
+    from pipe import m2_scope, review
+
+    def git(*args):
+        return subprocess.run(['git', *args], cwd=tmp_path, check=True, capture_output=True, text=True).stdout.strip()
+
+    target = tmp_path / m2_scope.PATH
+    target.parent.mkdir()
+    target.write_bytes((paths.ROOT / m2_scope.PATH).read_bytes())
+    git('init', '-q')
+    git('config', 'user.name', 'Fixture')
+    git('config', 'user.email', 'fixture@example.invalid')
+    git('add', m2_scope.PATH)
+    git('commit', '-qm', 'add scope policy')
+    commit = git('rev-parse', 'HEAD')
+    monkeypatch.setattr(paths, 'ROOT', tmp_path)
+    policy, digest = m2_scope.load(tmp_path, commit=commit)
+    proof = {**policy, 'id': policy['provider_id']}
+    provenance = {'c02_scope_policy_sha256': digest, 'fixture_only_provider': proof}
+    token = policy['approval_token']
+    target.write_text('{}', encoding='utf-8')  # Approval must ignore a different working-tree copy.
+    review._require_m2_scope(provenance, commit, f'reviewer:reference;{token}')
+    with pytest.raises(review.ApprovalRefused, match='explicitly cite'):
+        review._require_m2_scope(provenance, commit, token + '-almost')
+    with pytest.raises(review.ApprovalRefused, match='requires bound'):
+        review._require_m2_scope({'c02_scope_policy_sha256': digest}, commit, token)
+    with pytest.raises(review.ApprovalRefused, match='differs from the committed policy'):
+        review._require_m2_scope({**provenance, 'fixture_only_provider': {**proof, 'approval_token': 'other'}},
+                                 commit, 'other')
+    with pytest.raises(review.ApprovalRefused, match='not readable'):
+        review._require_m2_scope(provenance, '0' * 40, token)

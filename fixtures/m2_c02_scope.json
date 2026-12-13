@@ -1,0 +1,6 @@
+{
+  "provider_id": "gemini",
+  "approval_token": "scope:C02-gemini-fixture-only",
+  "guard_test": "tests/test_m2_step5_transport_boundary.py::test_fixture_only_gemini_is_refused_by_name_before_construction",
+  "first_live_use": "M3 prerequisite if the owner opts in: grounded provider/model registry entries, current reviewed terms with source URL and read date, permitted data classes, and owner-authorized activation. No permission is granted here."
+}

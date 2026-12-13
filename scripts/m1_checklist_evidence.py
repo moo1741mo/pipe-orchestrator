@@ -243,7 +243,8 @@ def baseline_substitutions(baseline: dict[str, Any]) -> list[dict[str, str]]:
 
     A substitution records a test that was deliberately replaced. It names the old id, the new
     id, the commit that made the change and a reason; an entry that cannot name all four is
-    refused here rather than read as an absence. The map is append-only, as ``replaced_rule``
+    refused here rather than read as an absence. Each entry must resolve to an ancestor of HEAD.
+    The map is append-only, as ``replaced_rule``
     in the baseline says: an entry is never edited or removed, and the only way to change it is
     a new baseline revision whose diff is committed with it.
     """
@@ -260,7 +261,19 @@ def baseline_substitutions(baseline: dict[str, Any]) -> list[dict[str, str]]:
             raise RunRefused(
                 f"a baseline substitution is missing {', '.join(absent)} ({entry!r}); every entry "
                 "names the old id, the new id, the commit that made the change and a reason")
-        out.append({key: str(entry[key]).strip() for key in ("old", "new", "commit", "reason")})
+        claim = {key: str(entry[key]).strip() for key in ("old", "new", "commit", "reason")}
+        revision = claim["commit"]
+        if re.fullmatch(r"[0-9a-fA-F]{7,40}", revision) is None:
+            raise RunRefused(f"baseline substitution commit {revision!r} is not a git commit id")
+        resolved = subprocess.run(["git", "rev-parse", "--verify", f"{revision}^{{commit}}"],
+                                  cwd=ROOT, capture_output=True, text=True, check=False)
+        if resolved.returncode:
+            raise RunRefused(f"baseline substitution commit {revision!r} does not resolve in this repository")
+        ancestry = subprocess.run(["git", "merge-base", "--is-ancestor", resolved.stdout.strip(), "HEAD"],
+                                  cwd=ROOT, capture_output=True, text=True, check=False)
+        if ancestry.returncode:
+            raise RunRefused(f"baseline substitution commit {revision!r} is not provably an ancestor of HEAD")
+        out.append(claim)
     for key in ("old", "new"):
         seen: set[str] = set()
         for entry in out:
@@ -287,7 +300,7 @@ def substitution_text(baseline: dict[str, Any]) -> str:
 
 
 def check_m1_02(recorded: str, tests: dict[str, int], present: set[str],
-                baseline: dict[str, Any], skipped: set[str] | None = None
+                baseline: dict[str, Any], skipped: set[str]
                 ) -> tuple[int, list[str]]:
     """M1-02 against the run's own JUnit report, not against the baseline's total (D-43).
 
@@ -304,7 +317,6 @@ def check_m1_02(recorded: str, tests: dict[str, int], present: set[str],
     from the reason the entry carries.
     """
     problems: list[str] = []
-    skipped = skipped or set()
     replaced = baseline_substitutions(baseline)
     old_ids = {entry["old"] for entry in replaced}
     new_ids = {entry["new"] for entry in replaced}

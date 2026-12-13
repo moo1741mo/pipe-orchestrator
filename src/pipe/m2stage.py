@@ -199,7 +199,7 @@ def build(conn: psycopg.Connection, store: Any, *, rows: list[dict[str, Any]],
     whose source tree is not this tree, and bundles.check_evidence refuses a bundle whose gate set,
     versions or tree disagree with the fixture and with the artifact.
     """
-    from . import activation, adapters, bundles, selfbundle, state, terms
+    from . import activation, adapters, bundles, m2_scope, selfbundle, state, terms
     from . import registry as registry_mod
     from .hashing import sha256_text
 
@@ -309,28 +309,32 @@ def build(conn: psycopg.Connection, store: Any, *, rows: list[dict[str, Any]],
     if restored_snapshot and (not manifest.get("sql_sha256") or "\r" in manifest_text):
         raise BundleError("restored manifest must carry the SQL digest and be UTF-8/LF")
     recorded_rows = {row["gate"]: row for row in rows}
-    fixture_only = "gemini"
+    try:
+        scope_commit = str(tree["commit"]) if tree.get("working_tree_clean") else None
+        scope, scope_hash = m2_scope.load(root_path, commit=scope_commit)
+    except m2_scope.ScopeError as exc:
+        raise BundleError(str(exc)) from exc
+    fixture_only = scope["provider_id"]
+    provenance["c02_scope_policy_sha256"] = scope_hash
     try:
         allowlist = {str(entry["provider"]) for entry in activation.entries_at(root_path, str(tree["commit"]))
                      if entry.get("provider")}
     except activation.ActivationRefused:
         allowlist = None
-    gemini_rows = any(db.scalar(conn, statement, (fixture_only,)) for statement in (
+    provider_rows = any(db.scalar(conn, statement, (fixture_only,)) for statement in (
         "SELECT count(*) FROM provider WHERE id=%s",
         "SELECT count(*) FROM model_registry WHERE provider_id=%s",
         "SELECT count(*) FROM provider_terms WHERE provider_id=%s",
     ))
-    fixture_exclusion = (fixture_only in adapters.implemented() and not gemini_rows
+    fixture_exclusion = (fixture_only in adapters.implemented() and not provider_rows
                          and allowlist is not None and fixture_only not in allowlist)
     if fixture_exclusion:
         provenance["fixture_only_provider"] = {
             "id": fixture_only,
             "basis": "Replay only: no provider, model or terms row and no committed activation.",
-            "guard_test": "tests/test_m2_step5_transport_boundary.py::"
-                          "test_fixture_only_gemini_is_refused_by_name_before_construction",
-            "first_live_use": "M3 prerequisite if the owner opts in: grounded provider/model registry entries, "
-                              "current reviewed terms with source URL and read date, permitted data classes, "
-                              "and owner-authorized activation. No permission is granted here.",
+            "guard_test": scope["guard_test"],
+            "first_live_use": scope["first_live_use"],
+            "approval_token": scope["approval_token"],
         }
     provider_ids = {p["id"] for p in db.q(conn, "SELECT id FROM provider")}
     local = sorted(p for p in provider_ids if p.startswith("local-"))
@@ -342,7 +346,7 @@ def build(conn: psycopg.Connection, store: Any, *, rows: list[dict[str, Any]],
     if allowlist is None:
         pending.append("the committed provider allowlist is not readable")
     if not fixture_exclusion and fixture_only in adapters.implemented():
-        pending.append("gemini: fixture-only exclusion no longer proven; review the changed scope")
+        pending.append(f"{fixture_only}: fixture-only exclusion no longer proven; review the changed scope")
     for provider in sorted(network):
         if provider not in provider_ids:
             pending.append(f"{provider}: no registry/terms row (adapter replay is separate)")
@@ -357,7 +361,7 @@ def build(conn: psycopg.Connection, store: Any, *, rows: list[dict[str, Any]],
                  "evidence": (f"Current network terms gate passes: {', '.join(reviewed) or 'none'}. "
                            f"Local-only slots (no external terms claim): {', '.join(local) or 'none'}. "
                            "See section 9 for terms rows, dates and source URLs. "
-                           + ("Gemini explicitly excluded: replay only; see the first-live-use "
+                           + (f"{fixture_only} explicitly excluded: replay only; see the first-live-use "
                               "prerequisite and refusal test in section 9." if fixture_exclusion else ""))}
     provenance["c02_provider_terms"] = c02
     gate_for_item = {gate["checklist"]: gate["id"] for gate in gate_set()["gates"]}
