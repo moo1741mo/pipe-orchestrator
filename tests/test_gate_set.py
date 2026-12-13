@@ -76,8 +76,13 @@ def test_an_unexpected_gate_refuses_the_bundle(conn, store, project, tmp_path):
 
 def test_a_changed_definition_at_the_same_version_is_refused(conn, project):
     registry.seed(conn)
+    # Read the seeded version rather than naming one: a literal version stopped matching a row the
+    # moment the catalogue bumped G1-01 to v2, and an UPDATE matching no row raises nothing, so the
+    # guard was no longer exercised while the test kept its shape.
+    seeded = db.scalar(conn, "SELECT max(version) FROM gate_def WHERE id = 'G1-01'")
+    assert seeded >= 1
     with pytest.raises(Exception, match="immutable"):
-        db.x(conn, "UPDATE gate_def SET blocking = false WHERE id = 'G1-01' AND version = 1")
+        db.x(conn, "UPDATE gate_def SET blocking = false WHERE id = 'G1-01' AND version = %s", (seeded,))
 
 
 def test_the_round3_gate_set_diff_is_fully_documented():

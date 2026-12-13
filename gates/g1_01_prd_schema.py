@@ -70,8 +70,12 @@ def main() -> int:
         document = json.loads(open(args.prd, encoding='utf-8').read())
         schema = json.loads(open(args.schema, encoding='utf-8').read())
     except json.JSONDecodeError as exc:
-        print(json.dumps({'findings': [_finding('', f'not valid JSON: {exc.msg} at line {exc.lineno}')]}))
-        return 0
+        # A malformed PRD is an error, not a fail and never a pass: no finding is emitted and the exit
+        # code is outside every declared diagnosis set, so gate_execution records `error`. A finding
+        # here would say the schema judged the document, which it never got to do.
+        print(f'G1-01: input is not valid JSON: {exc.msg} at line {exc.lineno} column {exc.colno}',
+              file=sys.stderr)
+        return 65
     findings: list[dict[str, str]] = []
     _validate(document, schema, '', findings)
     print(json.dumps({'findings': findings}, indent=2, sort_keys=True))
