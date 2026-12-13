@@ -127,7 +127,10 @@
       "rule": "JSON-schema validation of the PRD",
       "blocking": true,
       "blocking_raw": "Yes",
-      "version": 1
+      "command": ["/usr/bin/python3", "-I", "-B", "/work/gates/g1_01_prd_schema.py", "--prd", "/work/prd.json", "--schema", "/work/schemas/prd.schema.json"],
+      "parser": "json",
+      "version": 2,
+      "version_reason": "M4: the placeholder is replaced by the real producer. v1 was the placeholder string pipe-gate G1-01 --stage requirements, which no executable ever provided; v2 names the sandboxed producer, the PRD it judges and the generated schema it judges it against."
     },
     {
       "id": "G1-02",

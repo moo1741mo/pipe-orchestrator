@@ -128,15 +128,29 @@ def scope_receipt(conn: psycopg.Connection) -> dict[str, object]:
         row = db.q1(conn, 'SELECT command FROM gate_def WHERE id=%s AND version=%s AND stage_key=%s',
                     (gate['id'], gate['version'], gate['stage_key']))
         placeholder = f"pipe-gate {gate['id']} --stage {gate['stage_key']}"
-        if row is None or row['command'] != placeholder:
-            raise pack_manifest.PackRefused(f"scope changed: {gate['id']} no longer has its ordinary placeholder")
+        # A gate is implemented when the catalogue declares a command and the row carries exactly it;
+        # it is a placeholder when neither declares one. Anything else is a label that drifted from the
+        # fact, in either direction, and is refused rather than counted.
+        declared = gate.get('command')
+        expected = json.dumps(list(declared), separators=(',', ':')) if declared else placeholder
+        if row is None or row['command'] != expected:
+            state = 'implemented' if declared else 'placeholder'
+            raise pack_manifest.PackRefused(
+                f"scope changed: {gate['id']} is declared {state} but its gate_def row is not {expected!r}")
         by_stage.setdefault(gate['stage_key'], []).append(
-            {'id': gate['id'], 'version': gate['version'], 'command': row['command'], 'placeholder': True})
+            {'id': gate['id'], 'version': gate['version'], 'command': row['command'],
+             'implemented': bool(declared), 'placeholder': not declared})
     count = sum(map(len, by_stage.values()))
+    implemented = sum(1 for gates_ in by_stage.values() for gate_ in gates_ if gate_['implemented'])
     requirements = len(by_stage.get('requirements', []))
     return {'scope': (f'M3 proves the mechanism on an in-house toy pack in a disposable database with no '
-                      f'provider. The shipped catalog has {count} placeholder-backed stage gate definitions, '
-                      f'including {requirements} for ordinary requirements. These are out of scope. No ordinary '
-                      f'project can be certified on the strength of this record.'),
-            'excluded_placeholder_count': count, 'excluded_requirements_count': requirements,
+                      f'provider. Of the shipped catalog\'s {count} stage gate definitions, {implemented} '
+                      f'carry a real producer and {count - implemented} remain placeholders, including '
+                      f'{requirements} ordinary requirements definitions of which '
+                      f'{sum(1 for g_ in by_stage.get("requirements", []) if not g_["implemented"])} are '
+                      f'placeholders. No ordinary project can be certified on the strength of this record.'),
+            'gate_definition_count': count, 'implemented_count': implemented,
+            'excluded_placeholder_count': count - implemented, 'excluded_requirements_count': requirements,
+            'implemented_gate_ids': sorted(g_['id'] for gates_ in by_stage.values() for g_ in gates_
+                                           if g_['implemented']),
             'placeholders_by_stage': by_stage}

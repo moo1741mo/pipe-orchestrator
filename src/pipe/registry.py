@@ -159,7 +159,13 @@ def seed(conn: psycopg.Connection, catalog_path: str | Path | None = None,
         # gate_def (id, version) is immutable (M1 review D-21). Seeding inserts a
         # definition once and then checks it: a changed definition needs a new version
         # and a reason in the catalog, not a silent rewrite of an approved one.
-        command = f"pipe-gate {gate['id']} --stage {gate['stage_key']}"
+        declared = gate.get("command")
+        if declared:
+            command = json.dumps(list(declared), separators=(",", ":"))
+            parser = gate.get("parser", "json")
+        else:
+            command = f"pipe-gate {gate['id']} --stage {gate['stage_key']}"
+            parser = "json"
         thresholds_json = json.dumps(thresholds.get(gate["id"], gate.get("thresholds", {})), sort_keys=True)
         db.x(
             conn,
@@ -169,13 +175,13 @@ def seed(conn: psycopg.Connection, catalog_path: str | Path | None = None,
             ON CONFLICT (id, version) DO NOTHING
             """,
             (gate["id"], gate["version"], gate["stage_key"], None, gate["name"],
-             command, "json", gate["blocking"], thresholds_json),
+             command, parser, gate["blocking"], thresholds_json),
         )
         stored = db.q1(conn, "SELECT * FROM gate_def WHERE id = %s AND version = %s",
                        (gate["id"], gate["version"]))
         assert stored is not None
         expected = {"stage_key": gate["stage_key"], "name": gate["name"], "command": command,
-                    "parser": "json", "blocking": gate["blocking"],
+                    "parser": parser, "blocking": gate["blocking"],
                     "thresholds_json": json.loads(thresholds_json)}
         actual = {"stage_key": stored["stage_key"], "name": stored["name"],
                   "command": stored["command"], "parser": stored["parser"],

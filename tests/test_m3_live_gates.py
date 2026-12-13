@@ -8,7 +8,7 @@ from pathlib import Path
 
 import pytest
 
-from pipe import db, gate_sandbox, gates, live_gates, pack_gates, pack_manifest, projects, review, runner, state
+from pipe import db, gate_sandbox, gates, live_gates, pack_gates, pack_manifest, paths, projects, review, runner, state
 
 FIXTURE = Path(__file__).parent / 'fixtures/m3/v1-pack'
 CLEAN = {'app.json': b'{"exports":["health"]}', 'README.md': b'Toy pack', 'config.json': b'{"enabled":true}'}
@@ -323,8 +323,42 @@ def test_ordinary_cli_refuses_before_authoring_and_scope_names_all_placeholders(
     stage = projects.stage_row(conn, project['id'], 'requirements')
     assert stage['state'] == 'ready' and not db.q(conn, 'SELECT * FROM attempt')
     receipt = pack_gates.scope_receipt(conn)
-    assert receipt['excluded_placeholder_count'] == 95 and receipt['excluded_requirements_count'] == 11
+    # M4 implements G1-01, so the receipt counts one implemented definition and 94 placeholders.
+    assert receipt['gate_definition_count'] == 95
+    assert receipt['implemented_count'] == 1 and receipt['implemented_gate_ids'] == ['G1-01']
+    assert receipt['excluded_placeholder_count'] == 94 and receipt['excluded_requirements_count'] == 11
     assert 'No ordinary project' in receipt['scope']
+
+
+def test_scope_receipt_refuses_a_gate_labelled_implemented_while_its_row_is_a_placeholder(
+        conn, monkeypatch):
+    """Direction one: the catalogue declares a producer and the row still carries the placeholder."""
+    real_q1 = pack_gates.db.q1
+
+    def fake_q1(conn_, query, params=()):
+        if params and params[0] == 'G1-01':
+            return {'command': 'pipe-gate G1-01 --stage requirements'}
+        return real_q1(conn_, query, params)
+
+    monkeypatch.setattr(pack_gates.db, 'q1', fake_q1)
+    with pytest.raises(pack_manifest.PackRefused, match='G1-01 is declared implemented'):
+        pack_gates.scope_receipt(conn)
+
+
+def test_scope_receipt_refuses_a_gate_labelled_placeholder_while_its_row_is_a_producer(
+        conn, tmp_path, monkeypatch):
+    """Direction two: the catalogue drops the command and the row still carries the real producer."""
+    fixtures = tmp_path / 'fixtures'
+    fixtures.mkdir()
+    catalog = json.loads((paths.fixtures_dir() / 'catalog.json').read_text(encoding='utf-8'))
+    for gate in catalog['gates']:
+        if gate['id'] == 'G1-01':
+            gate.pop('command')
+            gate.pop('parser')
+    (fixtures / 'catalog.json').write_text(json.dumps(catalog), encoding='utf-8')
+    monkeypatch.setattr(paths, 'fixtures_dir', lambda: fixtures)
+    with pytest.raises(pack_manifest.PackRefused, match='G1-01 is declared placeholder'):
+        pack_gates.scope_receipt(conn)
 
 
 def test_database_refuses_mutating_new_pack_provenance(conn, store, project, tmp_path):

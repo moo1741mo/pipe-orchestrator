@@ -235,16 +235,22 @@ def test_invariant_1_an_attempt_cannot_move_to_another_project(seeded, project):
 
 def test_gate_def_rows_are_immutable(conn, project):
     """D-21: a definition change is a new version, never a rewrite at the same version."""
+    # The seeded version is read from the catalogue rather than written into the test: a hardcoded
+    # version silently stopped testing anything the moment the catalogue moved G1-01 to v2, because
+    # an UPDATE matching no row raises nothing.
+    seeded = conn.execute("SELECT max(version) AS v FROM gate_def WHERE id = 'G1-01'").fetchone()["v"]
+    assert seeded >= 1
     with pytest.raises(psycopg.errors.RaiseException, match="immutable"):
-        conn.execute("UPDATE gate_def SET blocking = false WHERE id = 'G1-01' AND version = 1")
+        conn.execute("UPDATE gate_def SET blocking = false WHERE id = 'G1-01' AND version = %s", (seeded,))
     with pytest.raises(psycopg.errors.RaiseException, match="immutable"):
-        conn.execute("DELETE FROM gate_def WHERE id = 'G1-01' AND version = 1")
+        conn.execute("DELETE FROM gate_def WHERE id = 'G1-01' AND version = %s", (seeded,))
     conn.execute(
         """
         INSERT INTO gate_def (id, version, stage_key, name, command, parser, blocking, version_reason)
-        VALUES ('G1-01', 2, 'requirements', 'requirements completeness', 'pipe-gate G1-01 --stage requirements',
-                'json', true, 'v2: added the deletion-story rule')
-        """
+        VALUES ('G1-01', %s, 'requirements', 'requirements completeness', 'pipe-gate G1-01 --stage requirements',
+                'json', true, 'v3: added the deletion-story rule')
+        """,
+        (seeded + 1,),
     )
     assert conn.execute("SELECT count(*) AS n FROM gate_def WHERE id = 'G1-01'").fetchone()["n"] == 2
 
