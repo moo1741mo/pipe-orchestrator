@@ -1,4 +1,4 @@
-# M4 gate definitions, v1.2
+# M4 gate definitions, v1.3
 
 Reviewer-issued definition of the rows M4 is certified against. Issued 13 December 2026.
 
@@ -7,6 +7,8 @@ Source of scope: `docs/reference/pipeline-build-plan.txt` in the repository, com
 Revision note for v1.2. v1.0 cited the M4 section at lines 1137 to 1153. Those coordinates are wrong: they are the tail of section 4.7 and all of 4.8. The error came from reading the file through a text fetch that collapses blank lines, which shifts every line number after the first collapsed block and shifts it further the deeper the read goes. The content in v1.0 was checked against the text and stands; only the coordinates were wrong. All coordinates here come from a raw-bytes read of the file, and every citation names the heading as well as the number, so a reader can land the passage even if a coordinate drifts.
 
 v1.2 adds what Appendix A actually says, now that its text has been read rather than inferred: the four prompt skeletons and the fields each one must carry. That changes M4-INTAKE and M4-PROMPT-BINDING from claims about prompts existing to claims about specific required content, and it settles the contradictory-stories question, because Appendix A's critic procedure is where a semantic contradiction is caught.
+
+v1.3 records three rulings that came out of the builder's gate-by-gate plan. The four G2 gates that need a rendering engine are certified under a pinned toolchain with their own recorded limits, on conditions set out in M4-G2-RULES and in Environment declarations. The sample batch is the 23 requests that exist, with the plan's 20 as a floor and a stated denominator. And the critic's model half is recorded as unproven under the stub, because M4 proves the gate and not the model. v1.3 also adds the receipt rule for the implemented-against-placeholder split.
 
 Nothing here adds scope to the milestone. Every row names something the plan already promises, and where I could not read a promised detail the row says so instead of inventing it.
 
@@ -37,6 +39,8 @@ Does not cover: whether the waitlist is ever followed up on, and whether the pac
 Empty-pass boundary: a waitlist row on its own is not evidence. The row fails if a PRD version exists for that project, and it fails if the only proof that the PRD was never created is a log line rather than the artifact store.
 
 What Appendix A adds, from A.4: the intake is a structured questionnaire, not a free-text box. The stack question offers only the registry's certified pairs, with coming-soon packs shown disabled, and it carries an explicit non-goals question and a question about how the client will decide the result is accepted. So this row also requires the intake capture to hold the client's answers to the A.4 questions for each of the two planted requests, with the coming-soon pack visible and disabled in the recorded form rather than absent from it. A form that hides the unavailable pack is not the behaviour the plan asks for.
+
+The row is about coming-soon packs only. A request naming a pack that does not exist, or a pair that is not certified, is refused with its own named reason and is not written to the waitlist. Three outcomes that look alike at a glance must stay distinguishable in the record, because a waitlist entry where a refusal belongs would report the wrong rule as working.
 
 ### M4-PRD-SCHEMA
 
@@ -87,6 +91,8 @@ Does not cover: PRD quality beyond the five planted classes. A sixth class of ba
 
 Empty-pass boundary: five failures with no clean pass is a gate that rejects everything, and it fails this row. A failure that names no component, or names a component whose stated rule does not correspond to the planted defect, also fails. This is the control that M3-CERT-DEFECTS established and it carries over.
 
+What this row does not prove about the critic, stated here rather than discovered at review. No provider call is permitted in M4, so the critic runs on the stub model. The contradiction plant therefore proves the gate: that a blocker-severity critic item naming both story ids is refused and that the refusal quotes both. It does not prove that a model finds a semantic contradiction, and the record says so where a reader will meet it. The same applies to A.2's different-model-family control: with two stub families it is satisfied structurally, and it becomes a substantive check only when a real provider model authors and a different family criticises. The contradiction plant is re-run as a model test at the first milestone where that happens, and until then the model half is recorded as unproven rather than implied by a green gate.
+
 ### M4-DESIGN-SYSTEM
 
 Claim: the design token scale carries computed contrast for every pair the component set uses, against a stated threshold, and every component in the accessible set declares the states the design stage requires.
@@ -118,6 +124,15 @@ Does not cover: flows, copy or screen-to-requirement traceability, which the rev
 
 Empty-pass boundary: the same control as G1. Five failures without a clean pass fails the row. A viewport claim that only ran one width fails the overflow case even if the defect was caught, because the plan asks for three.
 
+Four of the nine G2 gates need a rendering engine: G2-01 axe, G2-04 Playwright at three viewports, G2-05 a scripted tab-through, G2-06 measured touch targets. The ruling is to build them on a real engine rather than replace them with static approximations, and the conditions are these.
+
+- The toolchain is pinned at exact versions and named in the evidence per gate: node, chromium, playwright, axe-core and html-validate, each with its version, plus the hash of the pin or lock file that fixed them. A later image change must not be able to change the engine behind a certified result without changing the evidence.
+- The install happens in the CI setup step where the network exists. The run happens inside the sandbox with no network, and the row requires a rendered gate producing a real report inside that sandbox while the M3 network probe still refuses. "The toolchain is present" is not evidence that the tool ran under the conditions the row claims.
+- The four rendered gates carry their own recorded limits, named in the evidence: CPU seconds, wall-clock seconds and address space, with the measured reason the defaults cannot host a browser launch. The wall-clock limit is still enforced by the runner, so a hung browser is killed at the limit and recorded as a timeout, never as a pass.
+- The assertions do not move. Same tools named, axe blocking at serious and critical, the same three viewports at 360, 768 and 1280, a tab-through that must reach every interactive element with visible focus and no trap, and the WCAG 2.2 minimum for touch targets stated as a number. Any reduction in those is option B by stealth and needs a new ruling rather than a note.
+- The clean mockup control passes the same gate on two consecutive runs on the same source, with both runs recorded. A rendered check that passes once may be a flake, and a flake is not a pass.
+- Font availability is part of the measurement, because text metrics decide overflow at 360px. The font set is pinned or the measurement runs against a fixed fallback, and the evidence says which. An unpinned font set makes the overflow result depend on the machine that ran it.
+
 ### M4-SAMPLE-BATCH
 
 Claim: the 20 sample requests run through stage 1 as a measured batch, with the pass rate recorded against the inner repair budget, and every request that does not pass carries a written failure analysis.
@@ -129,6 +144,10 @@ Refusal shape: a request that exhausts the inner repair budget of three attempts
 Does not cover: the 80% target as a hard pass mark. The plan says to start there and tune it, so the number is measured and recorded, not enforced.
 
 Empty-pass boundary: a "pass" that carries no G1 output is not a pass. A batch whose attempts are not counted cannot show it stayed inside the repair budget. And a target change with no date, no reason and no record is a moved goalpost rather than a measurement.
+
+Count ruling: the batch is the 23 requests the repository already holds with expected outcomes, and the plan's 20 is recorded as a floor that 23 satisfies. The set is committed with a hash before the run and is not curated afterwards. The denominator is stated rather than implied: 23 total, of which the waitlist rows never reach G1 and are recorded as waitlist outcomes, and the G1 pass rate is computed over the rows that reached stage 1, with both numbers in the record. The plan's 80 percent starting target applies to that judged set, and the rate is labelled as a mechanism measurement on stub-authored candidates, not a model-quality measurement.
+
+The four waitlist rows are not interchangeable and the record must not merge them. Two name a coming_soon pack and belong to M4-INTAKE. The other two are refused for different reasons, an unknown pack and an uncertified pair, and each must produce its own named refusal rather than a waitlist entry. A record that calls all four waitlist would hide which rule fired.
 
 ### M4-BUNDLE-REHEARSAL
 
@@ -153,6 +172,21 @@ Refusal shape: a change with either suite red is refused, and a change with eith
 Does not cover: which changes are trivial enough to skip. If the list is prompts, model pins, gates, packs and skeletons, that is the list.
 
 Empty-pass boundary: two green suites on different sources do not satisfy this row. Neither does a green suite that ran because someone remembered to run it.
+
+## Environment declarations
+
+A row's claim is about what a check asserts, not about the machine that hosted it. So an environment may be declared and an assertion may not be reduced.
+
+1. Where a gate cannot run inside the default runner limits, the gate records its own limits and the measured reason, and the runner still kills at those limits. A limit that is declared but not enforced is a hole.
+2. Where a gate needs a tool that is not in the base image, the toolchain is pinned at exact versions, installed where the network exists, and named per gate in the evidence. The run itself happens with no network.
+3. The egress allowlist rule is unchanged. It governs the pipeline's own runtime egress, not the setup step that installs a build toolchain, and the record says so, so that "no network at run time" and "installed from the network at setup" do not read as a contradiction.
+4. Anything that varies between machines and changes a measurement, fonts being the obvious one, is pinned or declared with the measurement it affects.
+
+## Receipts
+
+1. The M3 scope receipt stays pinned to the source it was generated on, `37026ce`, because it asserts that all 95 ordinary gates are placeholders and an M4 tree makes that false. It is not regenerated.
+2. From M4 the receipt counts implemented and placeholder gates separately, and each count carries a test. The test fails if a gate is implemented while still labelled placeholder, and it fails if a gate is labelled implemented while its catalogue command is still the placeholder string. A split that nothing checks is a label, not a count.
+3. Appendix C, the checklist, and Appendix D, the known-mistakes list, are committed as M4 artifacts with their source line range and hash, not carried only as bundle attachments. A prompt that cites an appendix which exists only in a message thread is not reproducible.
 
 ## Cross-cutting requirements
 
