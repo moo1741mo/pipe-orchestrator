@@ -16,7 +16,7 @@ STUB_FILES = ROOT / 'fixtures/stubs/requirements/files'
 PLANTS = ROOT / 'fixtures/m4/plants'
 CONTROL = PLANTS / 'clean/prd.json'
 PLANT = PLANTS / 'g1_02_untestable_criterion/prd.json'
-DECLARED = [('G1-01', 2), ('G1-02', 2), ('G1-03', 2)]
+DECLARED = [('G1-01', 2), ('G1-02', 2), ('G1-03', 2), ('G1-04', 2)]
 
 
 def _tool_version() -> str:
@@ -48,9 +48,10 @@ def test_the_g1_02_plant_trips_only_g1_02(conn, store, tmp_path):
         projects.register_brief(conn, store, second['id'], name, text, actor='test')
     result = _run(conn, store, second, tmp_path, PLANT)
     rows = {row['gate_def_id']: row for row in gates.results_for_bundle(conn, result['bundle_id'])}
-    assert sorted(rows) == ['G1-01', 'G1-02', 'G1-03']
+    assert sorted(rows) == ['G1-01', 'G1-02', 'G1-03', 'G1-04']
     assert rows['G1-01']['status'] == 'pass', 'the schema gate must not fire on this plant'
     assert rows['G1-03']['status'] == 'pass', 'the vague-word lint must not fire on this plant'
+    assert rows['G1-04']['status'] == 'pass', 'the numeric check must not fire on this plant'
     assert rows['G1-02']['status'] == 'fail'
     finding, = gates.findings_for(conn, rows['G1-02']['id'])
     assert finding['rule_id'] == 'G1-02'

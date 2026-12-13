@@ -25,6 +25,10 @@ PLANT_SPECS: dict[str, dict] = {
         'set': {'path': ['stories', 0, 'criteria'], 'value': ['Works correctly.']},
     },
     # No digit anywhere in the replacement, so G1-04's numeric check cannot also fire.
+    # Vague but not on G1-03's lexical list, so only the numeric check can fire.
+    'g1_04_vague_nfr': {
+        'set': {'path': ['nfrs', 'p95_latency_ms'], 'value': 'responsive enough'},
+    },
     'g1_03_vague_criterion': {
         'set': {'path': ['stories', 1, 'criteria'],
                 'value': ['Given an operator, when the list opens, then the interface is '

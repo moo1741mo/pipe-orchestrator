@@ -163,7 +163,10 @@
       "rule": "p95 latency, availability, RPO and RTO, peak concurrent users, data retention, and WCAG 2.2 AA must each have a number or a named standard",
       "blocking": true,
       "blocking_raw": "Yes",
-      "version": 1
+      "command": ["/usr/bin/python3", "-I", "-B", "/work/gates/g1_04_numeric_nfrs.py", "--prd", "/work/prd.json"],
+      "parser": "json",
+      "version": 2,
+      "version_reason": "M4: the placeholder is replaced by the real producer. v1 was the placeholder string pipe-gate G1-04 --stage requirements, which no executable ever provided; v2 names the sandboxed producer that requires each NFR the rule lists to carry a number or a named standard."
     },
     {
       "id": "G1-05",

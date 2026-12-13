@@ -38,6 +38,10 @@ CASES = {
                     PLANTS / 'clean/prd.json', []),
     'g1-03-plant': ('gates/g1_03_vague_words.py', ['--prd', '/work/prd.json'],
                     PLANTS / 'g1_03_vague_criterion/prd.json', []),
+    'g1-04-clean': ('gates/g1_04_numeric_nfrs.py', ['--prd', '/work/prd.json'],
+                    PLANTS / 'clean/prd.json', []),
+    'g1-04-plant': ('gates/g1_04_numeric_nfrs.py', ['--prd', '/work/prd.json'],
+                    PLANTS / 'g1_04_vague_nfr/prd.json', []),
 }
 
 

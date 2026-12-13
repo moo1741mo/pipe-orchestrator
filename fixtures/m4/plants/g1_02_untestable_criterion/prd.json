@@ -55,7 +55,7 @@
     "availability": "99.5% monthly",
     "p95_latency_ms": 300,
     "peak_concurrent_users": 50,
-    "retention": "see data inventory",
+    "retention": "orders 7 years (tax), attachments 2 years, accounts life of contract",
     "rpo_minutes": 15,
     "rto_minutes": 60
   },
