@@ -1,107 +1,159 @@
 {
   "definition": "tooling-v1",
   "definition_text": "one line per file, '<sha256>  <path>', sorted by path, newline-joined with one trailing newline; sha256 of that text",
-  "digest": "b6b93f0cc8ef8ff3975d3fb9613105b229450c9c77e67f43c813a64e715285a2",
-  "file_count": 107,
+  "digest": "892a854e59ebc645e834ae2b59b9132169fc4ca3222a32fad383036688577f01",
+  "file_count": 159,
   "files": {
+    "scripts/browser_worker.py": "b6981ff0d15816044e562e3ea468b04095abcd7fd3e12e21db24226896acbd38",
+    "scripts/build_egress_allowlist.py": "c107a1781265311d436f7a0c0d5aaf06b5d6e95f3ef9e0fe50fd9761e6476530",
     "scripts/check_threshold.py": "c4f6ca3dbfa3718c9b7002624f6a6fed9a68ce74d623d1d375472dbd75db3aa9",
     "scripts/ci_local.py": "b26c825703abecd1cd0c772f0836e20f2c705cdc951ec5474d1a3921548c0a2f",
     "scripts/delta_proof.py": "2d5093ab6fdfafec6fc058827eb1c4d2381e064e14f82b12a1aabb37c7fc5d3e",
-    "scripts/extract_catalog.py": "b3378b61b1ff6a983e2b9e228d374de5bc445a4e9f2c54065dbd7ae54eb5cf58",
+    "scripts/extract_catalog.py": "4f7c0a4f99171f80d89020c259c6f89da8443d959e96504df2c936d18b2a6c9c",
     "scripts/gate_set_diff.py": "528fd1568f5671e86a4003096975e3b1a9d290396dada75c70ef85e760983820",
-    "scripts/inspect_call_paths.py": "e872b9a47fc9256e539ac6f25e612d6a8f6287dd4d11ee3c772c3eea2a72f3c8",
-    "scripts/m1_battery_run.py": "ee1a955f50d362b90d1879e94bcbd71c95122cc1af8b2ed37772195f3c1a81c2",
+    "scripts/gen_feasibility_view.py": "5aeda0281e1fbf4b0af31a64803615d787b911d5324a9d31b2b2b2e81cec89ae",
+    "scripts/gen_prd_schema.py": "a7d7e29d840fdd3c52c3c9c80722e589dbe27679d5f1c7f19aa5b04fea1a4f07",
+    "scripts/inspect_call_paths.py": "3759d9688ff846e599e464f9acaa9d23f41caedc18cd04c77866ef4fc91bff17",
+    "scripts/m1_battery_run.py": "b0259856a6d10b79922868ca144df95a3011ffa5cb09c540e29b2efd801b3c6c",
     "scripts/m1_bundle.py": "3d78765280d933c256a197b011d5ff7dcca519bed6f1759fcbdb212c45ae9d5e",
-    "scripts/m1_checklist_evidence.py": "9c2badb9581ae9ed5aa2f1ecb24fffa1a7690d61161415815d6155884531376b",
+    "scripts/m1_checklist_evidence.py": "ba857a959a7ca4400720381a5c4b5c5109511d63e2b8a7b0ba596a6f39e45458",
     "scripts/m1_delta_bundle.py": "870271e1a7576a9e4bbd88da26dd33cb3a129dbbd8421377bab9bcce29f36619",
-    "scripts/m1_gates.py": "30b25ee3729b0e4873f4892d28ee49c4608698c773fd4d80771ca69acb4d03d2",
+    "scripts/m1_gates.py": "145d58281578e62601ef87be8dd2981182ac1855bcd19c696d05333a6eeb1eeb",
     "scripts/m1_record_takeover.py": "ae9d698ee600e0eb62ace75639cee427ace7838c0ec5cda37bd00fcef1e88194",
     "scripts/m1_review_history.py": "384c24c445d6dbb85e60bdde9fb18a887d4fb0d025e49892f40a80677b0be66c",
-    "scripts/m1_runner_sweep_summary.py": "033302fcdda570a7aa66998116c11611ffe86363482caa26d7723739815e847f",
+    "scripts/m1_runner_sweep_summary.py": "7948ad2edfafa55ff3d848501611aacf86b5e32e10703e62d9236b13bf965490",
+    "scripts/m2_capture.py": "f8a90bb5dc8bf96c62785507034c3c52d4204aa803202f45a192306fb6fe22de",
+    "scripts/m2_row_state.py": "89c504a21442d7236c0158ff9451254ee7735422067c5ea8c2d15439782b7a4a",
+    "scripts/m3_evidence.py": "97c45c7e614a3b6ec5221e01c56c90ca8a2cda96f78600f914f400a4d9c41585",
+    "scripts/m3_pack_contract.py": "ce834c3918170591f4ae60771d33736ee3b29321ddaf3a371e98450d95f486d8",
+    "scripts/m4_capture_gate.py": "ff073752defc8a660e3e3333e13c67e572ab6a75704b6203d169f1535c6f4ad9",
+    "scripts/make_m4_plants.py": "94c7d8905bd3efc48e11cb7637b280e767b012450a2224a8ce372b6d515683a5",
     "scripts/make_stub_fixtures.py": "ce3aea6bb8f25033ce28e48b5a13a7996f2ab474bcc859d0f75f5a35d730f605",
     "scripts/migrations_roundtrip.py": "4872f29e8a507453c42c03d51d467511b3af6e431fe3c51e549aa8862ea9f0b0",
+    "scripts/run_bakeoff.py": "02f6d8c827742b52637a970e4ca444fadbc1c28519a46ed03c0bb3583d39674c",
     "scripts/schema_roundtrip.py": "698b8e2bed47a1d98f96d3aeb1b24a7baf3b9fa328fcdf5719479d879e412b0a",
+    "scripts/secret_scan.py": "5f49d96570ddaca41785d7d8c042aafab6000a192b7a8158575b912298df1e23",
     "scripts/step1_activation_proof.py": "385d9f784236caac4844ef7cccd27e1ec7d64b8d074a0ab658eb2ffc92a421b7",
     "scripts/update_catalog_m1.py": "799462085513cb7ee2c74296bd226137a6fac1c751089e6a6ecf4bb9911920e5",
-    "scripts/update_goldens.py": "98ae2cb394fd5bb0bae03cc15203c031afa5ff9ca6eda0e297c7e95995a92594",
+    "scripts/update_goldens.py": "ae8497727066a728f5ef00b0d6e442c54e5009a121769cab670dcbce2b80c6c8",
     "scripts/verify_claims.py": "0e211b6bb508a0325ed0d54d76f6612a5dbba9d8a488365b87626ee08cccd97f",
     "scripts/workflow_lint.py": "8aa016cf5954993d323a191984ba425b86fd58c0479bda1855fba76807a6f186",
     "scripts/write_m0_docs.py": "2ae019879594f6774176625a314afe045ebf29c70c42402a57966fbd3423eedc",
-    "src/pipe/selfbundle.py": "d83f6f2904aa0bd0528e25ba16a1742db186fb33a112decc49bde5a09c71a885",
-    "tests/canary_harness.py": "2d60c610a34796ef98125ea71a3100ceff9cc03e9721c6dd3d547008a96c084d",
-    "tests/canary_worker.py": "30d9886bec4cb2f535727007f1ba9a11eb74ea674e0735c56e0f064616ff75e7",
-    "tests/conftest.py": "aeac13cd16491f150c36604697440ea183b5e7683902cbcd41fdbb53816f68bf",
-    "tests/mutation/run_mutations.py": "b56734c0f259244c8a3b789a8e6b6d6bd3b423863875040c428676a79ab45b0c",
-    "tests/support42.py": "1a60d671cc9529687b6bc12379ddc76001f08be860eafb8da0782a51581af13b",
+    "src/pipe/selfbundle.py": "31cf4a99943eea2d81f1c78e00c9a0e45dd54ea280339b6ac783ac31041d4e41",
+    "tests/canary_harness.py": "f7e6323c271b44f85424e5ea7c238f8b58c981287565d707b78306174bbe7af5",
+    "tests/canary_worker.py": "1ba2ca228c1b471b8141fa8e4cdf84977c972ce80a4d6efa73de3886e4ac43f3",
+    "tests/conftest.py": "bfa9019b27cf8b03786acddcae5e3f17c087a6f3ed6a6a26c7a19121dfabd3e4",
+    "tests/fixtures/m3/toy-pack/tool.py": "08ef99754ab33182500a472f1284e83da05276ff1093474b08686016cf80d1c4",
+    "tests/fixtures/m3/v1-pack/gates/check.py": "8e06c6ac3cc9f67c2ee0089757d8e875fedc4e39516ce570b189c4686bb6005a",
+    "tests/fixtures/m3/v1-pack/pack.py": "fc9fa4d190a483168347690a2ad0112ecb47a83ed1489fef91272e949f251981",
+    "tests/mutation/run_mutations.py": "c633a2bae1150644a8727222362e4e87d74f8b321e4d4d3cb1dec28b11914fbb",
+    "tests/support42.py": "6fbec9282904fe027ec209284834c4b803c39833914c0a89f6e44ba94edbb763",
     "tests/test_activation.py": "d134002c6f0f3ebc59405c33d3f93aa6c44250701593e5ba8501eca93ff3614d",
-    "tests/test_adapters.py": "8b808b47c4ba1e3c2a097770fc3b68b90bb03d2db36916fb2dd2fcbad68d1d00",
+    "tests/test_adapters.py": "352314df75b3313ad9669a81d18a77f77a265374ab36c995f8af550b3e05f318",
     "tests/test_ambiguous_attempt.py": "3429e98db98a51dc5a528bbc957cd54ced1deb109993e67d6abfbf7946d7a921",
-    "tests/test_battery_resume_run.py": "051c69a00524ad19672301a926836a07d3470bae0734e870af326ddb2bb4ad82",
+    "tests/test_automated_reviewer.py": "5aecc99bba56a7bf73c19d7441412b8dd3d85074feeed1b7603327dd29436f90",
+    "tests/test_baseline_is_recorded.py": "aeae34d0b73bd052313f4d160f051a513589e680d53962848a3a5712f7b46b8d",
+    "tests/test_battery_resume_run.py": "696216c494f70c6af35d3d3d3ba07979b47e750617b3c61f01252a07b042a6fc",
     "tests/test_battery_run.py": "7ad1e9f66f7baa527590349022245e8b780e11fb7a211f20800b22bad7fccefa",
     "tests/test_battery_split_suite.py": "822c4a6c8076d6bf5aae2f3feed8b39c77b18120593ca5980568450d3af34a4a",
-    "tests/test_bundles_and_review.py": "2f31ee13649430b11ca867ad1894ad35bf54f39f3af5e6e9009d81ee2a8c36ab",
-    "tests/test_catalog_extraction.py": "f5a2c28d763141f5c6b5c9f144e5c16c3afe80f5e2d7215bd08cd779ffee8286",
-    "tests/test_checklist_evidence.py": "7ae220ca5894662a7561b2efc9129f0e8f69e157b83b973ca0b13f52023876f3",
+    "tests/test_brief_is_an_input.py": "9adf263459179bca06ac314f17f84435b842bb244a63dc4d0c38e0db71ad20f2",
+    "tests/test_browser_worker.py": "abb2d035baf673c7adab5275ab8e05f9097025ecef285de4ce0a30c6f5e733d6",
+    "tests/test_bundles_and_review.py": "593be271cfa43041c778ad80e9648f387832916ed9b68b7e75bee54a3a8dca79",
+    "tests/test_catalog_extraction.py": "844861142f16158c9f480db44d45f158c9ad0916bb20c6b6bb831d60cf6269cf",
+    "tests/test_checklist_coverage.py": "83a793057067f6574277fde779e6d72179d576093a48bdd038cf2e66f39f0bf7",
+    "tests/test_checklist_evidence.py": "e45968ab651d854b9a06e28e695cf2cbedf9bb4e6a1740ff2e6c5ee96b742a74",
     "tests/test_claims_gate.py": "872af7325ba9f882dc104c3a4a26544f450e11078efa6d9c7decdb85b7eaee3a",
-    "tests/test_conformance.py": "30b4acff2b848fe4a2bf9b0f15eb13ab067f1d57ca7de20eab4e0b4b12be25ad",
-    "tests/test_d37.py": "c1690bc2fb3f01e52797545a8592f18f0be1ee1e1b529bd8341ec42d7741e96b",
+    "tests/test_cli_fresh_database.py": "faf232722f8b53fd0f93ae57231af4fef7e08b2c4d70e9db21831e07853bbe23",
+    "tests/test_conformance.py": "5c6d28e3d2200c590be0e838ae4d55932b916ef7a7b77ba57e7e87bdf47a6175",
+    "tests/test_critic_is_recorded_without_a_call.py": "7fa0f31ac4bc902ae4b9738c3dcad65d65ca0ab258cdd3b36de51c1d5fbf10e6",
+    "tests/test_d37.py": "92263f1229e45dd1c09b20543afd4e4f97a57d533e4a8ffc88515323acfe75e7",
     "tests/test_d38.py": "3a70473c7e94feeaaf99ef54003acde477d057d7d39e1391c31210f040363b57",
-    "tests/test_d43.py": "aeb7c7b651f41809d12d8f860589c108109959c1a9ebddd09bb1bb8de2a1e34c",
-    "tests/test_d44.py": "ca892ea48289f99e647b3e677b4ff6b88fb46f4b43c3d7692b2b2443b37b46e9",
-    "tests/test_db_and_invariants.py": "0d0661781b2d214f289d4507f6c78059080af9f5ae984b251a0f6dc284b74fce",
+    "tests/test_d43.py": "951b25d15fb8c724801158355080bd009bfecdefba9c257d93045290c6d4bea6",
+    "tests/test_d44.py": "6f55f13e4c6d34b38d5e041ecef2f2b73a44f0c70aa7b324ff269b405c93cdc1",
+    "tests/test_data_class_parser.py": "6df30d4f142a80a772a08e463a3c6c985a2d680ecdccf9fdff3b2e507aac7b9c",
+    "tests/test_db_and_invariants.py": "465380861307071e127e02f3505932f37129c4ca49e1f3f152f47111af87bf93",
     "tests/test_digest_definition.py": "871d52d1cbddedf117776857d0dd4be06993d73699c6b048466e4819c2e2a110",
-    "tests/test_evidence_immutability.py": "6efaed1059e2c3164c707edd5ba8a604da7ff58884e9e27cab41375d3177335b",
-    "tests/test_fixtures.py": "ebabea8b761f2a35c354dc9e7b2935afa6cc70012b5852c0b3d0ae92bbe58a98",
-    "tests/test_gate_set.py": "9587f4d81f96ea22ed3d8559fde8ac6ca42ac709b3ce669cd88777f56af88e47",
+    "tests/test_empty_content_usage.py": "a9895e18d1f1ee6e9c81b8638b51449bb6e7afc6bc8ab8df3a94f4f5eef3b632",
+    "tests/test_evidence_immutability.py": "95d0f1f300b601a532da333f3611281d72497e547ac980a62e3c5225307df0b8",
+    "tests/test_extract_catalog_guard.py": "0f1693fcb326291d2825fe71dcb727002d09ccee21b6e74c38a1d7a9ca807535",
+    "tests/test_fixtures.py": "134caa61ebe3d27d6ee8e2e8d8b1c1c578ba44a6f0d9f9f63a8298399a2b782b",
+    "tests/test_gate_cluster_provision.py": "c4af8db16a61f0b74083d466e19ea924a467b494965bb2374c8aa3c8676fa259",
+    "tests/test_gate_set.py": "ae8c3add8fa5a6876c458ab74b71ad9f77ae8afff4b3a8b50986475a0edfc3cd",
     "tests/test_golden_map.py": "3fbdd6a458bbb4e5d70b619ac84af8b06ed027dd8742b00fb1e7b6d3c6c7a583",
-    "tests/test_inspection_fails_closed.py": "a96422db39c9d5d85b1a3b399a618151a3b4d05adc75b0d11cdc7c69b6752cb4",
-    "tests/test_kill_matrix.py": "5b902fa6f3f1233d6962d0442cecbbc50b6e3979bb463954e0a4e625612a9222",
-    "tests/test_m0_docs.py": "5b90b064355819e421bb4570bf2c24b6d9aaaf318ec8536dca6ffa54aaae1ac3",
-    "tests/test_m2_step10_execution_path.py": "c774155edcf7ddf8097b3b2909cf7e05b249584ead3380ce4d1ae6fd33301a41",
-    "tests/test_m2_step10_provider_rows.py": "84b8d112f2e37c50d8c6799390abdd672d4134ed132d7276bcd06f4516388777",
-    "tests/test_m2_step10_signature_contract.py": "12915bd587f29b1c5e7241758f959c447ea3572262ef11aa7bb4d819c8ccf5da",
-    "tests/test_m2_step1_schema.py": "168ef627f9f1788f7b817f4f88608cb12b0101784acd0af5c18e4bbddd76b438",
-    "tests/test_m2_step5_routing.py": "11314e2cdc2a5b73f14dc40feffa73da9abc9dd1a7783c2886e036a385b7bd43",
-    "tests/test_m2_step5_transport_boundary.py": "41cab5910707a29ea70d3aa12917b08e312189b09243fcad6d81d4f251e25279",
+    "tests/test_inspection_fails_closed.py": "b0c0c474c8141a92f6bb0d908ba0ebe2efa14b453158ea885701c36bedcc1d30",
+    "tests/test_kill_matrix.py": "ba9fad9a393030a4d9bc3c7ff94c1b824a0ad183cb967346ea0f7c0bf1478195",
+    "tests/test_m0_docs.py": "c24074cc1b1b10c702068d1e4bc127d4fb9a65afbeb1990a5611e43430153990",
+    "tests/test_m2_activation_pair.py": "6f41c561877f74d79546ef7199131cbcbf90be6af2cb2a0a37b258a5119d30e8",
+    "tests/test_m2_activation_terms.py": "2a427bc48ae95f58b0864a8a2761402815af747e8e94368bce7261ade2fa6f29",
+    "tests/test_m2_bakeoff.py": "92b6e08b885fec282054c45ef6cb8ca2333907b6f4b4b68a9428f9a473aff7b3",
+    "tests/test_m2_breaker.py": "6cec579ca2ceb1817ebfd051f1f287b9e41656077b1077b83be52f6f03588998",
+    "tests/test_m2_capture.py": "499d3cbd7c020bac045e5c06a361459dccebfba7fe78ed436be0708ec1f1a22f",
+    "tests/test_m2_egress_allowlist.py": "938f7eecda8e2ff41a6d7458555a4cf8b9da8e4f4786d4137e090938822fb0c2",
+    "tests/test_m2_gemini_implemented_only.py": "2c2480b2589b4428cc9c7a63268bd9a1026f366ebb9550190bf7d0fa41a5ce88",
+    "tests/test_m2_row_state.py": "b3afb59df21fe18ee83be57ce443a85c0470982a3fb8a2d2afcbf4bf054bd5d7",
+    "tests/test_m2_stage.py": "1d1cf80d5f051be62bc114e8e6cd5a8ae28a82ce7ae8f8782f61823f9a25b1a1",
+    "tests/test_m2_step10_execution_path.py": "937af3c1416d2e75f6b56499bf8a43b5003bd7a67a79161adb87a4487f5d1265",
+    "tests/test_m2_step10_provider_config.py": "794f9479e24a2b95cb36c14f60e831e1ea9a9f45084504fd85c101bec287b13b",
+    "tests/test_m2_step10_provider_rows.py": "926db59f8223431f603784a2fcec52ccaf853ee1131670012f6689ac2b3582d7",
+    "tests/test_m2_step10_signature_contract.py": "4055d2059e38038bd76e1d12e9d4379ccfe53e1c7e514c893395c7889d404937",
+    "tests/test_m2_step11_provider_evidence.py": "9bb61c6dd780e078ddb003d15c86fb64cc770e80b439d6b0a5be214e0e946114",
+    "tests/test_m2_step1_schema.py": "b9c29866809b4743476aec1132ad4a11ad8fb2fb8fd15a4f0876090fcad2cb26",
+    "tests/test_m2_step2_adapter_boundary.py": "8fc7e8b44acbc163decb53febcc0ccfe7d074300d9f5dff773084f5893d5ef54",
+    "tests/test_m2_step5_routing.py": "f70e751484900e01f1aa9f2cf8938640924f676238d20a1e58ace6c06ccd5b2e",
+    "tests/test_m2_step5_transport_boundary.py": "2491e8bba43d9e6ed46773af071ac28585b27f1737162711c1b3e72f330b670c",
     "tests/test_m2_step6_chaos.py": "b6c0ec2d6b071950d4028c125124af182622d505a40f2654b9a5858e27b64bc9",
-    "tests/test_m2_step6_chaos_through_the_paths.py": "11306671c15cb853b698f435de72ba4bdab86fbd840a197e16d41acf139cebd9",
-    "tests/test_m2_step6_classification_boundary.py": "06b415b89c26ae93a2f581c3f476231554fcfc378bffbaf64c4f0fc00c7fcd57",
+    "tests/test_m2_step6_chaos_through_the_paths.py": "507fc325856de0b8c7974cdaf4c56952b01b144b83fffeca1432d1c62ead8d67",
+    "tests/test_m2_step6_classification_boundary.py": "36e4b6c394849618d48370838749e84d4bf4ac14233b235e101ab1048ee1df22",
     "tests/test_m2_step6_context_reduction.py": "1b538b10fc5914ffe65f907bc54d9c0c4c85c52921c5a28a050c52ccf4dca298",
-    "tests/test_m2_step6_failure_answers.py": "fc3d4895a5095115c5bd79728f94f3520b2f46294a0a7b810889b3a0f6cb8284",
-    "tests/test_m2_step6_park_preservation.py": "e93c950ccaabf609e1e28fca5c0b9f32f12a2c729b39f2a3e07fc175082eb3f1",
+    "tests/test_m2_step6_failure_answers.py": "d812d49aa6168af00eae7477f2379d1d1348d2bcf321935ff90df4a9266cfbd0",
+    "tests/test_m2_step6_park_preservation.py": "c9dd2fcbe1ddc9f1822e5deb63d919932bd8ac1065f2db8729e96126c9ad521c",
     "tests/test_m2_step6_prompt_budget.py": "412c2a82e0205ff08a1222a214dd09bc28d55e3fb03c9d6cbcd0a06f8b8d86d5",
     "tests/test_m2_step6_prompt_reduction.py": "69726f94da1dd780053dfaa49e4bd35817951b718366cf6e8c5994ad4576bd76",
-    "tests/test_m2_step6_quota_boundary.py": "fcf057bab4b1e048a9d7fa5923b63cd4ce0e859b4425579f8c097c17b3c88bf5",
-    "tests/test_m2_step6_reduced_run.py": "e959812b00d8899efff3c1ec9adf6eb5468fbe045893fb55bcd80094771a64f4",
+    "tests/test_m2_step6_quota_boundary.py": "2d499ace26bb14530ee35684fc3c55ec70a33196a69a498bf198e6eba40a6d77",
+    "tests/test_m2_step6_real_provider_bodies.py": "d006cd2e5f46ebd95a15d56e5699ba829eed0aa1d91155d8cbfec878bed59816",
+    "tests/test_m2_step6_reduced_run.py": "0f49ec2106f682db711f76baecd61253e4e8b4bea9f8a7403c23cff4e79d2833",
     "tests/test_m2_step6_retry_persistence.py": "2954d2cbf4ad957cabf69c76f3655240b51a74dd3f444bf05c00a6f9bbff1df5",
-    "tests/test_m2_step7_canary.py": "581e2f1a8d489ab326d10d453c2af48bd2e0c3ec0e14c2de3ab3fa00f11860fe",
-    "tests/test_m2_step7_capacity.py": "3175943ead66c0b8da616de91f5114b738029a6b0958ba5f77f7c7ca17caf566",
-    "tests/test_m2_step8_context_budget.py": "6511b9cf8f8cec882dab07065df079820654510a6c0059e56e5cf45061f76359",
-    "tests/test_m2_step9_deviation_provenance.py": "96e8687ceae81ef1afd2c5ea7ef949720738368bfd3849907a7d95d3e0e8b143",
+    "tests/test_m2_step7_canary.py": "7c338728549e8931f525720ebdd494c6d67fc660226546863cc2523e32c2bf9b",
+    "tests/test_m2_step7_capacity.py": "92ca604a2c4cedc964d505eec058062e886f173ce8fdb150245694c214702a36",
+    "tests/test_m2_step8_context_budget.py": "8de60af23c03b5cf000d28a0c7bb680df23272486ac2c036edaf48191e57625c",
+    "tests/test_m2_step9_deviation_provenance.py": "054829dff4db3bf83b30091c2147f28f030ae9772cefdab3ddf108ab1df8c415",
+    "tests/test_m2_terms_revision.py": "28bf9a4960c9610d396e6509a3093182defa792ec33b6148b4921a8475b46a33",
+    "tests/test_m3_gate_parsers.py": "fc5349946158b64e1d3b9cd3958fed5124ddf185f12090505573b111573cf924",
+    "tests/test_m3_gate_sandbox.py": "cba1fba671e1ba6046399a16c7ab77cfbfde4bf1d6df2fd6aae9df1064b3d597",
+    "tests/test_m3_live_gates.py": "a8229198c1f5f599aeae1839b554d0d7cc9711b479af0dfefb9fc9a168bb3c02",
+    "tests/test_m3_pack_contract.py": "daecbc41674d9458b831d8574d6b04fcc2becd867569eb21b30920d1dcbbef29",
+    "tests/test_m4_g1_01_live.py": "c21c2494b629e0fdc2c312027502f1c37cdf767a550367780b188f8403274daf",
+    "tests/test_m4_g1_01_validator.py": "4354d0bbdc1660e45603cd6ee34ab16dcb2a4a3a864149380b28065469c50917",
+    "tests/test_m4_g1_02_live.py": "55d81b92b2bae1949ca5648605c1f9af2cc9f18ad720a5a02d66b143ad708a38",
+    "tests/test_m4_g1_03_live.py": "b8b1dfd7d203cb6566c2614b6a65cc3d87365926ae0408939652231a186eb457",
+    "tests/test_m4_g1_04_live.py": "9dfbdf62f32137370aeef24ac71a7612def5f00072f452ac76418aac3d476864",
+    "tests/test_m4_stage1_artifact.py": "bfa79759984e21e32827e10e46833744417d9df18be96e1e72af006d00a7b71f",
     "tests/test_migration_inventory.py": "f188d9281309134cdb8d70a1dc4c199f210e0523dfa16c86ddcc162631cdeea6",
-    "tests/test_migrations_populated.py": "793d38074252b6a63d17a3ec920b4e6f1ddbdc09313c6393a063ffbb8d6930c7",
-    "tests/test_mutation_harness.py": "005598304ea864d90de70b305c01ac9913e3c980b8013eab612249b343d55e34",
-    "tests/test_paper_run.py": "73a86ea86c40fb675448a00413ac3ca726da9a5331155474b4095b475e50ca70",
-    "tests/test_pins.py": "7f651cb8d09d0021f530f56e61bbcd9c876f2039a93f044d176ce84dca5beb65",
-    "tests/test_policy.py": "596947b2978e8cbaf859aee86620962de453bc5bb9674ba5ab4922f8c7a6ec8b",
-    "tests/test_preconditions.py": "9623b270547410691220bf4d0eb16c4b1c9bf71442b1752d80373a912ab99aba",
-    "tests/test_protected.py": "032b8343048b1db1aa8f1a11b94e7e0fcc79ad84fcfd79f1910544f3b515eaf2",
-    "tests/test_quota.py": "c00b0c2644fce8342c77065fa67000aac6be29eace2911bce4e753a49cbeaa95",
-    "tests/test_rounds.py": "8c78b8429a1f76c2a9375d439d7fd4f89fbed9f76ad8bd716c603f8c668d8598",
-    "tests/test_selfbundle.py": "c4508979a282965f63ef869e62fb38621ac16b3b565e8441ab01c34e6dd7ca3d",
-    "tests/test_state_and_artifacts.py": "531228a4ed4239bc638edf4163b6a958ea02bbd13a85af406236d698f42ffc8c",
-    "tests/test_state_guards.py": "8bf168c33fa07875d7f446ac65ccc54eb5ebcd1172d8100e9532581dedc3adcf",
-    "tests/test_takeover.py": "04cbdee83d289fc4f9fc638b5d7456ec524aa8d05e9879a78977a4153b97f6ed",
-    "tests/test_terms.py": "05c3eb63c9f8b0156c9010ec03e3ee73b9516cd4993ec7baa2270cc1bdda028a",
+    "tests/test_migrations_populated.py": "01f249b63e86be895fbb4864cbba65bf679cff0937ec090c1b0341ee665c7a47",
+    "tests/test_monkeypatch_targets_are_live.py": "fc3790ddf919a5b085746d3a375d0f42495f989e949572da52f7a94c248de2eb",
+    "tests/test_mutation_harness.py": "da4c368a35b6e094536b92cdf6c98d637e17a5f4f014cca81bb20ae2880bc0bf",
+    "tests/test_openrouter_free_only.py": "5cfb826a41882041cb84a82a6950de8290216f1eea8e7293fb5726aaf9fdd671",
+    "tests/test_paper_run.py": "96ff52d68f3803f5a8511558ab7595c599c9fef3ab79ff30279641bbc5bd25b8",
+    "tests/test_pins.py": "20bc22ee2be5682f7d9fd1c04821d486beba5af1cca87075d4e90e967f9fb97c",
+    "tests/test_policy.py": "ce8d878f16abe5cf76f74c0a95caedcac9a5bbb6525dc0e29830931dd19c10ed",
+    "tests/test_preconditions.py": "b6bc6f77afcb5e0b51367ad481b79251896feef243578889c4df44aa32dd2c8f",
+    "tests/test_protected.py": "d52e3598f901fd21995f80181a772b6dbbc90940625dff7cab8c98abe45d44dc",
+    "tests/test_quota.py": "0478c0d621dd95e9b51929a21f643c507b9452bfaf78b7bf89d325a33c2a3307",
+    "tests/test_rounds.py": "30ebf8bea9c0ee2b9fd5149dd68c60769cde07366afc5b9c42a24af5218fe696",
+    "tests/test_selfbundle.py": "fd531cedea4a005d39c604f39442c5ac7dd578f4274add27cd0e62e999bc66fa",
+    "tests/test_state_and_artifacts.py": "875dca165ae45923f6b04b945d6f8314ab21fcc065bbc9168a2ddd83b056964a",
+    "tests/test_state_guards.py": "84d1f7160c4e662ed56b8540a07fcb524ee1042c75e11c79495039ff2f320898",
+    "tests/test_takeover.py": "f4cf49db4e9cb91b80e4f5a0b74c21cf09ad8c3de11d8400c37f46058d172920",
+    "tests/test_terms.py": "d44e9aabbf57cb5e454c600772fd64708022adfc0b089ad5806c016dc048940a",
     "tests/test_thresholds.py": "140c9d189e47c218d9995e81bdea39ced51fa9e0130664e6074104ad219e83ac",
-    "tests/test_tooling_identity.py": "b9a1bbab3f94b9d91d622aa50ae25b52c4d4e7e211f40c942a20106f41f148f3",
-    "tests/test_workflow_validator.py": "9cd6a862d65abe048f758a4881d94235c42a7b12eeb03b6ac81e9a2a4ef8f0d9",
-    "tests/wire_harness.py": "b80098232d7fc10fa7d8f609d00dfe951fc0cda09cc5a6abbd5fdf9c0c339824",
+    "tests/test_tooling_identity.py": "0974d80a79d27771aed1915de3dbc4741ea36b2871793476084909cc547c7f03",
+    "tests/test_workflow_validator.py": "dc83391c43a4807c572565e4936ec6bb2fd3245ebc3180e299a9032d6914b625",
+    "tests/wire_harness.py": "6fe1d7144a2265a585a5933b87fe9afd962056fb302145a3d5e535522c0ad13f",
     "var/followup/chain.py": "6ee8bbdd85a3f179eafef7e93267fa1c2f393d1acb0154bd2cca1f81243b1634",
     "var/followup/check_gate_artifacts.py": "0cdabf6e6171f3fb760342504e2629bf5e859c6ecd429fd73c585e92eaffe03d",
     "var/followup/fix_plant_script.py": "dcd86a23b626d44198c6d39a1449d174be0c0dfae94579a6fcfec1475cd877f6",
     "var/followup/fix_tests.py": "6807ce51b7983b7606ea7085f00960fb1c253bf4ecc14958f8eec0732ebd8efd",
-    "var/followup/gates_merge.py": "6d5f8a6c1549ff481b50d34c4daea26eff87d1bcb9a230d5fd3811b936a9d552",
+    "var/followup/gates_merge.py": "997f9d3d40c53b34a30abe5ad27f43b0a03f9bca4bf0ec653435f54f4d832a12",
     "var/followup/old_gates_merge.py": "4a0fc80c6128d3bc6b6d173bebe3fad69e62b0407405f3c7680a06d76571ea01",
     "var/followup/patch_resume.py": "dac2e16851bfabc32145b832746fcc27b0deb05f41071108fb4993eca595ed02",
     "var/followup/patch_resume2.py": "01261db98c28571bbc6435606f73babf5042f0c873a4f62181321429f7079856",
@@ -112,7 +164,7 @@
     "var/followup/resume_plants.py": "4dcf0391c2430b7435bfecbd4b51f0dcdf9f83068477320818da59d9b5fb0077",
     "var/followup/split_plants.py": "f5199cd305d0cab223850faed81364d5c240a6bde64813206c47a20a78682c23"
   },
-  "manifest": "c4f6ca3dbfa3718c9b7002624f6a6fed9a68ce74d623d1d375472dbd75db3aa9  scripts/check_threshold.py\nb26c825703abecd1cd0c772f0836e20f2c705cdc951ec5474d1a3921548c0a2f  scripts/ci_local.py\n2d5093ab6fdfafec6fc058827eb1c4d2381e064e14f82b12a1aabb37c7fc5d3e  scripts/delta_proof.py\nb3378b61b1ff6a983e2b9e228d374de5bc445a4e9f2c54065dbd7ae54eb5cf58  scripts/extract_catalog.py\n528fd1568f5671e86a4003096975e3b1a9d290396dada75c70ef85e760983820  scripts/gate_set_diff.py\ne872b9a47fc9256e539ac6f25e612d6a8f6287dd4d11ee3c772c3eea2a72f3c8  scripts/inspect_call_paths.py\nee1a955f50d362b90d1879e94bcbd71c95122cc1af8b2ed37772195f3c1a81c2  scripts/m1_battery_run.py\n3d78765280d933c256a197b011d5ff7dcca519bed6f1759fcbdb212c45ae9d5e  scripts/m1_bundle.py\n9c2badb9581ae9ed5aa2f1ecb24fffa1a7690d61161415815d6155884531376b  scripts/m1_checklist_evidence.py\n870271e1a7576a9e4bbd88da26dd33cb3a129dbbd8421377bab9bcce29f36619  scripts/m1_delta_bundle.py\n30b25ee3729b0e4873f4892d28ee49c4608698c773fd4d80771ca69acb4d03d2  scripts/m1_gates.py\nae9d698ee600e0eb62ace75639cee427ace7838c0ec5cda37bd00fcef1e88194  scripts/m1_record_takeover.py\n384c24c445d6dbb85e60bdde9fb18a887d4fb0d025e49892f40a80677b0be66c  scripts/m1_review_history.py\n033302fcdda570a7aa66998116c11611ffe86363482caa26d7723739815e847f  scripts/m1_runner_sweep_summary.py\nce3aea6bb8f25033ce28e48b5a13a7996f2ab474bcc859d0f75f5a35d730f605  scripts/make_stub_fixtures.py\n4872f29e8a507453c42c03d51d467511b3af6e431fe3c51e549aa8862ea9f0b0  scripts/migrations_roundtrip.py\n698b8e2bed47a1d98f96d3aeb1b24a7baf3b9fa328fcdf5719479d879e412b0a  scripts/schema_roundtrip.py\n385d9f784236caac4844ef7cccd27e1ec7d64b8d074a0ab658eb2ffc92a421b7  scripts/step1_activation_proof.py\n799462085513cb7ee2c74296bd226137a6fac1c751089e6a6ecf4bb9911920e5  scripts/update_catalog_m1.py\n98ae2cb394fd5bb0bae03cc15203c031afa5ff9ca6eda0e297c7e95995a92594  scripts/update_goldens.py\n0e211b6bb508a0325ed0d54d76f6612a5dbba9d8a488365b87626ee08cccd97f  scripts/verify_claims.py\n8aa016cf5954993d323a191984ba425b86fd58c0479bda1855fba76807a6f186  scripts/workflow_lint.py\n2ae019879594f6774176625a314afe045ebf29c70c42402a57966fbd3423eedc  scripts/write_m0_docs.py\nd83f6f2904aa0bd0528e25ba16a1742db186fb33a112decc49bde5a09c71a885  src/pipe/selfbundle.py\n2d60c610a34796ef98125ea71a3100ceff9cc03e9721c6dd3d547008a96c084d  tests/canary_harness.py\n30d9886bec4cb2f535727007f1ba9a11eb74ea674e0735c56e0f064616ff75e7  tests/canary_worker.py\naeac13cd16491f150c36604697440ea183b5e7683902cbcd41fdbb53816f68bf  tests/conftest.py\nb56734c0f259244c8a3b789a8e6b6d6bd3b423863875040c428676a79ab45b0c  tests/mutation/run_mutations.py\n1a60d671cc9529687b6bc12379ddc76001f08be860eafb8da0782a51581af13b  tests/support42.py\nd134002c6f0f3ebc59405c33d3f93aa6c44250701593e5ba8501eca93ff3614d  tests/test_activation.py\n8b808b47c4ba1e3c2a097770fc3b68b90bb03d2db36916fb2dd2fcbad68d1d00  tests/test_adapters.py\n3429e98db98a51dc5a528bbc957cd54ced1deb109993e67d6abfbf7946d7a921  tests/test_ambiguous_attempt.py\n051c69a00524ad19672301a926836a07d3470bae0734e870af326ddb2bb4ad82  tests/test_battery_resume_run.py\n7ad1e9f66f7baa527590349022245e8b780e11fb7a211f20800b22bad7fccefa  tests/test_battery_run.py\n822c4a6c8076d6bf5aae2f3feed8b39c77b18120593ca5980568450d3af34a4a  tests/test_battery_split_suite.py\n2f31ee13649430b11ca867ad1894ad35bf54f39f3af5e6e9009d81ee2a8c36ab  tests/test_bundles_and_review.py\nf5a2c28d763141f5c6b5c9f144e5c16c3afe80f5e2d7215bd08cd779ffee8286  tests/test_catalog_extraction.py\n7ae220ca5894662a7561b2efc9129f0e8f69e157b83b973ca0b13f52023876f3  tests/test_checklist_evidence.py\n872af7325ba9f882dc104c3a4a26544f450e11078efa6d9c7decdb85b7eaee3a  tests/test_claims_gate.py\n30b4acff2b848fe4a2bf9b0f15eb13ab067f1d57ca7de20eab4e0b4b12be25ad  tests/test_conformance.py\nc1690bc2fb3f01e52797545a8592f18f0be1ee1e1b529bd8341ec42d7741e96b  tests/test_d37.py\n3a70473c7e94feeaaf99ef54003acde477d057d7d39e1391c31210f040363b57  tests/test_d38.py\naeb7c7b651f41809d12d8f860589c108109959c1a9ebddd09bb1bb8de2a1e34c  tests/test_d43.py\nca892ea48289f99e647b3e677b4ff6b88fb46f4b43c3d7692b2b2443b37b46e9  tests/test_d44.py\n0d0661781b2d214f289d4507f6c78059080af9f5ae984b251a0f6dc284b74fce  tests/test_db_and_invariants.py\n871d52d1cbddedf117776857d0dd4be06993d73699c6b048466e4819c2e2a110  tests/test_digest_definition.py\n6efaed1059e2c3164c707edd5ba8a604da7ff58884e9e27cab41375d3177335b  tests/test_evidence_immutability.py\nebabea8b761f2a35c354dc9e7b2935afa6cc70012b5852c0b3d0ae92bbe58a98  tests/test_fixtures.py\n9587f4d81f96ea22ed3d8559fde8ac6ca42ac709b3ce669cd88777f56af88e47  tests/test_gate_set.py\n3fbdd6a458bbb4e5d70b619ac84af8b06ed027dd8742b00fb1e7b6d3c6c7a583  tests/test_golden_map.py\na96422db39c9d5d85b1a3b399a618151a3b4d05adc75b0d11cdc7c69b6752cb4  tests/test_inspection_fails_closed.py\n5b902fa6f3f1233d6962d0442cecbbc50b6e3979bb463954e0a4e625612a9222  tests/test_kill_matrix.py\n5b90b064355819e421bb4570bf2c24b6d9aaaf318ec8536dca6ffa54aaae1ac3  tests/test_m0_docs.py\nc774155edcf7ddf8097b3b2909cf7e05b249584ead3380ce4d1ae6fd33301a41  tests/test_m2_step10_execution_path.py\n84b8d112f2e37c50d8c6799390abdd672d4134ed132d7276bcd06f4516388777  tests/test_m2_step10_provider_rows.py\n12915bd587f29b1c5e7241758f959c447ea3572262ef11aa7bb4d819c8ccf5da  tests/test_m2_step10_signature_contract.py\n168ef627f9f1788f7b817f4f88608cb12b0101784acd0af5c18e4bbddd76b438  tests/test_m2_step1_schema.py\n11314e2cdc2a5b73f14dc40feffa73da9abc9dd1a7783c2886e036a385b7bd43  tests/test_m2_step5_routing.py\n41cab5910707a29ea70d3aa12917b08e312189b09243fcad6d81d4f251e25279  tests/test_m2_step5_transport_boundary.py\nb6c0ec2d6b071950d4028c125124af182622d505a40f2654b9a5858e27b64bc9  tests/test_m2_step6_chaos.py\n11306671c15cb853b698f435de72ba4bdab86fbd840a197e16d41acf139cebd9  tests/test_m2_step6_chaos_through_the_paths.py\n06b415b89c26ae93a2f581c3f476231554fcfc378bffbaf64c4f0fc00c7fcd57  tests/test_m2_step6_classification_boundary.py\n1b538b10fc5914ffe65f907bc54d9c0c4c85c52921c5a28a050c52ccf4dca298  tests/test_m2_step6_context_reduction.py\nfc3d4895a5095115c5bd79728f94f3520b2f46294a0a7b810889b3a0f6cb8284  tests/test_m2_step6_failure_answers.py\ne93c950ccaabf609e1e28fca5c0b9f32f12a2c729b39f2a3e07fc175082eb3f1  tests/test_m2_step6_park_preservation.py\n412c2a82e0205ff08a1222a214dd09bc28d55e3fb03c9d6cbcd0a06f8b8d86d5  tests/test_m2_step6_prompt_budget.py\n69726f94da1dd780053dfaa49e4bd35817951b718366cf6e8c5994ad4576bd76  tests/test_m2_step6_prompt_reduction.py\nfcf057bab4b1e048a9d7fa5923b63cd4ce0e859b4425579f8c097c17b3c88bf5  tests/test_m2_step6_quota_boundary.py\ne959812b00d8899efff3c1ec9adf6eb5468fbe045893fb55bcd80094771a64f4  tests/test_m2_step6_reduced_run.py\n2954d2cbf4ad957cabf69c76f3655240b51a74dd3f444bf05c00a6f9bbff1df5  tests/test_m2_step6_retry_persistence.py\n581e2f1a8d489ab326d10d453c2af48bd2e0c3ec0e14c2de3ab3fa00f11860fe  tests/test_m2_step7_canary.py\n3175943ead66c0b8da616de91f5114b738029a6b0958ba5f77f7c7ca17caf566  tests/test_m2_step7_capacity.py\n6511b9cf8f8cec882dab07065df079820654510a6c0059e56e5cf45061f76359  tests/test_m2_step8_context_budget.py\n96e8687ceae81ef1afd2c5ea7ef949720738368bfd3849907a7d95d3e0e8b143  tests/test_m2_step9_deviation_provenance.py\nf188d9281309134cdb8d70a1dc4c199f210e0523dfa16c86ddcc162631cdeea6  tests/test_migration_inventory.py\n793d38074252b6a63d17a3ec920b4e6f1ddbdc09313c6393a063ffbb8d6930c7  tests/test_migrations_populated.py\n005598304ea864d90de70b305c01ac9913e3c980b8013eab612249b343d55e34  tests/test_mutation_harness.py\n73a86ea86c40fb675448a00413ac3ca726da9a5331155474b4095b475e50ca70  tests/test_paper_run.py\n7f651cb8d09d0021f530f56e61bbcd9c876f2039a93f044d176ce84dca5beb65  tests/test_pins.py\n596947b2978e8cbaf859aee86620962de453bc5bb9674ba5ab4922f8c7a6ec8b  tests/test_policy.py\n9623b270547410691220bf4d0eb16c4b1c9bf71442b1752d80373a912ab99aba  tests/test_preconditions.py\n032b8343048b1db1aa8f1a11b94e7e0fcc79ad84fcfd79f1910544f3b515eaf2  tests/test_protected.py\nc00b0c2644fce8342c77065fa67000aac6be29eace2911bce4e753a49cbeaa95  tests/test_quota.py\n8c78b8429a1f76c2a9375d439d7fd4f89fbed9f76ad8bd716c603f8c668d8598  tests/test_rounds.py\nc4508979a282965f63ef869e62fb38621ac16b3b565e8441ab01c34e6dd7ca3d  tests/test_selfbundle.py\n531228a4ed4239bc638edf4163b6a958ea02bbd13a85af406236d698f42ffc8c  tests/test_state_and_artifacts.py\n8bf168c33fa07875d7f446ac65ccc54eb5ebcd1172d8100e9532581dedc3adcf  tests/test_state_guards.py\n04cbdee83d289fc4f9fc638b5d7456ec524aa8d05e9879a78977a4153b97f6ed  tests/test_takeover.py\n05c3eb63c9f8b0156c9010ec03e3ee73b9516cd4993ec7baa2270cc1bdda028a  tests/test_terms.py\n140c9d189e47c218d9995e81bdea39ced51fa9e0130664e6074104ad219e83ac  tests/test_thresholds.py\nb9a1bbab3f94b9d91d622aa50ae25b52c4d4e7e211f40c942a20106f41f148f3  tests/test_tooling_identity.py\n9cd6a862d65abe048f758a4881d94235c42a7b12eeb03b6ac81e9a2a4ef8f0d9  tests/test_workflow_validator.py\nb80098232d7fc10fa7d8f609d00dfe951fc0cda09cc5a6abbd5fdf9c0c339824  tests/wire_harness.py\n6ee8bbdd85a3f179eafef7e93267fa1c2f393d1acb0154bd2cca1f81243b1634  var/followup/chain.py\n0cdabf6e6171f3fb760342504e2629bf5e859c6ecd429fd73c585e92eaffe03d  var/followup/check_gate_artifacts.py\ndcd86a23b626d44198c6d39a1449d174be0c0dfae94579a6fcfec1475cd877f6  var/followup/fix_plant_script.py\n6807ce51b7983b7606ea7085f00960fb1c253bf4ecc14958f8eec0732ebd8efd  var/followup/fix_tests.py\n6d5f8a6c1549ff481b50d34c4daea26eff87d1bcb9a230d5fd3811b936a9d552  var/followup/gates_merge.py\n4a0fc80c6128d3bc6b6d173bebe3fad69e62b0407405f3c7680a06d76571ea01  var/followup/old_gates_merge.py\ndac2e16851bfabc32145b832746fcc27b0deb05f41071108fb4993eca595ed02  var/followup/patch_resume.py\n01261db98c28571bbc6435606f73babf5042f0c873a4f62181321429f7079856  var/followup/patch_resume2.py\n8abdf4cd34efd016468cf481557e4e164be3dd08f8353dcb613a7ffcf7103a6d  var/followup/patch_resume_tests.py\nb5ba0712007ff6ab80c3761fb9c5eb433d84a06f1dbd66a83426fc9b82f62f35  var/followup/patch_resume_tests2.py\nbfb3b161951624f3a7cb6b2c01ddd8cecd282c1db80310bd7cfdd70b8c509f58  var/followup/plants_all.py\n30caaebcbe2bea31f595d4a1ac5709955d47bbaac4fae094ec5fd5591027c0df  var/followup/restore_and_fix.py\n4dcf0391c2430b7435bfecbd4b51f0dcdf9f83068477320818da59d9b5fb0077  var/followup/resume_plants.py\nf5199cd305d0cab223850faed81364d5c240a6bde64813206c47a20a78682c23  var/followup/split_plants.py\n",
+  "manifest": "b6981ff0d15816044e562e3ea468b04095abcd7fd3e12e21db24226896acbd38  scripts/browser_worker.py\nc107a1781265311d436f7a0c0d5aaf06b5d6e95f3ef9e0fe50fd9761e6476530  scripts/build_egress_allowlist.py\nc4f6ca3dbfa3718c9b7002624f6a6fed9a68ce74d623d1d375472dbd75db3aa9  scripts/check_threshold.py\nb26c825703abecd1cd0c772f0836e20f2c705cdc951ec5474d1a3921548c0a2f  scripts/ci_local.py\n2d5093ab6fdfafec6fc058827eb1c4d2381e064e14f82b12a1aabb37c7fc5d3e  scripts/delta_proof.py\n4f7c0a4f99171f80d89020c259c6f89da8443d959e96504df2c936d18b2a6c9c  scripts/extract_catalog.py\n528fd1568f5671e86a4003096975e3b1a9d290396dada75c70ef85e760983820  scripts/gate_set_diff.py\n5aeda0281e1fbf4b0af31a64803615d787b911d5324a9d31b2b2b2e81cec89ae  scripts/gen_feasibility_view.py\na7d7e29d840fdd3c52c3c9c80722e589dbe27679d5f1c7f19aa5b04fea1a4f07  scripts/gen_prd_schema.py\n3759d9688ff846e599e464f9acaa9d23f41caedc18cd04c77866ef4fc91bff17  scripts/inspect_call_paths.py\nb0259856a6d10b79922868ca144df95a3011ffa5cb09c540e29b2efd801b3c6c  scripts/m1_battery_run.py\n3d78765280d933c256a197b011d5ff7dcca519bed6f1759fcbdb212c45ae9d5e  scripts/m1_bundle.py\nba857a959a7ca4400720381a5c4b5c5109511d63e2b8a7b0ba596a6f39e45458  scripts/m1_checklist_evidence.py\n870271e1a7576a9e4bbd88da26dd33cb3a129dbbd8421377bab9bcce29f36619  scripts/m1_delta_bundle.py\n145d58281578e62601ef87be8dd2981182ac1855bcd19c696d05333a6eeb1eeb  scripts/m1_gates.py\nae9d698ee600e0eb62ace75639cee427ace7838c0ec5cda37bd00fcef1e88194  scripts/m1_record_takeover.py\n384c24c445d6dbb85e60bdde9fb18a887d4fb0d025e49892f40a80677b0be66c  scripts/m1_review_history.py\n7948ad2edfafa55ff3d848501611aacf86b5e32e10703e62d9236b13bf965490  scripts/m1_runner_sweep_summary.py\nf8a90bb5dc8bf96c62785507034c3c52d4204aa803202f45a192306fb6fe22de  scripts/m2_capture.py\n89c504a21442d7236c0158ff9451254ee7735422067c5ea8c2d15439782b7a4a  scripts/m2_row_state.py\n97c45c7e614a3b6ec5221e01c56c90ca8a2cda96f78600f914f400a4d9c41585  scripts/m3_evidence.py\nce834c3918170591f4ae60771d33736ee3b29321ddaf3a371e98450d95f486d8  scripts/m3_pack_contract.py\nff073752defc8a660e3e3333e13c67e572ab6a75704b6203d169f1535c6f4ad9  scripts/m4_capture_gate.py\n94c7d8905bd3efc48e11cb7637b280e767b012450a2224a8ce372b6d515683a5  scripts/make_m4_plants.py\nce3aea6bb8f25033ce28e48b5a13a7996f2ab474bcc859d0f75f5a35d730f605  scripts/make_stub_fixtures.py\n4872f29e8a507453c42c03d51d467511b3af6e431fe3c51e549aa8862ea9f0b0  scripts/migrations_roundtrip.py\n02f6d8c827742b52637a970e4ca444fadbc1c28519a46ed03c0bb3583d39674c  scripts/run_bakeoff.py\n698b8e2bed47a1d98f96d3aeb1b24a7baf3b9fa328fcdf5719479d879e412b0a  scripts/schema_roundtrip.py\n5f49d96570ddaca41785d7d8c042aafab6000a192b7a8158575b912298df1e23  scripts/secret_scan.py\n385d9f784236caac4844ef7cccd27e1ec7d64b8d074a0ab658eb2ffc92a421b7  scripts/step1_activation_proof.py\n799462085513cb7ee2c74296bd226137a6fac1c751089e6a6ecf4bb9911920e5  scripts/update_catalog_m1.py\nae8497727066a728f5ef00b0d6e442c54e5009a121769cab670dcbce2b80c6c8  scripts/update_goldens.py\n0e211b6bb508a0325ed0d54d76f6612a5dbba9d8a488365b87626ee08cccd97f  scripts/verify_claims.py\n8aa016cf5954993d323a191984ba425b86fd58c0479bda1855fba76807a6f186  scripts/workflow_lint.py\n2ae019879594f6774176625a314afe045ebf29c70c42402a57966fbd3423eedc  scripts/write_m0_docs.py\n31cf4a99943eea2d81f1c78e00c9a0e45dd54ea280339b6ac783ac31041d4e41  src/pipe/selfbundle.py\nf7e6323c271b44f85424e5ea7c238f8b58c981287565d707b78306174bbe7af5  tests/canary_harness.py\n1ba2ca228c1b471b8141fa8e4cdf84977c972ce80a4d6efa73de3886e4ac43f3  tests/canary_worker.py\nbfa9019b27cf8b03786acddcae5e3f17c087a6f3ed6a6a26c7a19121dfabd3e4  tests/conftest.py\n08ef99754ab33182500a472f1284e83da05276ff1093474b08686016cf80d1c4  tests/fixtures/m3/toy-pack/tool.py\n8e06c6ac3cc9f67c2ee0089757d8e875fedc4e39516ce570b189c4686bb6005a  tests/fixtures/m3/v1-pack/gates/check.py\nfc9fa4d190a483168347690a2ad0112ecb47a83ed1489fef91272e949f251981  tests/fixtures/m3/v1-pack/pack.py\nc633a2bae1150644a8727222362e4e87d74f8b321e4d4d3cb1dec28b11914fbb  tests/mutation/run_mutations.py\n6fbec9282904fe027ec209284834c4b803c39833914c0a89f6e44ba94edbb763  tests/support42.py\nd134002c6f0f3ebc59405c33d3f93aa6c44250701593e5ba8501eca93ff3614d  tests/test_activation.py\n352314df75b3313ad9669a81d18a77f77a265374ab36c995f8af550b3e05f318  tests/test_adapters.py\n3429e98db98a51dc5a528bbc957cd54ced1deb109993e67d6abfbf7946d7a921  tests/test_ambiguous_attempt.py\n5aecc99bba56a7bf73c19d7441412b8dd3d85074feeed1b7603327dd29436f90  tests/test_automated_reviewer.py\naeae34d0b73bd052313f4d160f051a513589e680d53962848a3a5712f7b46b8d  tests/test_baseline_is_recorded.py\n696216c494f70c6af35d3d3d3ba07979b47e750617b3c61f01252a07b042a6fc  tests/test_battery_resume_run.py\n7ad1e9f66f7baa527590349022245e8b780e11fb7a211f20800b22bad7fccefa  tests/test_battery_run.py\n822c4a6c8076d6bf5aae2f3feed8b39c77b18120593ca5980568450d3af34a4a  tests/test_battery_split_suite.py\n9adf263459179bca06ac314f17f84435b842bb244a63dc4d0c38e0db71ad20f2  tests/test_brief_is_an_input.py\nabb2d035baf673c7adab5275ab8e05f9097025ecef285de4ce0a30c6f5e733d6  tests/test_browser_worker.py\n593be271cfa43041c778ad80e9648f387832916ed9b68b7e75bee54a3a8dca79  tests/test_bundles_and_review.py\n844861142f16158c9f480db44d45f158c9ad0916bb20c6b6bb831d60cf6269cf  tests/test_catalog_extraction.py\n83a793057067f6574277fde779e6d72179d576093a48bdd038cf2e66f39f0bf7  tests/test_checklist_coverage.py\ne45968ab651d854b9a06e28e695cf2cbedf9bb4e6a1740ff2e6c5ee96b742a74  tests/test_checklist_evidence.py\n872af7325ba9f882dc104c3a4a26544f450e11078efa6d9c7decdb85b7eaee3a  tests/test_claims_gate.py\nfaf232722f8b53fd0f93ae57231af4fef7e08b2c4d70e9db21831e07853bbe23  tests/test_cli_fresh_database.py\n5c6d28e3d2200c590be0e838ae4d55932b916ef7a7b77ba57e7e87bdf47a6175  tests/test_conformance.py\n7fa0f31ac4bc902ae4b9738c3dcad65d65ca0ab258cdd3b36de51c1d5fbf10e6  tests/test_critic_is_recorded_without_a_call.py\n92263f1229e45dd1c09b20543afd4e4f97a57d533e4a8ffc88515323acfe75e7  tests/test_d37.py\n3a70473c7e94feeaaf99ef54003acde477d057d7d39e1391c31210f040363b57  tests/test_d38.py\n951b25d15fb8c724801158355080bd009bfecdefba9c257d93045290c6d4bea6  tests/test_d43.py\n6f55f13e4c6d34b38d5e041ecef2f2b73a44f0c70aa7b324ff269b405c93cdc1  tests/test_d44.py\n6df30d4f142a80a772a08e463a3c6c985a2d680ecdccf9fdff3b2e507aac7b9c  tests/test_data_class_parser.py\n465380861307071e127e02f3505932f37129c4ca49e1f3f152f47111af87bf93  tests/test_db_and_invariants.py\n871d52d1cbddedf117776857d0dd4be06993d73699c6b048466e4819c2e2a110  tests/test_digest_definition.py\na9895e18d1f1ee6e9c81b8638b51449bb6e7afc6bc8ab8df3a94f4f5eef3b632  tests/test_empty_content_usage.py\n95d0f1f300b601a532da333f3611281d72497e547ac980a62e3c5225307df0b8  tests/test_evidence_immutability.py\n0f1693fcb326291d2825fe71dcb727002d09ccee21b6e74c38a1d7a9ca807535  tests/test_extract_catalog_guard.py\n134caa61ebe3d27d6ee8e2e8d8b1c1c578ba44a6f0d9f9f63a8298399a2b782b  tests/test_fixtures.py\nc4af8db16a61f0b74083d466e19ea924a467b494965bb2374c8aa3c8676fa259  tests/test_gate_cluster_provision.py\nae8c3add8fa5a6876c458ab74b71ad9f77ae8afff4b3a8b50986475a0edfc3cd  tests/test_gate_set.py\n3fbdd6a458bbb4e5d70b619ac84af8b06ed027dd8742b00fb1e7b6d3c6c7a583  tests/test_golden_map.py\nb0c0c474c8141a92f6bb0d908ba0ebe2efa14b453158ea885701c36bedcc1d30  tests/test_inspection_fails_closed.py\nba9fad9a393030a4d9bc3c7ff94c1b824a0ad183cb967346ea0f7c0bf1478195  tests/test_kill_matrix.py\nc24074cc1b1b10c702068d1e4bc127d4fb9a65afbeb1990a5611e43430153990  tests/test_m0_docs.py\n6f41c561877f74d79546ef7199131cbcbf90be6af2cb2a0a37b258a5119d30e8  tests/test_m2_activation_pair.py\n2a427bc48ae95f58b0864a8a2761402815af747e8e94368bce7261ade2fa6f29  tests/test_m2_activation_terms.py\n92b6e08b885fec282054c45ef6cb8ca2333907b6f4b4b68a9428f9a473aff7b3  tests/test_m2_bakeoff.py\n6cec579ca2ceb1817ebfd051f1f287b9e41656077b1077b83be52f6f03588998  tests/test_m2_breaker.py\n499d3cbd7c020bac045e5c06a361459dccebfba7fe78ed436be0708ec1f1a22f  tests/test_m2_capture.py\n938f7eecda8e2ff41a6d7458555a4cf8b9da8e4f4786d4137e090938822fb0c2  tests/test_m2_egress_allowlist.py\n2c2480b2589b4428cc9c7a63268bd9a1026f366ebb9550190bf7d0fa41a5ce88  tests/test_m2_gemini_implemented_only.py\nb3afb59df21fe18ee83be57ce443a85c0470982a3fb8a2d2afcbf4bf054bd5d7  tests/test_m2_row_state.py\n1d1cf80d5f051be62bc114e8e6cd5a8ae28a82ce7ae8f8782f61823f9a25b1a1  tests/test_m2_stage.py\n937af3c1416d2e75f6b56499bf8a43b5003bd7a67a79161adb87a4487f5d1265  tests/test_m2_step10_execution_path.py\n794f9479e24a2b95cb36c14f60e831e1ea9a9f45084504fd85c101bec287b13b  tests/test_m2_step10_provider_config.py\n926db59f8223431f603784a2fcec52ccaf853ee1131670012f6689ac2b3582d7  tests/test_m2_step10_provider_rows.py\n4055d2059e38038bd76e1d12e9d4379ccfe53e1c7e514c893395c7889d404937  tests/test_m2_step10_signature_contract.py\n9bb61c6dd780e078ddb003d15c86fb64cc770e80b439d6b0a5be214e0e946114  tests/test_m2_step11_provider_evidence.py\nb9c29866809b4743476aec1132ad4a11ad8fb2fb8fd15a4f0876090fcad2cb26  tests/test_m2_step1_schema.py\n8fc7e8b44acbc163decb53febcc0ccfe7d074300d9f5dff773084f5893d5ef54  tests/test_m2_step2_adapter_boundary.py\nf70e751484900e01f1aa9f2cf8938640924f676238d20a1e58ace6c06ccd5b2e  tests/test_m2_step5_routing.py\n2491e8bba43d9e6ed46773af071ac28585b27f1737162711c1b3e72f330b670c  tests/test_m2_step5_transport_boundary.py\nb6c0ec2d6b071950d4028c125124af182622d505a40f2654b9a5858e27b64bc9  tests/test_m2_step6_chaos.py\n507fc325856de0b8c7974cdaf4c56952b01b144b83fffeca1432d1c62ead8d67  tests/test_m2_step6_chaos_through_the_paths.py\n36e4b6c394849618d48370838749e84d4bf4ac14233b235e101ab1048ee1df22  tests/test_m2_step6_classification_boundary.py\n1b538b10fc5914ffe65f907bc54d9c0c4c85c52921c5a28a050c52ccf4dca298  tests/test_m2_step6_context_reduction.py\nd812d49aa6168af00eae7477f2379d1d1348d2bcf321935ff90df4a9266cfbd0  tests/test_m2_step6_failure_answers.py\nc9dd2fcbe1ddc9f1822e5deb63d919932bd8ac1065f2db8729e96126c9ad521c  tests/test_m2_step6_park_preservation.py\n412c2a82e0205ff08a1222a214dd09bc28d55e3fb03c9d6cbcd0a06f8b8d86d5  tests/test_m2_step6_prompt_budget.py\n69726f94da1dd780053dfaa49e4bd35817951b718366cf6e8c5994ad4576bd76  tests/test_m2_step6_prompt_reduction.py\n2d499ace26bb14530ee35684fc3c55ec70a33196a69a498bf198e6eba40a6d77  tests/test_m2_step6_quota_boundary.py\nd006cd2e5f46ebd95a15d56e5699ba829eed0aa1d91155d8cbfec878bed59816  tests/test_m2_step6_real_provider_bodies.py\n0f49ec2106f682db711f76baecd61253e4e8b4bea9f8a7403c23cff4e79d2833  tests/test_m2_step6_reduced_run.py\n2954d2cbf4ad957cabf69c76f3655240b51a74dd3f444bf05c00a6f9bbff1df5  tests/test_m2_step6_retry_persistence.py\n7c338728549e8931f525720ebdd494c6d67fc660226546863cc2523e32c2bf9b  tests/test_m2_step7_canary.py\n92ca604a2c4cedc964d505eec058062e886f173ce8fdb150245694c214702a36  tests/test_m2_step7_capacity.py\n8de60af23c03b5cf000d28a0c7bb680df23272486ac2c036edaf48191e57625c  tests/test_m2_step8_context_budget.py\n054829dff4db3bf83b30091c2147f28f030ae9772cefdab3ddf108ab1df8c415  tests/test_m2_step9_deviation_provenance.py\n28bf9a4960c9610d396e6509a3093182defa792ec33b6148b4921a8475b46a33  tests/test_m2_terms_revision.py\nfc5349946158b64e1d3b9cd3958fed5124ddf185f12090505573b111573cf924  tests/test_m3_gate_parsers.py\ncba1fba671e1ba6046399a16c7ab77cfbfde4bf1d6df2fd6aae9df1064b3d597  tests/test_m3_gate_sandbox.py\na8229198c1f5f599aeae1839b554d0d7cc9711b479af0dfefb9fc9a168bb3c02  tests/test_m3_live_gates.py\ndaecbc41674d9458b831d8574d6b04fcc2becd867569eb21b30920d1dcbbef29  tests/test_m3_pack_contract.py\nc21c2494b629e0fdc2c312027502f1c37cdf767a550367780b188f8403274daf  tests/test_m4_g1_01_live.py\n4354d0bbdc1660e45603cd6ee34ab16dcb2a4a3a864149380b28065469c50917  tests/test_m4_g1_01_validator.py\n55d81b92b2bae1949ca5648605c1f9af2cc9f18ad720a5a02d66b143ad708a38  tests/test_m4_g1_02_live.py\nb8b1dfd7d203cb6566c2614b6a65cc3d87365926ae0408939652231a186eb457  tests/test_m4_g1_03_live.py\n9dfbdf62f32137370aeef24ac71a7612def5f00072f452ac76418aac3d476864  tests/test_m4_g1_04_live.py\nbfa79759984e21e32827e10e46833744417d9df18be96e1e72af006d00a7b71f  tests/test_m4_stage1_artifact.py\nf188d9281309134cdb8d70a1dc4c199f210e0523dfa16c86ddcc162631cdeea6  tests/test_migration_inventory.py\n01f249b63e86be895fbb4864cbba65bf679cff0937ec090c1b0341ee665c7a47  tests/test_migrations_populated.py\nfc3790ddf919a5b085746d3a375d0f42495f989e949572da52f7a94c248de2eb  tests/test_monkeypatch_targets_are_live.py\nda4c368a35b6e094536b92cdf6c98d637e17a5f4f014cca81bb20ae2880bc0bf  tests/test_mutation_harness.py\n5cfb826a41882041cb84a82a6950de8290216f1eea8e7293fb5726aaf9fdd671  tests/test_openrouter_free_only.py\n96ff52d68f3803f5a8511558ab7595c599c9fef3ab79ff30279641bbc5bd25b8  tests/test_paper_run.py\n20bc22ee2be5682f7d9fd1c04821d486beba5af1cca87075d4e90e967f9fb97c  tests/test_pins.py\nce8d878f16abe5cf76f74c0a95caedcac9a5bbb6525dc0e29830931dd19c10ed  tests/test_policy.py\nb6bc6f77afcb5e0b51367ad481b79251896feef243578889c4df44aa32dd2c8f  tests/test_preconditions.py\nd52e3598f901fd21995f80181a772b6dbbc90940625dff7cab8c98abe45d44dc  tests/test_protected.py\n0478c0d621dd95e9b51929a21f643c507b9452bfaf78b7bf89d325a33c2a3307  tests/test_quota.py\n30ebf8bea9c0ee2b9fd5149dd68c60769cde07366afc5b9c42a24af5218fe696  tests/test_rounds.py\nfd531cedea4a005d39c604f39442c5ac7dd578f4274add27cd0e62e999bc66fa  tests/test_selfbundle.py\n875dca165ae45923f6b04b945d6f8314ab21fcc065bbc9168a2ddd83b056964a  tests/test_state_and_artifacts.py\n84d1f7160c4e662ed56b8540a07fcb524ee1042c75e11c79495039ff2f320898  tests/test_state_guards.py\nf4cf49db4e9cb91b80e4f5a0b74c21cf09ad8c3de11d8400c37f46058d172920  tests/test_takeover.py\nd44e9aabbf57cb5e454c600772fd64708022adfc0b089ad5806c016dc048940a  tests/test_terms.py\n140c9d189e47c218d9995e81bdea39ced51fa9e0130664e6074104ad219e83ac  tests/test_thresholds.py\n0974d80a79d27771aed1915de3dbc4741ea36b2871793476084909cc547c7f03  tests/test_tooling_identity.py\ndc83391c43a4807c572565e4936ec6bb2fd3245ebc3180e299a9032d6914b625  tests/test_workflow_validator.py\n6fe1d7144a2265a585a5933b87fe9afd962056fb302145a3d5e535522c0ad13f  tests/wire_harness.py\n6ee8bbdd85a3f179eafef7e93267fa1c2f393d1acb0154bd2cca1f81243b1634  var/followup/chain.py\n0cdabf6e6171f3fb760342504e2629bf5e859c6ecd429fd73c585e92eaffe03d  var/followup/check_gate_artifacts.py\ndcd86a23b626d44198c6d39a1449d174be0c0dfae94579a6fcfec1475cd877f6  var/followup/fix_plant_script.py\n6807ce51b7983b7606ea7085f00960fb1c253bf4ecc14958f8eec0732ebd8efd  var/followup/fix_tests.py\n997f9d3d40c53b34a30abe5ad27f43b0a03f9bca4bf0ec653435f54f4d832a12  var/followup/gates_merge.py\n4a0fc80c6128d3bc6b6d173bebe3fad69e62b0407405f3c7680a06d76571ea01  var/followup/old_gates_merge.py\ndac2e16851bfabc32145b832746fcc27b0deb05f41071108fb4993eca595ed02  var/followup/patch_resume.py\n01261db98c28571bbc6435606f73babf5042f0c873a4f62181321429f7079856  var/followup/patch_resume2.py\n8abdf4cd34efd016468cf481557e4e164be3dd08f8353dcb613a7ffcf7103a6d  var/followup/patch_resume_tests.py\nb5ba0712007ff6ab80c3761fb9c5eb433d84a06f1dbd66a83426fc9b82f62f35  var/followup/patch_resume_tests2.py\nbfb3b161951624f3a7cb6b2c01ddd8cecd282c1db80310bd7cfdd70b8c509f58  var/followup/plants_all.py\n30caaebcbe2bea31f595d4a1ac5709955d47bbaac4fae094ec5fd5591027c0df  var/followup/restore_and_fix.py\n4dcf0391c2430b7435bfecbd4b51f0dcdf9f83068477320818da59d9b5fb0077  var/followup/resume_plants.py\nf5199cd305d0cab223850faed81364d5c240a6bde64813206c47a20a78682c23  var/followup/split_plants.py\n",
   "operations": {
     "battery-measurement": {
       "entry_points": [
@@ -120,36 +172,62 @@
         "tests/canary_harness.py",
         "tests/canary_worker.py",
         "tests/conftest.py",
+        "tests/fixtures/m3/toy-pack/tool.py",
+        "tests/fixtures/m3/v1-pack/gates/check.py",
+        "tests/fixtures/m3/v1-pack/pack.py",
         "tests/mutation/run_mutations.py",
         "tests/support42.py",
         "tests/test_activation.py",
         "tests/test_adapters.py",
         "tests/test_ambiguous_attempt.py",
+        "tests/test_automated_reviewer.py",
+        "tests/test_baseline_is_recorded.py",
         "tests/test_battery_resume_run.py",
         "tests/test_battery_run.py",
         "tests/test_battery_split_suite.py",
+        "tests/test_brief_is_an_input.py",
+        "tests/test_browser_worker.py",
         "tests/test_bundles_and_review.py",
         "tests/test_catalog_extraction.py",
+        "tests/test_checklist_coverage.py",
         "tests/test_checklist_evidence.py",
         "tests/test_claims_gate.py",
+        "tests/test_cli_fresh_database.py",
         "tests/test_conformance.py",
+        "tests/test_critic_is_recorded_without_a_call.py",
         "tests/test_d37.py",
         "tests/test_d38.py",
         "tests/test_d43.py",
         "tests/test_d44.py",
+        "tests/test_data_class_parser.py",
         "tests/test_db_and_invariants.py",
         "tests/test_digest_definition.py",
+        "tests/test_empty_content_usage.py",
         "tests/test_evidence_immutability.py",
+        "tests/test_extract_catalog_guard.py",
         "tests/test_fixtures.py",
+        "tests/test_gate_cluster_provision.py",
         "tests/test_gate_set.py",
         "tests/test_golden_map.py",
         "tests/test_inspection_fails_closed.py",
         "tests/test_kill_matrix.py",
         "tests/test_m0_docs.py",
+        "tests/test_m2_activation_pair.py",
+        "tests/test_m2_activation_terms.py",
+        "tests/test_m2_bakeoff.py",
+        "tests/test_m2_breaker.py",
+        "tests/test_m2_capture.py",
+        "tests/test_m2_egress_allowlist.py",
+        "tests/test_m2_gemini_implemented_only.py",
+        "tests/test_m2_row_state.py",
+        "tests/test_m2_stage.py",
         "tests/test_m2_step10_execution_path.py",
+        "tests/test_m2_step10_provider_config.py",
         "tests/test_m2_step10_provider_rows.py",
         "tests/test_m2_step10_signature_contract.py",
+        "tests/test_m2_step11_provider_evidence.py",
         "tests/test_m2_step1_schema.py",
+        "tests/test_m2_step2_adapter_boundary.py",
         "tests/test_m2_step5_routing.py",
         "tests/test_m2_step5_transport_boundary.py",
         "tests/test_m2_step6_chaos.py",
@@ -161,15 +239,29 @@
         "tests/test_m2_step6_prompt_budget.py",
         "tests/test_m2_step6_prompt_reduction.py",
         "tests/test_m2_step6_quota_boundary.py",
+        "tests/test_m2_step6_real_provider_bodies.py",
         "tests/test_m2_step6_reduced_run.py",
         "tests/test_m2_step6_retry_persistence.py",
         "tests/test_m2_step7_canary.py",
         "tests/test_m2_step7_capacity.py",
         "tests/test_m2_step8_context_budget.py",
         "tests/test_m2_step9_deviation_provenance.py",
+        "tests/test_m2_terms_revision.py",
+        "tests/test_m3_gate_parsers.py",
+        "tests/test_m3_gate_sandbox.py",
+        "tests/test_m3_live_gates.py",
+        "tests/test_m3_pack_contract.py",
+        "tests/test_m4_g1_01_live.py",
+        "tests/test_m4_g1_01_validator.py",
+        "tests/test_m4_g1_02_live.py",
+        "tests/test_m4_g1_03_live.py",
+        "tests/test_m4_g1_04_live.py",
+        "tests/test_m4_stage1_artifact.py",
         "tests/test_migration_inventory.py",
         "tests/test_migrations_populated.py",
+        "tests/test_monkeypatch_targets_are_live.py",
         "tests/test_mutation_harness.py",
+        "tests/test_openrouter_free_only.py",
         "tests/test_paper_run.py",
         "tests/test_pins.py",
         "tests/test_policy.py",
@@ -194,40 +286,68 @@
       ],
       "paths": [
         "scripts/m1_battery_run.py",
+        "scripts/m2_capture.py",
+        "scripts/m2_row_state.py",
         "src/pipe/selfbundle.py",
         "tests/canary_harness.py",
         "tests/canary_worker.py",
         "tests/conftest.py",
+        "tests/fixtures/m3/toy-pack/tool.py",
+        "tests/fixtures/m3/v1-pack/gates/check.py",
+        "tests/fixtures/m3/v1-pack/pack.py",
         "tests/mutation/run_mutations.py",
         "tests/support42.py",
         "tests/test_activation.py",
         "tests/test_adapters.py",
         "tests/test_ambiguous_attempt.py",
+        "tests/test_automated_reviewer.py",
+        "tests/test_baseline_is_recorded.py",
         "tests/test_battery_resume_run.py",
         "tests/test_battery_run.py",
         "tests/test_battery_split_suite.py",
+        "tests/test_brief_is_an_input.py",
+        "tests/test_browser_worker.py",
         "tests/test_bundles_and_review.py",
         "tests/test_catalog_extraction.py",
+        "tests/test_checklist_coverage.py",
         "tests/test_checklist_evidence.py",
         "tests/test_claims_gate.py",
+        "tests/test_cli_fresh_database.py",
         "tests/test_conformance.py",
+        "tests/test_critic_is_recorded_without_a_call.py",
         "tests/test_d37.py",
         "tests/test_d38.py",
         "tests/test_d43.py",
         "tests/test_d44.py",
+        "tests/test_data_class_parser.py",
         "tests/test_db_and_invariants.py",
         "tests/test_digest_definition.py",
+        "tests/test_empty_content_usage.py",
         "tests/test_evidence_immutability.py",
+        "tests/test_extract_catalog_guard.py",
         "tests/test_fixtures.py",
+        "tests/test_gate_cluster_provision.py",
         "tests/test_gate_set.py",
         "tests/test_golden_map.py",
         "tests/test_inspection_fails_closed.py",
         "tests/test_kill_matrix.py",
         "tests/test_m0_docs.py",
+        "tests/test_m2_activation_pair.py",
+        "tests/test_m2_activation_terms.py",
+        "tests/test_m2_bakeoff.py",
+        "tests/test_m2_breaker.py",
+        "tests/test_m2_capture.py",
+        "tests/test_m2_egress_allowlist.py",
+        "tests/test_m2_gemini_implemented_only.py",
+        "tests/test_m2_row_state.py",
+        "tests/test_m2_stage.py",
         "tests/test_m2_step10_execution_path.py",
+        "tests/test_m2_step10_provider_config.py",
         "tests/test_m2_step10_provider_rows.py",
         "tests/test_m2_step10_signature_contract.py",
+        "tests/test_m2_step11_provider_evidence.py",
         "tests/test_m2_step1_schema.py",
+        "tests/test_m2_step2_adapter_boundary.py",
         "tests/test_m2_step5_routing.py",
         "tests/test_m2_step5_transport_boundary.py",
         "tests/test_m2_step6_chaos.py",
@@ -239,15 +359,29 @@
         "tests/test_m2_step6_prompt_budget.py",
         "tests/test_m2_step6_prompt_reduction.py",
         "tests/test_m2_step6_quota_boundary.py",
+        "tests/test_m2_step6_real_provider_bodies.py",
         "tests/test_m2_step6_reduced_run.py",
         "tests/test_m2_step6_retry_persistence.py",
         "tests/test_m2_step7_canary.py",
         "tests/test_m2_step7_capacity.py",
         "tests/test_m2_step8_context_budget.py",
         "tests/test_m2_step9_deviation_provenance.py",
+        "tests/test_m2_terms_revision.py",
+        "tests/test_m3_gate_parsers.py",
+        "tests/test_m3_gate_sandbox.py",
+        "tests/test_m3_live_gates.py",
+        "tests/test_m3_pack_contract.py",
+        "tests/test_m4_g1_01_live.py",
+        "tests/test_m4_g1_01_validator.py",
+        "tests/test_m4_g1_02_live.py",
+        "tests/test_m4_g1_03_live.py",
+        "tests/test_m4_g1_04_live.py",
+        "tests/test_m4_stage1_artifact.py",
         "tests/test_migration_inventory.py",
         "tests/test_migrations_populated.py",
+        "tests/test_monkeypatch_targets_are_live.py",
         "tests/test_mutation_harness.py",
+        "tests/test_openrouter_free_only.py",
         "tests/test_paper_run.py",
         "tests/test_pins.py",
         "tests/test_policy.py",
@@ -265,8 +399,8 @@
         "tests/test_workflow_validator.py",
         "tests/wire_harness.py"
       ],
-      "file_count": 71,
-      "digest": "e37af03a06de44408104aef11b3408b5824ce4e4e80459fb51826cf840d1b7f8",
+      "file_count": 113,
+      "digest": "6f4bcaded38b49ba14a6a75b4d3b076d3e0f4ec1102593e50ba2e96709ee8c09",
       "externals": {
         "psycopg": "3.3.9",
         "pytest": "9.2.0",
@@ -276,13 +410,13 @@
       "external_inputs": [
         {
           "path": "var/delta/checklist-run.txt",
-          "sha256": "58b599ac1f7b28eff9abde2b63ad4425b769b496eb7b8de96986415dfa80dc01",
-          "bytes": 41
+          "sha256": "9168082ed8cf0fe2f17e8d29fddf5dd4067f2f466e97b1e57cbb2ef70c1f2fe1",
+          "bytes": 35
         },
         {
           "path": "fixtures/m1_checklist.json",
-          "sha256": "6264433638509b605f6e4411ce17e1e29a8f58c3994747930c8b0762e41bd6d0",
-          "bytes": 4177
+          "sha256": "6780b65a3f9fe5eaf089650c51ca8ea54500773fda72151d004b256fa9e87e64",
+          "bytes": 5117
         }
       ],
       "source_inputs": [
@@ -292,19 +426,23 @@
         },
         {
           "path": "src/pipe/activation.py",
-          "sha256": "2a05517488e8654e99686d321f8887ca0d56765f90fb86dcd84799cba8487bbb"
+          "sha256": "a5b3635d5c798a5a9886a84d9670e90ce1230ee0ab62b9fdede6a8270dc4093a"
         },
         {
           "path": "src/pipe/adapters/__init__.py",
-          "sha256": "181bbc1aef465b940c6385c7b3b8681fd987edf53d9abe12b0a4e6d49f2809ef"
+          "sha256": "b1e540707d1f71cbe6a3ec19b6b4ece3696e3d47ebc647c52ca6919c369698df"
         },
         {
           "path": "src/pipe/adapters/base.py",
-          "sha256": "3f16809631e83b13ffa4f72fe1f2c5a1ed5b50f4197559a8c2f009eadc0579d6"
+          "sha256": "0d3b4c00c3399d00257fea5e9671ebe370be98d61e5dfc7be8aab48bd1c2cc52"
+        },
+        {
+          "path": "src/pipe/adapters/browser.py",
+          "sha256": "a187b84be989223dacb603410cac3855dea2729bd78bb5eaf157c0c83ec8c01d"
         },
         {
           "path": "src/pipe/adapters/gemini.py",
-          "sha256": "d2fd04c2c47fbf7955804905a043216e5b3ad1bf7149687d22df66b9ed57818d"
+          "sha256": "a72ddbe8094d06634030341b86f7612e69ca998fa043d3b6eb9398c141e72d61"
         },
         {
           "path": "src/pipe/adapters/groq.py",
@@ -312,7 +450,7 @@
         },
         {
           "path": "src/pipe/adapters/openai_shape.py",
-          "sha256": "1fda8df22b81d7b6eb7b70c30c3025f45471aab2210166bb99fc3b7108a1b4bb"
+          "sha256": "b4b45d03fd3936095bc8a317f5d3ea737e3a24dcdb258c39da00efdfe6b9864e"
         },
         {
           "path": "src/pipe/adapters/openrouter.py",
@@ -320,7 +458,7 @@
         },
         {
           "path": "src/pipe/adapters/transport.py",
-          "sha256": "b81da3e1d0829316b0a4c235740d1828f0d5706b0958731be620240245c8226d"
+          "sha256": "a134bd0d1fbca096491b6c3c133e90fcae63f160a0c92d8d038c651982b7df62"
         },
         {
           "path": "src/pipe/artifacts.py",
@@ -328,11 +466,27 @@
         },
         {
           "path": "src/pipe/attempts.py",
-          "sha256": "21cc87ebc460ce295ec2b81104a1f993a5b1ddb5ec251c8da20e3a9d036218ad"
+          "sha256": "10cfeed2b92dea6516b0623504600a08bc4d8ef844e673735bd36db3e1e04700"
+        },
+        {
+          "path": "src/pipe/bakeoff.py",
+          "sha256": "de9b31987812ed30311a803d4d46444628c4a5b247a4c628026141ef57e27b06"
+        },
+        {
+          "path": "src/pipe/breaker.py",
+          "sha256": "cbbfa4a40e2b7990443042c44d121b8a45154029f3ac5ca95bc6292f3a483409"
+        },
+        {
+          "path": "src/pipe/budget.py",
+          "sha256": "204d9269537634cef24b12d17de8e7b548488d3e4c0134a43cebbaeec16429f5"
         },
         {
           "path": "src/pipe/bundles.py",
-          "sha256": "fafed6d16d03ab07acedb7107db592775ea059c5d4dfd08eda93dd9db5784109"
+          "sha256": "7414feb03ccbcca11690f7a1e29bf60528edc2bb535222b09ef99decdb13a15e"
+        },
+        {
+          "path": "src/pipe/canary.py",
+          "sha256": "4cbe7dc57977f8c02be84e78549e4abb70f9076757fd4ecf35cb0014444f0a82"
         },
         {
           "path": "src/pipe/changes.py",
@@ -340,7 +494,7 @@
         },
         {
           "path": "src/pipe/cli.py",
-          "sha256": "f55f6a4458de934ea2404be0b86ffbfdfbd0f9233d167657a30e50be4543be00"
+          "sha256": "1550e2d66750c96f79737a5628a5641603f5646abe45c6a6b2ee7a40b7c55461"
         },
         {
           "path": "src/pipe/context.py",
@@ -349,6 +503,10 @@
         {
           "path": "src/pipe/db.py",
           "sha256": "5be71e297ead36cfc4aa71405b406b5c4f7363abfc5f1781ae744356e9674e02"
+        },
+        {
+          "path": "src/pipe/egress.py",
+          "sha256": "5a1985a0b66a3ef6b9c2d09540421be81fb657c4136654ce028aa1062d5b0360"
         },
         {
           "path": "src/pipe/eligibility.py",
@@ -360,15 +518,27 @@
         },
         {
           "path": "src/pipe/execution.py",
-          "sha256": "6d1fb36bc622f956eaa6b48662494ffd170e650de3aea7b4c33dbc7264c25087"
+          "sha256": "6a2b8543afdea01a64431184c58b1141e3839c003f445118c4270bdf41151c46"
         },
         {
           "path": "src/pipe/failures.py",
-          "sha256": "b74887302b994889bba40fe4e23c8e160b13d37a6e99c767c079e8a2d0a18160"
+          "sha256": "99911863c844fa91fa6dece3c3633e838422429d9a9710650a834a630e06ddc7"
+        },
+        {
+          "path": "src/pipe/gate_execution.py",
+          "sha256": "4d2ab5e07ee3eaf2e35524bff885bd89ac7b24f947ebadfc881077aa618032e7"
+        },
+        {
+          "path": "src/pipe/gate_parsers.py",
+          "sha256": "caf8caf9cfa3b1e29dbc4733ad2f1622a4ae768b64093ac73ef502e2e4dce4a9"
+        },
+        {
+          "path": "src/pipe/gate_sandbox.py",
+          "sha256": "c0d90dd621dbf4860307eb853c399b6bcea168116969f73337ff7c238c513475"
         },
         {
           "path": "src/pipe/gates.py",
-          "sha256": "a3d6210f89dd74513125669f25d22f665d2d2af82f894c8acaf94c02f74344c5"
+          "sha256": "f604e39e756ce1e9a8294eba1ce486a4cdf60b2254cf56ff844e02760a543899"
         },
         {
           "path": "src/pipe/hashing.py",
@@ -383,6 +553,22 @@
           "sha256": "b9d35fca953bcc7c40eade0527f7ea61369b06c44e02562480cdb06772884940"
         },
         {
+          "path": "src/pipe/live_gates.py",
+          "sha256": "a0f9098d6363c0cd2c35d63ee7c5a2970190d66a4991dd14958d174eff1ddadf"
+        },
+        {
+          "path": "src/pipe/m2_scope.py",
+          "sha256": "58ceb8da104193df06bed5137e2810a5ab0c61e125858b79088e33a59dc75221"
+        },
+        {
+          "path": "src/pipe/m2rows.py",
+          "sha256": "09eeb7a3d51c4546cb01e77371607a2d5fac4a51410393cb19b1a9c7c406c3a6"
+        },
+        {
+          "path": "src/pipe/m2stage.py",
+          "sha256": "dd9b12f0b51298b473dcef8ef4431234604ee88f4079afd66b8e86087e85c863"
+        },
+        {
           "path": "src/pipe/migrate.py",
           "sha256": "a4ce663888bd5f252faa18c20044e75edb223c653c3ad574595bfde5a17c119e"
         },
@@ -391,52 +577,64 @@
           "sha256": "554b1e2917b42ed698e7cd8818e111499c94ba6fbe2d851682290c491089594d"
         },
         {
+          "path": "src/pipe/pack_gates.py",
+          "sha256": "040cd0394e720df5c2a6a5941f1b3011fe2de697274418e40d0186b6a54b26a0"
+        },
+        {
+          "path": "src/pipe/pack_manifest.py",
+          "sha256": "24bad81e888a056073329633097841b4070a12ecfe0864bc164233daa5cf8636"
+        },
+        {
           "path": "src/pipe/paperrun.py",
-          "sha256": "abfa1d01b0f09c4a129b9a6c5f0cf0fcb4c5bb56b3dc8a41f2735daa541ba9f3"
+          "sha256": "f481fde5a957d00b364e1fbe00c9bcc7a99a3f92e741bd58212524817ea1f447"
         },
         {
           "path": "src/pipe/paths.py",
           "sha256": "78543af86d6181e38427fe461d44390c829e541cd52fe8fa8d1709ca9ae71b7e"
         },
         {
+          "path": "src/pipe/pgvalues.py",
+          "sha256": "72bf313580b9851f6746eb058c59fa9cf0c2be7aaf568bb0058f95848c9bed2c"
+        },
+        {
           "path": "src/pipe/pins.py",
-          "sha256": "4bd221ff2a582c59017e541d6d4de6912dff9e99596591c3bae795737259e300"
+          "sha256": "25593e7c82cb6eaf37a0f11f531ef0c025bcee70b035596008fbb0f9b743f46b"
         },
         {
           "path": "src/pipe/policy.py",
-          "sha256": "8f3b8bbde471219be207171f6c1b8087008eeb80814dffab908a70b4ae678a36"
+          "sha256": "b60d38d54e124ea2aa118c31ca79a9410c9c7d358320fa81c52350fd4f4f0c98"
         },
         {
           "path": "src/pipe/projects.py",
-          "sha256": "afb10488292bad16cbae14186c03ca7ddf3357174fbc6cd927f0251cb507ae5c"
+          "sha256": "e8c141901a65eb6f690a20344277bc0e63c6937c7247dc70f015b79d5dde2506"
         },
         {
           "path": "src/pipe/prompt.py",
-          "sha256": "c64d79825cf60c85372d14f481515fe3d2962e937637090f94dd540109d35594"
+          "sha256": "1a2af2a7d0a4640f5b0cb48b25759c6e242493f3d086a514f3e9be3e17d90450"
         },
         {
           "path": "src/pipe/protected.py",
-          "sha256": "3305e33c403cb97641938c251e33ac3cc8e404105b046b328bec0535f7b9f90f"
+          "sha256": "c5a9859f5c3cb772031e5bf97cb53edc2ea262306085ae31cf34d131d1d7417e"
         },
         {
           "path": "src/pipe/quota.py",
-          "sha256": "4f1b4b9612777a76d1cfde0ead5ab6a84729fbfa5927b72d90753cd477d7e330"
+          "sha256": "cd10c6f3a1fe1d81056d598062457f53e7ef3998f5c0c9900e3343fba11e200e"
         },
         {
           "path": "src/pipe/registry.py",
-          "sha256": "95a10ec7edf8bfd13566ae29908988ade75e40972546fa3fe1857ba1b5634f4f"
+          "sha256": "d3953449c832287c93094b3ec66cd242ba53afd1f0e7e94a4ddee13e28e1396c"
         },
         {
           "path": "src/pipe/repair.py",
-          "sha256": "2090a65cf56106e90cfa0a7be469cfd9fa508388a1d1c3795b24a663340b93b0"
+          "sha256": "76300e78535dcc98a86faa9656b3ab3ef93a6aa6a81cde61250e366acdf09dc4"
         },
         {
           "path": "src/pipe/review.py",
-          "sha256": "b20d9be6d1359beea794604bd847bd2ff4f5055c8568fe331d5e1cdcb505ebce"
+          "sha256": "15711afd9d4cad73a51778a7379d87bedf4fb645eb3c94ba1d297abf8d34e4cd"
         },
         {
           "path": "src/pipe/routed_call.py",
-          "sha256": "40530efd97633f9467a3b94dd76a4f189e4dcc441d9daafff3b9b90fd111f658"
+          "sha256": "91213590adaaa48ef5f0458b193102de9f3d7c046ea671fa4f04058e47ca2490"
         },
         {
           "path": "src/pipe/router.py",
@@ -444,11 +642,19 @@
         },
         {
           "path": "src/pipe/runner.py",
-          "sha256": "aeaaff671f949f63442fbe0ec79b49d05112f20e6ea3e551d74d96af681800bd"
+          "sha256": "6005e13cff8408868d89de2b5995711471a927fa1a460531aa04dc2d6c894080"
+        },
+        {
+          "path": "src/pipe/secrets.py",
+          "sha256": "4119a02d8050fe965266f661bf030cb762a54d9675c7e15f7575876a3348551c"
+        },
+        {
+          "path": "src/pipe/stage_gates.py",
+          "sha256": "982b3155f31661f020f1fcf2a93e13cbb5cb897d6c3a6d03f94fa0e82f78ddbe"
         },
         {
           "path": "src/pipe/state.py",
-          "sha256": "aba107999e2f02bfff21b0671c81a97010c9ee67e81cea30b7c81697f5d3e88d"
+          "sha256": "12515a4b2040b2b0c0dcc38f2d4f79ccdeaffc5be658105485e7bfd4f52c07e2"
         },
         {
           "path": "src/pipe/store.py",
@@ -460,7 +666,11 @@
         },
         {
           "path": "src/pipe/terms.py",
-          "sha256": "939046fcac6efc94f58e2aee4bf832806dc49bc87a451c5768738eef0c74f924"
+          "sha256": "b5e0c030529eaf70074fc316af223bc6a32ceb4e946cfe731016465d50a8c7e8"
+        },
+        {
+          "path": "src/pipe/usability.py",
+          "sha256": "a7041fa633e0605ee2cb6f01065f312ef23003bf5de8252389b1118ddc81cb0c"
         }
       ],
       "reads": [
@@ -474,36 +684,62 @@
         "tests/canary_harness.py",
         "tests/canary_worker.py",
         "tests/conftest.py",
+        "tests/fixtures/m3/toy-pack/tool.py",
+        "tests/fixtures/m3/v1-pack/gates/check.py",
+        "tests/fixtures/m3/v1-pack/pack.py",
         "tests/mutation/run_mutations.py",
         "tests/support42.py",
         "tests/test_activation.py",
         "tests/test_adapters.py",
         "tests/test_ambiguous_attempt.py",
+        "tests/test_automated_reviewer.py",
+        "tests/test_baseline_is_recorded.py",
         "tests/test_battery_resume_run.py",
         "tests/test_battery_run.py",
         "tests/test_battery_split_suite.py",
+        "tests/test_brief_is_an_input.py",
+        "tests/test_browser_worker.py",
         "tests/test_bundles_and_review.py",
         "tests/test_catalog_extraction.py",
+        "tests/test_checklist_coverage.py",
         "tests/test_checklist_evidence.py",
         "tests/test_claims_gate.py",
+        "tests/test_cli_fresh_database.py",
         "tests/test_conformance.py",
+        "tests/test_critic_is_recorded_without_a_call.py",
         "tests/test_d37.py",
         "tests/test_d38.py",
         "tests/test_d43.py",
         "tests/test_d44.py",
+        "tests/test_data_class_parser.py",
         "tests/test_db_and_invariants.py",
         "tests/test_digest_definition.py",
+        "tests/test_empty_content_usage.py",
         "tests/test_evidence_immutability.py",
+        "tests/test_extract_catalog_guard.py",
         "tests/test_fixtures.py",
+        "tests/test_gate_cluster_provision.py",
         "tests/test_gate_set.py",
         "tests/test_golden_map.py",
         "tests/test_inspection_fails_closed.py",
         "tests/test_kill_matrix.py",
         "tests/test_m0_docs.py",
+        "tests/test_m2_activation_pair.py",
+        "tests/test_m2_activation_terms.py",
+        "tests/test_m2_bakeoff.py",
+        "tests/test_m2_breaker.py",
+        "tests/test_m2_capture.py",
+        "tests/test_m2_egress_allowlist.py",
+        "tests/test_m2_gemini_implemented_only.py",
+        "tests/test_m2_row_state.py",
+        "tests/test_m2_stage.py",
         "tests/test_m2_step10_execution_path.py",
+        "tests/test_m2_step10_provider_config.py",
         "tests/test_m2_step10_provider_rows.py",
         "tests/test_m2_step10_signature_contract.py",
+        "tests/test_m2_step11_provider_evidence.py",
         "tests/test_m2_step1_schema.py",
+        "tests/test_m2_step2_adapter_boundary.py",
         "tests/test_m2_step5_routing.py",
         "tests/test_m2_step5_transport_boundary.py",
         "tests/test_m2_step6_chaos.py",
@@ -515,15 +751,29 @@
         "tests/test_m2_step6_prompt_budget.py",
         "tests/test_m2_step6_prompt_reduction.py",
         "tests/test_m2_step6_quota_boundary.py",
+        "tests/test_m2_step6_real_provider_bodies.py",
         "tests/test_m2_step6_reduced_run.py",
         "tests/test_m2_step6_retry_persistence.py",
         "tests/test_m2_step7_canary.py",
         "tests/test_m2_step7_capacity.py",
         "tests/test_m2_step8_context_budget.py",
         "tests/test_m2_step9_deviation_provenance.py",
+        "tests/test_m2_terms_revision.py",
+        "tests/test_m3_gate_parsers.py",
+        "tests/test_m3_gate_sandbox.py",
+        "tests/test_m3_live_gates.py",
+        "tests/test_m3_pack_contract.py",
+        "tests/test_m4_g1_01_live.py",
+        "tests/test_m4_g1_01_validator.py",
+        "tests/test_m4_g1_02_live.py",
+        "tests/test_m4_g1_03_live.py",
+        "tests/test_m4_g1_04_live.py",
+        "tests/test_m4_stage1_artifact.py",
         "tests/test_migration_inventory.py",
         "tests/test_migrations_populated.py",
+        "tests/test_monkeypatch_targets_are_live.py",
         "tests/test_mutation_harness.py",
+        "tests/test_openrouter_free_only.py",
         "tests/test_paper_run.py",
         "tests/test_pins.py",
         "tests/test_policy.py",
@@ -547,40 +797,68 @@
         "tests"
       ],
       "paths": [
+        "scripts/m2_capture.py",
+        "scripts/m2_row_state.py",
         "src/pipe/selfbundle.py",
         "tests/canary_harness.py",
         "tests/canary_worker.py",
         "tests/conftest.py",
+        "tests/fixtures/m3/toy-pack/tool.py",
+        "tests/fixtures/m3/v1-pack/gates/check.py",
+        "tests/fixtures/m3/v1-pack/pack.py",
         "tests/mutation/run_mutations.py",
         "tests/support42.py",
         "tests/test_activation.py",
         "tests/test_adapters.py",
         "tests/test_ambiguous_attempt.py",
+        "tests/test_automated_reviewer.py",
+        "tests/test_baseline_is_recorded.py",
         "tests/test_battery_resume_run.py",
         "tests/test_battery_run.py",
         "tests/test_battery_split_suite.py",
+        "tests/test_brief_is_an_input.py",
+        "tests/test_browser_worker.py",
         "tests/test_bundles_and_review.py",
         "tests/test_catalog_extraction.py",
+        "tests/test_checklist_coverage.py",
         "tests/test_checklist_evidence.py",
         "tests/test_claims_gate.py",
+        "tests/test_cli_fresh_database.py",
         "tests/test_conformance.py",
+        "tests/test_critic_is_recorded_without_a_call.py",
         "tests/test_d37.py",
         "tests/test_d38.py",
         "tests/test_d43.py",
         "tests/test_d44.py",
+        "tests/test_data_class_parser.py",
         "tests/test_db_and_invariants.py",
         "tests/test_digest_definition.py",
+        "tests/test_empty_content_usage.py",
         "tests/test_evidence_immutability.py",
+        "tests/test_extract_catalog_guard.py",
         "tests/test_fixtures.py",
+        "tests/test_gate_cluster_provision.py",
         "tests/test_gate_set.py",
         "tests/test_golden_map.py",
         "tests/test_inspection_fails_closed.py",
         "tests/test_kill_matrix.py",
         "tests/test_m0_docs.py",
+        "tests/test_m2_activation_pair.py",
+        "tests/test_m2_activation_terms.py",
+        "tests/test_m2_bakeoff.py",
+        "tests/test_m2_breaker.py",
+        "tests/test_m2_capture.py",
+        "tests/test_m2_egress_allowlist.py",
+        "tests/test_m2_gemini_implemented_only.py",
+        "tests/test_m2_row_state.py",
+        "tests/test_m2_stage.py",
         "tests/test_m2_step10_execution_path.py",
+        "tests/test_m2_step10_provider_config.py",
         "tests/test_m2_step10_provider_rows.py",
         "tests/test_m2_step10_signature_contract.py",
+        "tests/test_m2_step11_provider_evidence.py",
         "tests/test_m2_step1_schema.py",
+        "tests/test_m2_step2_adapter_boundary.py",
         "tests/test_m2_step5_routing.py",
         "tests/test_m2_step5_transport_boundary.py",
         "tests/test_m2_step6_chaos.py",
@@ -592,15 +870,29 @@
         "tests/test_m2_step6_prompt_budget.py",
         "tests/test_m2_step6_prompt_reduction.py",
         "tests/test_m2_step6_quota_boundary.py",
+        "tests/test_m2_step6_real_provider_bodies.py",
         "tests/test_m2_step6_reduced_run.py",
         "tests/test_m2_step6_retry_persistence.py",
         "tests/test_m2_step7_canary.py",
         "tests/test_m2_step7_capacity.py",
         "tests/test_m2_step8_context_budget.py",
         "tests/test_m2_step9_deviation_provenance.py",
+        "tests/test_m2_terms_revision.py",
+        "tests/test_m3_gate_parsers.py",
+        "tests/test_m3_gate_sandbox.py",
+        "tests/test_m3_live_gates.py",
+        "tests/test_m3_pack_contract.py",
+        "tests/test_m4_g1_01_live.py",
+        "tests/test_m4_g1_01_validator.py",
+        "tests/test_m4_g1_02_live.py",
+        "tests/test_m4_g1_03_live.py",
+        "tests/test_m4_g1_04_live.py",
+        "tests/test_m4_stage1_artifact.py",
         "tests/test_migration_inventory.py",
         "tests/test_migrations_populated.py",
+        "tests/test_monkeypatch_targets_are_live.py",
         "tests/test_mutation_harness.py",
+        "tests/test_openrouter_free_only.py",
         "tests/test_paper_run.py",
         "tests/test_pins.py",
         "tests/test_policy.py",
@@ -619,8 +911,8 @@
         "tests/wire_harness.py",
         "var/followup/chain.py"
       ],
-      "file_count": 71,
-      "digest": "713699ca9c3f653f25f1ddc5d8614c44f2e40ec1399b117d2c1c2fac263525a7",
+      "file_count": 113,
+      "digest": "86127ecb2fd14f5692c74726dd6b46ef6edc2ab2f3c77648ce6837f7ae65810c",
       "externals": {
         "psycopg": "3.3.9",
         "pytest": "9.2.0",
@@ -640,8 +932,8 @@
         },
         {
           "path": "fixtures/m1_checklist.json",
-          "sha256": "6264433638509b605f6e4411ce17e1e29a8f58c3994747930c8b0762e41bd6d0",
-          "bytes": 4177
+          "sha256": "6780b65a3f9fe5eaf089650c51ca8ea54500773fda72151d004b256fa9e87e64",
+          "bytes": 5117
         }
       ],
       "source_inputs": [
@@ -651,19 +943,23 @@
         },
         {
           "path": "src/pipe/activation.py",
-          "sha256": "2a05517488e8654e99686d321f8887ca0d56765f90fb86dcd84799cba8487bbb"
+          "sha256": "a5b3635d5c798a5a9886a84d9670e90ce1230ee0ab62b9fdede6a8270dc4093a"
         },
         {
           "path": "src/pipe/adapters/__init__.py",
-          "sha256": "181bbc1aef465b940c6385c7b3b8681fd987edf53d9abe12b0a4e6d49f2809ef"
+          "sha256": "b1e540707d1f71cbe6a3ec19b6b4ece3696e3d47ebc647c52ca6919c369698df"
         },
         {
           "path": "src/pipe/adapters/base.py",
-          "sha256": "3f16809631e83b13ffa4f72fe1f2c5a1ed5b50f4197559a8c2f009eadc0579d6"
+          "sha256": "0d3b4c00c3399d00257fea5e9671ebe370be98d61e5dfc7be8aab48bd1c2cc52"
+        },
+        {
+          "path": "src/pipe/adapters/browser.py",
+          "sha256": "a187b84be989223dacb603410cac3855dea2729bd78bb5eaf157c0c83ec8c01d"
         },
         {
           "path": "src/pipe/adapters/gemini.py",
-          "sha256": "d2fd04c2c47fbf7955804905a043216e5b3ad1bf7149687d22df66b9ed57818d"
+          "sha256": "a72ddbe8094d06634030341b86f7612e69ca998fa043d3b6eb9398c141e72d61"
         },
         {
           "path": "src/pipe/adapters/groq.py",
@@ -671,7 +967,7 @@
         },
         {
           "path": "src/pipe/adapters/openai_shape.py",
-          "sha256": "1fda8df22b81d7b6eb7b70c30c3025f45471aab2210166bb99fc3b7108a1b4bb"
+          "sha256": "b4b45d03fd3936095bc8a317f5d3ea737e3a24dcdb258c39da00efdfe6b9864e"
         },
         {
           "path": "src/pipe/adapters/openrouter.py",
@@ -679,7 +975,7 @@
         },
         {
           "path": "src/pipe/adapters/transport.py",
-          "sha256": "b81da3e1d0829316b0a4c235740d1828f0d5706b0958731be620240245c8226d"
+          "sha256": "a134bd0d1fbca096491b6c3c133e90fcae63f160a0c92d8d038c651982b7df62"
         },
         {
           "path": "src/pipe/artifacts.py",
@@ -687,11 +983,27 @@
         },
         {
           "path": "src/pipe/attempts.py",
-          "sha256": "21cc87ebc460ce295ec2b81104a1f993a5b1ddb5ec251c8da20e3a9d036218ad"
+          "sha256": "10cfeed2b92dea6516b0623504600a08bc4d8ef844e673735bd36db3e1e04700"
+        },
+        {
+          "path": "src/pipe/bakeoff.py",
+          "sha256": "de9b31987812ed30311a803d4d46444628c4a5b247a4c628026141ef57e27b06"
+        },
+        {
+          "path": "src/pipe/breaker.py",
+          "sha256": "cbbfa4a40e2b7990443042c44d121b8a45154029f3ac5ca95bc6292f3a483409"
+        },
+        {
+          "path": "src/pipe/budget.py",
+          "sha256": "204d9269537634cef24b12d17de8e7b548488d3e4c0134a43cebbaeec16429f5"
         },
         {
           "path": "src/pipe/bundles.py",
-          "sha256": "fafed6d16d03ab07acedb7107db592775ea059c5d4dfd08eda93dd9db5784109"
+          "sha256": "7414feb03ccbcca11690f7a1e29bf60528edc2bb535222b09ef99decdb13a15e"
+        },
+        {
+          "path": "src/pipe/canary.py",
+          "sha256": "4cbe7dc57977f8c02be84e78549e4abb70f9076757fd4ecf35cb0014444f0a82"
         },
         {
           "path": "src/pipe/changes.py",
@@ -699,7 +1011,7 @@
         },
         {
           "path": "src/pipe/cli.py",
-          "sha256": "f55f6a4458de934ea2404be0b86ffbfdfbd0f9233d167657a30e50be4543be00"
+          "sha256": "1550e2d66750c96f79737a5628a5641603f5646abe45c6a6b2ee7a40b7c55461"
         },
         {
           "path": "src/pipe/context.py",
@@ -708,6 +1020,10 @@
         {
           "path": "src/pipe/db.py",
           "sha256": "5be71e297ead36cfc4aa71405b406b5c4f7363abfc5f1781ae744356e9674e02"
+        },
+        {
+          "path": "src/pipe/egress.py",
+          "sha256": "5a1985a0b66a3ef6b9c2d09540421be81fb657c4136654ce028aa1062d5b0360"
         },
         {
           "path": "src/pipe/eligibility.py",
@@ -719,15 +1035,27 @@
         },
         {
           "path": "src/pipe/execution.py",
-          "sha256": "6d1fb36bc622f956eaa6b48662494ffd170e650de3aea7b4c33dbc7264c25087"
+          "sha256": "6a2b8543afdea01a64431184c58b1141e3839c003f445118c4270bdf41151c46"
         },
         {
           "path": "src/pipe/failures.py",
-          "sha256": "b74887302b994889bba40fe4e23c8e160b13d37a6e99c767c079e8a2d0a18160"
+          "sha256": "99911863c844fa91fa6dece3c3633e838422429d9a9710650a834a630e06ddc7"
+        },
+        {
+          "path": "src/pipe/gate_execution.py",
+          "sha256": "4d2ab5e07ee3eaf2e35524bff885bd89ac7b24f947ebadfc881077aa618032e7"
+        },
+        {
+          "path": "src/pipe/gate_parsers.py",
+          "sha256": "caf8caf9cfa3b1e29dbc4733ad2f1622a4ae768b64093ac73ef502e2e4dce4a9"
+        },
+        {
+          "path": "src/pipe/gate_sandbox.py",
+          "sha256": "c0d90dd621dbf4860307eb853c399b6bcea168116969f73337ff7c238c513475"
         },
         {
           "path": "src/pipe/gates.py",
-          "sha256": "a3d6210f89dd74513125669f25d22f665d2d2af82f894c8acaf94c02f74344c5"
+          "sha256": "f604e39e756ce1e9a8294eba1ce486a4cdf60b2254cf56ff844e02760a543899"
         },
         {
           "path": "src/pipe/hashing.py",
@@ -742,6 +1070,22 @@
           "sha256": "b9d35fca953bcc7c40eade0527f7ea61369b06c44e02562480cdb06772884940"
         },
         {
+          "path": "src/pipe/live_gates.py",
+          "sha256": "a0f9098d6363c0cd2c35d63ee7c5a2970190d66a4991dd14958d174eff1ddadf"
+        },
+        {
+          "path": "src/pipe/m2_scope.py",
+          "sha256": "58ceb8da104193df06bed5137e2810a5ab0c61e125858b79088e33a59dc75221"
+        },
+        {
+          "path": "src/pipe/m2rows.py",
+          "sha256": "09eeb7a3d51c4546cb01e77371607a2d5fac4a51410393cb19b1a9c7c406c3a6"
+        },
+        {
+          "path": "src/pipe/m2stage.py",
+          "sha256": "dd9b12f0b51298b473dcef8ef4431234604ee88f4079afd66b8e86087e85c863"
+        },
+        {
           "path": "src/pipe/migrate.py",
           "sha256": "a4ce663888bd5f252faa18c20044e75edb223c653c3ad574595bfde5a17c119e"
         },
@@ -750,52 +1094,64 @@
           "sha256": "554b1e2917b42ed698e7cd8818e111499c94ba6fbe2d851682290c491089594d"
         },
         {
+          "path": "src/pipe/pack_gates.py",
+          "sha256": "040cd0394e720df5c2a6a5941f1b3011fe2de697274418e40d0186b6a54b26a0"
+        },
+        {
+          "path": "src/pipe/pack_manifest.py",
+          "sha256": "24bad81e888a056073329633097841b4070a12ecfe0864bc164233daa5cf8636"
+        },
+        {
           "path": "src/pipe/paperrun.py",
-          "sha256": "abfa1d01b0f09c4a129b9a6c5f0cf0fcb4c5bb56b3dc8a41f2735daa541ba9f3"
+          "sha256": "f481fde5a957d00b364e1fbe00c9bcc7a99a3f92e741bd58212524817ea1f447"
         },
         {
           "path": "src/pipe/paths.py",
           "sha256": "78543af86d6181e38427fe461d44390c829e541cd52fe8fa8d1709ca9ae71b7e"
         },
         {
+          "path": "src/pipe/pgvalues.py",
+          "sha256": "72bf313580b9851f6746eb058c59fa9cf0c2be7aaf568bb0058f95848c9bed2c"
+        },
+        {
           "path": "src/pipe/pins.py",
-          "sha256": "4bd221ff2a582c59017e541d6d4de6912dff9e99596591c3bae795737259e300"
+          "sha256": "25593e7c82cb6eaf37a0f11f531ef0c025bcee70b035596008fbb0f9b743f46b"
         },
         {
           "path": "src/pipe/policy.py",
-          "sha256": "8f3b8bbde471219be207171f6c1b8087008eeb80814dffab908a70b4ae678a36"
+          "sha256": "b60d38d54e124ea2aa118c31ca79a9410c9c7d358320fa81c52350fd4f4f0c98"
         },
         {
           "path": "src/pipe/projects.py",
-          "sha256": "afb10488292bad16cbae14186c03ca7ddf3357174fbc6cd927f0251cb507ae5c"
+          "sha256": "e8c141901a65eb6f690a20344277bc0e63c6937c7247dc70f015b79d5dde2506"
         },
         {
           "path": "src/pipe/prompt.py",
-          "sha256": "c64d79825cf60c85372d14f481515fe3d2962e937637090f94dd540109d35594"
+          "sha256": "1a2af2a7d0a4640f5b0cb48b25759c6e242493f3d086a514f3e9be3e17d90450"
         },
         {
           "path": "src/pipe/protected.py",
-          "sha256": "3305e33c403cb97641938c251e33ac3cc8e404105b046b328bec0535f7b9f90f"
+          "sha256": "c5a9859f5c3cb772031e5bf97cb53edc2ea262306085ae31cf34d131d1d7417e"
         },
         {
           "path": "src/pipe/quota.py",
-          "sha256": "4f1b4b9612777a76d1cfde0ead5ab6a84729fbfa5927b72d90753cd477d7e330"
+          "sha256": "cd10c6f3a1fe1d81056d598062457f53e7ef3998f5c0c9900e3343fba11e200e"
         },
         {
           "path": "src/pipe/registry.py",
-          "sha256": "95a10ec7edf8bfd13566ae29908988ade75e40972546fa3fe1857ba1b5634f4f"
+          "sha256": "d3953449c832287c93094b3ec66cd242ba53afd1f0e7e94a4ddee13e28e1396c"
         },
         {
           "path": "src/pipe/repair.py",
-          "sha256": "2090a65cf56106e90cfa0a7be469cfd9fa508388a1d1c3795b24a663340b93b0"
+          "sha256": "76300e78535dcc98a86faa9656b3ab3ef93a6aa6a81cde61250e366acdf09dc4"
         },
         {
           "path": "src/pipe/review.py",
-          "sha256": "b20d9be6d1359beea794604bd847bd2ff4f5055c8568fe331d5e1cdcb505ebce"
+          "sha256": "15711afd9d4cad73a51778a7379d87bedf4fb645eb3c94ba1d297abf8d34e4cd"
         },
         {
           "path": "src/pipe/routed_call.py",
-          "sha256": "40530efd97633f9467a3b94dd76a4f189e4dcc441d9daafff3b9b90fd111f658"
+          "sha256": "91213590adaaa48ef5f0458b193102de9f3d7c046ea671fa4f04058e47ca2490"
         },
         {
           "path": "src/pipe/router.py",
@@ -803,11 +1159,19 @@
         },
         {
           "path": "src/pipe/runner.py",
-          "sha256": "aeaaff671f949f63442fbe0ec79b49d05112f20e6ea3e551d74d96af681800bd"
+          "sha256": "6005e13cff8408868d89de2b5995711471a927fa1a460531aa04dc2d6c894080"
+        },
+        {
+          "path": "src/pipe/secrets.py",
+          "sha256": "4119a02d8050fe965266f661bf030cb762a54d9675c7e15f7575876a3348551c"
+        },
+        {
+          "path": "src/pipe/stage_gates.py",
+          "sha256": "982b3155f31661f020f1fcf2a93e13cbb5cb897d6c3a6d03f94fa0e82f78ddbe"
         },
         {
           "path": "src/pipe/state.py",
-          "sha256": "aba107999e2f02bfff21b0671c81a97010c9ee67e81cea30b7c81697f5d3e88d"
+          "sha256": "12515a4b2040b2b0c0dcc38f2d4f79ccdeaffc5be658105485e7bfd4f52c07e2"
         },
         {
           "path": "src/pipe/store.py",
@@ -819,7 +1183,11 @@
         },
         {
           "path": "src/pipe/terms.py",
-          "sha256": "939046fcac6efc94f58e2aee4bf832806dc49bc87a451c5768738eef0c74f924"
+          "sha256": "b5e0c030529eaf70074fc316af223bc6a32ceb4e946cfe731016465d50a8c7e8"
+        },
+        {
+          "path": "src/pipe/usability.py",
+          "sha256": "a7041fa633e0605ee2cb6f01065f312ef23003bf5de8252389b1118ddc81cb0c"
         }
       ],
       "reads": [
@@ -842,7 +1210,7 @@
         "var/followup/gates_merge.py"
       ],
       "file_count": 4,
-      "digest": "8d0c051799cdda3775b66a547d276b4f5f169ca8845ef9e403a6e8b418d0455d",
+      "digest": "f32958e5d05ca80946db8c8aaf2ff49512ab86d5f594e179c3cc78718f6f92ec",
       "externals": {
         "psycopg": "3.3.9",
         "pgserver": "0.1.4"
@@ -914,7 +1282,7 @@
         "var/followup/gates_merge.py"
       ],
       "file_count": 4,
-      "digest": "8d0c051799cdda3775b66a547d276b4f5f169ca8845ef9e403a6e8b418d0455d",
+      "digest": "f32958e5d05ca80946db8c8aaf2ff49512ab86d5f594e179c3cc78718f6f92ec",
       "externals": {
         "psycopg": "3.3.9",
         "pgserver": "0.1.4"
@@ -1017,7 +1385,7 @@
         },
         {
           "path": "var/delta/evidence/tooling-identity.json",
-          "sha256": "7ac6ed16269653dee88921ad9cd15a0bede4399205f27b416408253835b71a7d",
+          "sha256": "f5fcd691c61d829d7d787b7e338de2b7d14867d331e10073e8c7a7418d8fde68",
           "bytes": 69359
         }
       ],
@@ -1047,6 +1415,7 @@
         "scripts/m1_gates.py",
         "scripts/migrations_roundtrip.py",
         "scripts/schema_roundtrip.py",
+        "scripts/secret_scan.py",
         "scripts/verify_claims.py",
         "tests/mutation/run_mutations.py",
         "tests/test_conformance.py",
@@ -1067,6 +1436,7 @@
         "scripts/m1_gates.py",
         "scripts/migrations_roundtrip.py",
         "scripts/schema_roundtrip.py",
+        "scripts/secret_scan.py",
         "scripts/verify_claims.py",
         "src/pipe/selfbundle.py",
         "tests/mutation/run_mutations.py",
@@ -1079,25 +1449,14 @@
         "tests/test_selfbundle.py",
         "tests/test_thresholds.py"
       ],
-      "file_count": 17,
-      "digest": "a44b06867b6ccbe2b008c0751b3cfdefe3d494c596d28f71073ef1cab7a8c011",
+      "file_count": 18,
+      "digest": "889d7be88a2436b5b254345217dc697513827d8550c76ea2830eb5e115afa394",
       "externals": {
         "psycopg": "3.3.9",
         "pgserver": "0.1.4",
         "pytest": "9.2.0"
       },
-      "external_inputs": [
-        {
-          "path": "var/m1ev/followup/work/coverage.xml",
-          "sha256": "b4d2455b87b9cf262292651dd9684448e520332a98e37751281969931cc1b1ba",
-          "bytes": 157714
-        },
-        {
-          "path": "var/m1ev/followup/work/coverage.json",
-          "sha256": "0bdebb17c6a4ef28d01a34a66956f3514d4112f27a7bf6528a61c72ad526ed21",
-          "bytes": 359271
-        }
-      ],
+      "external_inputs": [],
       "source_inputs": [
         {
           "path": "src/pipe/__init__.py",
@@ -1109,11 +1468,11 @@
         },
         {
           "path": "src/pipe/attempts.py",
-          "sha256": "21cc87ebc460ce295ec2b81104a1f993a5b1ddb5ec251c8da20e3a9d036218ad"
+          "sha256": "10cfeed2b92dea6516b0623504600a08bc4d8ef844e673735bd36db3e1e04700"
         },
         {
           "path": "src/pipe/bundles.py",
-          "sha256": "fafed6d16d03ab07acedb7107db592775ea059c5d4dfd08eda93dd9db5784109"
+          "sha256": "7414feb03ccbcca11690f7a1e29bf60528edc2bb535222b09ef99decdb13a15e"
         },
         {
           "path": "src/pipe/db.py",
@@ -1137,7 +1496,7 @@
         },
         {
           "path": "src/pipe/paperrun.py",
-          "sha256": "abfa1d01b0f09c4a129b9a6c5f0cf0fcb4c5bb56b3dc8a41f2735daa541ba9f3"
+          "sha256": "f481fde5a957d00b364e1fbe00c9bcc7a99a3f92e741bd58212524817ea1f447"
         },
         {
           "path": "src/pipe/paths.py",
@@ -1145,27 +1504,27 @@
         },
         {
           "path": "src/pipe/projects.py",
-          "sha256": "afb10488292bad16cbae14186c03ca7ddf3357174fbc6cd927f0251cb507ae5c"
+          "sha256": "e8c141901a65eb6f690a20344277bc0e63c6937c7247dc70f015b79d5dde2506"
         },
         {
           "path": "src/pipe/protected.py",
-          "sha256": "3305e33c403cb97641938c251e33ac3cc8e404105b046b328bec0535f7b9f90f"
+          "sha256": "c5a9859f5c3cb772031e5bf97cb53edc2ea262306085ae31cf34d131d1d7417e"
         },
         {
           "path": "src/pipe/registry.py",
-          "sha256": "95a10ec7edf8bfd13566ae29908988ade75e40972546fa3fe1857ba1b5634f4f"
+          "sha256": "d3953449c832287c93094b3ec66cd242ba53afd1f0e7e94a4ddee13e28e1396c"
         },
         {
           "path": "src/pipe/review.py",
-          "sha256": "b20d9be6d1359beea794604bd847bd2ff4f5055c8568fe331d5e1cdcb505ebce"
+          "sha256": "15711afd9d4cad73a51778a7379d87bedf4fb645eb3c94ba1d297abf8d34e4cd"
         },
         {
           "path": "src/pipe/runner.py",
-          "sha256": "aeaaff671f949f63442fbe0ec79b49d05112f20e6ea3e551d74d96af681800bd"
+          "sha256": "6005e13cff8408868d89de2b5995711471a927fa1a460531aa04dc2d6c894080"
         },
         {
           "path": "src/pipe/state.py",
-          "sha256": "aba107999e2f02bfff21b0671c81a97010c9ee67e81cea30b7c81697f5d3e88d"
+          "sha256": "12515a4b2040b2b0c0dcc38f2d4f79ccdeaffc5be658105485e7bfd4f52c07e2"
         },
         {
           "path": "src/pipe/store.py",
@@ -1183,16 +1542,25 @@
     }
   },
   "classified_outside": {
+    "scripts/browser_worker.py": "the browser worker's development driver: it drives a signed-in chat session through the cloud-browser CLI to make one real model call where no API key exists; no evidence operation runs it, it is not an adapter and not production, and it is in the manifest so a change to it is still caught",
+    "scripts/build_egress_allowlist.py": "the egress allowlist generator: it reads the registry and writes fixtures/egress_allowlist.json, which the transport reads before a confidential call; no evidence operation runs it, and it is in the manifest so a change to it is caught by the tooling digest",
     "scripts/ci_local.py": "not on any evidence path: an authoring, analysis or one-off proof script; still in the manifest, so a change to it is caught by the tooling digest",
     "scripts/delta_proof.py": "not on any evidence path: an authoring, analysis or one-off proof script; still in the manifest, so a change to it is caught by the tooling digest",
     "scripts/extract_catalog.py": "not on any evidence path: an authoring, analysis or one-off proof script; still in the manifest, so a change to it is caught by the tooling digest",
+    "scripts/gen_feasibility_view.py": "M4 derived view: writes the requirements stage's feasibility.json from the PRD's own feasibility section so the two cannot disagree silently; no evidence operation reaches it, and it is in the manifest so a change alters the tooling identity",
+    "scripts/gen_prd_schema.py": "M4 schema generator: writes schemas/prd.schema.json with the stack enum derived from the pack registry, and a test runs it to prove regeneration is byte-identical; no evidence operation reaches it, and it is in the manifest so a change alters the tooling identity",
     "scripts/inspect_call_paths.py": "the step 10 call-path inspection: a reviewer's instrument that no evidence operation runs, so no operation reaches it; it is in the manifest so a change to its searches is caught like any other tooling change",
     "scripts/m1_bundle.py": "not on any evidence path: an authoring, analysis or one-off proof script; still in the manifest, so a change to it is caught by the tooling digest",
     "scripts/m1_delta_bundle.py": "not on any evidence path: an authoring, analysis or one-off proof script; still in the manifest, so a change to it is caught by the tooling digest",
     "scripts/m1_record_takeover.py": "not on any evidence path: an authoring, analysis or one-off proof script; still in the manifest, so a change to it is caught by the tooling digest",
     "scripts/m1_review_history.py": "not on any evidence path: an authoring, analysis or one-off proof script; still in the manifest, so a change to it is caught by the tooling digest",
     "scripts/m1_runner_sweep_summary.py": "the runner-sweep summary producer: it composes the eight shard records the mutation harness wrote into the one summary the checklist writer quotes, so no evidence operation runs it; it is in the manifest so a change to it is caught like any other tooling change",
+    "scripts/m3_evidence.py": "independent unsigned M3 artifact indexer; no measured gate operation reaches it",
+    "scripts/m3_pack_contract.py": "stand-alone toy-pack certification; no evidence operation reaches it, but it remains in the manifest so changes alter the tooling identity",
+    "scripts/m4_capture_gate.py": "M4 evidence capture: runs a producer through the reviewed gate sandbox and records its argv, exit code and exact stdout for the evidence pack; no evidence operation reaches it, and it is in the manifest so a change alters the tooling identity",
+    "scripts/make_m4_plants.py": "M4 plant generator: derives each seeded-defect plant from the clean control by one declared mutation, so the one-section diff is produced rather than asserted; no evidence operation reaches it, and it is in the manifest so a change alters the tooling identity",
     "scripts/make_stub_fixtures.py": "not on any evidence path: an authoring, analysis or one-off proof script; still in the manifest, so a change to it is caught by the tooling digest",
+    "scripts/run_bakeoff.py": "the bake-off driver: it makes live provider calls through the production execution path and writes bakeoff_result; no evidence operation runs it, and it is in the manifest so a change to it is caught by the tooling digest",
     "scripts/step1_activation_proof.py": "not on any evidence path: an authoring, analysis or one-off proof script; still in the manifest, so a change to it is caught by the tooling digest",
     "scripts/update_catalog_m1.py": "not on any evidence path: an authoring, analysis or one-off proof script; still in the manifest, so a change to it is caught by the tooling digest",
     "scripts/update_goldens.py": "not on any evidence path: an authoring, analysis or one-off proof script; still in the manifest, so a change to it is caught by the tooling digest",
@@ -1213,10 +1581,10 @@
   "union_equals_manifest": false,
   "union_plus_classified_equals_manifest": true,
   "runner": "var/followup/tooling_identity.py",
-  "runner_sha256": "17a42e776bed3db0bfb42a9df2723c0cab22dbb63864b61ba95d7e4aaf058651",
+  "runner_sha256": "d2ada81ede1417f17f17acd12dc29c1de3139419e14cd7476a148988e3852fe2",
   "runner_excluded_because": "the identifier must not be the identified: this runner hashes and compares, it makes no admission decision, and its exact bytes are pinned in var/followup/gates_merge.py (RUNNER_PIN) and in tests/test_tooling_identity.py, so a changed runner is refused by a check it cannot rewrite",
-  "commit": "390ea00921e2504eb7bb891030403a58d59201ac",
+  "commit": "17a9c645f391455b7030d1f36cf6144ce21ce6df",
   "worktree_clean": false,
-  "computed_at": "2026-12-09T01:18:27+00:00",
-  "root": "/tmp/work/pipe-orchestrator"
+  "computed_at": "2026-12-13T23:04:09+00:00",
+  "root": "/tmp/m2-sign.zQ25GG/source"
 }

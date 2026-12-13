@@ -65,6 +65,22 @@ PINNED_EXTERNALS: dict[str, str] = {
 # Manifest files no operation reaches, each with the reason it is still tooling. Anything else that
 # no operation reaches is refused.
 CLASSIFIED_OUTSIDE: dict[str, str] = {
+    "scripts/gen_prd_schema.py": (
+        "M4 schema generator: writes schemas/prd.schema.json with the stack enum derived from the pack "
+        "registry, and a test runs it to prove regeneration is byte-identical; no evidence operation "
+        "reaches it, and it is in the manifest so a change alters the tooling identity"),
+    "scripts/gen_feasibility_view.py": (
+        "M4 derived view: writes the requirements stage's feasibility.json from the PRD's own "
+        "feasibility section so the two cannot disagree silently; no evidence operation reaches it, "
+        "and it is in the manifest so a change alters the tooling identity"),
+    "scripts/make_m4_plants.py": (
+        "M4 plant generator: derives each seeded-defect plant from the clean control by one declared "
+        "mutation, so the one-section diff is produced rather than asserted; no evidence operation "
+        "reaches it, and it is in the manifest so a change alters the tooling identity"),
+    "scripts/m4_capture_gate.py": (
+        "M4 evidence capture: runs a producer through the reviewed gate sandbox and records its argv, "
+        "exit code and exact stdout for the evidence pack; no evidence operation reaches it, and it "
+        "is in the manifest so a change alters the tooling identity"),
     "scripts/m3_evidence.py": ("independent unsigned M3 artifact indexer; no measured gate operation reaches it"),
     "scripts/m3_pack_contract.py": (
         "stand-alone toy-pack certification; no evidence operation reaches it, but it remains "
