@@ -65,6 +65,9 @@ PINNED_EXTERNALS: dict[str, str] = {
 # Manifest files no operation reaches, each with the reason it is still tooling. Anything else that
 # no operation reaches is refused.
 CLASSIFIED_OUTSIDE: dict[str, str] = {
+    "scripts/m3_pack_contract.py": (
+        "stand-alone toy-pack certification; no evidence operation reaches it, but it remains "
+        "in the manifest so changes alter the tooling identity"),
     "scripts/m1_runner_sweep_summary.py": "the runner-sweep summary producer: it composes the eight shard records the mutation harness wrote into the one summary the checklist writer quotes, so no evidence operation runs it; it is in the manifest so a change to it is caught like any other tooling change",
     "scripts/browser_worker.py": "the browser worker's development driver: it drives a signed-in chat session through the cloud-browser CLI to make one real model call where no API key exists; no evidence operation runs it, it is not an adapter and not production, and it is in the manifest so a change to it is still caught",
     "scripts/run_bakeoff.py": "the bake-off driver: it makes live provider calls through the production execution path and writes bakeoff_result; no evidence operation runs it, and it is in the manifest so a change to it is caught by the tooling digest",
