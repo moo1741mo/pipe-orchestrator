@@ -1,6 +1,6 @@
 {
-  "ci_run_id": "49090650622",
-  "commit": "279a11ad515d7ad8b634413f159f2dbc036f3ed9",
+  "ci_run_id": "49098143396",
+  "commit": "50807a6b66ac97371f95eea66e5e8fbc32302ce0",
   "scenarios": [
     {
       "attempt_count": 0,
@@ -8,9 +8,10 @@
       "report": {
         "destinations": [],
         "message": "no destination outside loopback",
+        "observed": [],
         "passed": true
       },
-      "trace_sha256": "c193ca483fd2853babd4007b9d3fffab5efd7c14788526df9947c8a730d15fa8"
+      "trace_sha256": "b51c0d17355748f47046d799c4a11223203024ffabe163c50612d3f3f27dc816"
     },
     {
       "attempt_count": 1,
@@ -19,10 +20,17 @@
         "destinations": [
           "192.0.2.1:80"
         ],
-        "message": "the run reached 192.0.2.1:80",
+        "message": "192.0.2.1:80 attempted (connect): refused, -1 ENETUNREACH (Network is unreachable)",
+        "observed": [
+          {
+            "destination": "192.0.2.1:80",
+            "result": "-1 ENETUNREACH (Network is unreachable)",
+            "syscall": "connect"
+          }
+        ],
         "passed": false
       },
-      "trace_sha256": "d481a4b6a66062135ed43f5a509bacdb898b0f58bc11815c4bf905483170b354"
+      "trace_sha256": "70d3e76fa9bddbd50c32abbc48d1a7f2514405879ca97ed5e5ce6f3d23dad098"
     },
     {
       "attempt_count": 1,
@@ -30,9 +38,10 @@
       "report": {
         "destinations": [],
         "message": "no destination outside loopback",
+        "observed": [],
         "passed": true
       },
-      "trace_sha256": "f858ed08b364e3b428aa19455db415262cd34e640683cca626253b50bcd0cebd"
+      "trace_sha256": "f29d8c1a6809b91b44b02061ba6a83d2d8cce59557cd96f559638ce128119c27"
     }
   ],
   "schema_version": 1
