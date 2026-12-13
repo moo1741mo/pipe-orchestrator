@@ -9,8 +9,9 @@
     "--schema",
     "/work/schemas/prd.schema.json"
   ],
-  "exit_code": 0,
+  "producer_exit_code": 0,
   "stderr": "",
   "stdout": "{\n  \"findings\": [\n    {\n      \"location\": \"prd.json#/roles\",\n      \"message\": \"required section 'roles' is missing from the PRD\",\n      \"rule_id\": \"G1-01\",\n      \"severity\": \"blocker\"\n    }\n  ]\n}\n",
+  "stdout_bytes": 196,
   "timed_out": false
 }

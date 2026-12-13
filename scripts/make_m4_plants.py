@@ -1,9 +1,12 @@
-"""Derive every M4 seeded-defect plant from its clean control by removing exactly one section.
+"""Derive every M4 seeded-defect plant from the clean control, by one named mutation.
 
 A plant written by hand can differ from its control in ways nobody enumerated, which makes the
 "exactly one component fired" claim unverifiable. Deriving the plant makes the diff the evidence:
-one key removed, nothing else touched. Regeneration is byte-identical, so a hand-edited plant shows
-up as a diff rather than passing as derived.
+one section removed or one value replaced, nothing else touched. Regeneration is byte-identical, so a
+hand-edited plant shows up as a diff rather than passing as derived.
+
+The control is the stage-1 artifact itself: the PRD the requirements stub produces. Copying it rather
+than authoring a second PRD is what makes a green gate a statement about stage output.
 """
 from __future__ import annotations
 
@@ -12,38 +15,54 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PLANTS = ROOT / 'fixtures/m4/plants'
-# The control is the stage-1 artifact itself: the PRD the requirements stub produces. Copying it
-# rather than authoring a second PRD is what makes a green gate a statement about stage output.
 CONTROL_SOURCE = ROOT / 'fixtures/stubs/requirements/files/prd.json'
+CONTROL = PLANTS / 'clean'
 
-# plant directory -> (control directory, the single section removed)
-PLANT_SPECS = {
-    'g1_01_missing_roles': ('g1_01_clean', 'roles'),
+# plant directory -> the single mutation that turns the control into that plant
+PLANT_SPECS: dict[str, dict] = {
+    'g1_01_missing_roles': {'remove': 'roles'},
+    'g1_02_untestable_criterion': {
+        'set': {'path': ['stories', 0, 'criteria'], 'value': ['Works correctly.']},
+    },
 }
 
 
-def derive(control: Path, section: str) -> dict:
-    document = json.loads((control / 'prd.json').read_text(encoding='utf-8'))
-    if section not in document:
-        raise SystemExit(f'{control}: cannot remove {section!r}, it is not in the control PRD')
-    document.pop(section)
-    return document
+def _at(document: dict, path: list) -> tuple[dict | list, object]:
+    node: object = document
+    for step in path[:-1]:
+        node = node[step]  # type: ignore[index]
+    return node, path[-1]  # type: ignore[return-value]
+
+
+def derive(control: dict, spec: dict) -> dict:
+    document = json.loads(json.dumps(control))
+    if 'remove' in spec:
+        section = spec['remove']
+        if section not in document:
+            raise SystemExit(f'{CONTROL}: cannot remove {section!r}, it is not in the control PRD')
+        document.pop(section)
+        return document
+    if 'set' in spec:
+        mutation = spec['set']
+        node, last = _at(document, mutation['path'])
+        node[last] = mutation['value']  # type: ignore[index]
+        return document
+    raise SystemExit(f'{CONTROL}: plant spec names neither a removal nor a replacement')
 
 
 def main() -> None:
     source = CONTROL_SOURCE.read_bytes()
-    for plant, (control_name, section) in PLANT_SPECS.items():
-        control = PLANTS / control_name
-        control.mkdir(parents=True, exist_ok=True)
-        (control / 'prd.json').write_bytes(source)
-        if (control / 'prd.json').read_bytes() != source:
-            raise SystemExit(f'{control}: the control is not the stage-1 artifact byte for byte')
-        document = derive(control, section)
+    CONTROL.mkdir(parents=True, exist_ok=True)
+    (CONTROL / 'prd.json').write_bytes(source)
+    if (CONTROL / 'prd.json').read_bytes() != source:
+        raise SystemExit(f'{CONTROL}: the control is not the stage-1 artifact byte for byte')
+    control = json.loads(source)
+    for plant, spec in PLANT_SPECS.items():
         target = PLANTS / plant
         target.mkdir(parents=True, exist_ok=True)
-        (target / 'prd.json').write_text(json.dumps(document, indent=2, sort_keys=True) + '\n',
+        (target / 'prd.json').write_text(json.dumps(derive(control, spec), indent=2, sort_keys=True) + '\n',
                                          encoding='utf-8')
-        print(f'wrote {target / "prd.json"} (control {control_name}, removed {section})')
+        print(f'wrote {target / "prd.json"} from {CONTROL.name} ({spec})')
 
 
 if __name__ == '__main__':

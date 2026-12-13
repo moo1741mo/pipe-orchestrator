@@ -9,8 +9,9 @@
     "--schema",
     "/work/schemas/prd.schema.json"
   ],
-  "exit_code": 65,
+  "producer_exit_code": 65,
   "stderr": "G1-01: input is not valid JSON: Expecting value at line 1 column 12\n",
   "stdout": "",
+  "stdout_bytes": 0,
   "timed_out": false
 }

@@ -323,10 +323,16 @@ def test_ordinary_cli_refuses_before_authoring_and_scope_names_all_placeholders(
     stage = projects.stage_row(conn, project['id'], 'requirements')
     assert stage['state'] == 'ready' and not db.q(conn, 'SELECT * FROM attempt')
     receipt = pack_gates.scope_receipt(conn)
-    # M4 implements G1-01, so the receipt counts one implemented definition and 94 placeholders.
-    assert receipt['gate_definition_count'] == 95
-    assert receipt['implemented_count'] == 1 and receipt['implemented_gate_ids'] == ['G1-01']
-    assert receipt['excluded_placeholder_count'] == 94 and receipt['excluded_requirements_count'] == 11
+    # Derived from the catalogue rather than restated: M4 implements gates one at a time, so a
+    # literal count here would need editing on every gate and would quietly drift from the fact.
+    catalog = json.loads((paths.fixtures_dir() / 'catalog.json').read_text(encoding='utf-8'))
+    implemented = sorted(gate['id'] for gate in catalog['gates'] if gate.get('command'))
+    assert receipt['gate_definition_count'] == len(catalog['gates'])
+    assert receipt['implemented_gate_ids'] == implemented
+    assert receipt['implemented_count'] == len(implemented)
+    assert receipt['excluded_placeholder_count'] == len(catalog['gates']) - len(implemented)
+    assert receipt['excluded_requirements_count'] == sum(
+        1 for gate in catalog['gates'] if gate['stage_key'] == 'requirements')
     assert 'No ordinary project' in receipt['scope']
 
 

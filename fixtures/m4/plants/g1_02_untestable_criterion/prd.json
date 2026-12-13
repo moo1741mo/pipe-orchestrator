@@ -1,0 +1,152 @@
+{
+  "assumptions": [
+    {
+      "owner": "client",
+      "text": "Orders are never hard-deleted before the tax retention period."
+    }
+  ],
+  "entities": [
+    {
+      "name": "account",
+      "pii": [
+        "billing_email"
+      ],
+      "retention": "life of contract",
+      "tenant_key": true
+    },
+    {
+      "name": "order",
+      "pii": [],
+      "retention": "7 years (tax)",
+      "tenant_key": true
+    },
+    {
+      "name": "attachment",
+      "pii": [],
+      "retention": "2 years",
+      "tenant_key": true
+    }
+  ],
+  "feasibility": [
+    {
+      "decision": "accept",
+      "flag": "10 MB uploads need object storage and a scanning decision",
+      "id": "F1",
+      "note": "single bucket, size limit enforced at the edge",
+      "topic": "file upload"
+    },
+    {
+      "decision": "scope out",
+      "flag": "cross-tenant reporting was requested in the intake call",
+      "id": "F2",
+      "note": "not in the confirmed requirements",
+      "topic": "reporting"
+    },
+    {
+      "decision": "reject",
+      "flag": "the client asked for a coming_soon mobile pack",
+      "id": "F3",
+      "note": "recorded as a waitlist request; web pair offered",
+      "topic": "stack"
+    }
+  ],
+  "nfrs": {
+    "accessibility": "WCAG 2.2 AA",
+    "availability": "99.5% monthly",
+    "p95_latency_ms": 300,
+    "peak_concurrent_users": 50,
+    "retention": "see data inventory",
+    "rpo_minutes": 15,
+    "rto_minutes": 60
+  },
+  "non_goals": [
+    "No mobile application in release 1.",
+    "No payment processing; totals are recorded, not charged.",
+    "No multi-currency in release 1."
+  ],
+  "open_questions": [],
+  "permissions": [
+    {
+      "actions": [
+        "read",
+        "create",
+        "update"
+      ],
+      "entity": "order",
+      "role": "owner"
+    },
+    {
+      "actions": [
+        "read",
+        "create"
+      ],
+      "entity": "invoice",
+      "role": "owner"
+    },
+    {
+      "actions": [
+        "read",
+        "update"
+      ],
+      "entity": "order",
+      "role": "operator"
+    }
+  ],
+  "project": {
+    "name": "golden-synthetic",
+    "summary": "Order and invoice tracking for a cleaning company; synthetic."
+  },
+  "risks": [
+    {
+      "id": "R1",
+      "mitigation": "10 MB per file, enforced at the edge",
+      "risk": "receipt uploads outgrow the storage quota"
+    },
+    {
+      "id": "R2",
+      "mitigation": "retention is per entity and recorded in the data inventory",
+      "risk": "the tax retention rule differs per country"
+    }
+  ],
+  "roles": [
+    {
+      "name": "owner",
+      "permissions": [
+        "order:create",
+        "order:read",
+        "order:cancel",
+        "invoice:read"
+      ]
+    },
+    {
+      "name": "operator",
+      "permissions": [
+        "order:read",
+        "order:update_status"
+      ]
+    }
+  ],
+  "stack": {
+    "backend": "backend-node",
+    "frontend": "frontend-react"
+  },
+  "stories": [
+    {
+      "criteria": [
+        "Works correctly."
+      ],
+      "id": "S1",
+      "role": "owner",
+      "story": "As an owner I can create an order with a total in minor units and attach one file."
+    },
+    {
+      "criteria": [
+        "Given 60 orders, when the operator requests page 1 with page_size 20, then 20 rows and a next cursor are returned.",
+        "Given an order from another tenant, when the operator requests it, then the response is 404."
+      ],
+      "id": "S2",
+      "role": "operator",
+      "story": "As an operator I can list my tenant's orders one page at a time."
+    }
+  ]
+}

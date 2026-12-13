@@ -1,0 +1,61 @@
+"""G1-02 through the live dispatcher, in the same shape as G1-01.
+
+The clean control passes both declared gates and the plant trips exactly one of them, so the row can
+name which component caught the defect rather than that something did.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from pipe import gate_sandbox, gates, paperrun, projects, review, runner, stage_gates, state
+
+ROOT = Path(__file__).resolve().parents[1]
+STUB_FILES = ROOT / 'fixtures/stubs/requirements/files'
+PLANTS = ROOT / 'fixtures/m4/plants'
+CONTROL = PLANTS / 'clean/prd.json'
+PLANT = PLANTS / 'g1_02_untestable_criterion/prd.json'
+DECLARED = [('G1-01', 2), ('G1-02', 2)]
+
+
+def _tool_version() -> str:
+    result = gate_sandbox.run(['/usr/bin/python3', '-I', '-B', '--version'], ROOT)
+    assert result.exit_code == 0 and not result.timed_out
+    return result.stdout.strip().lower()
+
+
+def _run(conn, store, project, tmp_path, prd: Path):
+    artifacts = {'prd.json': prd.read_bytes(),
+                 'feasibility.json': (STUB_FILES / 'feasibility.json').read_bytes()}
+    plan = stage_gates.plan_for_stage('requirements', artifacts, tool_version=_tool_version())
+    return runner.run_stage(conn, store, project['name'], 'requirements', outdir=str(tmp_path),
+                            gate_plan=lambda _: plan)
+
+
+def test_the_control_passes_every_declared_gate(conn, store, project, tmp_path):
+    result = _run(conn, store, project, tmp_path, CONTROL)
+    rows = gates.results_for_bundle(conn, result['bundle_id'])
+    assert sorted((row['gate_def_id'], row['gate_def_version']) for row in rows) == DECLARED
+    assert {row['status'] for row in rows} == {'pass'}
+    assert result['blocking_failures'] == []
+
+
+def test_the_g1_02_plant_trips_only_g1_02(conn, store, tmp_path):
+    second = projects.create_project(conn, name='g1-02-plant-run', data_class='synthetic',
+                                     frontend_pack_id='frontend-react', backend_pack_id='backend-node')
+    for name, text in paperrun.GOLDEN_BRIEFS.items():
+        projects.register_brief(conn, store, second['id'], name, text, actor='test')
+    result = _run(conn, store, second, tmp_path, PLANT)
+    rows = {row['gate_def_id']: row for row in gates.results_for_bundle(conn, result['bundle_id'])}
+    assert sorted(rows) == ['G1-01', 'G1-02']
+    assert rows['G1-01']['status'] == 'pass', 'the schema gate must not fire on this plant'
+    assert rows['G1-02']['status'] == 'fail'
+    finding, = gates.findings_for(conn, rows['G1-02']['id'])
+    assert finding['rule_id'] == 'G1-02'
+    assert finding['location'] == 'prd.json#/stories/0/criteria'
+    assert 'S1' in finding['message'] and 'Given/When/Then' in finding['message']
+    assert result['blocking_failures'] == ['G1-02']
+    stage = projects.stage_row(conn, second['id'], 'requirements')
+    with pytest.raises(state.TransitionRefused, match='blocking gates did not pass'):
+        review.record_review(conn, store, stage, verdict='pass', defects=[])

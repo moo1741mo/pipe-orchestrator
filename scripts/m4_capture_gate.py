@@ -1,8 +1,16 @@
 """Capture a producer's real sandbox output to files that travel with the evidence.
 
-The point is that a reader can see the tool's own text instead of a summary of it: the clean run's
-empty findings, the plant's single finding, and the malformed-input refusal, each with the exit code
-and the exact command that produced it.
+The point is that a reader can see the tool's own text instead of a summary of it. Each record holds
+the exact argv, the producer's process exit code, the exact stdout bytes and the stderr, so the
+producer's own numbers are separable from the recorded gate_result's numbers.
+
+Two different exit numbers appear in the M4 evidence and they belong to different layers:
+
+- the producer's process exit code, recorded here: 0 when it judged the document and emitted findings,
+  65 when the input was not valid JSON;
+- the recorded gate_result's status and exit_code, which `gate_execution.record` derives: findings
+  with a clean process exit is `fail`, and the recorded code is `native or 1`, so 0 becomes 1. A
+  process exit that is not a declared diagnosis code is `error`, never `fail`.
 """
 from __future__ import annotations
 
@@ -13,42 +21,57 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / 'docs/m4/evidence'
+PLANTS = ROOT / 'fixtures/m4/plants'
+
 CASES = {
-    'g1-01-clean': ROOT / 'fixtures/m4/plants/g1_01_clean/prd.json',
-    'g1-01-plant': ROOT / 'fixtures/m4/plants/g1_01_missing_roles/prd.json',
+    'g1-01-clean': ('gates/g1_01_prd_schema.py',
+                    ['--prd', '/work/prd.json', '--schema', '/work/schemas/prd.schema.json'],
+                    PLANTS / 'clean/prd.json', ['schemas/prd.schema.json']),
+    'g1-01-plant': ('gates/g1_01_prd_schema.py',
+                    ['--prd', '/work/prd.json', '--schema', '/work/schemas/prd.schema.json'],
+                    PLANTS / 'g1_01_missing_roles/prd.json', ['schemas/prd.schema.json']),
+    'g1-02-clean': ('gates/g1_02_testable_criteria.py', ['--prd', '/work/prd.json'],
+                    PLANTS / 'clean/prd.json', []),
+    'g1-02-plant': ('gates/g1_02_testable_criteria.py', ['--prd', '/work/prd.json'],
+                    PLANTS / 'g1_02_untestable_criterion/prd.json', []),
 }
 
 
-def run(prd: bytes) -> dict:
+def run(producer: str, extra: list[str], prd: bytes, repo_files: list[str]) -> dict:
     import sys
     sys.path.insert(0, str(ROOT / 'src'))
     from pipe import gate_sandbox
 
     with tempfile.TemporaryDirectory(prefix='m4-capture-') as directory:
         workspace = Path(directory)
-        (workspace / 'gates').mkdir()
-        (workspace / 'schemas').mkdir()
-        shutil.copyfile(ROOT / 'gates/g1_01_prd_schema.py', workspace / 'gates/g1_01_prd_schema.py')
-        shutil.copyfile(ROOT / 'schemas/prd.schema.json', workspace / 'schemas/prd.schema.json')
+        (workspace / producer).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copyfile(ROOT / producer, workspace / producer)
+        for relative in repo_files:
+            (workspace / relative).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(ROOT / relative, workspace / relative)
         (workspace / 'prd.json').write_bytes(prd)
-        argv = ['/usr/bin/python3', '-I', '-B', '/work/gates/g1_01_prd_schema.py',
-                '--prd', '/work/prd.json', '--schema', '/work/schemas/prd.schema.json']
+        argv = ['/usr/bin/python3', '-I', '-B', f'/work/{producer}', *extra]
         result = gate_sandbox.run(argv, workspace)
-        return {'argv': argv, 'exit_code': result.exit_code, 'timed_out': result.timed_out,
-                'stdout': result.stdout, 'stderr': result.stderr}
+        return {'argv': argv, 'producer_exit_code': result.exit_code, 'timed_out': result.timed_out,
+                'stdout': result.stdout, 'stdout_bytes': len(result.stdout.encode()),
+                'stderr': result.stderr}
 
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    for name, prd in CASES.items():
-        record = run(prd.read_bytes())
+    for name, (producer, extra, prd, repo_files) in CASES.items():
+        record = run(producer, extra, prd.read_bytes(), repo_files)
         (OUT / f'{name}.json').write_text(json.dumps(record, indent=2, sort_keys=True) + '\n',
                                          encoding='utf-8')
-        print(name, 'exit', record['exit_code'], 'stdout bytes', len(record['stdout']))
-    malformed = run(b'{"roles": [')
+        print(name, 'producer exit', record['producer_exit_code'],
+              'stdout bytes', record['stdout_bytes'])
+    malformed = run('gates/g1_01_prd_schema.py',
+                    ['--prd', '/work/prd.json', '--schema', '/work/schemas/prd.schema.json'],
+                    b'{"roles": [', ['schemas/prd.schema.json'])
     (OUT / 'g1-01-malformed.json').write_text(json.dumps(malformed, indent=2, sort_keys=True) + '\n',
                                              encoding='utf-8')
-    print('g1-01-malformed exit', malformed['exit_code'], 'stdout bytes', len(malformed['stdout']))
+    print('g1-01-malformed producer exit', malformed['producer_exit_code'],
+          'stdout bytes', malformed['stdout_bytes'])
 
 
 if __name__ == '__main__':

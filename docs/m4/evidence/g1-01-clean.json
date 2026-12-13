@@ -9,8 +9,9 @@
     "--schema",
     "/work/schemas/prd.schema.json"
   ],
-  "exit_code": 0,
+  "producer_exit_code": 0,
   "stderr": "",
   "stdout": "{\n  \"findings\": []\n}\n",
+  "stdout_bytes": 21,
   "timed_out": false
 }

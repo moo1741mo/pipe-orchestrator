@@ -139,7 +139,10 @@
       "rule": "Every story has at least one Given/When/Then criterion",
       "blocking": true,
       "blocking_raw": "Yes",
-      "version": 1
+      "command": ["/usr/bin/python3", "-I", "-B", "/work/gates/g1_02_testable_criteria.py", "--prd", "/work/prd.json"],
+      "parser": "json",
+      "version": 2,
+      "version_reason": "M4: the placeholder is replaced by the real producer. v1 was the placeholder string pipe-gate G1-02 --stage requirements, which no executable ever provided; v2 names the sandboxed producer that reads the PRD's stories and their criteria."
     },
     {
       "id": "G1-03",
