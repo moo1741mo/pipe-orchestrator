@@ -1,8 +1,12 @@
-# M4 gate definitions, v1.0
+# M4 gate definitions, v1.2
 
 Reviewer-issued definition of the rows M4 is certified against. Issued 13 December 2026.
 
-Source of scope: `docs/reference/pipeline-build-plan.txt` in the repository, commit `37026ce0261075b69f9200e168ea4b6b8a7258e5`, blob `555708112f63`, 100,593 bytes. The M4 section is lines 1137 to 1153 of that file. The review-side checks for stages 1 and 2 come from its section 4.6, and the repair and round rules from sections 4.4 and 4.5.
+Source of scope: `docs/reference/pipeline-build-plan.txt` in the repository, commit `37026ce0261075b69f9200e168ea4b6b8a7258e5`, blob `555708112f63`, 100,593 bytes, 4,050 lines. The M4 section is lines 1245 to 1261, headed "M4. Stages 1 and 2: requirements, feasibility, design (M)". The two rules that apply from M4 onward are at line 1166. The review-side checks for stages 1 and 2 come from section 4.6 at line 1035, and the repair and round rules from section 4.4 at line 995 and section 4.5 at line 1017. Appendix A runs from line 1354 to line 1477, where Appendix B begins.
+
+Revision note for v1.2. v1.0 cited the M4 section at lines 1137 to 1153. Those coordinates are wrong: they are the tail of section 4.7 and all of 4.8. The error came from reading the file through a text fetch that collapses blank lines, which shifts every line number after the first collapsed block and shifts it further the deeper the read goes. The content in v1.0 was checked against the text and stands; only the coordinates were wrong. All coordinates here come from a raw-bytes read of the file, and every citation names the heading as well as the number, so a reader can land the passage even if a coordinate drifts.
+
+v1.2 adds what Appendix A actually says, now that its text has been read rather than inferred: the four prompt skeletons and the fields each one must carry. That changes M4-INTAKE and M4-PROMPT-BINDING from claims about prompts existing to claims about specific required content, and it settles the contradictory-stories question, because Appendix A's critic procedure is where a semantic contradiction is caught.
 
 Nothing here adds scope to the milestone. Every row names something the plan already promises, and where I could not read a promised detail the row says so instead of inventing it.
 
@@ -32,6 +36,8 @@ Does not cover: whether the waitlist is ever followed up on, and whether the pac
 
 Empty-pass boundary: a waitlist row on its own is not evidence. The row fails if a PRD version exists for that project, and it fails if the only proof that the PRD was never created is a log line rather than the artifact store.
 
+What Appendix A adds, from A.4: the intake is a structured questionnaire, not a free-text box. The stack question offers only the registry's certified pairs, with coming-soon packs shown disabled, and it carries an explicit non-goals question and a question about how the client will decide the result is accepted. So this row also requires the intake capture to hold the client's answers to the A.4 questions for each of the two planted requests, with the coming-soon pack visible and disabled in the recorded form rather than absent from it. A form that hides the unavailable pack is not the behaviour the plan asks for.
+
 ### M4-PRD-SCHEMA
 
 Claim: the PRD is validated against a JSON schema whose stack enum is generated from the pack registry rather than written by hand, and an invalid PRD is refused with the offending field named.
@@ -46,15 +52,21 @@ Empty-pass boundary: a schema that accepts an empty object, or whose required li
 
 ### M4-PROMPT-BINDING
 
-Claim: the author and critic prompts are versioned artifacts, and each stage 1 attempt records which prompt versions produced it, so a result can never be attributed to an unknown prompt.
+Claim: the author, critic, repair and intake prompts are the four skeletons of Appendix A, versioned, and each stage 1 attempt records which versions produced it, with the critic running on a different model family from the author.
 
-Artifact: the prompt files with a stable identifier and a hash; the attempt record for each sample request naming the author prompt hash and the critic prompt hash; and the critic report present in the G1 bundle.
+Artifact: the four prompt artifacts with stable identifiers and hashes; the attempt record for each sample request naming the author prompt hash, the critic prompt hash and the two model families; and the critic report present in the G1 bundle in A.2's output shape.
 
-Refusal shape: an attempt that cannot name its prompt versions is refused rather than recorded, because a result whose prompt is unknown cannot be reproduced or tuned.
+The four skeletons, from Appendix A at lines 1354 to 1477, 124 lines, SHA-256 3190f244a36797245c7eae1d1aba1d7dd82c30a50ae855ef20b955b93d2f8ce6:
+- A.1 author prompt, whose output schema is files, checklist, assumptions, asks and contract_issues, and whose checklist items each carry a status of done, not_applicable or not_done plus evidence of file:line, test name or rule id, with a reason where the status is not done and no item left blank.
+- A.2 critic prompt, whose output schema is defects with id, severity as blocker, major or minor, location, defect, why_it_matters, required_fix and verification, plus unverifiable_items and gate_gap_suggestions. Its rule that a clean run returns an empty list plus one line naming the checks it ran is the empty-pass control for this row.
+- A.3 repair brief, whose output is files plus a change log keyed by defect id with status fixed, cannot_fix or disagree, a change, a verification and a reason.
+- A.4 requirements intake questionnaire, which is M4-INTAKE's form.
 
-Does not cover: prompt quality, which is measured by M4-SAMPLE-BATCH. It also does not cover the prompt specification itself: the plan says the prompts are built from Appendix A, and Appendix A sits past the point I could read from the plan file (see open questions).
+Refusal shape: an attempt that cannot name its prompt versions and model families is refused rather than recorded, because a result whose prompt is unknown cannot be reproduced or tuned. An author output missing a checklist item, or carrying one with no evidence, is refused at the schema step rather than passed to the critic.
 
-Empty-pass boundary: a prompt file existing is not a pass. The row fails if the recorded hashes do not match the files in the tree, or if the critic's report is absent or is the author's own text restated.
+Does not cover: prompt quality, which is measured by M4-SAMPLE-BATCH, and the contents of the known-mistakes and checklist appendices, which the prompts reference as Appendix C and D and which are outside M4's four skeletons.
+
+Empty-pass boundary: a prompt file existing is not a pass. The row fails if the recorded hashes do not match the files in the tree, if the critic ran on the same model family as the author, which Appendix A forbids in the heading of A.2, if the critic's report is absent, or if a clean critic run is recorded as an empty object with no line naming the checks it ran.
 
 ### M4-G1-RULES
 
@@ -62,12 +74,12 @@ Claim: each of the five planted bad PRDs fails the G1 component that should catc
 
 Artifact: five runs, one per planted defect, each showing the G1 raw output and the component that fired; plus the clean candidate's G1 output showing a pass.
 
-The five planted defects and the component each must trip, in the plan's own language:
-- vague NFR: the numeric-NFR check, or the vague-word lint where the vagueness is lexical rather than numeric.
-- missing role: the roles and permissions coverage check.
-- contradictory stories: the contradiction check, or the critic report where the contradiction is semantic.
-- unresolved open question: the open-question rule.
-- unavailable stack: REQ-STACK, the same rule the intake uses.
+The five planted defects, the catalogue identifier each must trip, and the rule behind it:
+- vague NFR: G1-04, numeric NFRs. The plant must be an NFR with no number in it, so exactly one component fires. If a plant would trip both G1-03, the vague-word lint, and G1-04, it is ambiguous and does not count, because the row cannot attribute the refusal.
+- missing role: G1-06, roles and permissions coverage.
+- contradictory stories: G1-11, the critic report, on the consistency check in A.2 procedure step 4. This is the ruling on the one identifier that was open. The plan lists the critic report as a G1 component in section 4.6, and Appendix A puts cross-artifact consistency in the critic's procedure, so a semantic contradiction belongs to the critic rather than to a linter that does not exist. The row accepts G1-11 on one condition: the refusal must come from the critic's defect list at blocker severity and must name both conflicting story ids, so a reader sees the contradiction rather than a verdict. If the catalogue's identifier for the critic-report component turns out not to be G1-11, the row follows the catalogue's identifier for that component and the mapping line changes, nothing else.
+- unresolved open question: G1-05.
+- unavailable stack: G1-08, REQ-STACK, the same rule the intake uses.
 
 Refusal shape: G1 fails, the raw output names the component that fired and the location in the PRD, and the failure is recorded against that artifact version.
 
@@ -93,12 +105,12 @@ Claim: each of the five planted bad mockups fails the G2 component that should c
 
 Artifact: five runs, one per planted defect, each showing the G2 raw output and the component that fired; plus the clean mockup's G2 output showing a pass.
 
-The five planted defects and the component each must trip, in the plan's own language:
-- hard-coded colour: token lint.
-- contrast failure: axe, or the contrast check, with the measured ratio.
-- missing error state: the state-manifest check.
-- keyboard trap: the keyboard test.
-- overflow at 360px: the overflow check at three viewports, naming the narrowest one.
+The five planted defects, the catalogue identifier each must trip, and the rule behind it:
+- hard-coded colour: G2-02, token lint.
+- contrast failure: G2-03, with the measured ratio printed next to the threshold.
+- missing error state: G2-07, the state-manifest check.
+- keyboard trap: G2-05, the keyboard test.
+- overflow at 360px: G2-04, the overflow check, which the plan requires at three viewports, so a run that only checked one width fails this case even if it caught the defect.
 
 Refusal shape: G2 fails, the raw output names the component, and where the defect is measurable the measurement is printed rather than asserted.
 
@@ -156,8 +168,14 @@ Empty-pass boundary: two green suites on different sources do not satisfy this r
 - Client-facing approval mechanics beyond the intake form and the coming-soon routing.
 - Any provider call or tier claim.
 
-## Open questions
+## Rulings on the questions earlier versions raised
 
-1. Appendix A. The plan file is 100,593 bytes and my fetch of it caps at 50,000 characters, so I have read through line 1164 and Appendix A sits beyond that. M4-PROMPT-BINDING is defined on what the plan says in its M4 section, and the prompt contract itself has to be checked against Appendix A when it lands. If the builder can paste Appendix A, the row can name the prompt sections properly rather than generically.
-2. The 80% figure. I have treated it as a measurement rather than a pass mark because the plan says to tune it. If the intent is a hard mark at 80% for the first certification, say so and the row changes.
-3. The five G1 classes and five G2 classes are the plan's own words. If the repository's gate catalogue already assigns identifiers to the G1 and G2 components, the row should cite those identifiers rather than the descriptions I used. I will take the catalogue's names when they exist, provided the mapping to the planted defect is stated.
+1. The 80 percent figure stays a measurement, not a pass mark. Line 1251 says the target to start with is at least 80 percent passing G1 within the inner repair budget, with a written failure analysis for every miss, and to tune the target as you learn. So M4-SAMPLE-BATCH measures and records the rate and the per-request records, and a target change is allowed only with a date, a reason and a record. It is not hardened into a pass mark.
+2. The gate catalogue identifiers replace the plan's prose class names in the two seeded-defect rows, on the condition that the mapping from each planted defect to the component that must catch it is stated in the row, which it now is. Where a plant could trip two components, the plant is the problem and does not count until it trips exactly one.
+3. Contradictory stories is settled against G1-11, the critic report, with the conditions stated in M4-G1-RULES. It is the one case where the plan has no dedicated linter, and the honest answer is the component the plan does provide for semantic checks rather than a rule invented to fill the gap.
+
+## Appendix A, read
+
+Appendix A is lines 1354 to 1477 of the plan, 124 lines, 5,134 bytes, SHA-256 3190f244a36797245c7eae1d1aba1d7dd82c30a50ae855ef20b955b93d2f8ce6. It holds four skeletons: A.1 the author prompt, A.2 the critic prompt on a different model family, A.3 the repair brief, and A.4 the requirements intake questionnaire. The rows above cite the fields each skeleton must carry, so a reader can check a prompt artifact against the plan without opening the plan.
+
+What M4 does not require from Appendix A: the known-mistakes list in Appendix D and the checklist in Appendix C, which both prompts reference. They are inputs to the prompts rather than M4 deliverables, and if they are missing the prompts will produce output that cannot be checked, so they belong in the M4 bundle as referenced material even though no row is defined on their content.
