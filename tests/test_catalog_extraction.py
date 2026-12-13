@@ -39,8 +39,25 @@ def test_the_catalog_is_what_the_plan_extracts_to():
         "known_mistakes": module.extract_known_mistakes(lines),
     }
     committed = json.loads(CATALOG.read_text(encoding="utf-8"))
-    for key in ("gates", "known_mistakes"):
-        assert committed[key] == extracted[key], f"{key} differs from what the plan extracts to"
+    # A gate the repository has since implemented carries fields Appendix B cannot know: its command,
+    # its parser, a higher version and the reason for it. Those are the only differences allowed, and
+    # they are asserted rather than skipped, so a gate cannot gain a command without a version and a
+    # reason beside it, or lose one silently.
+    extractable = ("id", "stage_key", "name", "rule", "blocking", "blocking_raw")
+    committed_by_id = {gate["id"]: gate for gate in committed["gates"]}
+    for gate in extracted["gates"]:
+        mine = committed_by_id[gate["id"]]
+        assert {key: mine[key] for key in extractable} == {key: gate[key] for key in extractable}, (
+            f"{gate['id']} differs from the plan outside the fields an implementation adds")
+        implemented = "command" in mine
+        assert implemented == (mine["version"] > gate["version"]), (
+            f"{gate['id']}: a declared command and a version above the extraction must travel together")
+        if implemented:
+            assert mine.get("version_reason", "").strip(), f"{gate['id']}: no recorded reason for the version"
+            assert mine.get("parser") == "json", f"{gate['id']}: an implemented gate names its parser"
+            assert mine["command"][0].startswith("/usr/bin/"), f"{gate['id']}: command is not a preinstalled tool"
+    assert len(committed["gates"]) == len(extracted["gates"])
+    assert committed["known_mistakes"] == extracted["known_mistakes"], "known_mistakes differ from the plan"
     added_later = set(committed["checklists"]) - set(extracted["checklists"])
     assert added_later <= {"m1_gate"}, added_later
     for stage, items in extracted["checklists"].items():
