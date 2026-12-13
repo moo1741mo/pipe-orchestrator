@@ -1,0 +1,263 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "properties": {
+    "assumptions": {
+      "items": {
+        "properties": {
+          "owner": {
+            "type": "string"
+          },
+          "text": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "text",
+          "owner"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "entities": {
+      "items": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "pii": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array"
+          },
+          "retention": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "pii",
+          "retention"
+        ],
+        "type": "object"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "feasibility": {
+      "items": {
+        "properties": {
+          "flag": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "flag"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "nfrs": {
+      "minProperties": 1,
+      "type": "object"
+    },
+    "non_goals": {
+      "items": {
+        "type": "string"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "open_questions": {
+      "items": {
+        "properties": {
+          "answer": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "question": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "question",
+          "answer"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "permissions": {
+      "items": {
+        "properties": {
+          "actions": {
+            "items": {
+              "enum": [
+                "read",
+                "create",
+                "update",
+                "delete"
+              ]
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "entity": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "role",
+          "entity",
+          "actions"
+        ],
+        "type": "object"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "project": {
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "summary": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "summary"
+      ],
+      "type": "object"
+    },
+    "risks": {
+      "items": {
+        "properties": {
+          "id": {
+            "type": "string"
+          },
+          "mitigation": {
+            "type": "string"
+          },
+          "risk": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "risk",
+          "mitigation"
+        ],
+        "type": "object"
+      },
+      "type": "array"
+    },
+    "roles": {
+      "items": {
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          }
+        },
+        "required": [
+          "name",
+          "permissions"
+        ],
+        "type": "object"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "stack": {
+      "properties": {
+        "backend": {
+          "enum": [
+            "backend-node",
+            "backend-php",
+            "backend-python"
+          ]
+        },
+        "frontend": {
+          "enum": [
+            "frontend-angular",
+            "frontend-react",
+            "frontend-vue"
+          ]
+        }
+      },
+      "required": [
+        "frontend",
+        "backend"
+      ],
+      "type": "object"
+    },
+    "stories": {
+      "items": {
+        "properties": {
+          "criteria": {
+            "items": {
+              "type": "string"
+            },
+            "minItems": 1,
+            "type": "array"
+          },
+          "id": {
+            "type": "string"
+          },
+          "role": {
+            "type": "string"
+          },
+          "story": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "role",
+          "story",
+          "criteria"
+        ],
+        "type": "object"
+      },
+      "minItems": 1,
+      "type": "array"
+    }
+  },
+  "required": [
+    "project",
+    "stack",
+    "roles",
+    "permissions",
+    "stories",
+    "entities",
+    "nfrs",
+    "non_goals",
+    "assumptions",
+    "open_questions",
+    "feasibility",
+    "risks"
+  ],
+  "title": "PRD (stage 1)",
+  "type": "object"
+}
