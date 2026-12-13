@@ -19,6 +19,30 @@ KEYWORDS = {'$schema', 'title', 'type', 'additionalProperties', 'required', 'pro
 TYPES = {'object': dict, 'array': list, 'string': str}
 
 
+def declared_keywords() -> list[str]:
+    """The schema keywords this validator implements, for the evidence line and the check below."""
+    return sorted(KEYWORDS)
+
+
+def check_schema(schema: object, path: str = '') -> None:
+    """Refuse a schema containing a keyword this validator does not implement.
+
+    Checked over the whole schema before any instance is validated, so an unsupported keyword in a
+    branch the instance happens not to reach cannot pass as an unexercised feature. A validator that
+    silently ignores half its input is the same hole as a gate that rejects everything.
+    """
+    if not isinstance(schema, dict):
+        return
+    unknown = set(schema) - KEYWORDS
+    if unknown:
+        raise SystemExit(f'G1-01 producer: unsupported schema keyword(s) {sorted(unknown)} at '
+                         f'{path or "/"}; declared keywords are {declared_keywords()}')
+    for name, sub in (schema.get('properties') or {}).items():
+        check_schema(sub, f'{path}/properties/{name}')
+    if isinstance(schema.get('items'), dict):
+        check_schema(schema['items'], f'{path}/items')
+
+
 def _type_ok(value: object, kind: str) -> bool:
     expected = TYPES[kind]
     return isinstance(value, expected) and not (kind != 'object' and isinstance(value, bool))
@@ -77,6 +101,7 @@ def main() -> int:
               file=sys.stderr)
         return 65
     findings: list[dict[str, str]] = []
+    check_schema(schema)
     _validate(document, schema, '', findings)
     print(json.dumps({'findings': findings}, indent=2, sort_keys=True))
     return 0
