@@ -1,6 +1,11 @@
-# M3 gate definitions, version 1
+# M3 gate definitions
 
-Issued 12 December 2026 by the reviewer. Re-issued with the three rulings of 13 December folded in.
+**version 1.1, 13 December 2026.** Supersedes 1.0 of 12 December on two clauses of ruling 3 only:
+the `command` clause and the `hooks` clause. Rulings A and B below are the replacement text and are
+part of the definition. Everything else in 1.0 stands unchanged.
+
+1.0 hash retained in the record: sha256 04f5fc91f76627194b4ced8f00002d93c14217badcdc8d78f126a0a73020dd37.
+
 This file is the canonical definition. `docs/m3/02-prototype-review.md` is a status report against it, not a definition.
 Any change to a row goes through main and comes back to the reviewer, as with M2's gate set.
 
@@ -16,7 +21,7 @@ Fixture-only is acceptable on three conditions. The row says fixture-only in its
 
 No pinned producer is named today, because none exists in the stack and naming one would mean adding a tool to the pipeline to feed a parser, which is backwards. The honest route to a real producer is a gate command that emits SARIF, not a converter that translates another tool's output.
 
-## Ruling 3: manifest and contract shape, version 1
+## Ruling 3: manifest and contract shape (manifest_version 1)
 
 Version 1, strict, refuses rather than tolerates.
 
@@ -25,14 +30,43 @@ Top level, all required, unknown top-level keys refused: `manifest_version` (int
 - `pack.id` is a lower-case stable id, `pack.version` is semver, `kind` is one of `pack` or `tool`.
 - `provides`: {stages: [...], templates: [...]}, may be empty, may not be absent.
 - `requires`: {packs: [...], tools: [...]}, may be empty, may not be absent. A required pack that is not present refuses at load, naming it.
-- `gates`: a list, at least one. Each entry: `id` (unique in the manifest), `version` (positive integer), `stage` (must be a stage the pipeline has), `command` (argv list, never a shell string), `parser` (`sarif`, `junit` or `json`, closed set), `blocking` (must be true in v1; a false refuses rather than being allowed as a weaker gate). Every path named in `command` must resolve inside the pack's declared surface; a command naming anything outside it refuses.
-- `contract`: {contract_version (integer, must be 1), export (a path inside the pack that exists), hooks (a subset of the pipeline's known hook set)}. A missing required hook refuses naming the hook. An unknown hook refuses in v1. An exported hook that is not declared is not called, and the certification record shows it as not called.
+- `gates`: a list, at least one. Each entry: `id` (unique in the manifest), `version` (positive integer), `stage` (must be a stage the pipeline has), `parser` (`sarif`, `junit` or `json`, closed set), `blocking` (must be true in v1; a false refuses rather than being allowed as a weaker gate), and `command`, which is a list of strings whose first element is a path relative to the pack root, not an executable, resolved after realpath and refused unless it stays inside the pack surface, and whose remaining elements are literal arguments passed through unchanged. Absolute first elements, any component equal to `..`, and any entrypoint resolving outside the root by symlink refuse. The runtime is fixed by the runner and is never named by the manifest. See ruling B.
+- `contract`: {contract_version (integer, must be 1), export (a path inside the pack that exists), hooks (a non-empty list drawn from the closed v1 set `client_codegen`, `server_stub`, `drift_check`, subject to the per-kind requirement in ruling A, with the export module and `HOOKS` dict as specified there)}. A missing required hook refuses naming the hook. An unknown hook refuses in v1. An exported hook that is not declared is not called, and the certification record shows it as not called.
 
 The manifest is hashed as sha256 over canonical bytes, sorted keys, no whitespace, LF, and that hash is recorded on every `gate_result` the pack produces and in the certification record, so a certification names the exact manifest it certified.
 
 The pipeline's own `gate_def` rows must agree with the manifest on (id, version) for every gate, and a mismatch refuses rather than picking one.
 
 The toy pack carries a second file, `expected.json`, which is the independent expected set: for each planted defect, the gate id, the gate version and the rule id that must catch it. That file is what makes M3-CERT-GATESET possible, because removing a gate has to be detectable against something the manifest does not control. Without it, the harness grades the pack against the pack's own claims.
+
+## Ruling A: the hook and export contract
+
+The known hook set for `contract_version` 1 is exactly three, taken from the registry metadata the pipeline already carries, not invented: `client_codegen`, `server_stub`, `drift_check`. Closed set. An unknown hook refuses.
+
+Required by `kind`:
+
+- `kind: pack` declares at least one producer hook, `client_codegen` or `server_stub`, and must declare `drift_check`. Missing either refuses, naming the missing hook.
+- `kind: tool` declares `drift_check` and must not declare a producer hook. A tool claiming `client_codegen` refuses, because a tool is a checker and not a producer.
+
+Export file format: a Python module inside the pack root, named by `contract.export`, declaring a module-level dict `HOOKS` mapping hook name to a callable. The contract check imports that module with the pack root as the only `sys.path` entry, then asserts: `HOOKS` exists and is a dict; every declared hook is a key in `HOOKS`; every key in `HOOKS` is a declared hook; every value is callable. A declared hook missing from `HOOKS` is the "missing required hook" refusal and names the hook. A callable exported but not declared is not an error and is never called; the certification record lists it as not called, which is what makes M3-PACK-CONTRACT's negative provable.
+
+The toy pack declares: `kind: pack`, `contract_version` 1, `export` "pack.py", `hooks` ["client_codegen", "drift_check"], with both present in `HOOKS` and callable, and its three gates declared separately as gates, not as hooks. Do not conflate the two lists: the toy pack's contract-check, readme-check and config-check are gates, they run as commands, and they are not hooks.
+
+## Ruling B: how a gate entrypoint is launched
+
+The runtime is fixed and reviewed, it is not an argv item the pack controls, and the runner composes the argv.
+
+So `command[0]` is not an executable. It is a path relative to the pack root, it must exist, and after realpath it must still be inside the pack surface. Absolute paths, any component equal to `..`, and any entrypoint that resolves outside the root by symlink refuse. `command[1:]` are literal arguments, passed through unchanged, never interpreted.
+
+The argv the runner actually executes inside the sandbox, for a toy gate whose manifest says `command: ["gates/readme_check.py"]`:
+
+```
+/usr/bin/python3 -I -B /work/gates/readme_check.py
+```
+
+with the pack mounted read-only at `/work`, cwd `/work`, `PYTHONPATH` containing the pack root and nothing else, and no environment inherited from the runner beyond `PATH=/usr/bin:/bin` and `HOME` set to the sandbox scratch. `-I` so the interpreter ignores `PYTHON*` environment variables and user site, and `-B` so the pack cannot leave bytecode behind. The manifest never names `/usr/bin/python3` and could not, because an absolute first element refuses.
+
+That is also the answer to the fixed-runtime question in the sandbox row: the launcher runs one executable path, and the pack's only freedom is which file inside itself the interpreter opens.
 
 ## The eight rows
 
