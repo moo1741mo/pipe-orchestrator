@@ -461,3 +461,62 @@ def test_a_gate_spec_without_a_duration_uses_the_replay_default(conn, store, pro
     durations = {row["duration_ms"] for row in db.q(
         conn, "SELECT duration_ms FROM gate_result WHERE status <> 'pass'")}
     assert durations == {55}, f"the default replay duration moved: {sorted(durations)}"
+
+
+def test_live_dispatch_runs_reviewed_command_and_records_non_replay_evidence(conn, store, project, tmp_path):
+    from pipe import gate_sandbox, gates, live_gates
+
+    argv = ('/usr/bin/python3', '-I', '-B', '/work/check.py')
+    probe = gate_sandbox.run(['/usr/bin/python3', '-I', '-B', '--version'], tmp_path)
+    assert probe.exit_code == 0, probe.stderr
+    tool_version = probe.stdout.strip().lower()
+    gate = 'dispatch-real-command'
+    db.x(conn, "INSERT INTO gate_def (id, version, stage_key, name, command, parser, blocking) "
+               "VALUES (%s,1,'requirements',%s,%s,'json',true)",
+         (gate, gate, json.dumps(list(argv), separators=(',', ':'))))
+    plan = live_gates.GatePlan(
+        (('check.py', b'import sys\nprint(\'{"findings": []}\')\nprint("dispatch sentinel", file=sys.stderr)\n'),),
+        ((gate, 1),), (live_gates.GateSpec(gate, 1, argv, tool_version),))
+
+    class NoReplay(StubAgents):
+        def gate_scenario(self, stage_key, index):
+            pytest.fail('a live plan may not consult gate replay')
+
+    result = runner.run_stage(conn, store, project['name'], 'requirements', stubs=NoReplay(),
+                              outdir=str(tmp_path), gate_plan=lambda _: plan)
+    row, = gates.results_for_bundle(conn, result['bundle_id'])
+    assert (row['gate_def_id'], row['status'], row['tool_version']) == (gate, 'pass', tool_version)
+    assert 'dispatch sentinel' in store.get(row['raw_output_ref'])
+
+
+@pytest.mark.parametrize('entry', [runner.run_stage, runner._run_stage])
+@pytest.mark.parametrize('ambiguous', [False, True])
+def test_stage_refuses_implicit_or_ambiguous_gate_modes_without_authoring(
+        conn, store, project, entry, ambiguous):
+    def no_plan_selection(_):
+        pytest.fail('invalid gate mode evaluated a plan')
+
+    options = {'gate_plan': no_plan_selection, 'replay_gates_for_test': True} if ambiguous else {}
+    stage = projects.stage_row(conn, project['id'], 'requirements')
+    with pytest.raises(runner.RunRefused, match='exactly one reviewed live gate plan'):
+        entry(conn, store, project['name'], 'requirements', **options)
+    assert projects.stage_row(conn, project['id'], 'requirements')['state'] == stage['state']
+    assert not db.q(conn, 'SELECT id FROM attempt')
+
+
+def test_dispatch_refuses_missing_and_conflicting_modes_without_recording(conn, store, project):
+    """Even a direct call to the writer boundary must not replay or evaluate a conflicting plan."""
+    stage = projects.stage_row(conn, project['id'], 'requirements')
+
+    class NoReplay(StubAgents):
+        def gate_scenario(self, stage_key, index):
+            pytest.fail('invalid gate mode reached replay')
+
+    def no_plan_selection(_):
+        pytest.fail('invalid gate mode evaluated a plan')
+
+    for options in ({}, {'gate_plan': no_plan_selection, 'replay_gates_for_test': True}):
+        with pytest.raises(runner.RunRefused, match='exactly one reviewed live gate plan'):
+            runner._record_gates(conn, store, stage, {'id': 'not a gate attempt'}, NoReplay(), 0,
+                                 source_tree_hash='invalid-mode-test', **options)
+    assert not db.q(conn, 'SELECT id FROM gate_result')
