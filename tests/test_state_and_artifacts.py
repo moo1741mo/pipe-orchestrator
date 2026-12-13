@@ -520,3 +520,25 @@ def test_dispatch_refuses_missing_and_conflicting_modes_without_recording(conn, 
             runner._record_gates(conn, store, stage, {'id': 'not a gate attempt'}, NoReplay(), 0,
                                  source_tree_hash='invalid-mode-test', **options)
     assert not db.q(conn, 'SELECT id FROM gate_result')
+
+
+def test_defect_change_log_jsonb_stores_both_key_orders_identically(conn, store, project, tmp_path):
+    """Pin the schema premise behind the existing sort_keys equivalence."""
+    runner.run_stage(conn, store, project['name'], 'requirements', outdir=str(tmp_path), replay_gates_for_test=True)
+    stage = projects.stage_row(conn, project['id'], 'requirements')
+    review.record_review(conn, store, stage, verdict='fail', defects=[
+        {'id': 'D1', 'severity': 'major', 'location': 'prd.json:3',
+         'description': 'missing role', 'required_fix': 'add the support role'},
+    ])
+    first = {'status': 'fixed', 'verification': 'checked'}
+    other_order = {'verification': 'checked', 'status': 'fixed'}
+    encoded = [json.dumps(first, sort_keys=False), json.dumps(other_order, sort_keys=False)]
+    assert encoded[0] != encoded[1]
+    observed = []
+    for value in encoded:
+        db.x(conn, "UPDATE defect SET change_log = %s WHERE local_id = 'D1'", (value,))
+        row = db.q1(conn, "SELECT pg_typeof(change_log)::text AS type, change_log, "
+                          "change_log::text AS stored_text FROM defect WHERE local_id = 'D1'")
+        assert row['type'] == 'jsonb' and row['change_log'] == first
+        observed.append(row['stored_text'])
+    assert observed[0] == observed[1]
