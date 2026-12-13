@@ -46,12 +46,19 @@ ROOT = Path(__file__).resolve().parents[1]
 
 # Directories this repository is known to have. A tracked python file under anything else is an
 # unrecognised location and fails the run rather than being guessed at.
-KNOWN_DIRS = {".github", "docs", "fixtures", "migrations", "scripts", "src", "tests", "var"}
+KNOWN_DIRS = {".github", "docs", "fixtures", "gates", "migrations", "scripts", "src", "tests", "var"}
 
 # The explicit test-only allowlist. Every python file under tests/ must appear here; adding a test
 # file means adding its path here, which is a change to this script and so a change to the tooling
 # identity. A file under tests/ that is not listed fails the run.
 TEST_FILES: frozenset[str] = frozenset({
+    "tests/test_extract_catalog_guard.py",
+    "tests/test_m4_g1_01_live.py",
+    "tests/test_m4_g1_01_validator.py",
+    "tests/test_m4_g1_02_live.py",
+    "tests/test_m4_g1_03_live.py",
+    "tests/test_m4_g1_04_live.py",
+    "tests/test_m4_stage1_artifact.py",
     "tests/fixtures/m3/toy-pack/tool.py",
     "tests/test_m3_gate_parsers.py",
     "tests/test_m3_gate_sandbox.py",
@@ -163,6 +170,27 @@ _AUTHORING = ("authoring, analysis or one-off proof script: on no evidence path,
               "the same production invariants below")
 
 TOOLING: dict[str, str] = {
+    "scripts/gen_prd_schema.py": (
+        "M4 schema generator: writes schemas/prd.schema.json with the stack enum derived from the "
+        "pack registry, and is run by a test to prove regeneration is byte-identical"),
+    "scripts/gen_feasibility_view.py": (
+        "M4 derived view: writes the requirements stage's feasibility.json from the PRD's own "
+        "feasibility section, so the two cannot disagree silently"),
+    "scripts/make_m4_plants.py": (
+        "M4 plant generator: derives each seeded-defect plant from the clean control by one declared "
+        "mutation, so the one-section diff is produced rather than asserted"),
+    "scripts/m4_capture_gate.py": (
+        "M4 evidence capture: runs a producer through the reviewed gate sandbox and records its "
+        "argv, exit code and exact stdout for the evidence pack"),
+    "gates/g1_01_prd_schema.py": (
+        "M4 G1-01 producer: a stand-alone validator the live dispatcher materialises into the gate "
+        "sandbox and launches as /usr/bin/python3 -I -B /work/gates/... ; nothing in src/ imports it"),
+    "gates/g1_02_testable_criteria.py": (
+        "M4 G1-02 producer: the same shape, judging the PRD's stories and criteria inside the sandbox"),
+    "gates/g1_03_vague_words.py": (
+        "M4 G1-03 producer: the lexical lint, run only inside the gate sandbox"),
+    "gates/g1_04_numeric_nfrs.py": (
+        "M4 G1-04 producer: the numeric-NFR check, run only inside the gate sandbox"),
     "scripts/m3_evidence.py": ("unsigned M3 evidence assembly; reads native artifacts but never launches a gate"),
     "scripts/m3_pack_contract.py": (
         "stand-alone local toy-pack certification; no production import or direct subprocess call"),
