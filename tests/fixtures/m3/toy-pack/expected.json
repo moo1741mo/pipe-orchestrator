@@ -1,0 +1,8 @@
+{
+  "pack_id":"toy-python",
+  "gates": {
+    "contract-check":{"version":1,"rule_id":"export-missing"},
+    "readme-check":{"version":1,"rule_id":"readme-missing"},
+    "config-check":{"version":1,"rule_id":"config-invalid"}
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "schema_version": 1,
+  "pack_id": "toy-python",
+  "contract": {"source": "app.json", "export": "health"},
+  "gates": [
+    {"id":"contract-check", "version":1, "blocking":true, "parser":"json", "scope":"contract"},
+    {"id":"readme-check", "version":1, "blocking":true, "parser":"json", "scope":"readme"},
+    {"id":"config-check", "version":1, "blocking":true, "parser":"json", "scope":"config"}
+  ]
+}

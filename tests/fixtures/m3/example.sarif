@@ -1,0 +1,1 @@
+{"version":"2.1.0","runs":[{"tool":{"driver":{"name":"synthetic fixture, not a tool run"}},"results":[{"ruleId":"example.rule","level":"warning","message":{"text":"One synthetic diagnostic"},"locations":[{"physicalLocation":{"artifactLocation":{"uri":"example.py"},"region":{"startLine":8,"startColumn":2}}}]}]}]}

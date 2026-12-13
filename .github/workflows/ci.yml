@@ -213,6 +213,9 @@ jobs:
             echo "::error::unshare -rn true is denied after lifting the AppArmor restriction"
             exit 1
           fi
+      - name: require preinstalled M3 sandbox launcher
+        run: |
+          python -c 'from pipe.gate_sandbox import require_launcher; print(require_launcher())'
       - name: provision the database the battery and the row state share
         # One database for the run: the battery writes it and the dump reads it. A dump of a
         # database the battery never wrote would be an empty file that looks like evidence.
@@ -398,6 +401,9 @@ jobs:
             echo "::error::unshare -rn true is denied after lifting the AppArmor restriction"
             exit 1
           fi
+      - name: require preinstalled M3 sandbox launcher
+        run: |
+          python -c 'from pipe.gate_sandbox import require_launcher; print(require_launcher())'
       - name: typecheck - M1-TYPECHECK
         run: python -m mypy src
       - name: inventory - M1-INVENTORY
