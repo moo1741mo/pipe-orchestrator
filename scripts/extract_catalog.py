@@ -175,6 +175,32 @@ def extract_known_mistakes(lines: list[str]) -> dict[str, str]:
     return out
 
 
+def refuse_downgrades(path: Path, extracted: list[dict]) -> None:
+    """Never overwrite a gate with a lower version than the catalogue already carries.
+
+    The extractor reads Appendix B, which knows nothing about a decision made after it was written.
+    Writing version 1 over a gate the repository has since implemented would silently restore the
+    placeholder, and because the seed reads the same file the suite would stay green on a gate that
+    no longer has a producer. So the existing catalogue is authoritative for anything this extractor
+    would downgrade: it refuses, names the gate and both versions, and leaves the file untouched.
+    """
+    if not path.exists():
+        return
+    existing = {gate["id"]: gate for gate in json.loads(path.read_text(encoding="utf-8"))["gates"]}
+    downgrades = []
+    for gate in extracted:
+        gate_id = gate["id"]
+        if gate_id in existing and existing[gate_id].get("version", 1) > gate.get("version", 1):
+            downgrades.append((gate_id, existing[gate_id].get("version", 1), gate.get("version", 1)))
+    if downgrades:
+        detail = ", ".join(f"{gate_id} (catalogue v{have} > extracted v{got})"
+                           for gate_id, have, got in sorted(downgrades))
+        raise SystemExit(f"refusing to write {path}: the extraction would downgrade {detail}. "
+                         f"A gate whose definition moved on is not the extractor's to revert; "
+                         f"change it with a new version and a reason, or remove it from the "
+                         f"catalogue deliberately.")
+
+
 def main() -> None:
     lines = PLAN.read_text().split("\n")
     catalog = {
@@ -197,6 +223,7 @@ def main() -> None:
         "checklists": extract_checklists(lines),
         "known_mistakes": extract_known_mistakes(lines),
     }
+    refuse_downgrades(OUT, catalog["gates"])
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(catalog, indent=2, ensure_ascii=False) + "\n")
     print(f"wrote {OUT} gates={len(catalog['gates'])} "
