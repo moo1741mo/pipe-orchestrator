@@ -179,12 +179,16 @@ def base_env(**extra: str) -> dict[str, str]:
 
 
 def script_for_cli(*, trace: Path, project: str, stage: str, tools: dict[str, str]) -> str:
-    """Scenario 1: the production command line, in the namespace, traced."""
+    """Scenario 1: the production CLI handler in the namespace with explicit test replay mode.
+
+    The trace must prove it parks for capacity before any gate runs; mode selection is test-only.
+    """
+    driver = 'from pipe.cli import main; raise SystemExit(main(replay_gates_for_test=True))'
     return (
         "set -eu\n"
         f"{shlex.quote(tools['ip'])} link set lo up\n"
         f"exec {shlex.quote(tools['strace'])} -f -o {shlex.quote(str(trace))} "
-        f"python3 -m pipe.cli run {shlex.quote(project)} {shlex.quote(stage)}\n"
+        f"python3 -c {shlex.quote(driver)} run {shlex.quote(project)} {shlex.quote(stage)}\n"
     )
 
 

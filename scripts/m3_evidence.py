@@ -21,6 +21,8 @@ def main() -> int:
     parser.add_argument('--out', required=True, type=Path)
     parser.add_argument('--source-commit', required=True)
     parser.add_argument('--source-tree-sha256', required=True)
+    parser.add_argument('--hosted-run-id')
+    parser.add_argument('--hosted-run-attempt')
     args = parser.parse_args()
     tree = selfbundle.source_tree(paths.ROOT)
     if (tree['commit'], tree['tree_sha256']) != (args.source_commit, args.source_tree_sha256):
@@ -59,7 +61,18 @@ def main() -> int:
         raise SystemExit(f'M3 evidence is incomplete: {dict(counts)}')
     example = clean[0]
     definition = (paths.ROOT / 'docs/m3/01-gate-definitions.md').read_bytes()
-    receipt = {'status': 'unsigned toy mechanism evidence, not ordinary pipeline certification',
+    regeneration = {'workflow_path': '.github/workflows/ci.yml', 'job_id': 'fast-gates',
+                    'artifact_name': 'm3-toy-evidence-${{ github.run_id }}-${{ github.run_attempt }}',
+                    'binds_to': 'source_commit', 'produces': '24 hashed observation sidecars and matching JUnit',
+                    'status': 'wired'}
+    if args.hosted_run_id or args.hosted_run_attempt:
+        if not (args.hosted_run_id and args.hosted_run_id.isdecimal()
+                and args.hosted_run_attempt and args.hosted_run_attempt.isdecimal()):
+            raise SystemExit('M3 hosted receipt requires a numeric run ID and attempt')
+        regeneration.update(status='regenerated', run_id=args.hosted_run_id,
+                            artifact_name=f'm3-toy-evidence-{args.hosted_run_id}-{args.hosted_run_attempt}')
+    receipt = {'status': (f"{regeneration['status']}: unsigned toy mechanism evidence, "
+                          'not ordinary pipeline certification'), 'regeneration': regeneration,
                'source_commit': args.source_commit, 'source_tree_sha256': args.source_tree_sha256,
                'definition_sha256': hashlib.sha256(definition).hexdigest(),
                'junit_sha256': hashlib.sha256(xml).hexdigest(), 'junit_tests': len(cases),
