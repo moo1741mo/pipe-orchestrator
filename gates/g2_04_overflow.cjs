@@ -42,6 +42,11 @@ function arg(name) {
       for (const [width, height] of VIEWPORTS) {
         const page = await browser.newPage({ viewport: { width, height } });
         await page.goto('file://' + path.join(path.resolve(dir), screen));
+        const shotDir = arg('--shot-dir');
+        if (shotDir) {
+          fs.mkdirSync(shotDir, { recursive: true });
+          await page.screenshot({ path: path.join(shotDir, screen.replace(/\.html$/, '') + '-' + width + '.png') });
+        }
         const measured = await page.evaluate(() => {
           const doc = document.documentElement;
           const widest = Array.from(document.querySelectorAll('*'))
