@@ -412,6 +412,18 @@ jobs:
         run: |
           mkdir -p ci-artifacts/fast-gates
           python -m pytest --junitxml=ci-artifacts/fast-gates/junit.xml
+      - name: retain the suite's JUnit report
+        # The claims gate reads this report and then the runner discards it, which leaves a job
+        # conclusion as the only record of the suite. A conclusion is a claim about evidence; this
+        # uploads the evidence. `if: always()` is the point: a failing suite must still leave the
+        # report that says which tests failed, or the failure is as unreadable as a red step.
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fast-gates-junit-${{ github.run_id }}-${{ github.run_attempt }}
+          path: ci-artifacts/fast-gates/junit.xml
+          if-no-files-found: error
+          retention-days: 30
       - name: capture the M4 gate producers' own output
         # The captures in docs/m4/evidence are the producers' own argv, exit code and stdout bytes,
         # which is what makes the producer's number separable from the recorded gate_result's number.
