@@ -70,6 +70,14 @@
     {
       "actions": [
         "read",
+        "update"
+      ],
+      "entity": "account",
+      "role": "owner"
+    },
+    {
+      "actions": [
+        "read",
         "create",
         "update"
       ],
@@ -81,8 +89,15 @@
         "read",
         "create"
       ],
-      "entity": "invoice",
+      "entity": "attachment",
       "role": "owner"
+    },
+    {
+      "actions": [
+        "read"
+      ],
+      "entity": "account",
+      "role": "operator"
     },
     {
       "actions": [
@@ -91,22 +106,35 @@
       ],
       "entity": "order",
       "role": "operator"
+    },
+    {
+      "actions": [
+        "read"
+      ],
+      "entity": "attachment",
+      "role": "operator"
     }
   ],
   "project": {
     "name": "golden-synthetic",
     "summary": "Order and invoice tracking for a cleaning company; synthetic."
   },
-  "risks": [
+  "roles": [
     {
-      "id": "R1",
-      "mitigation": "10 MB per file, enforced at the edge",
-      "risk": "receipt uploads outgrow the storage quota"
+      "name": "owner",
+      "permissions": [
+        "order:create",
+        "order:read",
+        "order:cancel",
+        "invoice:read"
+      ]
     },
     {
-      "id": "R2",
-      "mitigation": "retention is per entity and recorded in the data inventory",
-      "risk": "the tax retention rule differs per country"
+      "name": "operator",
+      "permissions": [
+        "order:read",
+        "order:update_status"
+      ]
     }
   ],
   "stack": {

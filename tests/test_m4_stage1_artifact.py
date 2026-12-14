@@ -9,7 +9,7 @@ ROOT = Path(__file__).resolve().parents[1]
 STUB_PRD = ROOT / 'fixtures/stubs/requirements/files/prd.json'
 STUB_VIEW = ROOT / 'fixtures/stubs/requirements/files/feasibility.json'
 CONTROL = ROOT / 'fixtures/m4/plants/clean/prd.json'
-PLANT = ROOT / 'fixtures/m4/plants/g1_01_missing_roles/prd.json'
+PLANT = ROOT / 'fixtures/m4/plants/g1_01_missing_section/prd.json'
 PLANT_2 = ROOT / 'fixtures/m4/plants/g1_02_untestable_criterion/prd.json'
 
 
@@ -29,7 +29,7 @@ def test_the_clean_control_is_the_stage_one_artifact_byte_for_byte():
 def test_the_plant_differs_from_the_control_by_exactly_one_section():
     control = json.loads(CONTROL.read_text(encoding='utf-8'))
     plant = json.loads(PLANT.read_text(encoding='utf-8'))
-    assert sorted(set(control) - set(plant)) == ['roles']
+    assert sorted(set(control) - set(plant)) == ['risks']
     assert sorted(set(plant) - set(control)) == []
     assert all(control[key] == plant[key] for key in set(control) & set(plant))
 

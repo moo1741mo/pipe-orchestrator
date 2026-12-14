@@ -5,7 +5,7 @@ project_name: golden-synthetic
 data_class: synthetic
 stage: design
 outer_round: 1 of 3
-bundle_hash: c3f8ab67c79292ace7a0ac845fb1af452583aebc380360a0b799ea19c41cd4a2
+bundle_hash: 68812424a4f9b5871659e127cd0dbe22594dfe45e140c26caba27d6ca3afaaf2
 hash_rule: bundle_hash = sha256 over the candidate's sorted artifact versions (logical_name, version_no, content_hash), per plan 2.6/2.7; render_hash = sha256 of this rendered text and is stored on the bundle row, so timing text never moves bundle_hash
 input_brief (design): registered versions v1 sha256=327f5594666c9a76b92553df2eac1d297cf65648a6466cb7c61a5ceea3e3309f
 input_brief_used: design v1 sha256=327f5594666c9a76b92553df2eac1d297cf65648a6466cb7c61a5ceea3e3309f (everything between the markers is INPUT, the words the author was told; the generated output starts at the artifact sections)
@@ -13,7 +13,7 @@ input_brief_used: design v1 sha256=327f5594666c9a76b92553df2eac1d297cf65648a6466
 SYNTHETIC TEST BRIEF: a sample design brief for tests only.
 --- end input brief ---
 source_commit: <none recorded>
-source_tree: fb5b6d078f0cbf04efe3c5e9f55a1c2cda68c3a406453f6b571d64cf0eb9880c (from the gate rows the bundle carries)
+source_tree: 1e59c23db72f18699b63127805f58a1fa596b0bf63955e614d19340236a73571 (from the gate rows the bundle carries)
 working_tree: <not recorded> (no source tree artifact on this bundle)
 providers: activated not recorded in this bundle (it names no commit); dormant (implemented, not activated) groq, local-escalation-author, local-stub, local-stub-critic, openrouter; terms reviewed groq, openrouter; terms draft, no owner review local-escalation-author, local-stub, local-stub-critic; the evidence is section 9, the token arithmetic section 10
 live_validation: none (replay-only evidence: every one of the 9 gate rows is a stub replay, so no command ran; the tree hash above is the tree the replay was recorded for, not a validated run)
@@ -24,14 +24,14 @@ rounds_so_far: 1 of 3
 round_source: outer_round is derived from the review rows for this stage (one row per review, highest round + 1 for the next bundle), not from a counter
 attempts:
 --- context reduction ---
-- attempt=7086a678-3324-54d6-995e-274f8e27e218 pack=c260090208d8 reduced=no tokens=2042 removed=- summarised=- kept_protected=p1-packs
+- attempt=c7add487-c893-546a-805f-d98cb264e1a6 pack=47a6a2c44228 reduced=no tokens=2128 removed=- summarised=- kept_protected=p1-packs
 --- model deviations ---
 served calls in this round: 1 (live 0, stub 1, browser 0)
 deviating served calls: 0 (live 0, stub 0, browser 0)
 zero-deviation statement: no attempt in this round served a model other than the one it was pinned to, so there is no deviating served call to enumerate.
-- id=7086a678-3324-54d6-995e-274f8e27e218 kind=author round=1 inner=0 tier=T2 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=c260090208d8 pinned=stub-author-v1@local-stub serving=stub-author-v1@local-stub transport=stub deviation=no prompt_hash=c260090208d8 input_bundle_hash=8f146baf13f1
+- id=c7add487-c893-546a-805f-d98cb264e1a6 kind=author round=1 inner=0 tier=T2 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=47a6a2c44228 pinned=stub-author-v1@local-stub serving=stub-author-v1@local-stub transport=stub deviation=no prompt_hash=47a6a2c44228 input_bundle_hash=cb13d978557d
 --- routing decision ---
-attempt 7086a678-3324-54d6-995e-274f8e27e218 role author: refused
+attempt c7add487-c893-546a-805f-d98cb264e1a6 role author: refused
   pin model: stub-author-v1, provider: local-stub, pinned on: 2026-12-05
   capabilities required: ['json_schema'], model declares: ['json_schema'], capability ok: True
   data class: synthetic, provider allows: ['public', 'synthetic'], data class ok: True
@@ -211,7 +211,7 @@ C2-11 | done | evidence: design/sitemap.json#L1 | reason: -
   ]
 }
 --- end requirements/feasibility.json ---
---- requirements/prd.json | v2 | kind=doc | status=submitted | sha256=5659ca71615a | mode=full ---
+--- requirements/prd.json | v2 | kind=doc | status=submitted | sha256=a549721dc5f2 | mode=full ---
 {
   "assumptions": [
     {
@@ -284,6 +284,14 @@ C2-11 | done | evidence: design/sitemap.json#L1 | reason: -
     {
       "actions": [
         "read",
+        "update"
+      ],
+      "entity": "account",
+      "role": "owner"
+    },
+    {
+      "actions": [
+        "read",
         "create",
         "update"
       ],
@@ -295,8 +303,15 @@ C2-11 | done | evidence: design/sitemap.json#L1 | reason: -
         "read",
         "create"
       ],
-      "entity": "invoice",
+      "entity": "attachment",
       "role": "owner"
+    },
+    {
+      "actions": [
+        "read"
+      ],
+      "entity": "account",
+      "role": "operator"
     },
     {
       "actions": [
@@ -304,6 +319,13 @@ C2-11 | done | evidence: design/sitemap.json#L1 | reason: -
         "update"
       ],
       "entity": "order",
+      "role": "operator"
+    },
+    {
+      "actions": [
+        "read"
+      ],
+      "entity": "attachment",
       "role": "operator"
     }
   ],
@@ -505,7 +527,7 @@ provider groq: state reviewed, owner review docs/00-m0-decisions/15-terms-review
   training: Groq is not permitted to use Inputs or Outputs for training or fine-tuning any AI Model Services or other models, unless explicitly granted permission or instructed by Customer (services agreement section 4.2, read 2026-12-11)
   retention: not retained by default; reliability and abuse logs up to 30 days; batch files 30 days; fine-tuning data until deleted; Zero Data Retention available in Data Controls (data page, read 2026-12-11)
   quota: free tier: the account's own limits page is authoritative; the published table is the base
-  record docs/00-m0-decisions/11-owner-decisions-2026-12-09.md at 88907e6c8b3c, sha256 9669c02f1f7a
+  record docs/00-m0-decisions/11-owner-decisions-2026-12-09.md at b1d784e95026, sha256 9669c02f1f7a
   the record on disk matches the row: yes
   the terms row and the provider row agree on the data classes: yes
   a live call would pass the terms gate today: yes
@@ -513,7 +535,7 @@ provider local-escalation-author: state draft, DRAFT, no owner review recorded; 
   training: no network: the escalation author is a local slot and never reaches a provider, so there are no terms to read
   retention: nothing leaves the process, so nothing is retained by anyone
   quota: no provider quota: the local slot spends nothing
-  record fixtures/provider_terms.json at 88907e6c8b3c, sha256 493a8bfbd968
+  record fixtures/provider_terms.json at b1d784e95026, sha256 493a8bfbd968
   the record on disk matches the row: yes
   the terms row and the provider row agree on the data classes: yes
   a live call would be refused today by the terms gate: the terms table for 'local-escalation-author' is a draft: the owner's review is not recorded, and a builder reading terms is not the owner reviewing them
@@ -521,7 +543,7 @@ provider local-stub: state draft, DRAFT, no owner review recorded; terms read on
   training: no network: the stub adapter answers in process and never reaches a provider, so there are no terms to read
   retention: nothing leaves the process, so nothing is retained by anyone
   quota: no provider quota: the stub spends nothing
-  record fixtures/provider_terms.json at 88907e6c8b3c, sha256 493a8bfbd968
+  record fixtures/provider_terms.json at b1d784e95026, sha256 493a8bfbd968
   the record on disk matches the row: yes
   the terms row and the provider row agree on the data classes: yes
   a live call would be refused today by the terms gate: the terms table for 'local-stub' is a draft: the owner's review is not recorded, and a builder reading terms is not the owner reviewing them
@@ -529,7 +551,7 @@ provider local-stub-critic: state draft, DRAFT, no owner review recorded; terms 
   training: no network: the stub adapter answers in process and never reaches a provider, so there are no terms to read
   retention: nothing leaves the process, so nothing is retained by anyone
   quota: no provider quota: the stub spends nothing
-  record fixtures/provider_terms.json at 88907e6c8b3c, sha256 493a8bfbd968
+  record fixtures/provider_terms.json at b1d784e95026, sha256 493a8bfbd968
   the record on disk matches the row: yes
   the terms row and the provider row agree on the data classes: yes
   a live call would be refused today by the terms gate: the terms table for 'local-stub-critic' is a draft: the owner's review is not recorded, and a builder reading terms is not the owner reviewing them
@@ -537,7 +559,7 @@ provider openrouter: state reviewed, owner review docs/00-m0-decisions/15-terms-
   training: OpenRouter's own terms say some models may store or train on inputs and that, where possible, OpenRouter has opted out; both pinned model pages were re-read on 2026-12-12 and state no model-level training or retention terms, so the per-model position is unread rather than closed; the pages list the serving providers with a privacy indicator each, which on Muse Ember 1.1 read Safety Retention for Google Vertex and Logs for Meta. Approved for synthetic and public only
   retention: account toggles observed 2026-12-12: free endpoints that train on request data ON, paid endpoints that train on request data OFF, free endpoints that publish prompts OFF, the one percent data discount OFF. Free-endpoint models may therefore retain and train on prompts and completions; the licence that grants is accepted because the data class is synthetic and public only, and no internal or confidential data may reach this provider. The per-model position stays unread: both pinned model pages were re-read on 2026-12-12 and state no model-level retention terms
   quota: free tier: 50 requests a day and 20 a minute for this account, measured; failed attempts count toward the daily 50
-  record docs/00-m0-decisions/14-openrouter-free-2026-12-10.md at 88907e6c8b3c, sha256 fe1b5c3fc4eb
+  record docs/00-m0-decisions/14-openrouter-free-2026-12-10.md at b1d784e95026, sha256 fe1b5c3fc4eb
   the record on disk matches the row: yes
   the terms row and the provider row agree on the data classes: yes
   a live call would pass the terms gate today: yes
@@ -553,12 +575,12 @@ not measured: this bundle does not measure the model bake-off, the canary, the e
 tolerance on input: 10.00% from tolerance row initial-input (source proposal, set on 2026-12-11), applied to every stage below
 tolerance on output: 5.00% from tolerance row initial-output (source proposal, set on 2026-12-11), applied to every stage below
 stage | calls measured | estimated in | reported in | delta in | delta in % | verdict in | estimated out | reported out | delta out | delta out % | verdict out | call verdict
-design | 1 | 0 | 2985 | - | - | unestimated | 0 | 400 | - | - | unestimated | unestimated
+design | 1 | 0 | 3071 | - | - | unestimated | 0 | 400 | - | - | unestimated | unestimated
 requirements | 3 | 0 | 1573 | - | - | unestimated | 0 | 800 | - | - | unestimated | unestimated
 calls not counted as reconciled:
-- call 7086a678-3324-54d6-995e-274f8e27e218 (design): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
+- call c7add487-c893-546a-805f-d98cb264e1a6 (design): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
 - call 590376b2-649d-5298-ba7a-c8b2e98974d3 (requirements): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
 - call a7aacc0a-02c8-5cf8-a566-d04d7e82bbea (requirements): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
-- call a43dad33-e830-5336-8ac6-13a6fb06b497 (requirements): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
+- call 91700994-bfea-56dc-a5d7-217320c86da1 (requirements): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
 
 === END BUNDLE ===

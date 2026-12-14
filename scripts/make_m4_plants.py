@@ -20,7 +20,10 @@ CONTROL = PLANTS / 'clean'
 
 # plant directory -> the single mutation that turns the control into that plant
 PLANT_SPECS: dict[str, dict] = {
-    'g1_01_missing_roles': {'remove': 'roles'},
+    # `risks` is required by the schema and read by no gate, so removing it is a schema failure and
+    # nothing else. Removing `roles` was the first plant and it tripped G1-06 as well: a PRD with no
+    # roles section has no role coverage either. The plant moved rather than the gate.
+    'g1_01_missing_section': {'remove': 'risks'},
     'g1_02_untestable_criterion': {
         'set': {'path': ['stories', 0, 'criteria'], 'value': ['Works correctly.']},
     },
@@ -31,6 +34,15 @@ PLANT_SPECS: dict[str, dict] = {
         'set': {'path': ['open_questions'],
                 'value': [{'id': 'Q1', 'question': 'Which tax regime applies to invoices?',
                            'answer': ''}]},
+    },
+    # A third story whose role is not in the matrix: the roles section and the schema stay valid, so
+    # only the coverage check can fire, and it fires once, at that story's role.
+    'g1_06_unknown_role': {
+        'append': {'path': ['stories'],
+                   'value': {'id': 'S3', 'role': 'support',
+                             'story': 'As a support agent I can read the ticket queue.',
+                             'criteria': ['Given a support agent, when the queue opens, then 20 '
+                                          'tickets are listed per page.']}},
     },
     'g1_04_vague_nfr': {
         'set': {'path': ['nfrs', 'p95_latency_ms'], 'value': 'responsive enough'},
@@ -63,7 +75,12 @@ def derive(control: dict, spec: dict) -> dict:
         node, last = _at(document, mutation['path'])
         node[last] = mutation['value']  # type: ignore[index]
         return document
-    raise SystemExit(f'{CONTROL}: plant spec names neither a removal nor a replacement')
+    if 'append' in spec:
+        mutation = spec['append']
+        node, last = _at(document, mutation['path'])
+        node[last].append(mutation['value'])  # type: ignore[index,union-attr]
+        return document
+    raise SystemExit(f'{CONTROL}: plant spec names none of a removal, a replacement or an append')
 
 
 def main() -> None:

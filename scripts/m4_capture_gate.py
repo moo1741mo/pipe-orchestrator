@@ -29,7 +29,7 @@ CASES = {
                     PLANTS / 'clean/prd.json', ['schemas/prd.schema.json']),
     'g1-01-plant': ('gates/g1_01_prd_schema.py',
                     ['--prd', '/work/prd.json', '--schema', '/work/schemas/prd.schema.json'],
-                    PLANTS / 'g1_01_missing_roles/prd.json', ['schemas/prd.schema.json']),
+                    PLANTS / 'g1_01_missing_section/prd.json', ['schemas/prd.schema.json']),
     'g1-02-clean': ('gates/g1_02_testable_criteria.py', ['--prd', '/work/prd.json'],
                     PLANTS / 'clean/prd.json', []),
     'g1-02-plant': ('gates/g1_02_testable_criteria.py', ['--prd', '/work/prd.json'],
@@ -46,6 +46,10 @@ CASES = {
                     PLANTS / 'clean/prd.json', []),
     'g1-05-plant': ('gates/g1_05_open_questions.py', ['--prd', '/work/prd.json'],
                     PLANTS / 'g1_05_unresolved_question/prd.json', []),
+    'g1-06-clean': ('gates/g1_06_role_coverage.py', ['--prd', '/work/prd.json'],
+                    PLANTS / 'clean/prd.json', []),
+    'g1-06-plant': ('gates/g1_06_role_coverage.py', ['--prd', '/work/prd.json'],
+                    PLANTS / 'g1_06_unknown_role/prd.json', []),
 }
 
 

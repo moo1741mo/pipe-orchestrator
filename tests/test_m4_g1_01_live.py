@@ -15,7 +15,7 @@ from pipe import gate_sandbox, gates, paperrun, projects, review, runner, stage_
 ROOT = Path(__file__).resolve().parents[1]
 STUB_FILES = ROOT / 'fixtures/stubs/requirements/files'
 CONTROL = ROOT / 'fixtures/m4/plants/clean/prd.json'
-PLANT = ROOT / 'fixtures/m4/plants/g1_01_missing_roles/prd.json'
+PLANT = ROOT / 'fixtures/m4/plants/g1_01_missing_section/prd.json'
 DECLARED = sorted((gate['id'], gate['version']) for gate in stage_gates.declared_gates('requirements'))
 
 
@@ -58,12 +58,12 @@ def test_the_plant_is_refused_by_the_live_gate_and_review_cannot_pass(conn, stor
     assert sorted(rows) == [gate for gate, _ in DECLARED]
     row = rows['G1-01']
     assert row['status'] == 'fail' and row['exit_code'] == 1
-    assert rows['G1-02']['status'] == 'pass', 'the criteria gate must not fire on a missing section'
-    assert rows['G1-03']['status'] == 'pass', 'the vague-word lint must not fire on a missing section'
-    assert rows['G1-04']['status'] == 'pass', 'the numeric check must not fire on a missing section'
+    others = {gate: row['status'] for gate, row in rows.items() if gate != 'G1-01'}
+    assert set(others.values()) == {'pass'}, \
+        f'no other declared gate may fire on a missing section, and these did: {others}'
     finding, = gates.findings_for(conn, row['id'])
     assert finding['rule_id'] == 'G1-01'
-    assert finding['location'] == 'prd.json#/roles'
+    assert finding['location'] == 'prd.json#/risks'
     assert 'required section' in finding['message']
     assert finding['fingerprint']
     assert result['blocking_failures'] == ['G1-01']

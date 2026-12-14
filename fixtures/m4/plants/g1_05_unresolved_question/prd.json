@@ -76,6 +76,14 @@
     {
       "actions": [
         "read",
+        "update"
+      ],
+      "entity": "account",
+      "role": "owner"
+    },
+    {
+      "actions": [
+        "read",
         "create",
         "update"
       ],
@@ -87,8 +95,15 @@
         "read",
         "create"
       ],
-      "entity": "invoice",
+      "entity": "attachment",
       "role": "owner"
+    },
+    {
+      "actions": [
+        "read"
+      ],
+      "entity": "account",
+      "role": "operator"
     },
     {
       "actions": [
@@ -96,6 +111,13 @@
         "update"
       ],
       "entity": "order",
+      "role": "operator"
+    },
+    {
+      "actions": [
+        "read"
+      ],
+      "entity": "attachment",
       "role": "operator"
     }
   ],

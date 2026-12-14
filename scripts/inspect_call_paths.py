@@ -59,6 +59,7 @@ TEST_FILES: frozenset[str] = frozenset({
     "tests/test_m4_g1_03_live.py",
     "tests/test_m4_g1_04_live.py",
     "tests/test_m4_g1_05_live.py",
+    "tests/test_m4_g1_06_live.py",
     "tests/test_m4_stage1_artifact.py",
     "tests/fixtures/m3/toy-pack/tool.py",
     "tests/test_m3_gate_parsers.py",
@@ -194,6 +195,8 @@ TOOLING: dict[str, str] = {
         "M4 G1-04 producer: the numeric-NFR check, run only inside the gate sandbox"),
     "gates/g1_05_open_questions.py": (
         "M4 G1-05 producer: the open-question check, run only inside the gate sandbox"),
+    "gates/g1_06_role_coverage.py": (
+        "M4 G1-06 producer: the role-coverage check, run only inside the gate sandbox"),
     "scripts/m3_evidence.py": ("unsigned M3 evidence assembly; reads native artifacts but never launches a gate"),
     "scripts/m3_pack_contract.py": (
         "stand-alone local toy-pack certification; no production import or direct subprocess call"),
