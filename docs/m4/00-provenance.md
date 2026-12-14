@@ -313,3 +313,19 @@ pushes, and each was found by CI reporting a step name rather than by the person
 Two consequences follow. A green run of a subset is never reported as "the suite passes", and a red CI step is
 reported as a step name until the failing tests are named from a local reproduction, because the hosted logs
 answer 403 without a credential and a step name is not a test name.
+
+## The pin ceremony, and why it is not an obstacle
+
+The tooling identity could not be recomputed while eighteen committed probe scripts were unclassified, so they
+were classified with a reason each. That edit could not be applied quietly, because `var/followup/tooling_identity.py`
+is the runner, and the runner is pinned by a value it cannot rewrite: `var/followup/gates_merge.py` holds its
+path, sha256 and the commit it was taken from, and `check_runner_pin` refuses evidence from an unpinned runner.
+
+So the change went in twice. `3a13ec2` carries the classification and the reason for each script. `2bf49bf` records
+that commit and the runner's sha256 in the pin, and moves the two constants the pin test reads. The pin's own check
+then passes, which is the only way it can pass: a pin that a change to the runner does not move is not a pin.
+
+That is the mechanism working rather than a cost of it. Every other red in this round came from a record that had
+silently stopped matching the thing it named, and this is the one place where the tree refuses to let that happen:
+the runner cannot describe itself as unchanged when it has changed. The ceremony is the price of that refusal, and
+it is worth paying once per change to the instrument rather than once per defect it would have hidden.
