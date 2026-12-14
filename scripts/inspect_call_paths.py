@@ -217,6 +217,8 @@ TOOLING: dict[str, str] = {
         "M4 G1-09 producer: the feasibility-decision check, run only inside the gate sandbox"),
     "gates/g1_10_standard_requirements.py": (
         "M4 G1-10 producer: the standard-requirement check, run only inside the gate sandbox"),
+    "gates/g1_11_critic_report.py": (
+        "M4 G1-11 producer: the critic-report check, run only inside the gate sandbox"),
     "gates/g2_08_traceability.py": (
         "M4 G2-08 producer: the traceability check, run only inside the gate sandbox"),
     "gates/g2_09_html_hygiene.py": (

@@ -4,7 +4,6 @@ from __future__ import annotations
 import argparse
 import json
 import os
-import subprocess
 import sys
 import psycopg
 from datetime import datetime, timezone
@@ -266,17 +265,13 @@ def _run_policy(args: argparse.Namespace, database: db.Database) -> int:
 
 
 def _tool_version() -> str:
-    """The interpreter version the gates record, read the same way the sandbox reports it.
+    """The interpreter version the gates record, in the form the sandbox reports.
 
-    The sandbox's own `tool_version` is the interpreter it launched, so asking the same interpreter here
-    gives the same string without needing a sandbox to answer a question about the host.
+    Read from ``sys.version_info`` rather than by launching an interpreter: the tree's inspection refuses a
+    new subprocess on the pipeline's own path, and it is right to, because a version string is not worth a
+    process.
     """
-    result = subprocess.run(["/usr/bin/python3", "-I", "-B", "--version"], capture_output=True, text=True,
-                            check=False)
-    if result.returncode != 0:
-        raise SystemExit(f"cannot read the interpreter version: {result.stderr.strip()}")
-    version: str = result.stdout.strip().lower()
-    return version
+    return f"python {sys.version_info.major}.{sys.version_info.minor}.{sys.version_info.micro}"
 
 
 def _live_plan(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
