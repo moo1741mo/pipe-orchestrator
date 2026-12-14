@@ -5,7 +5,7 @@ document without trusting this file: the hash is of the committed file.
 
 | File | Origin | Lines | Bytes | SHA-256 |
 | --- | --- | --- | --- | --- |
-| `docs/m4/01-gate-definitions.md` | reviewer-issued v1.8, supersedes v1.7 entirely, and v1.0 to v1.6 before it | 263 | 37,427 | `27b38c83bbf9d868aaa234a9cd336d703b50c09c6d68bdeb8c6ceebc7090b634` |
+| `docs/m4/01-gate-definitions.md` | reviewer-issued v1.9, supersedes v1.8 entirely, and v1.0 to v1.7 before it | 265 | 39,205 | `b69c2013629c3edaaf6c543b96c263fa9d32517d23c7f24301c9c5a3a14df654` |
 | `docs/m4/03-appendix-c-checklist.md` | `docs/reference/pipeline-build-plan.txt` lines 3244-3459 at `37026ce`, ending where Appendix D begins at 3460 | 216 | 9,513 | `46e8d75dae6c77cf500e5ae14cac329741c29f99490d6252b2f775913f95183a` |
 | `docs/m4/04-appendix-d-known-mistakes.md` | `docs/reference/pipeline-build-plan.txt` lines 3460-3496 at `37026ce`, ending where Appendix E begins at 3497 | 37 | 4,274 | `a9958657c3a220dba3114c05016b967c0fe18c86b25e9e99318a7442d4eaa831` |
 
@@ -78,6 +78,21 @@ values without the measurement that chose them is a claim rather than evidence, 
 bound the run was not actually held to is worse than a missing one. The nine rows, their claims, artifacts,
 refusal shapes, non-coverage and empty-pass boundaries are otherwise unchanged, so nothing already built is
 reopened by this version.
+
+v1.9 (265 lines, 39,205 bytes, `b69c2013629c3edaaf6c543b96c263fa9d32517d23c7f24301c9c5a3a14df654`) replaces v1.8
+in one commit, unedited, and adds one sentence to the empty-pass boundary of M4-DESIGN-SYSTEM. It is the
+outcome of a measurement rather than a reading. The design system declares a focus state for four components
+and a focus-ring token with two contrast pairs behind it, and the stylesheet implemented that state only as
+`[data-state="focus"]`, markup the specimens carry. A real tab-through on the clean screens found the
+browser's own outline, `auto 1px`, and not the system's ring, so the manifest check passed while the token was
+used by nothing a user receives. The reviewer's ground for making it the row's requirement rather than a design
+improvement is recorded here because it is the reason and not the outcome: under the alternative, G2-05's clean
+control would be produced by the browser and not by the artifact, so deleting the design system entirely would
+leave the control still passing, and a control that cannot discriminate is worth less than a named gap because
+the gap is visible and a false control is not. The boundary now also refuses a state the stylesheet implements
+only for the specimen attribute, says that for the states accessibility depends on the evidence is the
+interaction rather than the specimen, and requires pointer-driven states that stay specimen-only to be recorded
+in those terms rather than counted as live. The nine rows are otherwise unchanged.
 
 ## The launch marker, and what it discloses
 
