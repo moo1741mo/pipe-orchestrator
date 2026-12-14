@@ -412,6 +412,27 @@ jobs:
         run: |
           mkdir -p ci-artifacts/fast-gates
           python -m pytest --junitxml=ci-artifacts/fast-gates/junit.xml
+      - name: capture the M4 gate producers' own output
+        # The captures in docs/m4/evidence are the producers' own argv, exit code and stdout bytes,
+        # which is what makes the producer's number separable from the recorded gate_result's number.
+        # Regenerating them here and then failing on any difference means the committed captures are
+        # the ones this tree produces, not the ones a person once pasted in.
+        id: m4-captures
+        run: |
+          set -eu
+          python scripts/m4_capture_gate.py
+          if ! git diff --exit-code -- docs/m4/evidence; then
+            echo "::error::the committed M4 captures differ from the ones this tree produces"
+            exit 1
+          fi
+      - name: retain the M4 gate captures
+        if: always() && steps.m4-captures.outcome != 'skipped'
+        uses: actions/upload-artifact@v4
+        with:
+          name: m4-gate-captures-${{ github.run_id }}-${{ github.run_attempt }}
+          path: docs/m4/evidence
+          if-no-files-found: error
+          retention-days: 30
       - name: regenerate the unsigned M3 toy evidence on this source
         id: m3-evidence
         run: |
