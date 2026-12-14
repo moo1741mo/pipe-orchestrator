@@ -87,6 +87,21 @@ Closing it means feeding inputs over file descriptors into a tmpfs inside the sa
 them, which is a larger launcher change and must be closed by the milestone that introduces the confidential
 class, alongside the marker mount obligation that is now discharged.
 
+## Two exclusions the critic pass needed, and the fuse in one of them
+
+Counters that say "author and one repair" exclude the critic attempt, because a critic pass is not an
+authoring attempt: that exclusion is permanent and needs no condition.
+
+The token-sample and routing queries also exclude it today, and that exclusion is a fuse. It is right while
+the critic is the stub, which reaches no provider, routes nowhere and reports no usage. On the day a real
+critic runs it will make a model call, route somewhere and report usage, and these queries would then
+under-count a stage's token rate and its routing without saying so. The conditional form was tried and does
+not work as written: the stub critic attempt carries `usage_available` true while reporting zero tokens, so
+keying on that flag counts it as a measured sample of zero. The exclusion therefore stays unconditional and
+this paragraph is the obligation: when the critic becomes a real provider, the predicate must key on what the
+attempt actually reports - a non-zero token count or a routing decision - and both queries must be revisited
+with a test that a critic attempt carrying usage is counted.
+
 ## The critic pass, and where it runs
 
 The pipeline has a critic attempt in the stage sequence, after the authoring attempt it judges and before the
