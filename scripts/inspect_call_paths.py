@@ -71,6 +71,7 @@ TEST_FILES: frozenset[str] = frozenset({
     "tests/test_m4_g2_07_live.py",
     "tests/test_m4_g2_09_live.py",
     "tests/test_m4_g2_08_live.py",
+    "tests/test_m4_gate_plan_assembly.py",
     "tests/test_m4_stage1_artifact.py",
     "tests/fixtures/m3/toy-pack/tool.py",
     "tests/test_m3_gate_parsers.py",

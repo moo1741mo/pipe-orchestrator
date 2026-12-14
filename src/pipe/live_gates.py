@@ -40,6 +40,12 @@ class GatePlan:
     expected: tuple[tuple[str, int], ...]
     specs: tuple[GateSpec, ...]
     manifest_sha256: str | None = None
+    # Set only when a plant was injected through gate_plans.PlantOverride, naming the file and the reason.
+    # A run with no plant carries None, so the evidence can say which runs were production input.
+    plant: str | None = None
+    # (logical_name, artifact_version_id, content_hash) for every artifact version the assembly read, so a
+    # reader sees which bytes were judged rather than inferring it from what was on disk afterwards.
+    sources: tuple[tuple[str, str, str], ...] = ()
 
 
 PlanForAttempt = Callable[[dict[str, Any]], GatePlan]
@@ -88,6 +94,9 @@ def _prepare(conn: psycopg.Connection, stage_key: str,
     receipt: dict[str, Any] = {
         'stage': stage_key,
         'manifest_sha256': plan.manifest_sha256,
+        'plant': plan.plant,
+        'sources': [{'logical_name': name, 'version_id': version_id, 'content_hash': content_hash}
+                    for name, version_id, content_hash in plan.sources],
         'files': sorted((name, hashlib.sha256(content).hexdigest()) for name, content in plan.files),
         'gates': [{'definition': definition, 'argv': spec.argv, 'tool': spec.tool_version,
                    'diagnosis_codes': sorted(spec.diagnosis_codes), 'limits': asdict(spec.limits),

@@ -4,16 +4,19 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import subprocess
 import sys
+import psycopg
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any
+from typing import Any, Callable
 
 from . import (
     bundles,
     changes,
     db,
     events,
+    gate_plans,
     gates,
     migrate,
     paperrun,
@@ -262,6 +265,38 @@ def _run_policy(args: argparse.Namespace, database: db.Database) -> int:
     return 0
 
 
+def _tool_version() -> str:
+    """The interpreter version the gates record, read the same way the sandbox reports it.
+
+    The sandbox's own `tool_version` is the interpreter it launched, so asking the same interpreter here
+    gives the same string without needing a sandbox to answer a question about the host.
+    """
+    result = subprocess.run(["/usr/bin/python3", "-I", "-B", "--version"], capture_output=True, text=True,
+                            check=False)
+    if result.returncode != 0:
+        raise SystemExit(f"cannot read the interpreter version: {result.stderr.strip()}")
+    version: str = result.stdout.strip().lower()
+    return version
+
+
+def _live_plan(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
+               stage_key: str) -> Callable[[dict[str, Any]], Any]:
+    """The plan callback the production run path hands to ``run_stage``.
+
+    The runner calls the callback once per attempt; the plan depends on the stage's artifacts, the approved
+    predecessor's artifacts and the tool version, so it is assembled per attempt from what is on disk at
+    that moment rather than cached across attempts that may have written new artifacts.
+    """
+    version = _tool_version()
+
+    def build(attempt: dict[str, Any]) -> Any:
+        project = projects.require_project(conn, project_ref)
+        stage = projects.stage_row(conn, project["id"], stage_key)
+        return gate_plans.plan_for_attempt(conn, store, stage, tool_version=version)
+
+    return build
+
+
 def main(argv: list[str] | None = None, *, replay_gates_for_test: bool = False) -> int:
     args = build_parser().parse_args(argv)
     database = db.Database(args.dsn)
@@ -309,8 +344,15 @@ def main(argv: list[str] | None = None, *, replay_gates_for_test: bool = False) 
 
     if args.command == "run":
         with database.autocommit() as conn:
-            result = runner.run_stage(conn, store, args.project, args.stage, outdir=args.out,
-                                      serve_with=args.serve_with, replay_gates_for_test=replay_gates_for_test)
+            if replay_gates_for_test:
+                result = runner.run_stage(conn, store, args.project, args.stage, outdir=args.out,
+                                          serve_with=args.serve_with, replay_gates_for_test=True)
+            else:
+                # The production path: the plan is assembled from the store and the approved predecessor,
+                # so a stage run outside the tests gates real artifacts rather than a test's copy of them.
+                result = runner.run_stage(
+                    conn, store, args.project, args.stage, outdir=args.out, serve_with=args.serve_with,
+                    gate_plan=_live_plan(conn, store, args.project, args.stage))
         print(json.dumps(result, indent=2, sort_keys=True))
         return 0
 
