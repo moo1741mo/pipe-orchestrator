@@ -1,12 +1,12 @@
 {
   "workflow": "ci",
   "job": "gates",
-  "run_id": "49134129508",
+  "run_id": "49243002996",
   "run_attempt": "1",
-  "commit": "37026ce0261075b69f9200e168ea4b6b8a7258e5",
+  "commit": "6151122408d529d904080422af392f2279f8834c",
   "status": "passed",
   "gates_step": "success",
   "reason": "the gate battery executed and passed",
   "trace_evidence": "generated",
-  "elapsed_seconds": 4677
+  "elapsed_seconds": 3092
 }
