@@ -876,11 +876,23 @@
     {
       "blocking": true,
       "blocking_raw": "Yes",
+      "command": [
+        "/usr/bin/python3",
+        "-I",
+        "-B",
+        "/work/gates/g2_03_contrast.py",
+        "--tokens",
+        "/work/design/tokens.json",
+        "--helper",
+        "/work/scripts/contrast_matrix.py"
+      ],
       "id": "G2-03",
       "name": "Contrast",
+      "parser": "json",
       "rule": "Every text and background token pair meets WCAG AA (precomputed table)",
       "stage_key": "design",
-      "version": 1
+      "version": 2,
+      "version_reason": "M4: the placeholder is replaced by the real producer. v1 said \"precomputed table\"; v2 computes every ratio from the token file with WCAG 2.2s formula, prints the measured ratio beside the threshold for each failing pair, and prints the weakest passing pair on a clean run."
     },
     {
       "blocking": true,

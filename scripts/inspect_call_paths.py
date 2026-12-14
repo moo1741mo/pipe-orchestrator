@@ -66,6 +66,7 @@ TEST_FILES: frozenset[str] = frozenset({
     "tests/test_m4_g1_10_live.py",
     "tests/test_m4_design_tokens.py",
     "tests/test_m4_design_components.py",
+    "tests/test_m4_g2_03_live.py",
     "tests/test_m4_stage1_artifact.py",
     "tests/fixtures/m3/toy-pack/tool.py",
     "tests/test_m3_gate_parsers.py",
@@ -211,6 +212,8 @@ TOOLING: dict[str, str] = {
         "M4 G1-09 producer: the feasibility-decision check, run only inside the gate sandbox"),
     "gates/g1_10_standard_requirements.py": (
         "M4 G1-10 producer: the standard-requirement check, run only inside the gate sandbox"),
+    "gates/g2_03_contrast.py": (
+        "M4 G2-03 producer: the contrast check, run only inside the gate sandbox"),
     "scripts/contrast_matrix.py": (
         "M4 design: computes the WCAG 2.2 contrast ratio of every token pair the component set uses, so the "
         "matrix is the computation's output rather than a table"),

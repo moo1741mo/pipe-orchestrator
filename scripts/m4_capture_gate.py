@@ -68,10 +68,18 @@ CASES = {
                     PLANTS / 'clean/prd.json', []),
     'g1-10-plant': ('gates/g1_10_standard_requirements.py', ['--prd', '/work/prd.json'],
                     PLANTS / 'g1_10_no_deletion/prd.json', []),
+    'g2-03-clean': ('gates/g2_03_contrast.py',
+                    ['--tokens', '/work/tokens.json', '--helper', '/work/scripts/contrast_matrix.py'],
+                    ROOT / 'design/tokens.json', ['scripts/contrast_matrix.py'], 'tokens.json'),
+    'g2-03-plant': ('gates/g2_03_contrast.py',
+                    ['--tokens', '/work/tokens.json', '--helper', '/work/scripts/contrast_matrix.py'],
+                    ROOT / 'fixtures/m4/design/contrast_below/tokens.json',
+                    ['scripts/contrast_matrix.py'], 'tokens.json'),
 }
 
 
-def run(producer: str, extra: list[str], prd: bytes, repo_files: list[str]) -> dict:
+def run(producer: str, extra: list[str], prd: bytes, repo_files: list[str],
+        input_name: str = 'prd.json') -> dict:
     import sys
     sys.path.insert(0, str(ROOT / 'src'))
     from pipe import gate_sandbox
@@ -83,7 +91,7 @@ def run(producer: str, extra: list[str], prd: bytes, repo_files: list[str]) -> d
         for relative in repo_files:
             (workspace / relative).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / relative, workspace / relative)
-        (workspace / 'prd.json').write_bytes(prd)
+        (workspace / input_name).write_bytes(prd)
         argv = ['/usr/bin/python3', '-I', '-B', f'/work/{producer}', *extra]
         result = gate_sandbox.run(argv, workspace)
         return {'argv': argv, 'producer_exit_code': result.exit_code, 'timed_out': result.timed_out,
@@ -93,8 +101,10 @@ def run(producer: str, extra: list[str], prd: bytes, repo_files: list[str]) -> d
 
 def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
-    for name, (producer, extra, prd, repo_files) in CASES.items():
-        record = run(producer, extra, prd.read_bytes(), repo_files)
+    for name, case in CASES.items():
+        producer, extra, prd, repo_files = case[:4]
+        input_name = case[4] if len(case) > 4 else 'prd.json'
+        record = run(producer, extra, prd.read_bytes(), repo_files, input_name)
         (OUT / f'{name}.json').write_text(json.dumps(record, indent=2, sort_keys=True) + '\n',
                                          encoding='utf-8')
         print(name, 'producer exit', record['producer_exit_code'],
