@@ -74,3 +74,40 @@ def test_every_committed_capture_carries_a_launch_marker() -> None:
         record = json.loads(path.read_text())
         assert record.get('producer_started') == 'started', f'{path.name}: {record.get("producer_started")}'
         assert 'bwrap' not in record['stderr'] and 'No space left' not in record['stderr'], path.name
+
+
+def test_the_marker_directory_is_private_to_one_run_and_leaves_nothing_behind(tmp_path):
+    """The marker mount is a fresh 0700 directory per run, deleted when the run ends."""
+    probe = tmp_path / 'probe.py'
+    probe.write_text('import json, os, pathlib\n'
+                     'print(json.dumps({"mode": oct(os.stat("/marker").st_mode & 0o777),\n'
+                     '                  "names": sorted(p.name for p in pathlib.Path("/marker").iterdir())}))\n')
+    result = gate_sandbox.run(['/usr/bin/python3', '-I', '-B', f'/work/{probe.name}'], tmp_path)
+    assert result.start == 'started' and result.exit_code == 0
+    seen = json.loads(result.stdout)
+    assert seen['mode'] == '0o700', seen
+    assert seen['names'] == ['sandbox', 'started'], seen
+    leftovers = list(Path('/tmp').glob('gate-launch-*'))
+    assert not [path for path in leftovers if path.is_dir()], leftovers
+
+
+def test_a_producer_cannot_manufacture_a_started_marker(tmp_path):
+    """A producer that removes the guard's markers cannot make the record claim a start it did not earn.
+
+    The guard writes `started` before it execs, so the only process that can create it is the guard. A
+    producer that clears the directory can only make the record more conservative: the run is reported as a
+    sandbox failure and refused, never filed as a producer result.
+    """
+    module = _capture_module()
+    tamper = tmp_path / 'tamper.py'
+    tamper.write_text('import pathlib\n'
+                      'for path in pathlib.Path("/marker").iterdir():\n'
+                      '    path.unlink()\n'
+                      'print("tampered")\n')
+    result = gate_sandbox.run(['/usr/bin/python3', '-I', '-B', f'/work/{tamper.name}'], tmp_path)
+    assert result.exit_code == 0 and result.stdout.strip() == 'tampered', 'the producer must have run'
+    assert result.start == 'sandbox-failed', result.start
+    record = {'argv': [], 'producer_started': result.start, 'producer_exit_code': result.exit_code,
+              'timed_out': False, 'stdout': result.stdout, 'stdout_bytes': 0, 'stderr': result.stderr}
+    with pytest.raises(RuntimeError, match='never started'):
+        module.write_record(tmp_path, 'tampered-markers', record)
