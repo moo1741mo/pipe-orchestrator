@@ -9,9 +9,9 @@
     "--prd",
     "/work/prd.json"
   ],
-  "producer_exit_code": 1,
-  "stderr": "bwrap: Creating new namespace failed: No space left on device\n",
-  "stdout": "",
-  "stdout_bytes": 0,
+  "producer_exit_code": 0,
+  "stderr": "",
+  "stdout": "{\n  \"findings\": [\n    {\n      \"location\": \"screens.json#\",\n      \"message\": \"story S1 maps to no screen: the design does not answer it\",\n      \"rule_id\": \"G2-08\",\n      \"severity\": \"blocker\"\n    }\n  ],\n  \"screens\": [\n    \"orders-list\",\n    \"order-create\"\n  ],\n  \"stories\": [\n    \"S1\",\n    \"S2\"\n  ]\n}\n",
+  "stdout_bytes": 300,
   "timed_out": false
 }

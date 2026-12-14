@@ -44,6 +44,32 @@ rules that the pack cites one run on one head in which every row's live test exe
 attached, with no third column for unexecuted rows, and that a row depending on a toolchain not yet
 installed waits for the run in which it is.
 
+v1.7 (259 lines, 33,941 bytes, `15866d99085f297b5e56c1c9b8cfbafd5ace59285028b7e1da2099ddbc484eb0`)
+replaces v1.6 in one commit, unedited, and rewrites condition two of the G1-11 wiring. It rules that the
+absence of a declared gate input is refused by the plan assembly rather than by a gate finding, because a
+gate's contract is to judge the inputs it is given and a gate with a mode for reporting on the absence of its
+own input is a different check from the one the row defines; a report that is present but malformed remains
+an error at the gate. Both are non-pass and only the layer differs. It adds two conditions: the refusal is
+recorded against the stage with the missing input named, since a refusal that leaves no trace is
+indistinguishable from a stage that never ran and the pack cites these refusals as the evidence that absence
+is not a pass; and the refusal for a missing input must be distinguishable from the assembly's other refusal,
+a stage that has produced nothing at all, with a test for each.
+
+## The critic pass, and where it runs
+
+The pipeline has a critic attempt in the stage sequence, after the authoring attempt it judges and before the
+gates that read its report. It is present at every stage and judged only at stages 1 and 2: the pass records
+`<stage>/critic_report.json` as an artifact of the critic attempt wherever the stage has a critic pin, and
+G1-11 is declared only on the requirements stage. It exists because no stage produced a critic report before
+M4 - the only critic attempt was created at review time, after the gates - so a gate over a critic report
+would have had nothing to read. A stage with no critic pin, which is staging_acceptance, has no pass and no
+report.
+
+The report's hash is over the canonical form the producer writes: the report object with the
+`report_sha256` key removed, serialised with keys sorted and separators `(',', ':')`, encoded UTF-8, and
+hashed with SHA-256. A reader can recompute it from the stored bytes and check that both sides meant the
+same canonical form rather than trusting that they did.
+
 Appendix C and D are committed as M4 artifacts at `docs/m4/03-appendix-c-checklist.md` and
 `docs/m4/04-appendix-d-known-mistakes.md`, and their presence in the tree is a stated condition of
 M4-PROMPT-BINDING being claimable, because a checklist that does not exist cannot be filled.

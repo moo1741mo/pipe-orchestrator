@@ -5,11 +5,11 @@ project_name: golden-synthetic
 data_class: synthetic
 stage: staging_acceptance
 outer_round: 1 of 3
-bundle_hash: 5a70e7aac2b75edbe7f42b092fa2a0bda75d8a72a006b08407a730f1c88c4553
+bundle_hash: a29d4290d406ef749d679a1b40a14dcedc9019885df76d6be5f3501b33e70971
 hash_rule: bundle_hash = sha256 over the candidate's sorted artifact versions (logical_name, version_no, content_hash), per plan 2.6/2.7; render_hash = sha256 of this rendered text and is stored on the bundle row, so timing text never moves bundle_hash
 input_brief: this stage takes none
 source_commit: <none recorded>
-source_tree: 16889cab172449a848efe42ccadd5ca9cd6083ed4966b0bb1b8abece8e26cd28 (from the gate rows the bundle carries)
+source_tree: f3059012623c2b84b23d07e8dfd6fd6b8cb9d8ea2dd1c9e8332c1d6d24a7d5c7 (from the gate rows the bundle carries)
 working_tree: <not recorded> (no source tree artifact on this bundle)
 providers: activated not recorded in this bundle (it names no commit); dormant (implemented, not activated) groq, local-escalation-author, local-stub, local-stub-critic, openrouter; terms reviewed groq, openrouter; terms draft, no owner review local-escalation-author, local-stub, local-stub-critic; the evidence is section 9, the token arithmetic section 10
 live_validation: none (replay-only evidence: every one of the 6 gate rows is a stub replay, so no command ran; the tree hash above is the tree the replay was recorded for, not a validated run)
@@ -20,14 +20,14 @@ rounds_so_far: 1 of 3
 round_source: outer_round is derived from the review rows for this stage (one row per review, highest round + 1 for the next bundle), not from a counter
 attempts:
 --- context reduction ---
-- attempt=7bb9bb63-fee3-5649-8723-09786275cd50 pack=587c046f2c24 reduced=no tokens=7367 removed=- summarised=- kept_protected=p1-packs
+- attempt=16e8d8e5-8a87-5abc-bc94-3e04fa95f983 pack=dc5badabb0db reduced=no tokens=7764 removed=- summarised=- kept_protected=p1-packs
 --- model deviations ---
 served calls in this round: 1 (live 0, stub 1, browser 0)
 deviating served calls: 0 (live 0, stub 0, browser 0)
 zero-deviation statement: no attempt in this round served a model other than the one it was pinned to, so there is no deviating served call to enumerate.
-- id=7bb9bb63-fee3-5649-8723-09786275cd50 kind=author round=1 inner=0 tier=T3 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=587c046f2c24 pinned=stub-author-v1@local-stub serving=stub-author-v1@local-stub transport=stub deviation=no prompt_hash=587c046f2c24 input_bundle_hash=9177c7ab7362
+- id=16e8d8e5-8a87-5abc-bc94-3e04fa95f983 kind=author round=1 inner=0 tier=T3 provider=local-stub model=stub-author-v1 family=stub-author status=ok error_class=- retries=0 pack=dc5badabb0db pinned=stub-author-v1@local-stub serving=stub-author-v1@local-stub transport=stub deviation=no prompt_hash=dc5badabb0db input_bundle_hash=4cb35d2e823a
 --- routing decision ---
-attempt 7bb9bb63-fee3-5649-8723-09786275cd50 role author: refused
+attempt 16e8d8e5-8a87-5abc-bc94-3e04fa95f983 role author: refused
   pin model: stub-author-v1, provider: local-stub, pinned on: 2026-12-05
   capabilities required: ['json_schema'], model declares: ['json_schema'], capability ok: True
   data class: synthetic, provider allows: ['public', 'synthetic'], data class ok: True
@@ -672,6 +672,19 @@ C8-03 | done | evidence: staging_acceptance/acceptance.json#L1 | reason: -
   ]
 }
 --- end contract_schema/authz-matrix.json ---
+--- contract_schema/critic_report.json | v1 | kind=doc | status=submitted | sha256=02e6574e745c | mode=full ---
+{
+  "checks_ran": [
+    "contract_schema.evidence",
+    "contract_schema.contradictions"
+  ],
+  "defects": [],
+  "gate_gap_suggestions": [],
+  "model_id": "stub-critic-v1",
+  "report_sha256": "70ed3645d3b6582ffe8f4e6e71687da786b0f82ca74d1e7a27af4251a6c74f50",
+  "unverifiable_items": []
+}
+--- end contract_schema/critic_report.json ---
 --- contract_schema/migrations/0001_init.sql | v1 | kind=code | status=submitted | sha256=d7f8d043fef1 | mode=full ---
 -- 0001 orders
 CREATE TABLE account (
@@ -895,6 +908,19 @@ components:
   ]
 }
 --- end backend/agent_output.json ---
+--- backend/critic_report.json | v1 | kind=doc | status=submitted | sha256=aac34fcda857 | mode=full ---
+{
+  "checks_ran": [
+    "backend.evidence",
+    "backend.contradictions"
+  ],
+  "defects": [],
+  "gate_gap_suggestions": [],
+  "model_id": "stub-critic-v1",
+  "report_sha256": "5b9c0261964558e59480da862b050881a7662b1f6d40a0d494ce6ee623eae932",
+  "unverifiable_items": []
+}
+--- end backend/critic_report.json ---
 --- backend/src/orders/orders.service.ts | v1 | kind=code | status=submitted | sha256=97a4eff16e8b | mode=full ---
 import { randomUUID } from 'node:crypto';
 import type { Db } from '../db.js';
@@ -1025,6 +1051,19 @@ describe('OrdersService.list', () => {
   ]
 }
 --- end frontend/agent_output.json ---
+--- frontend/critic_report.json | v1 | kind=doc | status=submitted | sha256=6003b73e1b59 | mode=full ---
+{
+  "checks_ran": [
+    "frontend.evidence",
+    "frontend.contradictions"
+  ],
+  "defects": [],
+  "gate_gap_suggestions": [],
+  "model_id": "stub-critic-v1",
+  "report_sha256": "d15e3d2a8c2adb959fe7e03b50b47b8e5a1beb62217aa2849e809d92869e9441",
+  "unverifiable_items": []
+}
+--- end frontend/critic_report.json ---
 --- frontend/src/screens/OrderList.tsx | v1 | kind=code | status=submitted | sha256=d0e0057d9f2f | mode=full ---
 import { useOrders } from '../api/client';
 import { EmptyState, ErrorState, Forbidden, Loading, PaginatedTable } from '../components';
@@ -1100,6 +1139,19 @@ export function OrderList() {
   ]
 }
 --- end integration/agent_output.json ---
+--- integration/critic_report.json | v1 | kind=doc | status=submitted | sha256=eaca97228dd8 | mode=full ---
+{
+  "checks_ran": [
+    "integration.evidence",
+    "integration.contradictions"
+  ],
+  "defects": [],
+  "gate_gap_suggestions": [],
+  "model_id": "stub-critic-v1",
+  "report_sha256": "f912d98bdb93339a686490bc73bae82a3db3d878083df68d148f5f6d266fbe0f",
+  "unverifiable_items": []
+}
+--- end integration/critic_report.json ---
 --- integration/e2e/orders.spec.ts | v1 | kind=code | status=submitted | sha256=1620ec0fba0c | mode=full ---
 import { expect, test } from '@playwright/test';
 
@@ -1261,6 +1313,19 @@ test('operator cannot open another tenant order', async ({ page }) => {
   ]
 }
 --- end qa_security/asvs-checklist.json ---
+--- qa_security/critic_report.json | v2 | kind=doc | status=submitted | sha256=46824ec913d8 | mode=full ---
+{
+  "checks_ran": [
+    "qa_security.evidence",
+    "qa_security.contradictions"
+  ],
+  "defects": [],
+  "gate_gap_suggestions": [],
+  "model_id": "stub-critic-v1",
+  "report_sha256": "b22891de5cc951fba50aef379efe168db4cc442dbfbed0e219303acc38958e19",
+  "unverifiable_items": []
+}
+--- end qa_security/critic_report.json ---
 --- staging_acceptance/acceptance.json | v1 | kind=doc | status=submitted | sha256=446c4dd9f5a6 | mode=full ---
 {
   "items": [
@@ -1323,7 +1388,7 @@ the evidence behind these asks is in section 9 (the provider facts: activation, 
 provider groq: activation state not recorded here; registry models 2 (2 enabled), stage pins naming it 0, routing decisions in this project 0, attempts in this project 0, attempts to it in this database 0; no other project in this database has called it
 provider local-escalation-author: activation state not recorded here; registry models 1 (1 enabled), stage pins naming it 0, routing decisions in this project 0, attempts in this project 0, attempts to it in this database 0; no other project in this database has called it
 provider local-stub: activation state not recorded here; registry models 1 (1 enabled), stage pins naming it 9, routing decisions in this project 10, attempts in this project 10, attempts to it in this database 10; no other project in this database has called it
-provider local-stub-critic: activation state not recorded here; registry models 1 (1 enabled), stage pins naming it 8, routing decisions in this project 0, attempts in this project 10, attempts to it in this database 10; no other project in this database has called it
+provider local-stub-critic: activation state not recorded here; registry models 1 (1 enabled), stage pins naming it 8, routing decisions in this project 0, attempts in this project 16, attempts to it in this database 16; no other project in this database has called it
 provider openrouter: activation state not recorded here; registry models 3 (3 enabled), stage pins naming it 0, routing decisions in this project 0, attempts in this project 0, attempts to it in this database 0; no other project in this database has called it
 a provider with no entry is refused by name before a transport is built, and the counts above are what this project did with it
 the counts above are per project and per database, and a zero is a zero in this database: the milestone's live calls were the bake-off's, made in the bake-off's own database and recorded in docs/00-m0-decisions/16-bakeoff-tiers-2026-12-12.md, so they are cited there rather than counted here
@@ -1332,7 +1397,7 @@ provider groq: state reviewed, owner review docs/00-m0-decisions/15-terms-review
   training: Groq is not permitted to use Inputs or Outputs for training or fine-tuning any AI Model Services or other models, unless explicitly granted permission or instructed by Customer (services agreement section 4.2, read 2026-12-11)
   retention: not retained by default; reliability and abuse logs up to 30 days; batch files 30 days; fine-tuning data until deleted; Zero Data Retention available in Data Controls (data page, read 2026-12-11)
   quota: free tier: the account's own limits page is authoritative; the published table is the base
-  record docs/00-m0-decisions/11-owner-decisions-2026-12-09.md at f2857caf5120, sha256 9669c02f1f7a
+  record docs/00-m0-decisions/11-owner-decisions-2026-12-09.md at 709ce6988884, sha256 9669c02f1f7a
   the record on disk matches the row: yes
   the terms row and the provider row agree on the data classes: yes
   a live call would pass the terms gate today: yes
@@ -1340,7 +1405,7 @@ provider local-escalation-author: state draft, DRAFT, no owner review recorded; 
   training: no network: the escalation author is a local slot and never reaches a provider, so there are no terms to read
   retention: nothing leaves the process, so nothing is retained by anyone
   quota: no provider quota: the local slot spends nothing
-  record fixtures/provider_terms.json at f2857caf5120, sha256 493a8bfbd968
+  record fixtures/provider_terms.json at 709ce6988884, sha256 493a8bfbd968
   the record on disk matches the row: yes
   the terms row and the provider row agree on the data classes: yes
   a live call would be refused today by the terms gate: the terms table for 'local-escalation-author' is a draft: the owner's review is not recorded, and a builder reading terms is not the owner reviewing them
@@ -1348,7 +1413,7 @@ provider local-stub: state draft, DRAFT, no owner review recorded; terms read on
   training: no network: the stub adapter answers in process and never reaches a provider, so there are no terms to read
   retention: nothing leaves the process, so nothing is retained by anyone
   quota: no provider quota: the stub spends nothing
-  record fixtures/provider_terms.json at f2857caf5120, sha256 493a8bfbd968
+  record fixtures/provider_terms.json at 709ce6988884, sha256 493a8bfbd968
   the record on disk matches the row: yes
   the terms row and the provider row agree on the data classes: yes
   a live call would be refused today by the terms gate: the terms table for 'local-stub' is a draft: the owner's review is not recorded, and a builder reading terms is not the owner reviewing them
@@ -1356,7 +1421,7 @@ provider local-stub-critic: state draft, DRAFT, no owner review recorded; terms 
   training: no network: the stub adapter answers in process and never reaches a provider, so there are no terms to read
   retention: nothing leaves the process, so nothing is retained by anyone
   quota: no provider quota: the stub spends nothing
-  record fixtures/provider_terms.json at f2857caf5120, sha256 493a8bfbd968
+  record fixtures/provider_terms.json at 709ce6988884, sha256 493a8bfbd968
   the record on disk matches the row: yes
   the terms row and the provider row agree on the data classes: yes
   a live call would be refused today by the terms gate: the terms table for 'local-stub-critic' is a draft: the owner's review is not recorded, and a builder reading terms is not the owner reviewing them
@@ -1364,25 +1429,21 @@ provider openrouter: state reviewed, owner review docs/00-m0-decisions/15-terms-
   training: OpenRouter's own terms say some models may store or train on inputs and that, where possible, OpenRouter has opted out; both pinned model pages were re-read on 2026-12-12 and state no model-level training or retention terms, so the per-model position is unread rather than closed; the pages list the serving providers with a privacy indicator each, which on Muse Ember 1.1 read Safety Retention for Google Vertex and Logs for Meta. Approved for synthetic and public only
   retention: account toggles observed 2026-12-12: free endpoints that train on request data ON, paid endpoints that train on request data OFF, free endpoints that publish prompts OFF, the one percent data discount OFF. Free-endpoint models may therefore retain and train on prompts and completions; the licence that grants is accepted because the data class is synthetic and public only, and no internal or confidential data may reach this provider. The per-model position stays unread: both pinned model pages were re-read on 2026-12-12 and state no model-level retention terms
   quota: free tier: 50 requests a day and 20 a minute for this account, measured; failed attempts count toward the daily 50
-  record docs/00-m0-decisions/14-openrouter-free-2026-12-10.md at f2857caf5120, sha256 fe1b5c3fc4eb
+  record docs/00-m0-decisions/14-openrouter-free-2026-12-10.md at 709ce6988884, sha256 fe1b5c3fc4eb
   the record on disk matches the row: yes
   the terms row and the provider row agree on the data classes: yes
   a live call would pass the terms gate today: yes
 --- quota-wall parking and resumption ---
 no capacity park is recorded for this project, so this bundle claims nothing about parking or resumption; a run that never hit a wall is not evidence that a wall is handled
-completed work appears 2 times for backend round 1 inner 0: resumption duplicated it
-completed work appears 2 times for contract_schema round 1 inner 0: resumption duplicated it
+completed work appears 3 times for backend round 1 inner 0: resumption duplicated it
+completed work appears 3 times for contract_schema round 1 inner 0: resumption duplicated it
 completed work appears 3 times for design round 1 inner 0: resumption duplicated it
-completed work appears 2 times for frontend round 1 inner 0: resumption duplicated it
-completed work appears 2 times for integration round 1 inner 0: resumption duplicated it
-completed work appears 2 times for qa_security round 1 inner 0: resumption duplicated it
-completed work appears 2 times for qa_security round 2 inner 0: resumption duplicated it
+completed work appears 3 times for frontend round 1 inner 0: resumption duplicated it
+completed work appears 3 times for integration round 1 inner 0: resumption duplicated it
+completed work appears 3 times for qa_security round 1 inner 0: resumption duplicated it
+completed work appears 3 times for qa_security round 2 inner 0: resumption duplicated it
 completed work appears 3 times for requirements round 1 inner 0: resumption duplicated it
 --- unmeasured or incomplete results ---
-not measured: tokens per call for backend rest on 2 measured call(s), which is a sample and not a rate
-not measured: tokens per call for contract_schema rest on 2 measured call(s), which is a sample and not a rate
-not measured: tokens per call for frontend rest on 2 measured call(s), which is a sample and not a rate
-not measured: tokens per call for integration rest on 2 measured call(s), which is a sample and not a rate
 not measured: tokens per call for staging_acceptance rest on 1 measured call(s), which is a sample and not a rate
 not measured: the terms review is not recorded for local-escalation-author, local-stub, local-stub-critic: nothing about their terms is claimed here
 not measured: this bundle does not measure the model bake-off, the canary, the egress allowlist or the token reconciliation: the first three are separate gates and the reconciliation is judged per attempt at the accounting boundary, and a bundle that stayed silent about them would read as if it had run them
@@ -1391,34 +1452,40 @@ not measured: this bundle does not measure the model bake-off, the canary, the e
 tolerance on input: 10.00% from tolerance row initial-input (source proposal, set on 2026-12-11), applied to every stage below
 tolerance on output: 5.00% from tolerance row initial-output (source proposal, set on 2026-12-11), applied to every stage below
 stage | calls measured | estimated in | reported in | delta in | delta in % | verdict in | estimated out | reported out | delta out | delta out % | verdict out | call verdict
-backend | 2 | 0 | 5378 | - | - | unestimated | 0 | 400 | - | - | unestimated | unestimated
-contract_schema | 2 | 0 | 3748 | - | - | unestimated | 0 | 400 | - | - | unestimated | unestimated
+backend | 3 | 0 | 5461 | - | - | unestimated | 0 | 400 | - | - | unestimated | unestimated
+contract_schema | 3 | 0 | 3748 | - | - | unestimated | 0 | 400 | - | - | unestimated | unestimated
 design | 3 | 0 | 3258 | - | - | unestimated | 0 | 400 | - | - | unestimated | unestimated
-frontend | 2 | 0 | 6355 | - | - | unestimated | 0 | 400 | - | - | unestimated | unestimated
-integration | 2 | 0 | 6791 | - | - | unestimated | 0 | 400 | - | - | unestimated | unestimated
-qa_security | 4 | 0 | 16060 | - | - | unestimated | 0 | 800 | - | - | unestimated | unestimated
+frontend | 3 | 0 | 6515 | - | - | unestimated | 0 | 400 | - | - | unestimated | unestimated
+integration | 3 | 0 | 7029 | - | - | unestimated | 0 | 400 | - | - | unestimated | unestimated
+qa_security | 6 | 0 | 16813 | - | - | unestimated | 0 | 800 | - | - | unestimated | unestimated
 requirements | 4 | 0 | 1573 | - | - | unestimated | 0 | 800 | - | - | unestimated | unestimated
-staging_acceptance | 1 | 0 | 7939 | - | - | unestimated | 0 | 400 | - | - | unestimated | unestimated
+staging_acceptance | 1 | 0 | 8337 | - | - | unestimated | 0 | 400 | - | - | unestimated | unestimated
 calls not counted as reconciled:
-- call c1198908-8182-5d00-8e20-18fe96d343d0 (backend): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
-- call c93ce05d-0ca4-5b93-9e36-39918c8862f1 (backend): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
+- call 7f6b520a-c7e0-5a2e-a401-79311e2a2f5c (backend): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
+- call f2621c6c-a01f-50a5-8051-9a6df8ebb2ed (backend): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
+- call 099ba969-8f5e-5bf7-90be-e443ca1a7ef3 (backend): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
 - call 0d7028cf-56b7-5a50-a7ce-30ba147f5f86 (contract_schema): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
+- call 97b224cf-1067-5f31-acea-1f1df0cf4ceb (contract_schema): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
 - call ebee3486-6cf6-5e10-84de-1280c7df9f05 (contract_schema): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
 - call 6d3047e2-9ab8-50a1-99b3-6900ed185c60 (design): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
 - call b40eb29b-4be1-507b-92c4-74ffd30186a7 (design): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
 - call ddb86364-7498-5062-9be6-d3db331fedea (design): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
-- call 198465f4-4c45-5054-9224-98945f08a1a0 (frontend): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
-- call e9eae1fd-9adc-5fc2-a1b3-f3a1ac4284a1 (frontend): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
-- call 87472aca-b1d8-514d-a7d0-18206cb44041 (integration): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
-- call cefb1c45-9202-5bf1-b3df-27921dbd84f0 (integration): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
-- call 24181a58-031c-5a3f-aa00-9bcc0d3024ac (qa_security): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
-- call a9053a16-8625-529f-b6d6-ccba45754573 (qa_security): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
-- call 4085e10e-0a76-5ecd-90be-0be8eb97c0c1 (qa_security): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
-- call d4bf0a9b-9e81-5d6b-8027-281870100e73 (qa_security): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
+- call 47f4d6fa-0df7-5af5-8c3c-a35e80d59267 (frontend): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
+- call ba1a11e5-148c-57c7-93f1-f4e0f9d0d45a (frontend): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
+- call e261a160-80db-510c-9173-8a826dd8685f (frontend): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
+- call 9f74f7da-f4a9-5426-a07b-2d422e9fd4ee (integration): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
+- call a8a1fedf-bca3-5698-9bc6-1c427a986a81 (integration): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
+- call e8854236-ef4f-52a1-aeaf-a3b22bbc4aa7 (integration): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
+- call 8c628f76-8068-57bc-a520-6eac12f41aaf (qa_security): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
+- call 276dc18f-422c-5fa9-be31-cef7df757f8a (qa_security): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
+- call ddcd860c-7046-5999-881c-e559bb499ddb (qa_security): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
+- call af9c8be1-4c58-5f5e-9c29-314d4cf3710d (qa_security): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
+- call 87fe396b-cf1b-5bb9-8a94-b950b5ce3acb (qa_security): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
+- call 2a0746a3-06b9-5024-bf03-b0ee160c552d (qa_security): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
 - call 590376b2-649d-5298-ba7a-c8b2e98974d3 (requirements): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
 - call 4835592d-79c2-58f4-a694-0f35ca854de8 (requirements): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
 - call a7aacc0a-02c8-5cf8-a566-d04d7e82bbea (requirements): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
 - call ae6ee422-3a9f-511b-b4ba-83bfff3bd544 (requirements): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
-- call 7bb9bb63-fee3-5649-8723-09786275cd50 (staging_acceptance): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
+- call 16e8d8e5-8a87-5abc-bc94-3e04fa95f983 (staging_acceptance): input: unestimated (the estimate was not recorded for this direction); output: unestimated (the estimate was not recorded for this direction)
 
 === END BUNDLE ===

@@ -7,9 +7,9 @@
     "--prd",
     "/work/prd.json"
   ],
-  "producer_exit_code": 1,
-  "stderr": "bwrap: Creating new namespace failed: No space left on device\n",
-  "stdout": "",
-  "stdout_bytes": 0,
+  "producer_exit_code": 0,
+  "stderr": "",
+  "stdout": "{\n  \"findings\": [\n    {\n      \"location\": \"prd.json#/stories/2/role\",\n      \"message\": \"story S3 names role 'support', which is not in the roles matrix (owner, operator); the builder would have to invent that role\",\n      \"rule_id\": \"G1-06\",\n      \"severity\": \"blocker\"\n    }\n  ]\n}\n",
+  "stdout_bytes": 282,
   "timed_out": false
 }

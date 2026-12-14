@@ -1,0 +1,17 @@
+{
+  "argv": [
+    "/usr/bin/python3",
+    "-I",
+    "-B",
+    "/work/gates/g1_11_critic_report.py",
+    "--report",
+    "/work/critic_report.json",
+    "--prd",
+    "/work/prd.json"
+  ],
+  "producer_exit_code": 0,
+  "stderr": "",
+  "stdout": "{\n  \"critic\": {\n    \"checks_ran\": [],\n    \"model_id\": \"stub-critic-v1\",\n    \"report_sha256\": \"37d84844eaf96964156dbab74c340eb3d5fcdfe27ee124af788a8841cad8b556\"\n  },\n  \"findings\": [\n    {\n      \"location\": \"critic_report.json#/checks_ran\",\n      \"message\": \"the report does not name the checks it ran; a clean report without that line is a critic that may not have looked\",\n      \"rule_id\": \"G1-11\",\n      \"severity\": \"blocker\"\n    }\n  ],\n  \"gate_gap_suggestions\": [],\n  \"reported_not_blocking\": [],\n  \"unverifiable_items\": []\n}\n",
+  "stdout_bytes": 528,
+  "timed_out": false
+}

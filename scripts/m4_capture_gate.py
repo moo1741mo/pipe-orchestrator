@@ -110,8 +110,27 @@ CASES = {
 }
 
 
+def _report(payload: dict, model_id: str = 'stub-critic-v1') -> bytes:
+    """A critic report that names its own hash, which is what G1-11 recomputes."""
+    import hashlib
+    report = {**payload, 'model_id': model_id}
+    body = {key: value for key, value in report.items() if key != 'report_sha256'}
+    report['report_sha256'] = hashlib.sha256(
+        json.dumps(body, sort_keys=True, separators=(',', ':')).encode('utf-8')).hexdigest()
+    return (json.dumps(report, indent=2, sort_keys=True) + '\n').encode('utf-8')
+
+
+def _defect(**overrides: object) -> dict:
+    defect = {'id': 'C1', 'severity': 'blocker', 'location': 'prd.json#/stories/S1',
+              'defect': 'S1 says the export is immediate and S2 says it is batched',
+              'why_it_matters': 'two stories cannot both be the contract',
+              'required_fix': 'state which one holds', 'verification': 'read both stories'}
+    defect.update(overrides)
+    return defect
+
+
 def run(producer: str, extra: list[str], prd: bytes, repo_files: list[str],
-        input_name: str = 'prd.json') -> dict:
+        input_name: str = 'prd.json', also: dict[str, bytes] | None = None) -> dict:
     import sys
     sys.path.insert(0, str(ROOT / 'src'))
     from pipe import gate_sandbox
@@ -133,6 +152,9 @@ def run(producer: str, extra: list[str], prd: bytes, repo_files: list[str],
             shutil.copyfile(ROOT / relative, workspace / relative)
         (workspace / input_name).parent.mkdir(parents=True, exist_ok=True)
         (workspace / input_name).write_bytes(prd)
+        for relative, content in (also or {}).items():
+            (workspace / relative).parent.mkdir(parents=True, exist_ok=True)
+            (workspace / relative).write_bytes(content)
         argv = ['/usr/bin/python3', '-I', '-B', f'/work/{producer}', *extra]
         result = gate_sandbox.run(argv, workspace)
         return {'argv': argv, 'producer_exit_code': result.exit_code, 'timed_out': result.timed_out,
@@ -146,6 +168,30 @@ def main() -> None:
         producer, extra, prd, repo_files = case[:4]
         input_name = case[4] if len(case) > 4 else 'prd.json'
         record = run(producer, extra, prd.read_bytes(), repo_files, input_name)
+        (OUT / f'{name}.json').write_text(json.dumps(record, indent=2, sort_keys=True) + '\n',
+                                         encoding='utf-8')
+        print(name, 'producer exit', record['producer_exit_code'],
+              'stdout bytes', record['stdout_bytes'])
+    g1_11 = ['--report', '/work/critic_report.json', '--prd', '/work/prd.json']
+    clean_prd = (PLANTS / 'clean/prd.json').read_bytes()
+    g1_11_cases = {
+        'g1-11-clean': _report({'defects': [], 'unverifiable_items': [], 'gate_gap_suggestions': [],
+                                'checks_ran': ['prd.contradictions', 'prd.evidence']}),
+        'g1-11-blocker': _report({'defects': [_defect(location='prd.json#/stories/S1 and S2')],
+                                  'unverifiable_items': [], 'gate_gap_suggestions': [],
+                                  'checks_ran': ['prd.contradictions']}),
+        'g1-11-invented-id': _report({'defects': [_defect(location='prd.json#/stories/S9')],
+                                      'unverifiable_items': [], 'gate_gap_suggestions': [],
+                                      'checks_ran': ['prd.contradictions']}),
+        'g1-11-malformed': _report({'defects': [_defect(severity='catastrophic')],
+                                    'unverifiable_items': [], 'gate_gap_suggestions': [],
+                                    'checks_ran': ['prd.contradictions']}),
+        'g1-11-no-checks-ran': _report({'defects': [], 'unverifiable_items': [],
+                                        'gate_gap_suggestions': [], 'checks_ran': []}),
+    }
+    for name, report in g1_11_cases.items():
+        record = run('gates/g1_11_critic_report.py', g1_11, clean_prd, [],
+                     also={'critic_report.json': report})
         (OUT / f'{name}.json').write_text(json.dumps(record, indent=2, sort_keys=True) + '\n',
                                          encoding='utf-8')
         print(name, 'producer exit', record['producer_exit_code'],

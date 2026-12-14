@@ -7,9 +7,9 @@
     "--root",
     "/work/fixtures/m4/design/external_script/screens"
   ],
-  "producer_exit_code": 1,
-  "stderr": "bwrap: Creating new namespace failed: No space left on device\n",
-  "stdout": "",
-  "stdout_bytes": 0,
+  "producer_exit_code": 0,
+  "stderr": "G2-09: 2 file(s) checked, 1 finding(s)\n",
+  "stdout": "{\n  \"checked\": [\n    \"order-create.html\",\n    \"orders-list.html\"\n  ],\n  \"findings\": [\n    {\n      \"location\": \"orders-list.html#L31\",\n      \"message\": \"external reference 'https://cdn.example.com/widget.js' at line 31: a mockup may not reach the network\",\n      \"rule_id\": \"G2-09\",\n      \"severity\": \"blocker\"\n    }\n  ]\n}\n",
+  "stdout_bytes": 322,
   "timed_out": false
 }

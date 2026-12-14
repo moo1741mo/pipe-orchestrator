@@ -1,4 +1,4 @@
-# M4 gate definitions, v1.6
+# M4 gate definitions, v1.7
 
 Reviewer-issued definition of the rows M4 is certified against. Issued 13 December 2026.
 
@@ -15,6 +15,8 @@ v1.4 changes one paragraph and nothing else. The closing note on Appendix C and 
 v1.5 rules on how G1-11 is wired, after the builder found that no critic report exists anywhere in the pipeline as an artifact. The gate reads a report, which is the catalogue's own rule text rather than a choice made now; what needed settling was provenance, and the conditions are that the report is a first-class artifact authored by the critic role with its model id and hash, that its absence or malformation is a refusal or an error and never a pass, and that the checks-ran line is required. The section is in M4-G1-RULES.
 
 v1.6 adds two things the builder's own trace made necessary. The first is that a gate plan built by whoever calls the runner is hand assembly, so production plan assembly is required before any row's evidence counts, with a declared override for plants and a recorded run mode. The second is that the pack cites one run on one head in which every row's live test executes, with no third column for rows that were only proven somewhere else.
+
+v1.7 names the layer at which a missing critic report is refused, after the builder found that no stage produced a critic report at all. Absence is refused by plan assembly before the gate runs, and the refusal is recorded against the stage with the missing input named. A report that is present but malformed stays an error at the gate. Both are non-pass; the difference is which layer says so.
 
 Nothing here adds scope to the milestone. Every row names something the plan already promises, and where I could not read a promised detail the row says so instead of inventing it.
 
@@ -107,7 +109,7 @@ So the work is provenance, and these are the conditions.
 
 1. The critic report is a first-class stage artifact authored by the critic role, carrying the critic's model id, its own hash, and A.2's output shape: defects with id, severity, location, defect, why_it_matters, required_fix and verification, plus unverifiable_items and gate_gap_suggestions. It is not filed under the author's files, because a report attributed to its author is a false record. The attempt record binds the gate result to the report's hash, so a gate result names the report it judged rather than the file that happened to be on disk.
 
-2. Absence is never a pass. A missing report is refused, and a report that does not validate against A.2's shape is an error rather than a pass. A malformed report is indistinguishable from a clean one to a reader, and the gate must not resolve that ambiguity in the direction of green.
+2. Absence is never a pass. A missing report is refused before the gate runs, by the plan assembly, because a gate whose declared input is absent has nothing to judge and a gate that reports on the absence of its own input is a different check from the one this row defines. The refusal is recorded against the stage and names the missing input, so a reader can tell a stage that refused for a missing report from a stage that has not produced anything yet, which the assembly refuses for a different reason. A report that is present but does not validate against A.2's shape is an error at the gate rather than a pass, because a malformed report is indistinguishable from a clean one to a reader and the gate must not resolve that ambiguity in the direction of green. Both outcomes are non-pass; the layer that says so differs.
 
 3. A blocker refuses whatever its subject. Where a blocker's location cites more than one story id, the refusal names every id it cites, and each cited id must resolve to a story in the PRD. A blocker citing an id that does not exist is an error about the report rather than a finding about the PRD, because otherwise the "names both ids" requirement can be satisfied with invented ids.
 

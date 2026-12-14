@@ -198,6 +198,20 @@ def _record_replay_gates(conn: psycopg.Connection, store: ArtifactStore, stage: 
     return results
 
 
+def _record_refusal(conn: psycopg.Connection, project_ref: str, stage_key: str, reason: str) -> None:
+    """Persist a refused run against its stage, naming what was refused."""
+    try:
+        project = projects.require_project(conn, project_ref)
+        stage = projects.stage_row(conn, project["id"], stage_key)
+    except Exception:  # a refusal about a project that does not exist is still a refusal
+        events.log_event(conn, "orchestrator", "run.refused",
+                         {"stage": stage_key, "reason": reason})
+        return
+    events.log_event(conn, "orchestrator", "run.refused",
+                     {"stage": stage_key, "reason": reason, "state": stage["state"]},
+                     project_id=project["id"], stage_id=stage["id"])
+
+
 def _critic_pass(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, Any],
                  stage: dict[str, Any], stubs: StubAgents) -> dict[str, Any] | None:
     """Record the critic's report for the attempt it judges, or leave the stage without one.
@@ -771,6 +785,10 @@ def run_stage(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
         return _run_stage(conn, store, project_ref, stage_key, stubs=stubs, outdir=outdir,
                           serve_with=serve_with, gate_plan=gate_plan, replay_gates_for_test=replay_gates_for_test)
     except (state.TransitionRefused, gates.GateEvidenceError, gate_plans.PlanRefused) as exc:
+        if isinstance(exc, gate_plans.PlanRefused):
+            # A refusal that leaves no trace is indistinguishable from a stage that never ran, and the
+            # evidence cites these refusals as proof that absence is not a pass.
+            _record_refusal(conn, project_ref, stage_key, str(exc))
         raise RunRefused(str(exc)) from exc
 
 

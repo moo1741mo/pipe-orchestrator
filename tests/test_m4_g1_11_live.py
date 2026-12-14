@@ -104,8 +104,23 @@ def test_a_stage_that_produced_no_report_is_refused_rather_than_read_as_clean(co
         projects.register_brief(conn, store, project['id'], name, text, actor='test')
     # Nothing produced a report, so the plan has a declared input with no artifact behind it and refuses
     # to assemble. The absence is refused rather than read as clean; it is not a pass with a finding.
-    with pytest.raises(runner.RunRefused, match='critic_report.json'):
+    with pytest.raises(runner.RunRefused, match='critic_report.json') as refusal:
         _run(conn, store, project, tmp_path, stubs=StubAgents(fixtures=fixtures))
+    # The other refusal the assembly makes - a stage that has produced nothing at all - must not read the
+    # same as this one, and neither may be silent.
+    empty = projects.create_project(conn, name='g1-11-empty-stage', data_class='synthetic',
+                                    frontend_pack_id='frontend-react', backend_pack_id='backend-node')
+    with pytest.raises(gate_plans.PlanRefused, match='has produced no artifact') as empty_refusal:
+        gate_plans.plan_for_attempt(conn, store, projects.stage_row(conn, empty['id'], 'requirements'),
+                                    tool_version=_tool_version())
+    assert 'critic_report.json' not in str(empty_refusal.value)
+    assert 'has produced no artifact' not in str(refusal.value)
+    recorded = db.q(conn, "SELECT * FROM event_log WHERE type = 'run.refused'")
+    matching = [row for row in recorded
+                if 'critic_report.json' in json.dumps(row['payload_json'])
+                and str(row['stage_id']) == str(projects.stage_row(conn, project['id'],
+                                                                  'requirements')['id'])]
+    assert matching, 'the refusal left no record against the stage it refused'
 
 
 def test_a_blocker_names_every_story_id_it_cites(conn, store, project, tmp_path):

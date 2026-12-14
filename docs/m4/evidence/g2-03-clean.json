@@ -9,9 +9,9 @@
     "--helper",
     "/work/scripts/contrast_matrix.py"
   ],
-  "producer_exit_code": 1,
-  "stderr": "bwrap: Creating new namespace failed: No space left on device\n",
-  "stdout": "",
-  "stdout_bytes": 0,
+  "producer_exit_code": 0,
+  "stderr": "",
+  "stdout": "{\n  \"findings\": [],\n  \"measured\": {\n    \"pairs\": 15,\n    \"weakest_pair\": \"muted-on-raised\",\n    \"weakest_ratio\": 5.25,\n    \"weakest_threshold\": 4.5\n  }\n}\n",
+  "stdout_bytes": 154,
   "timed_out": false
 }

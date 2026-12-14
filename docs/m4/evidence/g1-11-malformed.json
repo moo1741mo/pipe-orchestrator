@@ -1,0 +1,17 @@
+{
+  "argv": [
+    "/usr/bin/python3",
+    "-I",
+    "-B",
+    "/work/gates/g1_11_critic_report.py",
+    "--report",
+    "/work/critic_report.json",
+    "--prd",
+    "/work/prd.json"
+  ],
+  "producer_exit_code": 65,
+  "stderr": "G1-11: the critic report does not validate against A.2s shape: defect #0 has severity 'catastrophic', which is not one of blocker, major, minor\n",
+  "stdout": "",
+  "stdout_bytes": 0,
+  "timed_out": false
+}

@@ -7,9 +7,9 @@
     "--prd",
     "/work/prd.json"
   ],
-  "producer_exit_code": 1,
-  "stderr": "bwrap: Creating new namespace failed: No space left on device\n",
-  "stdout": "",
-  "stdout_bytes": 0,
+  "producer_exit_code": 0,
+  "stderr": "",
+  "stdout": "{\n  \"findings\": [\n    {\n      \"location\": \"prd.json#/nfrs/p95_latency_ms\",\n      \"message\": \"the p95 latency NFR reads 'responsive enough', which carries no number and names no standard\",\n      \"rule_id\": \"G1-04\",\n      \"severity\": \"blocker\"\n    }\n  ]\n}\n",
+  "stdout_bytes": 254,
   "timed_out": false
 }
