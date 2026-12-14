@@ -119,6 +119,15 @@ control: axe had no real colour to evaluate, so a zero on that sheet says nothin
 tokens resolve. The four gates were re-run afterwards and each reports 0 findings on the fixed sheet, and
 that is the zero the pack may cite.
 
+Three sheet states are named here so nobody chases a hash that never described the tree. `5c49d8bf` was an
+intermediate sheet from the run before the variable-name fix and was reported once in prose as if it were the
+committed value; it was never committed. `7c491c35` is the sheet at `4d12cb5`, 5,586 bytes: the focus ring is
+wired and the colours are still bare, so the resolution check reads 20 undefined properties there. `bc5ad772`
+is the resolved sheet, 5,824 bytes, first produced by the rewrite at `8e469f6` and then produced again
+byte-for-byte by the literal names in the generator at `6fbcf00`, where the resolution check reads none
+undefined. The resolution pair is therefore 20 undefined to 0 across the last two, and the third state is the
+same bytes as the second.
+
 The lesson, which is not about CSS and belongs here rather than in a commit message: the pinned test that
 `design/app.css` equals its generator passed throughout, and it was telling the truth. Both sides of that
 comparison were wrong in the same way. A pin proves the artifact was not hand-edited; it cannot prove the
