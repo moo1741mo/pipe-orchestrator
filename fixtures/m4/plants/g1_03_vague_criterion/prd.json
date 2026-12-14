@@ -1,6 +1,7 @@
 {
   "assumptions": [
     {
+      "confirm_by": "2026-12-20",
       "owner": "client",
       "text": "Orders are never hard-deleted before the tax retention period."
     }

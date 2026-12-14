@@ -17,7 +17,7 @@ STUB_FILES = ROOT / 'fixtures/stubs/requirements/files'
 PLANTS = ROOT / 'fixtures/m4/plants'
 CONTROL = PLANTS / 'clean/prd.json'
 PLANT = PLANTS / 'g1_04_vague_nfr/prd.json'
-DECLARED = [('G1-01', 2), ('G1-02', 2), ('G1-03', 2), ('G1-04', 2)]
+DECLARED = sorted((gate['id'], gate['version']) for gate in stage_gates.declared_gates('requirements'))
 
 
 def _tool_version() -> str:
@@ -49,7 +49,7 @@ def test_the_g1_04_plant_trips_only_g1_04(conn, store, tmp_path):
         projects.register_brief(conn, store, second['id'], name, text, actor='test')
     result = _run(conn, store, second, tmp_path, PLANT)
     rows = {row['gate_def_id']: row for row in gates.results_for_bundle(conn, result['bundle_id'])}
-    assert sorted(rows) == ['G1-01', 'G1-02', 'G1-03', 'G1-04']
+    assert sorted(rows) == [gate for gate, _ in DECLARED]
     for gate in ('G1-01', 'G1-02', 'G1-03'):
         assert rows[gate]['status'] == 'pass', f'{gate} must not fire on a numeric NFR defect'
     assert rows['G1-04']['status'] == 'fail'

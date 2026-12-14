@@ -175,7 +175,10 @@
       "rule": "No unresolved question; every assumption has an owner and a confirm-by date",
       "blocking": true,
       "blocking_raw": "Yes",
-      "version": 1
+      "command": ["/usr/bin/python3", "-I", "-B", "/work/gates/g1_05_open_questions.py", "--prd", "/work/prd.json"],
+      "parser": "json",
+      "version": 2,
+      "version_reason": "M4: the placeholder is replaced by the real producer. v1 was the placeholder string pipe-gate G1-05 --stage requirements, which no executable ever provided; v2 names the sandboxed producer that refuses an unanswered open question and an assumption with no owner or confirm-by date."
     },
     {
       "id": "G1-06",

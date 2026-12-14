@@ -1,0 +1,15 @@
+{
+  "argv": [
+    "/usr/bin/python3",
+    "-I",
+    "-B",
+    "/work/gates/g1_05_open_questions.py",
+    "--prd",
+    "/work/prd.json"
+  ],
+  "producer_exit_code": 0,
+  "stderr": "",
+  "stdout": "{\n  \"findings\": []\n}\n",
+  "stdout_bytes": 21,
+  "timed_out": false
+}

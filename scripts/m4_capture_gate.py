@@ -42,6 +42,10 @@ CASES = {
                     PLANTS / 'clean/prd.json', []),
     'g1-04-plant': ('gates/g1_04_numeric_nfrs.py', ['--prd', '/work/prd.json'],
                     PLANTS / 'g1_04_vague_nfr/prd.json', []),
+    'g1-05-clean': ('gates/g1_05_open_questions.py', ['--prd', '/work/prd.json'],
+                    PLANTS / 'clean/prd.json', []),
+    'g1-05-plant': ('gates/g1_05_open_questions.py', ['--prd', '/work/prd.json'],
+                    PLANTS / 'g1_05_unresolved_question/prd.json', []),
 }
 
 

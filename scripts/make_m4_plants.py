@@ -26,6 +26,12 @@ PLANT_SPECS: dict[str, dict] = {
     },
     # No digit anywhere in the replacement, so G1-04's numeric check cannot also fire.
     # Vague but not on G1-03's lexical list, so only the numeric check can fire.
+    # An open question with an empty answer: the schema is satisfied, the decision is not made.
+    'g1_05_unresolved_question': {
+        'set': {'path': ['open_questions'],
+                'value': [{'id': 'Q1', 'question': 'Which tax regime applies to invoices?',
+                           'answer': ''}]},
+    },
     'g1_04_vague_nfr': {
         'set': {'path': ['nfrs', 'p95_latency_ms'], 'value': 'responsive enough'},
     },
