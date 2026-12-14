@@ -137,6 +137,78 @@ CLASSIFIED_OUTSIDE: dict[str, str] = {
     "scripts/update_goldens.py": "not on any evidence path: an authoring, analysis or one-off proof script; still in the manifest, so a change to it is caught by the tooling digest",
     "scripts/workflow_lint.py": "not on any evidence path: an authoring, analysis or one-off proof script; still in the manifest, so a change to it is caught by the tooling digest",
     "scripts/write_m0_docs.py": "not on any evidence path: an authoring, analysis or one-off proof script; still in the manifest, so a change to it is caught by the tooling digest",
+    "scripts/m4_probes/clean_pairs.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and committed "
+        "as the record of how that number was produced; no evidence operation reaches it, and it is in "
+        "the manifest so a change to a probe alters the tooling identity"),
+    "scripts/m4_probes/count_design_captures.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and committed "
+        "as the record of how that number was produced; no evidence operation reaches it, and it is in "
+        "the manifest so a change to a probe alters the tooling identity"),
+    "scripts/m4_probes/count_props.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and committed "
+        "as the record of how that number was produced; no evidence operation reaches it, and it is in "
+        "the manifest so a change to a probe alters the tooling identity"),
+    "scripts/m4_probes/declare_rendered2.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and committed "
+        "as the record of how that number was produced; no evidence operation reaches it, and it is in "
+        "the manifest so a change to a probe alters the tooling identity"),
+    "scripts/m4_probes/discriminate2.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and committed "
+        "as the record of how that number was produced; no evidence operation reaches it, and it is in "
+        "the manifest so a change to a probe alters the tooling identity"),
+    "scripts/m4_probes/finish_limits.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and committed "
+        "as the record of how that number was produced; no evidence operation reaches it, and it is in "
+        "the manifest so a change to a probe alters the tooling identity"),
+    "scripts/m4_probes/fix_colours2.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and committed "
+        "as the record of how that number was produced; no evidence operation reaches it, and it is in "
+        "the manifest so a change to a probe alters the tooling identity"),
+    "scripts/m4_probes/fix_focus_var.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and committed "
+        "as the record of how that number was produced; no evidence operation reaches it, and it is in "
+        "the manifest so a change to a probe alters the tooling identity"),
+    "scripts/m4_probes/focus_record2.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and committed "
+        "as the record of how that number was produced; no evidence operation reaches it, and it is in "
+        "the manifest so a change to a probe alters the tooling identity"),
+    "scripts/m4_probes/focus_rule.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and committed "
+        "as the record of how that number was produced; no evidence operation reaches it, and it is in "
+        "the manifest so a change to a probe alters the tooling identity"),
+    "scripts/m4_probes/keep_rules.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and committed "
+        "as the record of how that number was produced; no evidence operation reaches it, and it is in "
+        "the manifest so a change to a probe alters the tooling identity"),
+    "scripts/m4_probes/limits_matrix.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and committed "
+        "as the record of how that number was produced; no evidence operation reaches it, and it is in "
+        "the manifest so a change to a probe alters the tooling identity"),
+    "scripts/m4_probes/literal_names3.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and committed "
+        "as the record of how that number was produced; no evidence operation reaches it, and it is in "
+        "the manifest so a change to a probe alters the tooling identity"),
+    "scripts/m4_probes/narrow_plant.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and committed "
+        "as the record of how that number was produced; no evidence operation reaches it, and it is in "
+        "the manifest so a change to a probe alters the tooling identity"),
+    "scripts/m4_probes/patch_g204.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and committed "
+        "as the record of how that number was produced; no evidence operation reaches it, and it is in "
+        "the manifest so a change to a probe alters the tooling identity"),
+    "scripts/m4_probes/shm_meminfo.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and committed "
+        "as the record of how that number was produced; no evidence operation reaches it, and it is in "
+        "the manifest so a change to a probe alters the tooling identity"),
+    "scripts/m4_probes/shm_record.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and committed "
+        "as the record of how that number was produced; no evidence operation reaches it, and it is in "
+        "the manifest so a change to a probe alters the tooling identity"),
+    "scripts/m4_probes/smoke_plan.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and committed "
+        "as the record of how that number was produced; no evidence operation reaches it, and it is in "
+        "the manifest so a change to a probe alters the tooling identity"),
 }
 
 CHAIN_RUN = "var/runs/20261208T145845Z-followup-chain-9d296ac0"
