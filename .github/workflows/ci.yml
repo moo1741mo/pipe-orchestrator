@@ -397,6 +397,13 @@ jobs:
           # The lock pins the packages but not node, so the version the gate reports is the one this
           # step measured from the binary. describe() reads this file and refuses when it is absent, so
           # a skipped install fails closed rather than citing a version nothing checked.
+          # The four rendered rows declare /usr/bin/node as their command, because the sandbox binds /usr and
+          # runs with PATH=/usr/bin:/bin. A hosted runner ships node somewhere else, so the path the row names
+          # is provided here: a symlink would dangle inside the namespace, so the binary itself is installed.
+          if [ ! -x /usr/bin/node ]; then
+            echo "no /usr/bin/node on this runner; installing the shipped node at the path the rows declare"
+            sudo install -m 0755 "$(command -v node)" /usr/bin/node
+          fi
           /usr/bin/node --version > toolchain/node-version.txt
 
       - name: lift the AppArmor restriction on unprivileged user namespaces

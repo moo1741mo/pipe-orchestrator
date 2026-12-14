@@ -145,6 +145,14 @@ def test_the_install_step_records_the_node_version_it_ran():
     assert '/usr/bin/node --version > toolchain/node-version.txt' in install[0], (
         'the install step does not record the node version it ran, so the rendered rows would cite a version '
         'nothing measured')
+    # The rows declare /usr/bin/node as their command, so the step has to provide that path before it measures
+    # it: a hosted runner ships node elsewhere, and the version file must describe the binary the gates run.
+    provides = install[0].index('install -m 0755')
+    measures = install[0].index('/usr/bin/node --version > toolchain/node-version.txt')
+    assert provides < measures, 'the install step measures /usr/bin/node before making sure it exists'
+    assert 'if [ ! -x /usr/bin/node ]' in install[0], (
+        'the install step does not check whether /usr/bin/node exists, so it would fail on a runner that ships '
+        'node elsewhere rather than providing the path the rows declare')
 
 
 def test_describe_refuses_rather_than_guessing_when_no_version_was_measured(tmp_path, monkeypatch):
