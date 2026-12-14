@@ -122,6 +122,28 @@ when the pack is written, with every step of that job green and the artifacts at
 names go here when it finishes. If the tip moves after that, the pack either waits for a green run on the
 new tip or states the exact commit it certifies and that the branch has since moved.
 
+## 6. Which rows were proven where, and which were not proven at all
+
+A row's evidence is only as good as the run that executed it, so this table says where each row's
+dispatcher-level proof happened rather than implying one environment covered everything.
+
+| Row | Producer run directly | Captures through the sandbox | Live test through `runner.run_stage` |
+| --- | --- | --- | --- |
+| G1-01 to G1-10 | yes, control and plant | yes | yes, in this box |
+| G2-02, G2-03, G2-07, G2-09 | yes, control and plant | yes | yes, in this box |
+| G2-08 | yes, control and plant | yes | **not yet executed**: written and pushed, awaiting a green CI run |
+
+G2-08 is the one row whose dispatcher-level evidence has never run. It was written after the box had
+exhausted its user namespaces (`bwrap: Creating new namespace failed: No space left on device`), so every
+sandboxed test in the box failed for that reason rather than for its own, and the row is pushed with its
+live test unexecuted. It closes when a green CI run executes it; until then this row is proven at producer
+level and not at dispatcher level, and the pack says so rather than counting it with the others.
+
+The box's behaviour is itself worth recording for anyone re-running this: roughly half an hour of sandboxed
+gate runs accumulates enough defunct `bwrap` processes to exhaust the user-namespace limit, after which
+every sandboxed test fails for the environment rather than for its subject. The sandbox was never weakened,
+bypassed or given an unsandboxed fallback to get a green; the work moved to a fresh box instead.
+
 ## 6. What the pre-push check proves, and where
 
 `scripts/prepush_check.py` runs the job's steps in the job's order and stops at the first failure:
