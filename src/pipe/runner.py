@@ -18,12 +18,15 @@ from . import (
     attempts,
     bundles,
     checklist,
+    critic,
     db,
     events,
     execution,
     failures,
     faults,
+    gate_plans,
     gates,
+    hashing,
     headroom,
     invalidation,
     live_gates,
@@ -193,6 +196,51 @@ def _record_replay_gates(conn: psycopg.Connection, store: ArtifactStore, stage: 
         _fault_point("gates-between-results")
     _fault_point("gates")
     return results
+
+
+def _critic_pass(conn: psycopg.Connection, store: ArtifactStore, project: dict[str, Any],
+                 stage: dict[str, Any], stubs: StubAgents) -> dict[str, Any] | None:
+    """Record the critic's report for the attempt it judges, or leave the stage without one.
+
+    A stage with no critic pin has no critic pass: staging_acceptance is the case, and its review records a
+    human instead. A stage whose stub carries no report payload produces no artifact, which is how the
+    absence case is exercised against a real run rather than against a test that deleted a file.
+    """
+    pin = registry.model_pin(conn, stage["stage_key"], "critic")
+    if pin is None:
+        return None
+    payload = stubs.critic_output(stage["stage_key"])
+    if payload is None:
+        return None
+    judged = db.q1(
+        conn,
+        "SELECT * FROM attempt WHERE stage_id = %s AND outer_round = %s AND kind <> 'critic' "
+        "ORDER BY inner_index DESC, started_at DESC LIMIT 1",
+        (stage["id"], stage["outer_round"]),
+    )
+    if judged is None:
+        return None
+    logical_name = f"{stage['stage_key']}/critic_report.json"
+    existing = artifacts.version_for_attempt(conn, judged["id"], logical_name)
+    if existing is not None:
+        return existing  # the pass already ran for this attempt; a re-run must not add a second report
+    attempt, _ = attempts.get_or_create(
+        conn, stage=stage, kind="critic", inner_index=0, pin=pin,
+        prompt_hash=hashing.canonical_hash({"critic_pass": stage["stage_key"], "judged": judged["id"]}),
+        input_bundle_hash=judged["input_bundle_hash"],
+        input_version_ids=list(judged["input_version_ids"] or []),
+    )
+    version = artifacts.create_version(
+        conn, store, project_id=project["id"], logical_name=logical_name,
+        content=critic.build(payload, model_id=pin["model_id"]), attempt_id=attempt["id"],
+    )
+    attempts.finish(conn, attempt["id"], status="ok", serving_transport="stub",
+                    output_version_ids=[version["id"]])
+    events.log_event(conn, "critic", "critic.report",
+                     {"stage": stage["stage_key"], "report_version": version["id"],
+                      "report_hash": version["content_hash"], "judged_attempt": judged["id"]},
+                     project_id=project["id"], stage_id=stage["id"])
+    return version
 
 
 def _record_gates(conn: psycopg.Connection, store: ArtifactStore, stage: dict[str, Any],
@@ -722,7 +770,7 @@ def run_stage(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
     try:
         return _run_stage(conn, store, project_ref, stage_key, stubs=stubs, outdir=outdir,
                           serve_with=serve_with, gate_plan=gate_plan, replay_gates_for_test=replay_gates_for_test)
-    except (state.TransitionRefused, gates.GateEvidenceError) as exc:
+    except (state.TransitionRefused, gates.GateEvidenceError, gate_plans.PlanRefused) as exc:
         raise RunRefused(str(exc)) from exc
 
 
@@ -772,6 +820,9 @@ def _run_stage(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
         raise RunRefused(f"{stage_key} is {stage['state']} and cannot be run")
 
     while stage["state"] == "gating":
+        # The critic report is an artifact of the stage, and a gate over a report has to have the report:
+        # the pass runs here, after the authoring attempt it judges and before the gates that read it.
+        _critic_pass(conn, store, project, stage, stubs)
         attempt = db.q1(
             conn,
             "SELECT * FROM attempt WHERE stage_id = %s AND outer_round = %s AND kind <> 'critic' "
@@ -785,6 +836,18 @@ def _run_stage(conn: psycopg.Connection, store: ArtifactStore, project_ref: str,
                       replay_gates_for_test=replay_gates_for_test)
         failures = gates.blocking_failures(conn, attempt["id"])
         checklist_gaps = checklist.gaps(conn, store, stage, catalog)
+        # A gate that could not run and left no finding is not a defect in the artifact, so a repair round
+        # would be an author asked to fix a crash it cannot see. A gate that errored *with* a finding is
+        # repairable, which is the case the replay scenarios already exercise.
+        errored = [failure for failure in failures
+                   if failure["status"] == "error" and not gates.findings_for(conn, failure["id"])]
+        if errored and len(errored) == len(failures):
+            # A gate that could not run is not a defect in the artifact, so a repair round would be an
+            # author asked to fix a crash it cannot see. Stop and say which gate and why.
+            raise RunRefused(
+                f"{stage_key}: {', '.join(sorted({str(f['gate_def_id']) for f in errored}))} could not "
+                f"run (exit {', '.join(str(f['exit_code']) for f in errored)}); that is a gate or input "
+                f"error, not something a repair round can fix")
         if (failures or checklist_gaps) and stage["inner_repairs_used"] < stage["max_inner_repairs"]:
             if failures:
                 reason = f"blocking gates failed: {', '.join(f['gate_def_id'] for f in failures)}"

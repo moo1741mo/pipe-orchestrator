@@ -1,0 +1,10 @@
+{
+  "defects": [],
+  "unverifiable_items": [],
+  "gate_gap_suggestions": [],
+  "checks_ran": [
+    "prd.schema",
+    "prd.contradictions",
+    "prd.evidence"
+  ]
+}

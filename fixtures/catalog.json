@@ -849,11 +849,23 @@
     {
       "blocking": true,
       "blocking_raw": "Yes (blockers)",
+      "command": [
+        "/usr/bin/python3",
+        "-I",
+        "-B",
+        "/work/gates/g1_11_critic_report.py",
+        "--report",
+        "/work/critic_report.json",
+        "--prd",
+        "/work/prd.json"
+      ],
       "id": "G1-11",
       "name": "Critic pass",
+      "parser": "json",
       "rule": "Structured critic report; any blocker-severity item blocks",
       "stage_key": "requirements",
-      "version": 1
+      "version": 2,
+      "version_reason": "M4: the placeholder is replaced by the real producer. v1 carried no command; v2 names the sandboxed producer that refuses a missing report, refuses a report that does not validate against A.2 or that names a hash other than its own, refuses any blocker-severity defect naming every story id it cites, treats a cited id that is not in the PRD as an error about the report rather than a finding about the PRD, and fails a report without the checks-ran line."
     },
     {
       "blocking": true,

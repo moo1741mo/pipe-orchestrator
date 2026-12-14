@@ -191,7 +191,12 @@ def plan_for_attempt(conn: psycopg.Connection, store: ArtifactStore, stage: dict
             by_work[path] = name
 
     files = {path: read[name]['content'] for path, name in by_work.items()}
-    plan = stage_gates.plan_for_stage(stage['stage_key'], files, tool_version=tool_version)
+    try:
+        plan = stage_gates.plan_for_stage(stage['stage_key'], files, tool_version=tool_version)
+    except ValueError as exc:
+        # A declared input that nothing produced is a refusal, not a crash: on G1-11 it is the missing
+        # critic report, and a run that dies here would be indistinguishable from a bug in the plan.
+        raise PlanRefused(f'{stage["stage_key"]}: the plan cannot be built: {exc}') from exc
 
     sources: dict[str, tuple[str, str]] = {
         name: (str(entry.get('version_id') or entry.get('id')), str(entry['content_hash']))

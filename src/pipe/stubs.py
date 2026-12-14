@@ -38,6 +38,13 @@ class StubAgents:
             "contract_issues": spec.get("contract_issues", []),
         }
 
+    def critic_output(self, stage_key: str) -> dict[str, Any] | None:
+        """The critic's report payload for a stage, or None where the stage has no critic."""
+        path = self._stage_dir(stage_key) / 'critic_report.json'
+        if not path.is_file():
+            return None
+        return cast(dict[str, Any], json.loads(path.read_text(encoding='utf-8')))
+
     def repair_output(self, stage_key: str, defects: list[dict[str, Any]]) -> dict[str, Any]:
         directory = self._stage_dir(stage_key)
         spec = cast(dict[str, Any], json.loads((directory / "output.json").read_text(encoding="utf-8")))

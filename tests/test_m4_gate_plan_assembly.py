@@ -19,6 +19,7 @@ ROOT = Path(__file__).resolve().parents[1]
 CONTROL_PRD = (ROOT / 'fixtures/m4/plants/clean/prd.json').read_bytes()
 FEASIBILITY = (ROOT / 'fixtures/stubs/requirements/files/feasibility.json').read_bytes()
 PLANT_PRD = (ROOT / 'fixtures/m4/plants/g1_06_unknown_role/prd.json').read_bytes()
+REPORT = b'{"defects": []}'
 TOOL = 'python 3.10.12'
 
 
@@ -28,6 +29,9 @@ def _fake_read() -> dict[str, dict]:
                      'content_hash': hashlib.sha256(CONTROL_PRD).hexdigest()},
         'feasibility.json': {'content': FEASIBILITY, 'version_id': 'version-feasibility',
                              'content_hash': hashlib.sha256(FEASIBILITY).hexdigest()},
+        # G1-11 reads the stage's critic report, so a plan without one cannot be built at all.
+        'critic_report.json': {'content': REPORT, 'version_id': 'version-report',
+                               'content_hash': hashlib.sha256(REPORT).hexdigest()},
     }
 
 
@@ -170,5 +174,5 @@ def test_a_plant_must_name_a_file_the_plan_actually_reads(conn, store, project, 
 def test_the_declared_gate_set_is_still_read_from_the_catalogue():
     requirements = [gate['id'] for gate in stage_gates.declared_gates('requirements')]
     design = [gate['id'] for gate in stage_gates.declared_gates('design')]
-    assert requirements[0] == 'G1-01' and len(requirements) == 10
+    assert requirements[0] == 'G1-01' and len(requirements) == 11
     assert design == ['G2-02', 'G2-03', 'G2-07', 'G2-08', 'G2-09']
