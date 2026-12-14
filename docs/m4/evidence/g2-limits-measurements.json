@@ -1,0 +1,223 @@
+{
+ "what": "The measurement table behind the limits block of the four rendered gates (definition v1.8).",
+ "taken_at": "2026-12-14T10:26:21.200172+02:00",
+ "kernel": "7.3.4",
+ "node": "v22.23.5",
+ "toolchain_lock_sha256": "0dbd3452774640ba22c5dde69ff7d32d1890b7bb1dce5bab8600863eb15dcf31",
+ "cgroup": {
+  "memory.max": null,
+  "memory.current": null,
+  "memory.peak": null,
+  "memory.stat": {
+   "anon": 35573760,
+   "file": 1451589632,
+   "shmem": 291303424
+  },
+  "memory.max_present": false,
+  "note": "memory.max is absent, so this container has no cgroup memory ceiling; the bound is the host total in /proc/meminfo"
+ },
+ "dev_shm_inside_sandbox": {
+  "raw": "uname: Linux 7.3.4 x86_64\ndev_shm_exists: yes\ndev_shm_mount: tmpfs tmpfs\ntmpfs           997M     0  997M   0% /dev\ndev_shm_writable: yes",
+  "stderr": "",
+  "exit_code": 0
+ },
+ "sandbox_shape": "bwrap --unshare-all --die-with-parent --cap-drop ALL --clearenv, ro-bind /usr, ro-bind workspace /work, ro-bind toolchain /toolchain, tmpfs /tmp, --dev /dev",
+ "probe": "axe-core scan of both design screens at 360x800, 768x900 and 1280x900 (6 checks)",
+ "wall_limit_seconds": 20,
+ "rows": [
+  {
+   "case": "control: no RLIMIT_AS, RLIMIT_DATA 1024MB",
+   "limits": {
+    "cpu": 30,
+    "data": 1073741824
+   },
+   "exit_code": 0,
+   "ok": true,
+   "timed_out": false,
+   "result": {
+    "ok": true,
+    "args": [
+     "--disable-dev-shm-usage",
+     "--no-sandbox"
+    ],
+    "checks": 6,
+    "total_ms": 2149,
+    "node_cpu_ms": 483,
+    "shmBefore": {
+     "blocks": 255161,
+     "bfree": 255161
+    },
+    "shmDuring": {
+     "blocks": 255161,
+     "bfree": 255161
+    },
+    "violations_total": 0
+   },
+   "raw_stdout_tail": "{\"ok\":true,\"args\":[\"--disable-dev-shm-usage\",\"--no-sandbox\"],\"checks\":6,\"total_ms\":2149,\"node_cpu_ms\":483,\"shmBefore\":{\"blocks\":255161,\"bfree\":255161},\"shmDuring\":{\"blocks\":255161,\"bfree\":255161},\"violations_total\":0}",
+   "raw_stderr_tail": ""
+  },
+  {
+   "case": "RLIMIT_AS 128MB",
+   "limits": {
+    "cpu": 30,
+    "as": 134217728
+   },
+   "exit_code": 124,
+   "ok": false,
+   "timed_out": true,
+   "result": null,
+   "raw_stdout_tail": "",
+   "raw_stderr_tail": ""
+  },
+  {
+   "case": "RLIMIT_AS 512MB",
+   "limits": {
+    "cpu": 30,
+    "as": 536870912
+   },
+   "exit_code": 133,
+   "ok": false,
+   "timed_out": false,
+   "result": null,
+   "raw_stdout_tail": "",
+   "raw_stderr_tail": "a*, v8::internal::SnapshotData*, v8::internal::SnapshotData*, bool) [/usr/bin/node]\n 7: 0x18f8054 v8::internal::Snapshot::Initialize(v8::internal::Isolate*) [/usr/bin/node]\n 8: 0x126e04f v8::Isolate::Initialize(v8::Isolate*, v8::Isolate::CreateParams const&) [/usr/bin/node]\n 9: 0xead5c8 node::NewIsolate(v8::Isolate::CreateParams*, uv_loop_s*, node::MultiIsolatePlatform*, node::SnapshotData const*, node::IsolateSettings const&) [/usr/bin/node]\n10: 0x100e7cb node::NodeMainInstance::NodeMainInstance(node::SnapshotData const*, uv_loop_s*, node::MultiIsolatePlatform*, std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > > > const&, std::vector<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> >, std::allocator<std::__cxx11::basic_string<char, std::char_traits<char>, std::allocator<char> > > > const&) [/usr/bin/node]\n11: 0xf6468c node::Start(int, char**) [/usr/bin/node]\n12: 0x7fda10629d90  [/lib/x86_64-linux-gnu/libc.so.6]\n13: 0x7fda10629e40 __libc_start_main [/lib/x86_64-linux-gnu/libc.so.6]\n14: 0xe95c6e _start [/usr/bin/node]"
+  },
+  {
+   "case": "RLIMIT_AS 1024MB",
+   "limits": {
+    "cpu": 30,
+    "as": 1073741824
+   },
+   "exit_code": 134,
+   "ok": false,
+   "timed_out": false,
+   "result": null,
+   "raw_stdout_tail": "",
+   "raw_stderr_tail": "ompactCollector: young object promotion failed Allocation failed - JavaScript heap out of memory\n----- Native stack trace -----\n\n 1: 0xe48c12 node::OOMErrorHandler(char const*, v8::OOMDetails const&) [/usr/bin/node]\n 2: 0x1249780 v8::Utils::ReportOOMFailure(v8::internal::Isolate*, char const*, v8::OOMDetails const&) [/usr/bin/node]\n 3: 0x1249a57 v8::internal::V8::FatalProcessOutOfMemory(v8::internal::Isolate*, char const*, v8::OOMDetails const&) [/usr/bin/node]\n 4: 0x1478965  [/usr/bin/node]\n 5: 0x14ada2a void v8::internal::LiveObjectVisitor::VisitMarkedObjectsNoFail<v8::internal::EvacuateNewSpaceVisitor>(v8::internal::PageMetadata*, v8::internal::EvacuateNewSpaceVisitor*) [/usr/bin/node]\n 6: 0x14c29b5 v8::internal::Evacuator::RawEvacuatePage(v8::internal::MutablePageMetadata*) [/usr/bin/node]\n 7: 0x14c2e7f v8::internal::Evacuator::EvacuatePage(v8::internal::MutablePageMetadata*) [/usr/bin/node]\n 8: 0x14c32d7 v8::internal::PageEvacuationJob::Run(v8::JobDelegate*) [/usr/bin/node]\n 9: 0x2381118 v8::platform::DefaultJobWorker::Run() [/usr/bin/node]\n10: 0x104ae44  [/usr/bin/node]\n11: 0x7f5933694ac3  [/lib/x86_64-linux-gnu/libc.so.6]\n12: 0x7f59337268d0  [/lib/x86_64-linux-gnu/libc.so.6]"
+  },
+  {
+   "case": "RLIMIT_AS 4GB",
+   "limits": {
+    "cpu": 30,
+    "as": 4294967296
+   },
+   "exit_code": 1,
+   "ok": false,
+   "timed_out": false,
+   "result": null,
+   "raw_stdout_tail": "",
+   "raw_stderr_tail": "node:internal/deps/undici/undici:6054\n      return await WebAssembly.instantiate(mod, {\n                               ^\n\nRangeError: WebAssembly.instantiate(): Out of memory: Cannot allocate Wasm memory for new instance\n    at lazyllhttp (node:internal/deps/undici/undici:6054:32)\n\nNode.js v22.23.5"
+  },
+  {
+   "case": "RLIMIT_AS 8GB",
+   "limits": {
+    "cpu": 30,
+    "as": 8589934592
+   },
+   "exit_code": 1,
+   "ok": false,
+   "timed_out": false,
+   "result": null,
+   "raw_stdout_tail": "",
+   "raw_stderr_tail": "node:internal/deps/undici/undici:6054\n      return await WebAssembly.instantiate(mod, {\n                               ^\n\nRangeError: WebAssembly.instantiate(): Out of memory: Cannot allocate Wasm memory for new instance\n    at lazyllhttp (node:internal/deps/undici/undici:6054:32)\n\nNode.js v22.23.5"
+  },
+  {
+   "case": "RLIMIT_AS 16GB",
+   "limits": {
+    "cpu": 30,
+    "as": 17179869184
+   },
+   "exit_code": 3,
+   "ok": false,
+   "timed_out": false,
+   "result": {
+    "ok": false,
+    "args": [
+     "--disable-dev-shm-usage",
+     "--no-sandbox"
+    ],
+    "error": "Error: browserType.launch: Target page, context or browser has been closed\nBrowser logs:\n\n<launching> /toolchain/node_modules/playwright-core/.local-browsers/chromium_headless_shell-1259/chrome-headless-shell-linux64/chrome-headless-shell --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forwar"
+   },
+   "raw_stdout_tail": "{\"ok\":false,\"args\":[\"--disable-dev-shm-usage\",\"--no-sandbox\"],\"error\":\"Error: browserType.launch: Target page, context or browser has been closed\\nBrowser logs:\\n\\n<launching> /toolchain/node_modules/playwright-core/.local-browsers/chromium_headless_shell-1259/chrome-headless-shell-linux64/chrome-headless-shell --disable-field-trial-config --disable-background-networking --disable-background-timer-throttling --disable-backgrounding-occluded-windows --disable-back-forwar\"}",
+   "raw_stderr_tail": ""
+  },
+  {
+   "case": "RLIMIT_CPU 2s per process, RLIMIT_DATA 1024MB, no RLIMIT_AS",
+   "limits": {
+    "cpu": 2,
+    "data": 1073741824
+   },
+   "exit_code": 0,
+   "ok": true,
+   "timed_out": false,
+   "result": {
+    "ok": true,
+    "args": [
+     "--disable-dev-shm-usage",
+     "--no-sandbox"
+    ],
+    "checks": 6,
+    "total_ms": 2173,
+    "node_cpu_ms": 490,
+    "shmBefore": {
+     "blocks": 255161,
+     "bfree": 255161
+    },
+    "shmDuring": {
+     "blocks": 255161,
+     "bfree": 255161
+    },
+    "violations_total": 0
+   },
+   "raw_stdout_tail": "{\"ok\":true,\"args\":[\"--disable-dev-shm-usage\",\"--no-sandbox\"],\"checks\":6,\"total_ms\":2173,\"node_cpu_ms\":490,\"shmBefore\":{\"blocks\":255161,\"bfree\":255161},\"shmDuring\":{\"blocks\":255161,\"bfree\":255161},\"violations_total\":0}",
+   "raw_stderr_tail": ""
+  }
+ ],
+ "process_table_at_measurement": "zombies=199\ndefunct_bwrap=156\npid_max=262144",
+ "resource_failures": [
+  {
+   "case": "RLIMIT_AS 128MB",
+   "exit_code": 124,
+   "timed_out": true,
+   "signal": null
+  },
+  {
+   "case": "RLIMIT_AS 512MB",
+   "exit_code": 133,
+   "timed_out": false,
+   "signal": "SIGTRAP"
+  },
+  {
+   "case": "RLIMIT_AS 1024MB",
+   "exit_code": 134,
+   "timed_out": false,
+   "signal": "SIGABRT"
+  },
+  {
+   "case": "RLIMIT_AS 4GB",
+   "exit_code": 1,
+   "timed_out": false,
+   "signal": null
+  },
+  {
+   "case": "RLIMIT_AS 8GB",
+   "exit_code": 1,
+   "timed_out": false,
+   "signal": null
+  },
+  {
+   "case": "RLIMIT_AS 16GB",
+   "exit_code": 3,
+   "timed_out": false,
+   "signal": null
+  }
+ ],
+ "taken_at_finished": "2026-12-14T10:26:24.837062+02:00",
+ "toolchain": "node 22.23.5; playwright 1.66.0; chromium 160.0.8195.19 (playwright build 1259); axe-core 4.14.1; html-validate 11.29.0; lock sha256 0dbd3452774640ba22c5dde69ff7d32d1890b7bb1dce5bab8600863eb15dcf31",
+ "toolchain_mount": [
+  {
+   "source": "/home/sandbox/pipe-orchestrator/var/toolchain",
+   "target": "/toolchain"
+  }
+ ]
+}
