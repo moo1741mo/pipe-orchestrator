@@ -477,8 +477,13 @@ def test_a_stage_can_be_served_by_the_browser_worker(conn, store, project, tmp_p
     assert result["state"] == "in_review", "the browser answer did not carry the stage forward"
     assert db.q(conn, "SELECT * FROM quota_state") == [], (
         "the browser route reserved provider capacity for a call that spends nothing")
+    # The attempt this asserts about is the author attempt that served the stage, and it is named rather than
+    # implied by write order: since the critic pass runs after the attempt it judges, the newest ok attempt is
+    # the critic row, which is served by the stub because a critic pass is one. Selecting by kind keeps both
+    # assertions below exactly as they were and makes the query say which attempt it is about.
     row = db.q1(conn, "SELECT serving_transport, serving_model_id, serving_provider_id, status "
-                      "FROM attempt WHERE status = 'ok' ORDER BY started_at DESC LIMIT 1")
+                      "FROM attempt WHERE status = 'ok' AND kind = 'author' "
+                      "ORDER BY started_at DESC LIMIT 1")
     assert row["serving_transport"] == "browser", (
         "a browser-served stage recorded as live would claim an activation and a reservation "
         "that never existed, and as stub would claim the answer was a fixture")
