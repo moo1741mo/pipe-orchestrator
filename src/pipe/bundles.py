@@ -737,7 +737,7 @@ def _gate_summary(conn: psycopg.Connection, bundle: dict[str, Any], *,
             lines.append(f"Restored baseline gate_def rows: {provenance['snapshot_gate_def_count']} "
                          "before the assembly definitions were recorded.")
     lines.append(
-        f"gate set: {diff['rendered_count']} rendered, {diff['expected_count']} expected from the "
+        f"gate set: {diff['rendered_count']} executed, {diff['expected_count']} expected from the "
         f"{gate_source}; missing {diff['missing'] or 'none'}, unexpected {diff['extra'] or 'none'}, "
                      f"version changed {diff['version_changed'] or 'none'}"
                      + (f", blocking changed {diff['blocking_changed'] or 'none'}" if stage_key == "m2_gate" else ""))

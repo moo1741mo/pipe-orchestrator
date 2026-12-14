@@ -9,6 +9,7 @@ run did not judge, and the read must be scoped to the project.
 from __future__ import annotations
 
 import hashlib
+import re
 from pathlib import Path
 
 import pytest
@@ -175,4 +176,10 @@ def test_the_declared_gate_set_is_still_read_from_the_catalogue():
     requirements = [gate['id'] for gate in stage_gates.declared_gates('requirements')]
     design = [gate['id'] for gate in stage_gates.declared_gates('design')]
     assert requirements[0] == 'G1-01' and len(requirements) == 11
-    assert design == ['G2-02', 'G2-03', 'G2-07', 'G2-08', 'G2-09']
+    # The nine ids come from the definition rather than from a list kept here: v1.12 writes the design stage's
+    # declared set out by id in M4-G2-RULES, so a gate that joins or leaves the set has to be declared there
+    # first and the test cannot agree with a stale copy of a number.
+    definition = (ROOT / 'docs/m4/01-gate-definitions.md').read_text()
+    declared = re.findall(r'^- (G2-\d{2}) ', definition, re.MULTILINE)
+    assert declared == ['G2-01', 'G2-02', 'G2-03', 'G2-04', 'G2-05', 'G2-06', 'G2-07', 'G2-08', 'G2-09'], declared
+    assert design == declared, f'the catalogue declares {design} but the definition declares {declared}'
