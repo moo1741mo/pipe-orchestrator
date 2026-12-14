@@ -175,4 +175,7 @@ def test_the_declared_gate_set_is_still_read_from_the_catalogue():
     requirements = [gate['id'] for gate in stage_gates.declared_gates('requirements')]
     design = [gate['id'] for gate in stage_gates.declared_gates('design')]
     assert requirements[0] == 'G1-01' and len(requirements) == 11
-    assert design == ['G2-02', 'G2-03', 'G2-07', 'G2-08', 'G2-09']
+    # The four rendered rows joined the design stage's declared set at catalogue version 2 (be243ea), so the
+    # recorded value moves with the declaration rather than the declaration being narrowed to the record.
+    assert design == ['G2-01', 'G2-02', 'G2-03', 'G2-04', 'G2-05', 'G2-06', 'G2-07', 'G2-08', 'G2-09'], design
+    assert len(design) == 9
