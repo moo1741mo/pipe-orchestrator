@@ -87,7 +87,8 @@ def check(design: Path) -> list[dict[str, str]]:
             findings.append({'where': label,
                              'message': f'carries the colour literal {literal.group(0)}; colours come from tokens'})
         if INLINE_STYLE.search(text):
-            findings.append({'where': label, 'message': 'carries an inline style attribute; styling comes from the sheet'})
+            findings.append({'where': label,
+                             'message': 'carries an inline style attribute; styling comes from the sheet'})
 
     for pair in tokens.get('pairs', []):
         users = pair.get('used_by') or []

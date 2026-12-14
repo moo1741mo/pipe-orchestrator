@@ -29,9 +29,9 @@ PLANT_SPECS: dict[str, dict] = {
                                            'value': 'data-section="error"'}},
     # The G2-09 plant: an external script in a screen, which is invisible in a screenshot and obvious in
     # the bytes, so a gate that passes it is reading a rendered page rather than the file.
-    'external_script': {'screen_insert': {'screen': 'orders-list',
-                                          'needle': '</main>',
-                                          'value': '  <script src="https://cdn.example.com/widget.js"></script>\n  </main>'}},
+    'external_script': {'screen_insert': {
+        'screen': 'orders-list', 'needle': '</main>',
+        'value': '  <script src="https://cdn.example.com/widget.js"></script>\n  </main>'}},
     'token_literal': {'screen_insert': {'screen': 'orders-list',
                                         'needle': '<h1 class="page-title">Orders</h1>',
                                         'value': '<style>.page-title { color: #1a73e8; }</style>\n    '

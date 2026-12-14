@@ -14,8 +14,7 @@ from pathlib import Path
 
 import pytest
 
-from pipe import (artifacts, critic, db, gate_plans, gate_sandbox, gates, projects, registry,
-                  runner, stage_gates)
+from pipe import artifacts, critic, db, gate_plans, gate_sandbox, gates, projects, registry, runner, stage_gates
 from pipe.stubs import StubAgents
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -104,7 +103,7 @@ def test_a_stage_that_produced_no_report_is_refused_rather_than_read_as_clean(co
         projects.register_brief(conn, store, project['id'], name, text, actor='test')
     # Nothing produced a report, so the plan has a declared input with no artifact behind it and refuses
     # to assemble. The absence is refused rather than read as clean; it is not a pass with a finding.
-    with pytest.raises(runner.RunRefused, match='critic_report.json') as refusal:
+    with pytest.raises(runner.RunRefused, match=r'critic_report\.json') as refusal:
         _run(conn, store, project, tmp_path, stubs=StubAgents(fixtures=fixtures))
     # The other refusal the assembly makes - a stage that has produced nothing at all - must not read the
     # same as this one, and neither may be silent.

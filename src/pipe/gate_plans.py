@@ -72,7 +72,7 @@ def work_path(logical_name: str) -> str:
     The runner names an artifact ``f"{stage_key}/{declared_path}"``, so the first segment is the stage
     namespace and the rest is the path the producing agent declared - which is the path the gates name.
     """
-    head, sep, rest = logical_name.partition('/')
+    _, sep, rest = logical_name.partition('/')
     return rest if sep and rest else logical_name
 
 
