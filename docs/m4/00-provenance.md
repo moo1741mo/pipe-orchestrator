@@ -158,3 +158,55 @@ this was not the first update to `main`: `a9f34c8` (2026-12-11 20:42) already ca
 merging round-24-provenance and `10714b1` merging round4-candidate. An earlier note in this project reported
 `main` at `e1b4a81` with no merge ever recorded because it read a local `main` ref rather than `origin/main`,
 which is the failure this section is written to make checkable rather than memorable.
+
+## The stderr hypothesis, and a count that was attached to the wrong commit
+
+Run `49215986763` at `8dd2a42` is red. The reviewer's reading of it was that a failing test might assert on the
+sandbox's stderr, which would make the marker strip incomplete rather than the tests wrong. The run's JUnit
+artifact cannot be read from this box - artifact download needs a credential and the job-logs endpoint answers
+403 - so the question was settled by reproducing the red commit instead of by reading a summary. At `8dd2a42`,
+in a worktree of its own, the seven files that failed:
+
+    python3 -m pytest tests/test_kill_matrix.py tests/test_m2_row_state.py \
+      tests/test_m2_step11_provider_evidence.py tests/test_m2_step5_routing.py \
+      tests/test_state_and_artifacts.py tests/test_paper_run.py tests/test_tooling_identity.py -q
+    -> 15 failed, 71 passed in 42.31s
+
+The fifteen are named rather than counted: the five parametrisations of
+`test_a_sigkill_at_a_named_point_resumes_without_duplicate_work`, then
+`test_the_built_state_round_trips_and_the_six_database_rows_read_it`,
+`test_m2_assembler_exports_real_producer_output_from_a_disposable_restore`,
+`test_the_unmeasured_block_names_the_gaps_instead_of_staying_silent`,
+`test_run_stage_records_the_decision_and_the_bundle_carries_it`,
+`test_inner_budget_is_three_then_the_candidate_goes_to_review_as_a_fail_bundle`,
+`test_the_stub_attempt_records_its_token_counts`,
+`test_every_stage_has_exactly_one_attempt_per_kind_and_round`,
+`test_prompt_is_rebuilt_from_stored_artifacts_and_is_stable`,
+`test_digest_is_deterministic_across_processes` and `test_the_runner_is_out_of_its_own_manifest`. Every one of
+them is the critic pass appearing as an attempt: an extra row where "author + one repair" was counted, a missing
+routing decision for the critic attempt, a kind list that now contains it, a thin-sample line that moved. None
+asserts on stderr.
+
+The one test in the tree that does assert on the gate stderr stream is
+`tests/test_state_and_artifacts.py::test_live_dispatch_runs_reviewed_command_and_records_non_replay_evidence`,
+whose producer writes `dispatch sentinel` to stderr and which requires that text to survive into the stored raw
+output. It passes at `8dd2a42` (2 passed, 34 deselected, run alone). So the strip reconstructs the producer's
+stream correctly and the hypothesis is closed by measurement rather than by withdrawal.
+
+An earlier report of this project put the red commit's failure count at nine. That figure was produced at a later
+head and reported as the red commit's, which is the shape of the mistake rather than a detail of it: a number true
+of one thing stated as true of another. Fifteen is the count at `8dd2a42`, it supersedes the nine, and the two are
+not to be reconciled by assuming a fix landed between them.
+
+## The process table these runs depend on
+
+The container's PID 1 does not reap, so every sandboxed run that leaves a child behind leaves a zombie that
+nothing available here can clear. Baseline taken at 2026-12-14T10:21:58+02:00, immediately before the first
+rendered-gate run, with `ps -eo stat,comm | awk '$1 ~ /^Z/' | wc -l`:
+
+    168 zombies in total, of which 129 are defunct bwrap
+    /proc/sys/kernel/pid_max 262144, /proc/sys/kernel/threads-max 65536
+
+A run that dies with a fork, `EAGAIN`, `No space left on device` from namespace creation or any other
+resource-shaped error is attributed to this table and recorded with the count at that moment, not to the gate or
+to the code under test. The counts above are the baseline that attribution is measured against.
