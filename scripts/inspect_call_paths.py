@@ -214,6 +214,9 @@ TOOLING: dict[str, str] = {
     "scripts/contrast_matrix.py": (
         "M4 design: computes the WCAG 2.2 contrast ratio of every token pair the component set uses, so the "
         "matrix is the computation's output rather than a table"),
+    "scripts/build_design_css.py": (
+        "M4 design: generates design/app.css from design/tokens.json, so the only colour values in the tree are "
+        "the ones the token file holds"),
     "scripts/check_design_manifest.py": (
         "M4 design: compares the component and screen manifests against the rendered files, so a declared state "
         "nobody rendered is a finding rather than a claim"),

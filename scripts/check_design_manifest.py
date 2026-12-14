@@ -28,10 +28,11 @@ ROOT = Path(__file__).resolve().parents[1]
 HEX = re.compile(r'#[0-9a-fA-F]{3,8}\b')
 INLINE_STYLE = re.compile(r'\sstyle\s*=')
 DATA_STATE = re.compile(r'data-state="([^"]+)"')
+DATA_SCREEN_STATE = re.compile(r'data-screen-state="([^"]+)"')
 
 
-def _states_in(path: Path) -> list[str]:
-    return DATA_STATE.findall(path.read_text(encoding='utf-8'))
+def _states_in(path: Path, pattern: re.Pattern[str] = DATA_STATE) -> list[str]:
+    return pattern.findall(path.read_text(encoding='utf-8'))
 
 
 def check(design: Path) -> list[dict[str, str]]:
@@ -67,7 +68,7 @@ def check(design: Path) -> list[dict[str, str]]:
         declared = list(entry.get('states') or [])
         if not declared:
             findings.append({'where': label, 'message': 'the entry declares no states'})
-        rendered = _states_in(render)
+        rendered = _states_in(render, DATA_STATE if kind == 'component' else DATA_SCREEN_STATE)
         missing = [state for state in declared if state not in rendered]
         undeclared = [state for state in rendered if state not in declared]
         if missing:
@@ -76,6 +77,8 @@ def check(design: Path) -> list[dict[str, str]]:
         if undeclared:
             findings.append({'where': label,
                              'message': f'rendered but not declared: {", ".join(undeclared)}'})
+        if kind == 'screen' and not (entry.get('requirements') or []):
+            findings.append({'where': label, 'message': 'maps to no requirement'})
         for token in entry.get('tokens') or []:
             if token not in colour_names:
                 findings.append({'where': label, 'message': f'names token {token!r}, which is not in tokens.json'})
