@@ -54,6 +54,11 @@ PLANT_SPECS: dict[str, dict] = {
     'g1_08_unavailable_stack': {
         'set': {'path': ['stack'], 'value': {'frontend': 'frontend-vue', 'backend': 'backend-php'}},
     },
+    # A flag whose decision is the empty string: the field is present and still a string, so the
+    # schema passes, and no other gate reads feasibility, so only the decision rule can fire.
+    'g1_09_undecided_flag': {
+        'set': {'path': ['feasibility', 0, 'decision'], 'value': ''},
+    },
     'g1_04_vague_nfr': {
         'set': {'path': ['nfrs', 'p95_latency_ms'], 'value': 'responsive enough'},
     },

@@ -60,6 +60,10 @@ CASES = {
     'g1-08-plant': ('gates/g1_08_req_stack.py',
                     ['--prd', '/work/prd.json', '--registry', '/work/fixtures/registry.json'],
                     PLANTS / 'g1_08_unavailable_stack/prd.json', ['fixtures/registry.json']),
+    'g1-09-clean': ('gates/g1_09_feasibility_decisions.py', ['--prd', '/work/prd.json'],
+                    PLANTS / 'clean/prd.json', []),
+    'g1-09-plant': ('gates/g1_09_feasibility_decisions.py', ['--prd', '/work/prd.json'],
+                    PLANTS / 'g1_09_undecided_flag/prd.json', []),
 }
 
 

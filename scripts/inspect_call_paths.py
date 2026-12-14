@@ -62,6 +62,7 @@ TEST_FILES: frozenset[str] = frozenset({
     "tests/test_m4_g1_06_live.py",
     "tests/test_m4_g1_07_live.py",
     "tests/test_m4_g1_08_live.py",
+    "tests/test_m4_g1_09_live.py",
     "tests/test_m4_stage1_artifact.py",
     "tests/fixtures/m3/toy-pack/tool.py",
     "tests/test_m3_gate_parsers.py",
@@ -203,6 +204,8 @@ TOOLING: dict[str, str] = {
         "M4 G1-07 producer: the data-inventory check, run only inside the gate sandbox"),
     "gates/g1_08_req_stack.py": (
         "M4 G1-08 producer: the stack check, run only inside the gate sandbox"),
+    "gates/g1_09_feasibility_decisions.py": (
+        "M4 G1-09 producer: the feasibility-decision check, run only inside the gate sandbox"),
     "scripts/prepush_check.py": (
         "the local run of the fast gates job's steps in the job's order, so a push is checked before it "
         "leaves rather than by a red run"),

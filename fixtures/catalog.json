@@ -811,11 +811,21 @@
     {
       "blocking": true,
       "blocking_raw": "Yes",
+      "command": [
+        "/usr/bin/python3",
+        "-I",
+        "-B",
+        "/work/gates/g1_09_feasibility_decisions.py",
+        "--prd",
+        "/work/prd.json"
+      ],
       "id": "G1-09",
       "name": "Feasibility decisions",
+      "parser": "json",
       "rule": "Every feasibility flag has a decision: accept, scope out, or reject",
       "stage_key": "requirements",
-      "version": 1
+      "version": 2,
+      "version_reason": "M4: the placeholder is replaced by the real producer. v1 carried no command; v2 names the sandboxed producer that refuses a feasibility flag with no decision and a decision outside accept, scope out or reject."
     },
     {
       "blocking": true,
