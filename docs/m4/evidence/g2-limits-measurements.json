@@ -219,5 +219,34 @@
    "source": "/home/sandbox/pipe-orchestrator/var/toolchain",
    "target": "/toolchain"
   }
- ]
+ ],
+ "shmem_attribution": {
+  "question": "The cgroup shmem counter and the visible /dev/shm usage do not match. Which mounts hold the difference, and does the counter see our own /dev/shm at all?",
+  "counter_is_our_cgroup": {
+   "cgroup_procs": 123,
+   "visible_proc_entries": 323,
+   "note": "every pid listed in cgroup.procs is visible in this pid namespace, so the counters read here describe this container and not a shared host cgroup"
+  },
+  "delta_test": {
+   "shmem_before_bytes": 291303424,
+   "shmem_with_64MiB_file_in_dev_shm": 358412288,
+   "shmem_after_removal_bytes": 291303424,
+   "delta_bytes": 67108864,
+   "note": "the counter moves by exactly 67,108,864 bytes for a 64MiB file in /dev/shm and returns to its previous value when the file is removed, so the counter does track this mount exactly"
+  },
+  "visible_tmpfs": {
+   "mountpoints_seen_across_accessible_mount_namespaces": [
+    "/run",
+    "/dev/shm"
+   ],
+   "run_used_bytes": 4096,
+   "dev_shm_used_bytes": 9695232,
+   "dev_shm_file_bytes": 9679968,
+   "dev_shm_contents": "18 PostgreSQL",
+   "memfd_mappings_in_visible_processes": ""
+  },
+  "unattributed_bytes": 281604096,
+  "does_a_chromium_run_move_it": "no: the counter read 291,254,272 bytes at 10:22, before the probe runs, and 291,303,424 bytes at 10:26 after the full measurement sweep, a drift of 49,152 bytes consistent with the PostgreSQL segments in /dev/shm. /dev/shm free blocks were identical before and during a browser scan",
+  "what_the_record_says": "The visible shared memory in this sandbox is /dev/shm, holding 9,679,968 bytes of PostgreSQL segments, plus 4,096 bytes in /run. The counter reports more than that beyond any tmpfs this namespace can see, and that remainder is not attributable from here and does not move when a browser runs. The row therefore does not name /dev/shm as the place chromium puts memory: it states what is present, that a chromium run was not observed to change either /dev/shm or the shmem counter, and that RLIMIT_DATA does not bound shared mappings in any case."
+ }
 }
