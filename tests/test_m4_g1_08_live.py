@@ -47,7 +47,7 @@ def test_the_control_passes_every_declared_gate(conn, store, project, tmp_path):
     assert result['blocking_failures'] == []
 
 
-def test_the_g1_05_plant_trips_only_g1_05(conn, store, tmp_path):
+def test_the_g1_08_plant_trips_only_g1_08(conn, store, tmp_path):
     second = projects.create_project(conn, name='g1-05-plant-run', data_class='synthetic',
                                      frontend_pack_id='frontend-react', backend_pack_id='backend-node')
     for name, text in paperrun.GOLDEN_BRIEFS.items():

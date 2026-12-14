@@ -203,6 +203,9 @@ TOOLING: dict[str, str] = {
         "M4 G1-07 producer: the data-inventory check, run only inside the gate sandbox"),
     "gates/g1_08_req_stack.py": (
         "M4 G1-08 producer: the stack check, run only inside the gate sandbox"),
+    "scripts/prepush_check.py": (
+        "the local run of the fast gates job's steps in the job's order, so a push is checked before it "
+        "leaves rather than by a red run"),
     "scripts/m3_evidence.py": ("unsigned M3 evidence assembly; reads native artifacts but never launches a gate"),
     "scripts/m3_pack_contract.py": (
         "stand-alone local toy-pack certification; no production import or direct subprocess call"),
