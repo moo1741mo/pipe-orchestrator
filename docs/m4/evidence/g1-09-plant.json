@@ -7,9 +7,9 @@
     "--prd",
     "/work/prd.json"
   ],
-  "producer_exit_code": 0,
-  "stderr": "",
-  "stdout": "{\n  \"findings\": [\n    {\n      \"location\": \"prd.json#/feasibility/0/decision\",\n      \"message\": \"flag F1 has no decision: it must be one of accept, scope out or reject, and saying nothing is not a fourth option\",\n      \"rule_id\": \"G1-09\",\n      \"severity\": \"blocker\"\n    }\n  ]\n}\n",
-  "stdout_bytes": 278,
+  "producer_exit_code": 1,
+  "stderr": "bwrap: Creating new namespace failed: No space left on device\n",
+  "stdout": "",
+  "stdout_bytes": 0,
   "timed_out": false
 }

@@ -955,11 +955,23 @@
     {
       "blocking": true,
       "blocking_raw": "Yes",
+      "command": [
+        "/usr/bin/python3",
+        "-I",
+        "-B",
+        "/work/gates/g2_08_traceability.py",
+        "--screens",
+        "/work/design/screens.json",
+        "--prd",
+        "/work/prd.json"
+      ],
       "id": "G2-08",
       "name": "Traceability",
+      "parser": "json",
       "rule": "Every requirement maps to at least one screen and every screen to at least one requirement",
       "stage_key": "design",
-      "version": 1
+      "version": 2,
+      "version_reason": "M4: the placeholder is replaced by the real producer. v1 carried no command; v2 names the sandboxed producer that checks both directions, every screen mapping to a story that exists and every story mapping to at least one screen."
     },
     {
       "blocking": true,

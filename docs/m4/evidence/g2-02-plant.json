@@ -7,9 +7,9 @@
     "--root",
     "/work/design"
   ],
-  "producer_exit_code": 0,
-  "stderr": "G2-02: 9 file(s) linted, 1 finding(s)\n",
-  "stdout": "{\n  \"findings\": [\n    {\n      \"location\": \"orders-list.html#L10\",\n      \"message\": \"hard-coded colour #1a73e8 at line 10; colours come from the design tokens\",\n      \"rule_id\": \"G2-02\",\n      \"severity\": \"blocker\"\n    }\n  ],\n  \"linted\": [\n    \"alert.html\",\n    \"banner.html\",\n    \"button-primary.html\",\n    \"button-secondary.html\",\n    \"card.html\",\n    \"form-field.html\",\n    \"table.html\",\n    \"order-create.html\",\n    \"orders-list.html\"\n  ]\n}\n",
-  "stdout_bytes": 444,
+  "producer_exit_code": 1,
+  "stderr": "bwrap: Creating new namespace failed: No space left on device\n",
+  "stdout": "",
+  "stdout_bytes": 0,
   "timed_out": false
 }

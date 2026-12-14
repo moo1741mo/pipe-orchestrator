@@ -7,9 +7,9 @@
     "--prd",
     "/work/prd.json"
   ],
-  "producer_exit_code": 0,
-  "stderr": "",
-  "stdout": "{\n  \"findings\": [\n    {\n      \"location\": \"prd.json#/stories/0/criteria\",\n      \"message\": \"story S1 has 1 criterion/criteria and none is a Given/When/Then statement, so no test can be derived from it\",\n      \"rule_id\": \"G1-02\",\n      \"severity\": \"blocker\"\n    }\n  ]\n}\n",
-  "stdout_bytes": 269,
+  "producer_exit_code": 1,
+  "stderr": "bwrap: Creating new namespace failed: No space left on device\n",
+  "stdout": "",
+  "stdout_bytes": 0,
   "timed_out": false
 }

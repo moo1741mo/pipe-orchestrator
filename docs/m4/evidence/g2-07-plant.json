@@ -9,9 +9,9 @@
     "--root",
     "/work/fixtures/m4/design/screen_no_error/screens"
   ],
-  "producer_exit_code": 0,
-  "stderr": "",
-  "stdout": "{\n  \"findings\": [\n    {\n      \"location\": \"screens.json#/screens/0/states\",\n      \"message\": \"screen orders-list declares 'error' and does not render it\",\n      \"rule_id\": \"G2-07\",\n      \"severity\": \"blocker\"\n    }\n  ],\n  \"screens\": [\n    \"orders-list\",\n    \"order-create\"\n  ]\n}\n",
-  "stdout_bytes": 279,
+  "producer_exit_code": 1,
+  "stderr": "bwrap: Creating new namespace failed: No space left on device\n",
+  "stdout": "",
+  "stdout_bytes": 0,
   "timed_out": false
 }

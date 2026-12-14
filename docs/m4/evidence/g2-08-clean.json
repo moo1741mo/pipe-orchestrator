@@ -1,0 +1,17 @@
+{
+  "argv": [
+    "/usr/bin/python3",
+    "-I",
+    "-B",
+    "/work/gates/g2_08_traceability.py",
+    "--screens",
+    "/work/design/screens.json",
+    "--prd",
+    "/work/prd.json"
+  ],
+  "producer_exit_code": 1,
+  "stderr": "bwrap: Creating new namespace failed: No space left on device\n",
+  "stdout": "",
+  "stdout_bytes": 0,
+  "timed_out": false
+}

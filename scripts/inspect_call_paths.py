@@ -70,6 +70,7 @@ TEST_FILES: frozenset[str] = frozenset({
     "tests/test_m4_g2_02_live.py",
     "tests/test_m4_g2_07_live.py",
     "tests/test_m4_g2_09_live.py",
+    "tests/test_m4_g2_08_live.py",
     "tests/test_m4_stage1_artifact.py",
     "tests/fixtures/m3/toy-pack/tool.py",
     "tests/test_m3_gate_parsers.py",
@@ -215,6 +216,8 @@ TOOLING: dict[str, str] = {
         "M4 G1-09 producer: the feasibility-decision check, run only inside the gate sandbox"),
     "gates/g1_10_standard_requirements.py": (
         "M4 G1-10 producer: the standard-requirement check, run only inside the gate sandbox"),
+    "gates/g2_08_traceability.py": (
+        "M4 G2-08 producer: the traceability check, run only inside the gate sandbox"),
     "gates/g2_09_html_hygiene.py": (
         "M4 G2-09 producer: the html hygiene check, run only inside the gate sandbox"),
     "gates/g2_07_state_manifest.py": (

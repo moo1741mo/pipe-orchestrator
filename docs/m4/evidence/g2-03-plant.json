@@ -9,9 +9,9 @@
     "--helper",
     "/work/scripts/contrast_matrix.py"
   ],
-  "producer_exit_code": 0,
-  "stderr": "",
-  "stdout": "{\n  \"findings\": [\n    {\n      \"location\": \"tokens.json#/pairs/8\",\n      \"message\": \"secondary-on-base: text.secondary on surface.base measures 3.11:1 against a 4.50:1 threshold for body\",\n      \"rule_id\": \"G2-03\",\n      \"severity\": \"blocker\"\n    }\n  ],\n  \"measured\": {\n    \"pairs\": 15,\n    \"weakest_pair\": \"secondary-on-base\",\n    \"weakest_ratio\": 3.11,\n    \"weakest_threshold\": 4.5\n  }\n}\n",
-  "stdout_bytes": 389,
+  "producer_exit_code": 1,
+  "stderr": "bwrap: Creating new namespace failed: No space left on device\n",
+  "stdout": "",
+  "stdout_bytes": 0,
   "timed_out": false
 }

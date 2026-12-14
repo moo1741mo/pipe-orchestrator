@@ -47,6 +47,9 @@ def _approve_requirements(conn, store, project, tmp_path):
 
 def _run(conn, store, project, tmp_path):
     artifacts = {path.name: path.read_bytes() for path in sorted(STUB_FILES.glob('*.json'))}
+    # G2-08 traces the screens against the requirements stage's stories, so the PRD travels as an artifact
+    # of the run rather than being read from a fixture path that a real project would not have.
+    artifacts['prd.json'] = CONTROL_PRD.read_bytes()
     plan = stage_gates.plan_for_stage('design', artifacts, tool_version=_tool_version())
     return runner.run_stage(conn, store, project['name'], 'design', outdir=str(tmp_path),
                             gate_plan=lambda _: plan)

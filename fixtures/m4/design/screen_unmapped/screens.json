@@ -1,0 +1,36 @@
+{
+  "note": "The golden project's screens. Each screen declares the states it must render and the requirements it serves, and the rendered file carries one element per declared state with data-screen-state, so the manifest, the render and the requirement mapping can be compared rather than trusted.",
+  "screens": [
+    {
+      "id": "orders-list",
+      "name": "Orders",
+      "render": "design/screens/orders-list.html",
+      "requirements": [
+        "S2"
+      ],
+      "role_gated": true,
+      "states": [
+        "loading",
+        "empty",
+        "error",
+        "success",
+        "forbidden"
+      ]
+    },
+    {
+      "id": "order-create",
+      "name": "Create an order",
+      "render": "design/screens/order-create.html",
+      "requirements": [
+        "S2"
+      ],
+      "states": [
+        "default",
+        "loading",
+        "error",
+        "success"
+      ]
+    }
+  ],
+  "version": 1
+}

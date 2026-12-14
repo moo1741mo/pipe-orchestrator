@@ -21,6 +21,9 @@ PLANT_SPECS: dict[str, dict] = {
     # defect the row names. The token mutation below is the G2-03 plant.
     # The G2-07 plant: the orders screen stops rendering its error state while the manifest still
     # declares it, which is the "declared but not rendered" defect the row names.
+    # The G2-08 plant: the create screen is mapped to the list story as well, so S1 maps to no screen.
+    # One mutation, one finding, and the other direction of the rule stays satisfied.
+    'screen_unmapped': {'manifest_set': {'screen': 'order-create', 'key': 'requirements', 'value': ['S2']}},
     'screen_no_error': {'screen_replace': {'screen': 'orders-list',
                                            'needle': 'data-screen-state="error"',
                                            'value': 'data-section="error"'}},
@@ -94,6 +97,15 @@ def main() -> None:
     for plant, spec in PLANT_SPECS.items():
         target = DESIGN / plant
         target.mkdir(parents=True, exist_ok=True)
+        if 'manifest_set' in spec:
+            manifest = json.loads((ROOT / 'design/screens.json').read_text(encoding='utf-8'))
+            for screen in manifest['screens']:
+                if screen['id'] == spec['manifest_set']['screen']:
+                    screen[spec['manifest_set']['key']] = spec['manifest_set']['value']
+            (target / 'screens.json').write_text(json.dumps(manifest, indent=2, sort_keys=True) + '\n',
+                                                encoding='utf-8')
+            print(f'wrote {target / "screens.json"} from design/screens.json ({spec})')
+            continue
         if 'screen_replace' in spec:
             screen = spec['screen_replace']['screen']
             _copy_screens(target)

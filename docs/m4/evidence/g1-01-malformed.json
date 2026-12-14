@@ -9,8 +9,8 @@
     "--schema",
     "/work/schemas/prd.schema.json"
   ],
-  "producer_exit_code": 65,
-  "stderr": "G1-01: input is not valid JSON: Expecting value at line 1 column 12\n",
+  "producer_exit_code": 1,
+  "stderr": "bwrap: Creating new namespace failed: No space left on device\n",
   "stdout": "",
   "stdout_bytes": 0,
   "timed_out": false

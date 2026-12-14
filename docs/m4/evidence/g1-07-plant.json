@@ -7,9 +7,9 @@
     "--prd",
     "/work/prd.json"
   ],
-  "producer_exit_code": 0,
-  "stderr": "",
-  "stdout": "{\n  \"findings\": [\n    {\n      \"location\": \"prd.json#/entities/0/retention\",\n      \"message\": \"entity 'account' states no retention rule: how long the data is kept and why is what the rule asks for\",\n      \"rule_id\": \"G1-07\",\n      \"severity\": \"blocker\"\n    }\n  ]\n}\n",
-  "stdout_bytes": 265,
+  "producer_exit_code": 1,
+  "stderr": "bwrap: Creating new namespace failed: No space left on device\n",
+  "stdout": "",
+  "stdout_bytes": 0,
   "timed_out": false
 }
