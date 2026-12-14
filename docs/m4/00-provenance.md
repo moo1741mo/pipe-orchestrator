@@ -94,6 +94,36 @@ only for the specimen attribute, says that for the states accessibility depends 
 interaction rather than the specimen, and requires pointer-driven states that stay specimen-only to be recorded
 in those terms rather than counted as live. The nine rows are otherwise unchanged.
 
+## What the design sheet was actually doing
+
+Two findings, both made by measurement and both about the generated stylesheet rather than about a gate.
+
+The first: every focus rule in `design/app.css` referenced `var(--focus-ring)` while the `:root` block the
+generator writes defines `--colors-focus-ring`. The declaration was invalid at computed-value time, so the
+computed outline was style `none` with width `3px` left behind, and no focus rule rendered at all - not the
+live one, and not the three specimen rules that predate this work. `[data-state="focus"]` therefore never
+drew a ring either, which is a different fact from the state existing only in a picture: the state did not
+exist anywhere.
+
+The second, and it is the general one: that was not confined to the focus rules. At `4d12cb5` the sheet
+referenced 36 distinct custom properties, defined 45, and 20 of the referenced ones were defined by nothing,
+all 20 of them colours, because the generator writes colours with their group prefix and the sheet referred
+to them without it. Every colour declaration in the sheet was invalid, so the mockups were rendering with no
+colour at all. `docs/m4/evidence/g2-design-resolution-check.json` carries the check at both ends: 36
+referenced, 45 defined, 20 undefined before the fix, and 36 referenced, 45 defined, none undefined after it.
+`build()` now rewrites any `var(--name)` that resolves under no definition into `var(--colors-name)` when
+that name is defined, so the sheet cannot reference a colour it does not define.
+
+The consequence for the evidence is that every rendered result taken before the fix is superseded as a clean
+control: axe had no real colour to evaluate, so a zero on that sheet says nothing about the sheet whose
+tokens resolve. The four gates were re-run afterwards and each reports 0 findings on the fixed sheet, and
+that is the zero the pack may cite.
+
+The lesson, which is not about CSS and belongs here rather than in a commit message: the pinned test that
+`design/app.css` equals its generator passed throughout, and it was telling the truth. Both sides of that
+comparison were wrong in the same way. A pin proves the artifact was not hand-edited; it cannot prove the
+artifact works.
+
 ## The launch marker, and what it discloses
 
 A capture record is only written when the sandbox reports that the producer started, because thirty-one
