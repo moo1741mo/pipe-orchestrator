@@ -1,0 +1,129 @@
+{
+  "components": [
+    {
+      "id": "button-primary",
+      "name": "Primary button",
+      "render": "design/components/button-primary.html",
+      "states": [
+        "default",
+        "hover",
+        "focus",
+        "active",
+        "disabled",
+        "loading"
+      ],
+      "tokens": [
+        "action.primary.bg",
+        "action.primary.bg.hover",
+        "action.primary.fg",
+        "focus.ring"
+      ]
+    },
+    {
+      "id": "button-secondary",
+      "name": "Secondary button",
+      "render": "design/components/button-secondary.html",
+      "states": [
+        "default",
+        "hover",
+        "focus",
+        "disabled"
+      ],
+      "tokens": [
+        "action.secondary.bg",
+        "action.secondary.fg",
+        "border.strong",
+        "focus.ring"
+      ]
+    },
+    {
+      "id": "form-field",
+      "name": "Labelled field",
+      "render": "design/components/form-field.html",
+      "states": [
+        "default",
+        "focus",
+        "error",
+        "disabled",
+        "readonly"
+      ],
+      "tokens": [
+        "text.primary",
+        "surface.base",
+        "border.strong",
+        "feedback.danger.bg",
+        "focus.ring"
+      ]
+    },
+    {
+      "id": "alert",
+      "name": "Alert",
+      "render": "design/components/alert.html",
+      "states": [
+        "danger",
+        "success",
+        "warning",
+        "info"
+      ],
+      "tokens": [
+        "feedback.danger.bg",
+        "feedback.danger.fg",
+        "feedback.success.bg",
+        "feedback.success.fg",
+        "feedback.warning.bg",
+        "feedback.warning.fg"
+      ]
+    },
+    {
+      "id": "table",
+      "name": "Data table",
+      "render": "design/components/table.html",
+      "states": [
+        "default",
+        "empty",
+        "loading",
+        "error"
+      ],
+      "tokens": [
+        "surface.base",
+        "surface.raised",
+        "text.primary",
+        "text.secondary",
+        "border.subtle"
+      ]
+    },
+    {
+      "id": "card",
+      "name": "Card",
+      "render": "design/components/card.html",
+      "states": [
+        "default",
+        "hover",
+        "focus"
+      ],
+      "tokens": [
+        "surface.raised",
+        "text.primary",
+        "border.subtle",
+        "focus.ring"
+      ]
+    },
+    {
+      "id": "banner",
+      "name": "Banner",
+      "render": "design/components/banner.html",
+      "states": [
+        "default",
+        "dismissed"
+      ],
+      "tokens": [
+        "surface.inverse",
+        "text.inverse",
+        "text.primary",
+        "surface.base"
+      ]
+    }
+  ],
+  "note": "The accessible component set for the design stage. Each entry declares the states the component must render; the rendered file carries one element per declared state with data-state, so the manifest and the render can be compared rather than trusted.",
+  "version": 1
+}

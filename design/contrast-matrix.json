@@ -13,11 +13,10 @@
       "threshold": 4.5,
       "usage": "body",
       "used_by": [
-        "heading",
-        "paragraph",
         "table",
         "card",
-        "form-field"
+        "form-field",
+        "banner"
       ]
     },
     {
@@ -32,8 +31,7 @@
       "usage": "body",
       "used_by": [
         "card",
-        "table",
-        "banner"
+        "table"
       ]
     },
     {
@@ -47,7 +45,7 @@
       "threshold": 4.5,
       "usage": "body",
       "used_by": [
-        "alert-danger"
+        "alert"
       ]
     },
     {
@@ -61,8 +59,7 @@
       "threshold": 4.5,
       "usage": "body",
       "used_by": [
-        "banner",
-        "toast"
+        "banner"
       ]
     },
     {
@@ -133,7 +130,6 @@
       "threshold": 4.5,
       "usage": "body",
       "used_by": [
-        "paragraph",
         "table",
         "form-field"
       ]
@@ -149,7 +145,7 @@
       "threshold": 4.5,
       "usage": "body",
       "used_by": [
-        "alert-success"
+        "alert"
       ]
     },
     {
@@ -163,7 +159,7 @@
       "threshold": 4.5,
       "usage": "body",
       "used_by": [
-        "alert-warning"
+        "alert"
       ]
     },
     {
@@ -177,7 +173,8 @@
       "threshold": 3.0,
       "usage": "large",
       "used_by": [
-        "heading"
+        "card",
+        "table"
       ]
     },
     {
@@ -192,8 +189,8 @@
       "usage": "ui",
       "used_by": [
         "form-field",
-        "table",
-        "button-secondary"
+        "button-secondary",
+        "table"
       ]
     },
     {
