@@ -40,6 +40,16 @@ def plan_for_stage(stage_key: str, artifacts: Mapping[str, bytes], *,
             if relative in files:
                 continue  # an artifact of the stage, already supplied
             source = paths.ROOT / relative
+            if source.is_dir():
+                # A declared directory input is copied whole, so a gate that judges a tree of files (the
+                # design screens, say) can name the directory once instead of listing every file and going
+                # stale when one is added. Each file is still hashed into the plan receipt individually.
+                entries = sorted(child for child in source.rglob('*') if child.is_file())
+                if not entries:
+                    raise ValueError(f'{gate["id"]}: {relative} is a directory with no files in it')
+                for child in entries:
+                    files[str(child.relative_to(paths.ROOT))] = child.read_bytes()
+                continue
             if not source.is_file():
                 raise ValueError(f'{gate["id"]}: {relative} is neither a repository file nor a '
                                  f'supplied artifact, so the gate could not read its input')

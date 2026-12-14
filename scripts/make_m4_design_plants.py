@@ -15,11 +15,27 @@ DESIGN = ROOT / 'fixtures/m4/design'
 CONTROL_SOURCE = ROOT / 'design/tokens.json'
 CONTROL = DESIGN / 'clean'
 
+# plant directory -> the single mutation that turns the control into that plant
 PLANT_SPECS: dict[str, dict] = {
+    # The G2-02 plant: one screen with a hard-coded colour in a style attribute, which is exactly the
+    # defect the row names. The token mutation below is the G2-03 plant.
+    'token_literal': {'screen_insert': {'screen': 'orders-list',
+                                        'needle': '<h1 class="page-title">Orders</h1>',
+                                        'value': '<style>.page-title { color: #1a73e8; }</style>\n    '
+                                        '<h1 class="page-title">Orders</h1>'}},
     # Secondary text at 3.10:1 on white: a body-text pair under the 4.5:1 threshold, and the plant for
     # G2-03. Nothing else changes, so the only pair below threshold is the one this mutation makes.
     'contrast_below': {'set': {'path': ['colors', 'text.secondary'], 'value': '#929292'}},
 }
+
+
+def derive_screen(spec: dict) -> str:
+    screen = ROOT / 'design/screens' / f'{spec["screen_insert"]["screen"]}.html'
+    text = screen.read_text(encoding='utf-8')
+    needle = spec['screen_insert']['needle']
+    if text.count(needle) != 1:
+        raise SystemExit(f'{screen}: expected exactly one {needle!r} to replace, found {text.count(needle)}')
+    return text.replace(needle, spec['screen_insert']['value'])
 
 
 def derive(control: dict, spec: dict) -> dict:
@@ -42,6 +58,12 @@ def main() -> None:
     for plant, spec in PLANT_SPECS.items():
         target = DESIGN / plant
         target.mkdir(parents=True, exist_ok=True)
+        if 'screen_insert' in spec:
+            screen = spec['screen_insert']['screen']
+            (target / 'screens').mkdir(parents=True, exist_ok=True)
+            (target / 'screens' / f'{screen}.html').write_text(derive_screen(spec), encoding='utf-8')
+            print(f'wrote {target / "screens" / (screen + ".html")} from design/screens ({spec})')
+            continue
         (target / 'tokens.json').write_text(
             json.dumps(derive(control, spec), indent=2, sort_keys=True) + '\n', encoding='utf-8')
         print(f'wrote {target / "tokens.json"} from clean ({spec})')

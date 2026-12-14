@@ -867,11 +867,21 @@
     {
       "blocking": true,
       "blocking_raw": "Yes",
+      "command": [
+        "/usr/bin/python3",
+        "-I",
+        "-B",
+        "/work/gates/g2_02_token_lint.py",
+        "--root",
+        "/work/design"
+      ],
       "id": "G2-02",
       "name": "Token lint",
+      "parser": "json",
       "rule": "No hard-coded color, font size or spacing outside the design tokens",
       "stage_key": "design",
-      "version": 1
+      "version": 2,
+      "version_reason": "M4: the placeholder is replaced by the real producer. v1 carried no command; v2 names the sandboxed producer that refuses a colour literal, an inline style or a hard-coded dimension in any screen or component, naming the file, the line and the literal."
     },
     {
       "blocking": true,

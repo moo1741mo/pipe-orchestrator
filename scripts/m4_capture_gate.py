@@ -68,6 +68,11 @@ CASES = {
                     PLANTS / 'clean/prd.json', []),
     'g1-10-plant': ('gates/g1_10_standard_requirements.py', ['--prd', '/work/prd.json'],
                     PLANTS / 'g1_10_no_deletion/prd.json', []),
+    'g2-02-clean': ('gates/g2_02_token_lint.py', ['--root', '/work/design'],
+                    ROOT / 'design/screens/orders-list.html', ['design'], 'design/screens/orders-list.html'),
+    'g2-02-plant': ('gates/g2_02_token_lint.py', ['--root', '/work/design'],
+                    ROOT / 'fixtures/m4/design/token_literal/screens/orders-list.html', ['design'],
+                    'design/screens/orders-list.html'),
     'g2-03-clean': ('gates/g2_03_contrast.py',
                     ['--tokens', '/work/tokens.json', '--helper', '/work/scripts/contrast_matrix.py'],
                     ROOT / 'design/tokens.json', ['scripts/contrast_matrix.py'], 'tokens.json'),
@@ -89,6 +94,14 @@ def run(producer: str, extra: list[str], prd: bytes, repo_files: list[str],
         (workspace / producer).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / producer, workspace / producer)
         for relative in repo_files:
+            source = ROOT / relative
+            if source.is_dir():
+                for child in sorted(source.rglob('*')):
+                    if child.is_file():
+                        target = workspace / child.relative_to(ROOT)
+                        target.parent.mkdir(parents=True, exist_ok=True)
+                        shutil.copyfile(child, target)
+                continue
             (workspace / relative).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / relative, workspace / relative)
         (workspace / input_name).write_bytes(prd)
