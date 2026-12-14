@@ -11,6 +11,7 @@ import argparse
 import json
 import re
 import sys
+from pathlib import Path
 
 # Given <state>, when <action>, then <observable outcome>. The order is fixed because a criterion
 # that names an outcome before a state cannot be read as a test.
@@ -47,7 +48,7 @@ def main() -> int:
     parser.add_argument('--prd', required=True)
     args = parser.parse_args()
     try:
-        document = json.loads(open(args.prd, encoding='utf-8').read())
+        document = json.loads(Path(args.prd).read_text(encoding='utf-8'))
     except json.JSONDecodeError as exc:
         # Malformed input is an error, not a fail and never a pass: no finding, no stdout, exit 65.
         print(f'G1-02: input is not valid JSON: {exc.msg} at line {exc.lineno} column {exc.colno}',

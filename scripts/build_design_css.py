@@ -83,7 +83,11 @@ body {
 
 .table { width: 100%; border-collapse: collapse; background: var(--colors-surface-base); }
 .table th,
-.table td { text-align: left; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--colors-border-subtle); }
+.table td {
+  text-align: left;
+  padding: var(--space-2) var(--space-3);
+  border-bottom: 1px solid var(--colors-border-subtle);
+}
 .table th { color: var(--colors-text-secondary); font-weight: var(--type-weight-medium); }
 .table[data-state="loading"] tbody td { color: var(--colors-text-muted); }
 
@@ -99,10 +103,18 @@ body {
 .card[data-state="focus"] { __FOCUS_RING__ }
 .card-title { font-size: var(--type-size-heading-sm); margin: 0 0 var(--space-2); }
 
-.banner { background: var(--colors-surface-inverse); color: var(--colors-text-inverse); padding: var(--space-3) var(--space-4); }
+.banner {
+  background: var(--colors-surface-inverse);
+  color: var(--colors-text-inverse);
+  padding: var(--space-3) var(--space-4);
+}
 
 .screen-state { margin-bottom: var(--space-6); }
-.screen-state-label { color: var(--colors-text-muted); font-size: var(--type-size-caption); margin-bottom: var(--space-2); }
+.screen-state-label {
+  color: var(--colors-text-muted);
+  font-size: var(--type-size-caption);
+  margin-bottom: var(--space-2);
+}
 """
 
 # One declaration, used by the specimen rules and the live focus rule alike. If the two drift apart the

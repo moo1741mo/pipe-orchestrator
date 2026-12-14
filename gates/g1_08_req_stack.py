@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from pathlib import Path
 
 SIDES = (('frontend', 'frontend'), ('backend', 'backend'))
 
@@ -25,7 +26,7 @@ def _text(value: object) -> str:
 
 def _load(path: str, label: str) -> tuple[dict | None, int]:
     try:
-        return json.loads(open(path, encoding='utf-8').read()), 0
+        return json.loads(Path(path).read_text(encoding='utf-8')), 0
     except json.JSONDecodeError as exc:
         print(f'G1-08: {label} is not valid JSON: {exc.msg} at line {exc.lineno} column {exc.colno}',
               file=sys.stderr)

@@ -35,7 +35,7 @@ def main() -> int:
                                                / 'scripts/contrast_matrix.py'))
     args = parser.parse_args()
     try:
-        tokens = json.loads(open(args.tokens, encoding='utf-8').read())
+        tokens = json.loads(Path(args.tokens).read_text(encoding='utf-8'))
     except json.JSONDecodeError as exc:
         print(f'G2-03: input is not valid JSON: {exc.msg} at line {exc.lineno} column {exc.colno}',
               file=sys.stderr)
@@ -44,7 +44,7 @@ def main() -> int:
         print(f'G2-03: cannot read {args.tokens}: {exc}', file=sys.stderr)
         return 65
     try:
-        matrix, failures = _matrix_module(args.helper).build(tokens)
+        matrix, _failures = _matrix_module(args.helper).build(tokens)
     except ValueError as exc:
         print(f'G2-03: {exc}', file=sys.stderr)
         return 65

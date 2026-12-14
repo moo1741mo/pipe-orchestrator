@@ -37,7 +37,7 @@ def main() -> int:
     parser.add_argument('--root', required=True, help='directory holding the rendered screens')
     args = parser.parse_args()
     try:
-        manifest = json.loads(open(args.screens, encoding='utf-8').read())
+        manifest = json.loads(Path(args.screens).read_text(encoding='utf-8'))
     except json.JSONDecodeError as exc:
         print(f'G2-07: the manifest is not valid JSON: {exc.msg} at line {exc.lineno} column {exc.colno}',
               file=sys.stderr)

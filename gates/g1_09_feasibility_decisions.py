@@ -15,6 +15,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+from pathlib import Path
 
 DECISIONS = ('accept', 'scope out', 'reject')
 
@@ -28,7 +29,7 @@ def main() -> int:
     parser.add_argument('--prd', required=True)
     args = parser.parse_args()
     try:
-        document = json.loads(open(args.prd, encoding='utf-8').read())
+        document = json.loads(Path(args.prd).read_text(encoding='utf-8'))
     except json.JSONDecodeError as exc:
         print(f'G1-09: input is not valid JSON: {exc.msg} at line {exc.lineno} column {exc.colno}',
               file=sys.stderr)
