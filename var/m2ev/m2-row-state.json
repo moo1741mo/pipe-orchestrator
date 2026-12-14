@@ -1,30 +1,30 @@
 {
-  "commit": "37026ce0261075b69f9200e168ea4b6b8a7258e5",
+  "commit": "fc5f796a05f100a23b3c3ec6f0c2df43e7068009",
   "file": "m2-row-state.sql",
-  "rows": 188,
-  "run_id": "49134129508",
+  "rows": 195,
+  "run_id": "49264245146",
   "schema_version": 2,
-  "sql_sha256": "3fcd525e6618b248dae304f8903a691f56ebcc1c2c5033e7a9a36fa7d5f90d20",
+  "sql_sha256": "91d0682605539e13234c176feec5360bd4f495792d426e8a2ad37af26890c35f",
   "table_fingerprints": {
     "artifact": {
-      "rows": 3,
-      "sha256": "faf6d281fb263c508cbc66bd63726f2720c24e138b3e580c1803ede2f16ba34d"
+      "rows": 4,
+      "sha256": "3c6198a3cbb87d1e21c6a678a49b113026f38c7ec407198dc30dd1fd91016071"
     },
     "artifact_version": {
-      "rows": 6,
-      "sha256": "720bcc2382b57feac3a4487c13312fc9dfea58ccf9cb24eccb53b03977e49e56"
+      "rows": 8,
+      "sha256": "ef6c5dd5fa277eb3df38143b7a2bfabb9dfd4d1e83e3b39f12a732787e20a763"
     },
     "attempt": {
-      "rows": 3,
-      "sha256": "12d821fcd04b7ba979b820062fff52e642be35186aa3a32dfd77ec2e97cec51c"
+      "rows": 5,
+      "sha256": "b04dcc271f68274d5f3f8519afc57ed7b8372964600b89d90baa10bf99f9d5ff"
     },
     "event_log": {
-      "rows": 13,
-      "sha256": "0ed78917ec549d2cecb1d2cbe163b372a8b913799de8a1fe97ef62a00ef15960"
+      "rows": 15,
+      "sha256": "1a1aec2eace3c601565b20065419a58dcbd40c8d5c423de6f20a7f9fa1e0d27d"
     },
     "gate_def": {
       "rows": 95,
-      "sha256": "27137dbdfdb6a51da239e07ceeea1cbd8134e02bd9e0a15783676b76cdc6ae8a"
+      "sha256": "b1ba4ea2ce697fb9b7b433c39e8f094fe0a3e50f3a2ca0442b095ce951afde67"
     },
     "model_registry": {
       "rows": 8,
@@ -40,7 +40,7 @@
     },
     "project": {
       "rows": 1,
-      "sha256": "91b43dcc7982558921875e2f2e031aebdf0d037311383e5b55fc0a7f0cde9dee"
+      "sha256": "f67dd1f37c9f20d62e6da80c0eb9a93bc8ac558f98dd46fad18f080c48bdfa81"
     },
     "provider": {
       "rows": 5,
@@ -48,11 +48,11 @@
     },
     "provider_terms": {
       "rows": 5,
-      "sha256": "6ca64da71fa1557aa807eedc04543706ec87d7e73453d23c255f174a981bb723"
+      "sha256": "733d9eec1d78bfbaec7cf0925c4259bed8010663528133067b31a38f1f5cdfc5"
     },
     "quota_state": {
       "rows": 1,
-      "sha256": "2568c56d81ef8720bfabe4b54afe8efe4d705092a6ee2f4e1e8bb077d6df90ca"
+      "sha256": "8a9aac1adb0a381dfb2b33acdf871cc6f62f03a20a66ac53cfb17ab8ab4033b2"
     },
     "quota_tolerance": {
       "rows": 3,
@@ -60,11 +60,11 @@
     },
     "routing_decision": {
       "rows": 3,
-      "sha256": "089ec894052ba64aecbbd134b802838d927ea84963939ba80f6640aaf46ac1fa"
+      "sha256": "bf6eba79550500fe62bd0fd73b3a36b60325f406db0a1aa4d51c9723ca4a0fb9"
     },
     "stage": {
       "rows": 9,
-      "sha256": "b190a6492dcb219238d87821b0a888c9a273a8656c9a69722c0bbd4ce1327508"
+      "sha256": "566fb9fa8d2560c325140956c9d625a77984cad010548da7b8ea76cb2df53ff3"
     },
     "stage_def": {
       "rows": 9,
@@ -94,5 +94,5 @@
     "artifact",
     "artifact_version"
   ],
-  "tree_sha256": "e3901b9a7b577758a0e09e2c2783609944d0cce6c0ecaa8778256d31a2a76a08"
+  "tree_sha256": "596ba9944d1c5c3823df42953692220b41814271686b7c49977e721c631a2b1a"
 }
