@@ -4,8 +4,10 @@ What this is: the reviewer-facing evidence for the G1 rows of M4-G1-RULES, one r
 each pointing at the producer, the plant that proves it refuses, the control that proves it can pass,
 the captured output, and the live test that ties them together through the dispatcher.
 
-Branch `m4-plan`. The tree this pack describes is `1808a91` as of writing, and the run it cites is
-named in section 4. Nothing here is a claim about `main`, which is untouched at `e1b4a81`.
+Branch `m4-plan`, tree `0383e88` as of this revision. That is not the tree this pack will be submitted on: it
+is regenerated on the head of the single run it cites, and the run it cites is named in section 5. The only
+claim here about `main` is the one recorded in `docs/m4/00-provenance.md`: `main` was fast-forwarded to
+`6151122`, the evidence commit for the M3-certified source, on 2026-12-14, and carries nothing from M4.
 
 ## 1. The count, and where it comes from
 
@@ -26,7 +28,7 @@ each version's `version_reason` says what v1 was: the placeholder string `pipe-g
 requirements`, which no executable ever provided. So the ten are not ten additions to a working set;
 they are the ten placeholders replaced by real producers, one row at a time.
 
-G1-11 is the eleventh, and section 7 says what it took to make it a gate rather than a harness.
+G1-11 is the eleventh, and section 8 says what it took to make it a gate rather than a harness.
 
 ## 2. The rows, as built
 
@@ -146,6 +148,10 @@ That is also why this pack waited for one run on one head. A pack assembled from
 carried those thirty-one records forward as though they were output, and the alternative to waiting was
 shipping a pack whose evidence was a tool that never started.
 
+The canary was red on lint for a period before it was fixed: run `49215986763` at `8dd2a42` failed the canary
+job at its lint step, and `f6df035` fixed the ten lint errors that run reported. A reader who sees the canary
+green in the cited run is seeing a result produced after that fix, not a state the job was ever in by default.
+
 ## 6. Which rows were proven where, and which were not proven at all
 
 A row's evidence is only as good as the run that executed it, so this table says where each row's
@@ -168,7 +174,7 @@ gate runs accumulates enough defunct `bwrap` processes to exhaust the user-names
 every sandboxed test fails for the environment rather than for its subject. The sandbox was never weakened,
 bypassed or given an unsandboxed fallback to get a green; the work moved to a fresh box instead.
 
-## 6. What the pre-push check proves, and where
+## 7. What the pre-push check proves, and where
 
 `scripts/prepush_check.py` runs the job's steps in the job's order and stops at the first failure:
 typecheck, inventory, the suite with the JUnit report, the M4 captures regenerated, the capture diff,
@@ -190,7 +196,7 @@ was not weakened, bypassed or given an unsandboxed fallback to make the script g
 restarted and the pass was run afterwards. That episode is recorded here rather than left out, because
 the same script in a box in that state would fail and a reader deserves to know why.
 
-## 7. G1-11, and the pipeline change it needed
+## 8. G1-11, and the pipeline change it needed
 
 G1-11 was not declarable when the rest of this pack was written, and the reason was structural rather than
 a missing entry: no stage produced a critic report. The only critic attempt in the pipeline was created at
@@ -227,7 +233,7 @@ A green G1-11 proves the gate's refusals over a report shape; it does not prove 
 contradiction. The report carries the critic's model id so the row can be re-read unchanged when a real
 provider runs.
 
-## 8. What this pack does not claim
+## 9. What this pack does not claim
 
 - No provider call happens anywhere in M4. Every model role is a stub, and every "bundle" or "report"
   in this evidence is produced by a stub rather than a model.

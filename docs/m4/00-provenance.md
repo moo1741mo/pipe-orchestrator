@@ -5,7 +5,7 @@ document without trusting this file: the hash is of the committed file.
 
 | File | Origin | Lines | Bytes | SHA-256 |
 | --- | --- | --- | --- | --- |
-| `docs/m4/01-gate-definitions.md` | reviewer-issued v1.6, supersedes v1.0, v1.2, v1.3, v1.4 and v1.5 entirely | 257 | 33,002 | `34548137c50651c99ed0208739455c7fc43b087a9e80cc012de79e11c8b6d1d4` |
+| `docs/m4/01-gate-definitions.md` | reviewer-issued v1.7, supersedes v1.6 entirely, and v1.0 to v1.5 before it | 259 | 33,941 | `15866d99085f297b5e56c1c9b8cfbafd5ace59285028b7e1da2099ddbc484eb0` |
 | `docs/m4/03-appendix-c-checklist.md` | `docs/reference/pipeline-build-plan.txt` lines 3244-3459 at `37026ce`, ending where Appendix D begins at 3460 | 216 | 9,513 | `46e8d75dae6c77cf500e5ae14cac329741c29f99490d6252b2f775913f95183a` |
 | `docs/m4/04-appendix-d-known-mistakes.md` | `docs/reference/pipeline-build-plan.txt` lines 3460-3496 at `37026ce`, ending where Appendix E begins at 3497 | 37 | 4,274 | `a9958657c3a220dba3114c05016b967c0fe18c86b25e9e99318a7442d4eaa831` |
 
@@ -121,17 +121,40 @@ Appendix C and D are committed as M4 artifacts at `docs/m4/03-appendix-c-checkli
 `docs/m4/04-appendix-d-known-mistakes.md`, and their presence in the tree is a stated condition of
 M4-PROMPT-BINDING being claimable, because a checklist that does not exist cannot be filled.
 
-## Repository state this work rests on
+## Repository state this work rests on, and the one fast-forward to main
 
-The M4 work sits on the shared working branch `m2-router-and-adapters`. `main` is a strict prefix
-of it at `e1b4a81` (2026-12-10 11:27 +02:00): the merge base of `main` and the working branch is
-`main`'s own tip, `git rev-list 6151122..main` is empty and `git rev-list main..6151122` is 295, and
-no merge commit has ever been recorded on `main`. `main` therefore holds the M1 work up to
-2026-12-07 (the closure matrix and the review bundles) but not `docs/evidence/`, and nothing after
-2026-12-10.
+The M4 work sits on the working branch `m4-plan`. The milestones are sequential in that branch's graph and on
+the clock: the three M2 commits `6c77888`, `3fe3b70` and `c24ae50` are dated 2026-12-11 21:15-21:19, the M3
+commits run 2026-12-13 16:39-18:18, and the evidence commit `6151122` is 2026-12-13 19:45 +02:00.
+`git merge-base --is-ancestor 6c77888 6151122` exits 0, and `6151122` is not an ancestor of `6c77888`. An
+earlier reading in this project reported M2 commits sitting after M3 commits; that came from a date-ordered
+`git log` listing rather than from the graph, and the tangle it described does not exist. It is recorded here so
+nobody re-derives it, and so no merge policy is written to work around a non-sequence that is not there.
 
-Whether the signed milestones reach `main`, and in what shape, is **open and awaiting the owner's
-decision**. There is no merge policy in the repository's docs, so no standing rule applies. Do not
-fast-forward or merge `main` on the strength of this record: a fast-forward would carry 295 commits,
-including unsigned in-progress work, and landing signed work and landing unsigned work are different
-acts.
+M3 was certified on a source commit and a run rather than on a commit of its own: the reviewer's v1.7
+definition, at `docs/m4/01-gate-definitions.md:25`, records M3 as certified on source
+`37026ce0261075b69f9200e168ea4b6b8a7258e5`, tree `e3901b9a`, run `49134129508`. `6151122` is not that
+certification. Its parent is `37026ce` itself and its subject names that source, so it is the CI evidence
+commit for the certified source - the battery's evidence, row state and capture for it - sitting one step
+above it.
+
+The three M2 commits are ancestors of `37026ce`: `git merge-base --is-ancestor` exits 0 for `6c77888` and for
+`c24ae50`. The M3 certification of that source therefore already contains them. They add a reconciliation
+record at `docs/m2-reconciliation.md`, an adapter-boundary test, a Gemini-implemented-only test, and one
+classification line in `scripts/inspect_call_paths.py`; no production code. There is no M2 signing record in
+the tree and none is claimed here: what covers them is the certification that came after them.
+
+On 2026-12-14 the owner approved moving the signed work to `main`, to the last signed milestone only. `main`
+was fast-forwarded from `a9f34c8f7bc86882dd1895bb165f42a7879e39c1` to
+`6151122408d529d904080422af392f2279f8834c`: 137 commits, no merge commit, no force, no tag, no release. The
+push was `git push git@github.com:moo1741mo/pipe-orchestrator.git 6151122408d529d904080422af392f2279f8834c:refs/heads/main`,
+and `git ls-remote origin refs/heads/main` read back `6151122408d529d904080422af392f2279f8834c` after it. The
+pushed tree carries no M4 path: `git ls-tree -r --name-only 6151122` returns 0 paths matching `m4`, and
+`src/pipe/critic.py`, `src/pipe/gate_plans.py` and `scripts/m4_capture_gate.py` are absent from it. The 87 M4
+paths in this branch appear only between `6151122` and the tip.
+
+Two corrections belong in the record with the push. `main` was not at `e1b4a81` when this was decided, and
+this was not the first update to `main`: `a9f34c8` (2026-12-11 20:42) already carried two merges, `1149732`
+merging round-24-provenance and `10714b1` merging round4-candidate. An earlier note in this project reported
+`main` at `e1b4a81` with no merge ever recorded because it read a local `main` ref rather than `origin/main`,
+which is the failure this section is written to make checkable rather than memorable.
