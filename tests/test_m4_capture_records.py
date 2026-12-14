@@ -67,13 +67,27 @@ def test_a_producer_that_ran_and_failed_is_a_record_not_a_launch_failure(tmp_pat
 
 
 def test_every_committed_capture_carries_a_launch_marker() -> None:
-    """The records in the tree all name a start, and none of them is a sandbox failure."""
+    """Every record that carries an argv is a capture, and every capture names a start and a clean sandbox.
+
+    The directory holds two kinds of record and the difference is structural rather than a list of names: a
+    capture is what scripts/m4_capture_gate.py writes, so it has an argv, an exit code and the producer's own
+    streams; a measurement was taken by a probe and has none of those. Classifying by shape means a capture
+    that lost its marker is still a capture and still fails here, which a hand-kept exemption list would hide.
+    """
     records = sorted((ROOT / 'docs/m4/evidence').glob('*.json'))
     assert records, 'no capture records to check'
+    captures = 0
     for path in records:
         record = json.loads(path.read_text())
+        if 'argv' not in record:
+            # Not a capture: a measurement, and it must not half-carry the fields a capture has.
+            assert 'producer_exit_code' not in record and 'producer_started' not in record, (
+                f'{path.name} has no argv but carries capture fields, so it is a capture with its argv missing')
+            continue
+        captures += 1
         assert record.get('producer_started') == 'started', f'{path.name}: {record.get("producer_started")}'
         assert 'bwrap' not in record['stderr'] and 'No space left' not in record['stderr'], path.name
+    assert captures >= 30, f'only {captures} capture records were checked, which is fewer than the pack cites'
 
 
 def test_a_producer_that_prints_the_marker_line_is_still_recorded_as_started(tmp_path):
