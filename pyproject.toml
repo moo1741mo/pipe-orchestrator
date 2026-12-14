@@ -33,6 +33,12 @@ warn_unreachable = true
 
 [tool.ruff]
 line-length = 120
+# scripts/m4_probes holds the one-off scripts that produced the M4 evidence: the sandbox runner, the
+# limits matrix, the shmem attribution, the colour-resolution check and its negative control. They are
+# committed because a probe that produced evidence is part of how the evidence was made, and they are
+# outside the production lint scope for the same reason a fixture is: they are read as records of a
+# measurement, not maintained as library code. Every one of them was run on the tree it describes.
+exclude = ["scripts/m4_probes"]
 target-version = "py310"
 
 [tool.ruff.lint]

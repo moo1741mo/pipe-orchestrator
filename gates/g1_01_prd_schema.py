@@ -91,8 +91,10 @@ def main() -> int:
     parser.add_argument('--schema', required=True)
     args = parser.parse_args()
     try:
-        document = json.loads(open(args.prd, encoding='utf-8').read())
-        schema = json.loads(open(args.schema, encoding='utf-8').read())
+        with open(args.prd, encoding='utf-8') as handle:
+            document = json.loads(handle.read())
+        with open(args.schema, encoding='utf-8') as handle:
+            schema = json.loads(handle.read())
     except json.JSONDecodeError as exc:
         # A malformed PRD is an error, not a fail and never a pass: no finding is emitted and the exit
         # code is outside every declared diagnosis set, so gate_execution records `error`. A finding
