@@ -43,9 +43,14 @@ class GatePlan:
     # Set only when a plant was injected through gate_plans.PlantOverride, naming the file and the reason.
     # A run with no plant carries None, so the evidence can say which runs were production input.
     plant: str | None = None
-    # (logical_name, artifact_version_id, content_hash) for every artifact version the assembly read, so a
-    # reader sees which bytes were judged rather than inferring it from what was on disk afterwards.
+    # (logical_name, version_or_plant, content_hash) for every input the gates actually judged. On an
+    # overridden file the version is `plant:<sha256>` and the hash is the plant's, so the record never
+    # claims the production artifact was judged when it was not.
     sources: tuple[tuple[str, str, str], ...] = ()
+    # (logical_name, production_version_id, production_hash, reason) per injected plant: the artifact that
+    # would have been judged, kept so neither a plant run can be read as a production one nor the
+    # production version be lost from the record.
+    overrides: tuple[tuple[str, str, str, str], ...] = ()
 
 
 PlanForAttempt = Callable[[dict[str, Any]], GatePlan]
@@ -95,8 +100,11 @@ def _prepare(conn: psycopg.Connection, stage_key: str,
         'stage': stage_key,
         'manifest_sha256': plan.manifest_sha256,
         'plant': plan.plant,
-        'sources': [{'logical_name': name, 'version_id': version_id, 'content_hash': content_hash}
-                    for name, version_id, content_hash in plan.sources],
+        'sources': [{'logical_name': name, 'version': version, 'content_hash': content_hash}
+                    for name, version, content_hash in plan.sources],
+        'overrides': [{'logical_name': name, 'production_version_id': version_id,
+                       'production_content_hash': content_hash, 'reason': reason}
+                      for name, version_id, content_hash, reason in plan.overrides],
         'files': sorted((name, hashlib.sha256(content).hexdigest()) for name, content in plan.files),
         'gates': [{'definition': definition, 'argv': spec.argv, 'tool': spec.tool_version,
                    'diagnosis_codes': sorted(spec.diagnosis_codes), 'limits': asdict(spec.limits),

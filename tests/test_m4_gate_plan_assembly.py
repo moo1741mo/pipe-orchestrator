@@ -1,66 +1,121 @@
 """The production plan assembly refuses what it cannot prove, and the refusals are the point.
 
-These tests need no sandbox, which is deliberate: the conditions they cover are about what the assembly is
-allowed to read, and those can be proven without launching a producer. The two that matter most are the
-ones v1.6 named: a stage may not read an unapproved predecessor, and the read is scoped to the project, so
-one project's stage cannot be planned from another project's artifacts.
+None of these needs the sandbox: they cover what the assembly is allowed to read and what it must record,
+which can be proven without launching a producer. The four that matter most are the ones the reviewer named
+against 0b9080e - the approval check must cover every upstream stage the read covers, a duplicate logical
+name must refuse rather than resolve by iteration order, a plant must not leave `sources` claiming bytes the
+run did not judge, and the read must be scoped to the project.
 """
 from __future__ import annotations
+
+import hashlib
+from pathlib import Path
 
 import pytest
 
 from pipe import artifacts, gate_plans, projects, stage_gates
 
+ROOT = Path(__file__).resolve().parents[1]
+CONTROL_PRD = (ROOT / 'fixtures/m4/plants/clean/prd.json').read_bytes()
+FEASIBILITY = (ROOT / 'fixtures/stubs/requirements/files/feasibility.json').read_bytes()
+PLANT_PRD = (ROOT / 'fixtures/m4/plants/g1_06_unknown_role/prd.json').read_bytes()
+TOOL = 'python 3.10.12'
+
+
+def _fake_read() -> dict[str, dict]:
+    return {
+        'prd.json': {'content': CONTROL_PRD, 'version_id': 'version-prd',
+                     'content_hash': hashlib.sha256(CONTROL_PRD).hexdigest()},
+        'feasibility.json': {'content': FEASIBILITY, 'version_id': 'version-feasibility',
+                             'content_hash': hashlib.sha256(FEASIBILITY).hexdigest()},
+    }
+
 
 def test_a_stage_with_no_artifact_is_refused_rather_than_planned(conn, store, project):
     stage = projects.stage_row(conn, project['id'], 'requirements')
     with pytest.raises(gate_plans.PlanRefused, match='has produced no artifact'):
-        gate_plans.plan_for_attempt(conn, store, stage, tool_version='python 3.10.12')
+        gate_plans.plan_for_attempt(conn, store, stage, tool_version=TOOL)
 
 
 def test_a_stage_may_not_read_an_unapproved_predecessor(conn, store, project):
-    """The design stage refuses while requirements is not approved, and says which state it found."""
     stage = projects.stage_row(conn, project['id'], 'design')
-    with pytest.raises(gate_plans.PlanRefused, match='not approved'):
-        gate_plans.plan_for_attempt(conn, store, stage, tool_version='python 3.10.12')
+    with pytest.raises(gate_plans.PlanRefused, match='nobody accepted'):
+        gate_plans.plan_for_attempt(conn, store, stage, tool_version=TOOL)
+
+
+def test_a_third_stage_checks_every_upstream_stage_not_only_the_one_before_it(conn, store, project):
+    """The read covers every stage below this one, so the approval check must too.
+
+    At ord 3 the read includes ord 1 and ord 2. Both are unapproved here, and the refusal names them, which
+    is exactly the case an immediate-predecessor check would wave through; no M4 stage can show it because
+    M4 has two.
+    """
+    stage = projects.stage_row(conn, project['id'], 'contract_schema')
+    assert projects.stage_row(conn, project['id'], 'requirements')['state'] != 'approved'
+    with pytest.raises(gate_plans.PlanRefused, match='requirements is'):
+        gate_plans.plan_for_attempt(conn, store, stage, tool_version=TOOL)
 
 
 def test_the_read_is_scoped_to_the_project(conn, store, project, monkeypatch):
-    """A row from another project is refused even if a query were to return it.
-
-    The real query is scoped by project_id, so this guards the second line of defence: the assembly checks
-    the row's project rather than trusting the query, because the store is shared and the failure would be
-    a silent cross-project read rather than a loud one.
-    """
     other = projects.create_project(conn, name='another-project', data_class='synthetic',
                                     frontend_pack_id='frontend-react', backend_pack_id='backend-node')
     stage = {**projects.stage_row(conn, project['id'], 'design'), 'state': 'ready'}
     row = {'logical_name': 'prd.json', 'id': 'version-from-another-project', 'content_hash': 'deadbeef',
            'storage_ref': 'store:00/deadbeef', 'project_id': other['id'], 'stage_ord': 1}
     monkeypatch.setattr(artifacts, 'latest_project_versions', lambda *a, **k: [row])
-    real_q1 = gate_plans.db.q1
-
-    def q1(connection, sql, params=()):  # type: ignore[no-untyped-def]
-        result = real_q1(connection, sql, params)
-        if result is not None and 'state' in result:
-            return {**result, 'state': 'approved'}
-        return result
-
-    monkeypatch.setattr(gate_plans.db, 'q1', q1)
+    # The approval check has its own test; here it is satisfied so the project check is the one reached.
+    monkeypatch.setattr(gate_plans, '_upstream_stages', lambda *a, **k: [{'stage_key': 'requirements'}])
     with pytest.raises(gate_plans.PlanRefused, match='belongs to another project'):
-        gate_plans.plan_for_attempt(conn, store, stage, tool_version='python 3.10.12')
+        gate_plans.plan_for_attempt(conn, store, stage, tool_version=TOOL)
 
 
-def test_a_plant_must_name_a_file_the_plan_actually_reads(conn, store, project):
-    """An override that names nothing in the plan is refused, so a plant cannot be silently inert."""
+def test_a_duplicate_logical_name_is_refused_rather_than_resolved_by_order(conn, store, project,
+                                                                         monkeypatch):
     stage = projects.stage_row(conn, project['id'], 'requirements')
-    override = gate_plans.PlantOverride(path='prd.json', content=b'{}', reason='test plant')
-    with pytest.raises(gate_plans.PlanRefused):
-        gate_plans.plan_for_attempt(conn, store, stage, tool_version='python 3.10.12', override=override)
+    first = {'version_id': 'version-a', 'storage_ref': 'store:00/a', 'content_hash': 'a',
+             'logical_name': 'prd.json', 'version_no': 2}
+    second = {**first, 'version_id': 'version-b', 'content_hash': 'b'}
+    monkeypatch.setattr(gate_plans.db, 'q', lambda *a, **k: [first, second])
+    with pytest.raises(gate_plans.PlanRefused, match='two artifact versions under the logical name'):
+        gate_plans._own_artifacts(conn, store, stage)
+
+
+def test_a_stage_artifact_may_not_shadow_an_upstream_artifact(conn, store, project, monkeypatch):
+    stage = projects.stage_row(conn, project['id'], 'design')
+    monkeypatch.setattr(gate_plans, '_upstream_artifacts', lambda *a, **k: _fake_read())
+    monkeypatch.setattr(gate_plans, '_own_artifacts', lambda *a, **k: _fake_read())
+    with pytest.raises(gate_plans.PlanRefused, match='shadow upstream artifacts'):
+        gate_plans.plan_for_attempt(conn, store, stage, tool_version=TOOL)
+
+
+def test_a_plant_is_recorded_as_the_bytes_judged_and_the_production_version_kept(conn, store, project,
+                                                                                monkeypatch):
+    """The plant replaces a file; `sources` names the plant and `overrides` keeps what it replaced."""
+    stage = projects.stage_row(conn, project['id'], 'requirements')
+    monkeypatch.setattr(gate_plans, '_own_artifacts', lambda *a, **k: _fake_read())
+    monkeypatch.setattr(gate_plans, '_upstream_artifacts', lambda *a, **k: {})
+    override = gate_plans.PlantOverride(path='prd.json', content=PLANT_PRD, reason='G1-06 plant')
+    plan = gate_plans.plan_for_attempt(conn, store, stage, tool_version=TOOL, override=override)
+    sources = {name: (version, digest) for name, version, digest in plan.sources}
+    plant_hash = hashlib.sha256(PLANT_PRD).hexdigest()
+    assert sources['prd.json'] == (f'plant:{plant_hash}', plant_hash)
+    assert sources['feasibility.json'][0] == 'version-feasibility'
+    assert plan.overrides == (('prd.json', 'version-prd', hashlib.sha256(CONTROL_PRD).hexdigest(),
+                               'G1-06 plant'),)
+    assert plan.plant is not None and 'G1-06 plant' in plan.plant
+    assert dict(plan.files)['prd.json'] == PLANT_PRD
+
+
+def test_a_plant_must_name_a_file_the_plan_actually_reads(conn, store, project, monkeypatch):
+    stage = projects.stage_row(conn, project['id'], 'requirements')
+    monkeypatch.setattr(gate_plans, '_own_artifacts', lambda *a, **k: _fake_read())
+    monkeypatch.setattr(gate_plans, '_upstream_artifacts', lambda *a, **k: {})
+    override = gate_plans.PlantOverride(path='not-an-input.json', content=b'{}', reason='test plant')
+    with pytest.raises(gate_plans.PlanRefused, match='which is not an input of this plan'):
+        gate_plans.plan_for_attempt(conn, store, stage, tool_version=TOOL, override=override)
 
 
 def test_the_declared_gate_set_is_still_read_from_the_catalogue():
-    """The assembly does not change a gate's rule or the declared set; it only feeds it."""
     requirements = [gate['id'] for gate in stage_gates.declared_gates('requirements')]
     design = [gate['id'] for gate in stage_gates.declared_gates('design')]
     assert requirements[0] == 'G1-01' and len(requirements) == 10

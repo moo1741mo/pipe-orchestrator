@@ -1,30 +1,37 @@
-"""Assemble a live gate plan for a real stage run, from the store and the approved predecessor.
+"""Assemble a live gate plan for a real stage run, from the store and the approved upstream stages.
 
 Before this module, `stage_gates.plan_for_stage` had no production caller: every live plan was built by a
-test holding the artifact bytes in its own hand. That makes a green gate evidence about a harness rather
-than about the pipeline, and the milestone's own sample-batch row cannot be claimed on it. So this is the
-assembly the runner's gate path uses outside the tests:
+test holding the artifact bytes in its own hand, which is a hand-assembled plan and fails cross-cutting
+requirement 1. This is the assembly the runner's gate path uses outside the tests.
 
-- the stage's own artifacts are the latest version of each artifact its attempts produced successfully;
-- the predecessor stage's artifacts are read from the project's latest eligible versions below this stage's
-  order, and only when that predecessor is **approved**. A stage that read an unapproved predecessor would
-  be gating work nobody accepted, so the assembly refuses instead of silently omitting them;
-- `plan_for_stage` then does what it already did: it reads the producers and any declared `/work/...`
-  repository inputs, hashes them into the plan receipt, and fixes the expected set to the declared gates.
+What it does, and why each rule is a refusal rather than a convenience:
 
-A plant is injected through `PlantOverride`, which names the file it replaces and says why. It is explicit
-and it is returned in the plan's `plant` field, so the evidence can say a plant was injected and which file
-it was, rather than a substituted artifact passing as production input. A run with no override is the
-production path.
+- It reads the stage's own artifacts (the latest successful version of each) and the latest eligible version
+  of every artifact from **every** stage below this one, not just the immediate predecessor. Later stages
+  legitimately need earlier artifacts - design needs requirements, integration will need the contract - so
+  scoping the read to one stage would break the thing the assembly exists for. Because the read covers every
+  upstream stage, the approval check covers every upstream stage too: a single unapproved upstream stage
+  refuses the plan, naming it. Checking only the immediate predecessor would let a third stage gate work
+  built on an unapproved first one, and no M4 stage can show that because M4 has two.
+- The read is scoped to the project. The store is shared, so a row from another project is refused before
+  any byte of it is read.
+- A logical name that appears twice, or a stage artifact that shadows an upstream artifact of the same name,
+  refuses the plan and names both. A silent drop of an input is the failure mode this milestone keeps
+  removing.
+- A plant is injected only through `PlantOverride`, which names the file it replaces and why. The plan's
+  `sources` then names the bytes actually judged - the plant, with the plant's hash - and `overrides`
+  records the production version and hash that would have been used, so a reader can take neither a plant
+  run for a production one nor the production version out of the record.
 """
 from __future__ import annotations
 
+import hashlib
 from dataclasses import dataclass, replace
 from typing import Any
 
 import psycopg
 
-from . import artifacts, db, live_gates, projects, stage_gates
+from . import artifacts, db, live_gates, stage_gates
 from .store import ArtifactStore
 
 
@@ -51,12 +58,36 @@ def _stage_ord(conn: psycopg.Connection, stage: dict[str, Any]) -> int:
     return int(row['ord'])
 
 
-def _own_artifacts(conn: psycopg.Connection, store: ArtifactStore,
-                   stage: dict[str, Any]) -> dict[str, tuple[bytes, str, str]]:
+def _upstream_stages(conn: psycopg.Connection, stage: dict[str, Any],
+                     ord_value: int) -> list[dict[str, Any]]:
+    """Every stage of this project below this one, in order, with the state each is in."""
     rows = db.q(
         conn,
         """
-        SELECT DISTINCT ON (a.id) v.id AS version_id, v.storage_ref, v.content_hash, a.logical_name
+        SELECT s.*, sd.ord FROM stage s JOIN stage_def sd ON sd.key = s.stage_key
+         WHERE s.project_id = %s AND sd.ord < %s
+         ORDER BY sd.ord
+        """,
+        (stage['project_id'], ord_value),
+    )
+    if not rows:
+        return []
+    unapproved = [row for row in rows if row['state'] != 'approved']
+    if unapproved:
+        names = ', '.join(f'{row["stage_key"]} is {row["state"]}' for row in unapproved)
+        raise PlanRefused(
+            f'stage {stage["stage_key"]!r} may not gate work built on upstream artifacts nobody accepted: '
+            f'{names}')
+    return rows
+
+
+def _own_artifacts(conn: psycopg.Connection, store: ArtifactStore,
+                   stage: dict[str, Any]) -> dict[str, dict[str, Any]]:
+    rows = db.q(
+        conn,
+        """
+        SELECT DISTINCT ON (a.id) v.id AS version_id, v.storage_ref, v.content_hash, a.logical_name,
+               v.version_no
           FROM artifact_version v
           JOIN artifact a ON a.id = v.artifact_id
           JOIN attempt at ON at.id = v.produced_by_attempt_id
@@ -65,57 +96,78 @@ def _own_artifacts(conn: psycopg.Connection, store: ArtifactStore,
         """,
         (stage['id'],),
     )
-    return {row['logical_name']: (store.get(row['storage_ref']).encode('utf-8'), row['version_id'],
-                                 row['content_hash']) for row in rows}
+    # Duplicates are refused before any content is read: the refusal is about the record, and reading bytes
+    # first would make the refusal depend on the store having them.
+    seen: dict[str, str] = {}
+    for row in rows:
+        name = row['logical_name']
+        if name in seen:
+            raise PlanRefused(
+                f'this stage produced two artifact versions under the logical name {name!r} '
+                f'({seen[name]} and {row["version_id"]}); which one the gates judged would depend on '
+                f'iteration order, so the plan is refused')
+        seen[name] = str(row['version_id'])
+    return {row['logical_name']: {**row, 'content': store.get(row['storage_ref']).encode('utf-8')}
+            for row in rows}
 
 
-def _predecessor_artifacts(conn: psycopg.Connection, store: ArtifactStore,
-                           stage: dict[str, Any], ord_value: int) -> dict[str, tuple[bytes, str, str]]:
+def _upstream_artifacts(conn: psycopg.Connection, store: ArtifactStore, stage: dict[str, Any],
+                        ord_value: int) -> dict[str, dict[str, Any]]:
     if ord_value <= 1:
         return {}
-    previous = db.q1(
-        conn,
-        """
-        SELECT s.* FROM stage s JOIN stage_def sd ON sd.key = s.stage_key
-         WHERE s.project_id = %s AND sd.ord = %s
-        """,
-        (stage['project_id'], ord_value - 1),
-    )
-    if previous is None:
-        raise PlanRefused(f'stage {stage["stage_key"]!r} has no predecessor row, so its inputs are unknown')
-    if previous['state'] != 'approved':
-        raise PlanRefused(
-            f'predecessor {previous["stage_key"]!r} is {previous["state"]}, not approved: a stage may not '
-            f'gate work built on artifacts nobody accepted')
+    _upstream_stages(conn, stage, ord_value)  # raises unless every upstream stage is approved
     rows = artifacts.latest_project_versions(conn, stage['project_id'], stage_ord_max=ord_value)
-    # Scope is checked before any byte is read: the store is shared, so a row from another project is
-    # refused rather than served, and refusing first means a cross-project read cannot even open the file.
+    found: dict[str, dict[str, Any]] = {}
     for row in rows:
         if row['project_id'] != stage['project_id']:
             raise PlanRefused(f'artifact {row["logical_name"]!r} belongs to another project')
-    return {row['logical_name']: (store.get(row['storage_ref']).encode('utf-8'), row['id'],
-                                  row['content_hash']) for row in rows}
+        name = row['logical_name']
+        if name in found:
+            raise PlanRefused(
+                f'upstream stages produced two artifacts under the logical name {name!r} '
+                f'({found[name]["id"]} and {row["id"]}); the plan is refused rather than picking one')
+        found[name] = {**row, 'content': store.get(row['storage_ref']).encode('utf-8')}
+    return found
 
 
 def plan_for_attempt(conn: psycopg.Connection, store: ArtifactStore, stage: dict[str, Any], *,
                      tool_version: str, override: PlantOverride | None = None) -> live_gates.GatePlan:
     """The live plan for one stage attempt, with the plant, if any, named rather than hidden."""
     ord_value = _stage_ord(conn, stage)
-    read: dict[str, tuple[bytes, str, str]] = _predecessor_artifacts(conn, store, stage, ord_value)
-    read.update(_own_artifacts(conn, store, stage))
+    upstream = _upstream_artifacts(conn, store, stage, ord_value)
+    own = _own_artifacts(conn, store, stage)
+    shadowed = sorted(set(upstream) & set(own))
+    if shadowed:
+        raise PlanRefused(
+            f'this stage\'s artifacts shadow upstream artifacts under the same logical name: '
+            f'{", ".join(shadowed)}; the gates would judge one and the record would name the other')
+    read = {**upstream, **own}
     if not read:
         raise PlanRefused(f'stage {stage["stage_key"]!r} has produced no artifact, so there is nothing for '
                           f'its gates to judge')
-    files = {name: content for name, (content, _, _) in read.items()}
-    sources = tuple(sorted((name, version_id, content_hash)
-                           for name, (_, version_id, content_hash) in read.items()))
-    plan = replace(stage_gates.plan_for_stage(stage['stage_key'], files, tool_version=tool_version),
-                   sources=sources)
-    if override is None:
-        return plan
-    known = dict(plan.files)
-    if override.path not in known:
-        raise PlanRefused(f'the plant names {override.path!r}, which is not an input of this plan '
-                          f'({", ".join(sorted(known))})')
-    known[override.path] = override.content
-    return replace(plan, files=tuple(sorted(known.items())), plant=override.describe())
+
+    files = {name: entry['content'] for name, entry in read.items()}
+    plan = stage_gates.plan_for_stage(stage['stage_key'], files, tool_version=tool_version)
+
+    sources: dict[str, tuple[str, str]] = {
+        name: (str(entry.get('version_id') or entry.get('id')), str(entry['content_hash']))
+        for name, entry in read.items()}
+    overrides: tuple[tuple[str, str, str, str], ...] = ()
+    if override is not None:
+        known = dict(plan.files)
+        if override.path not in known:
+            raise PlanRefused(f'the plant names {override.path!r}, which is not an input of this plan '
+                              f'({", ".join(sorted(known))})')
+        logical = override.path
+        production_version, production_hash = sources.get(logical, ('', ''))
+        overrides = ((logical, production_version, production_hash, override.reason),)
+        # The plant's own hash, because `sources` names the bytes the gates actually judged.
+        sources[logical] = (f'plant:{hashlib.sha256(override.content).hexdigest()}',
+                            hashlib.sha256(override.content).hexdigest())
+        known[logical] = override.content
+        plan = replace(plan, files=tuple(sorted(known.items())))
+
+    return replace(plan, plant=None if override is None else override.describe(),
+                   sources=tuple(sorted((name, version, digest)
+                                        for name, (version, digest) in sources.items())),
+                   overrides=overrides)
