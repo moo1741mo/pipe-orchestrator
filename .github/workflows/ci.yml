@@ -388,6 +388,13 @@ jobs:
           python -m pip install --upgrade pip
           python -m pip install -r requirements.txt -r requirements-dev.txt
           python -m pip install -e .
+      - name: install the pinned rendering toolchain
+        # The four rendered gates need node, playwright and a browser. The install happens here, where the
+        # network exists; the run happens inside the sandbox with no network, which is what the row claims.
+        run: |
+          npm ci --prefix var/toolchain --no-audit --no-fund
+          PLAYWRIGHT_BROWSERS_PATH=0 npx --prefix var/toolchain playwright install chromium
+
       - name: lift the AppArmor restriction on unprivileged user namespaces
         # Copied from the canary job above, which needs it for its network namespace. The two
         # pytest jobs need it for the same reason: two canary scenarios unshare a namespace, and

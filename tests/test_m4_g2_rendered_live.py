@@ -21,6 +21,20 @@ from pipe import gate_plans, gates, projects, review, runner, stage_gates, state
 ROOT = Path(__file__).resolve().parents[1]
 PLANTS = ROOT / 'fixtures/m4/design'
 
+TOOLCHAIN = toolchain.root()
+needs_toolchain = pytest.mark.skipif(
+    not TOOLCHAIN.is_dir(),
+    reason='the pinned rendering toolchain is not installed here; CI installs it in its own setup step')
+
+
+def test_ci_installs_the_toolchain_it_needs():
+    """A missing install in CI is a failure, never a skip: the rendered rows would otherwise go unproven."""
+    import os
+
+    if os.environ.get('CI') and not TOOLCHAIN.is_dir():
+        raise AssertionError('CI is running and the pinned toolchain is not installed, so the rendered gates '
+                             'cannot run: the setup step that installs it is missing or failed')
+
 
 def _declared():
     return sorted((gate['id'], gate['version']) for gate in stage_gates.declared_gates('design'))
@@ -63,6 +77,7 @@ def _statuses(conn, result):
     return {row['gate_def_id']: row['status'] for row in gates.results_for_bundle(conn, result['bundle_id'])}
 
 
+@needs_toolchain
 def test_the_design_control_passes_every_declared_gate_including_the_rendered_four(conn, store, project,
                                                                                   tmp_path):
     _approve_requirements(conn, store, project, tmp_path)
@@ -77,6 +92,7 @@ def test_the_design_control_passes_every_declared_gate_including_the_rendered_fo
         assert toolchain.pin() in row['tool_version']
 
 
+@needs_toolchain
 def test_the_overflow_plant_fails_only_the_overflow_gate(conn, store, project, tmp_path):
     _approve_requirements(conn, store, project, tmp_path)
     result = _run(conn, store, project, tmp_path,
@@ -91,6 +107,7 @@ def test_the_overflow_plant_fails_only_the_overflow_gate(conn, store, project, t
     assert result['blocking_failures'] == ['G2-04']
 
 
+@needs_toolchain
 def test_the_keyboard_trap_plant_fails_only_the_keyboard_gate(conn, store, project, tmp_path):
     _approve_requirements(conn, store, project, tmp_path)
     result = _run(conn, store, project, tmp_path,
@@ -104,6 +121,7 @@ def test_the_keyboard_trap_plant_fails_only_the_keyboard_gate(conn, store, proje
     assert result['blocking_failures'] == ['G2-05']
 
 
+@needs_toolchain
 def test_a_red_rendered_gate_cannot_be_reviewed_through(conn, store, project, tmp_path):
     _approve_requirements(conn, store, project, tmp_path)
     _run(conn, store, project, tmp_path, plant=PLANTS / 'overflow_360/screens/orders-list.html',
