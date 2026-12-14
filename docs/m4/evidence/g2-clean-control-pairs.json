@@ -1,0 +1,472 @@
+{
+ "what": "The clean mockup control for each rendered gate, run twice on the same source, both runs kept.",
+ "why": "A rendered check that passes once may be a flake, and a flake is not a pass.",
+ "source": "design/ at the commit this file was written in, the same tree for both runs",
+ "runs": {
+  "G2-01": [
+   {
+    "run": 1,
+    "findings": 0,
+    "checked": [
+     "order-create.html@360/768/1280",
+     "orders-list.html@360/768/1280"
+    ],
+    "measurements": [
+     {
+      "screen": "order-create.html",
+      "viewport": 360,
+      "violations_by_impact": {
+       "serious": 0,
+       "critical": 0,
+       "moderate": 0,
+       "minor": 0
+      }
+     },
+     {
+      "screen": "order-create.html",
+      "viewport": 768,
+      "violations_by_impact": {
+       "serious": 0,
+       "critical": 0,
+       "moderate": 0,
+       "minor": 0
+      }
+     }
+    ],
+    "coverage": null,
+    "viewports": [
+     360,
+     768,
+     1280
+    ]
+   },
+   {
+    "run": 2,
+    "findings": 0,
+    "checked": [
+     "order-create.html@360/768/1280",
+     "orders-list.html@360/768/1280"
+    ],
+    "measurements": [
+     {
+      "screen": "order-create.html",
+      "viewport": 360,
+      "violations_by_impact": {
+       "serious": 0,
+       "critical": 0,
+       "moderate": 0,
+       "minor": 0
+      }
+     },
+     {
+      "screen": "order-create.html",
+      "viewport": 768,
+      "violations_by_impact": {
+       "serious": 0,
+       "critical": 0,
+       "moderate": 0,
+       "minor": 0
+      }
+     }
+    ],
+    "coverage": null,
+    "viewports": [
+     360,
+     768,
+     1280
+    ]
+   }
+  ],
+  "G2-04": [
+   {
+    "run": 1,
+    "findings": 0,
+    "checked": [
+     "order-create.html@360/768/1280",
+     "orders-list.html@360/768/1280"
+    ],
+    "measurements": [
+     {
+      "screen": "order-create.html",
+      "viewport": 360,
+      "beyond_viewport": [],
+      "scrollWidth": 360,
+      "clientWidth": 360,
+      "bodyScrollWidth": 360,
+      "widest": {
+       "selector": "html",
+       "width": 360
+      },
+      "clipped": []
+     },
+     {
+      "screen": "order-create.html",
+      "viewport": 768,
+      "beyond_viewport": [],
+      "scrollWidth": 768,
+      "clientWidth": 768,
+      "bodyScrollWidth": 768,
+      "widest": {
+       "selector": "html",
+       "width": 768
+      },
+      "clipped": []
+     }
+    ],
+    "coverage": {
+     "measured": [
+      "horizontal overflow of the document: documentElement.scrollWidth against clientWidth",
+      "any element whose right edge sits past the viewport width, measured from its bounding rect rather than from the document scrollWidth",
+      "content larger than a box whose overflow is hidden or clip, horizontally or vertically",
+      "text-overflow: ellipsis on a box whose content is wider than the box",
+      "an active -webkit-line-clamp whose content is taller than the box"
+     ],
+     "not_measured": [
+      "text hidden behind another element by stacking or overlap, which needs occlusion analysis",
+      "clipping by clip-path, mask or contain: paint, which layout metrics do not report",
+      "text drawn into a canvas or an SVG text node, which has no client box to compare",
+      "text lost by a font substitution that changes metrics after the measurement",
+      "text truncated by a character limit in the markup rather than by CSS"
+     ],
+     "note": "The rule says no clipped text. This producer measures the four mechanisms listed under measured and cannot see the five under not_measured; a pass here means the first four are clean at the three viewports, not that nothing anywhere is clipped."
+    },
+    "viewports": [
+     360,
+     768,
+     1280
+    ]
+   },
+   {
+    "run": 2,
+    "findings": 0,
+    "checked": [
+     "order-create.html@360/768/1280",
+     "orders-list.html@360/768/1280"
+    ],
+    "measurements": [
+     {
+      "screen": "order-create.html",
+      "viewport": 360,
+      "beyond_viewport": [],
+      "scrollWidth": 360,
+      "clientWidth": 360,
+      "bodyScrollWidth": 360,
+      "widest": {
+       "selector": "html",
+       "width": 360
+      },
+      "clipped": []
+     },
+     {
+      "screen": "order-create.html",
+      "viewport": 768,
+      "beyond_viewport": [],
+      "scrollWidth": 768,
+      "clientWidth": 768,
+      "bodyScrollWidth": 768,
+      "widest": {
+       "selector": "html",
+       "width": 768
+      },
+      "clipped": []
+     }
+    ],
+    "coverage": {
+     "measured": [
+      "horizontal overflow of the document: documentElement.scrollWidth against clientWidth",
+      "any element whose right edge sits past the viewport width, measured from its bounding rect rather than from the document scrollWidth",
+      "content larger than a box whose overflow is hidden or clip, horizontally or vertically",
+      "text-overflow: ellipsis on a box whose content is wider than the box",
+      "an active -webkit-line-clamp whose content is taller than the box"
+     ],
+     "not_measured": [
+      "text hidden behind another element by stacking or overlap, which needs occlusion analysis",
+      "clipping by clip-path, mask or contain: paint, which layout metrics do not report",
+      "text drawn into a canvas or an SVG text node, which has no client box to compare",
+      "text lost by a font substitution that changes metrics after the measurement",
+      "text truncated by a character limit in the markup rather than by CSS"
+     ],
+     "note": "The rule says no clipped text. This producer measures the four mechanisms listed under measured and cannot see the five under not_measured; a pass here means the first four are clean at the three viewports, not that nothing anywhere is clipped."
+    },
+    "viewports": [
+     360,
+     768,
+     1280
+    ]
+   }
+  ],
+  "G2-05": [
+   {
+    "run": 1,
+    "findings": 0,
+    "checked": [
+     "order-create.html",
+     "orders-list.html"
+    ],
+    "measurements": [
+     {
+      "screen": "order-create.html",
+      "interactive_elements": 4,
+      "reached": 4,
+      "order": [
+       "input.field-input[0]",
+       "button.btn.btn-primary[1]",
+       "button.btn.btn-primary[2]",
+       "input.field-input[3]"
+      ],
+      "focus_indicators": [
+       {
+        "element": "input.field-input[0]",
+        "outline_style": "solid",
+        "outline_width": 3,
+        "box_shadow": "none",
+        "visible": true
+       },
+       {
+        "element": "button.btn.btn-primary[1]",
+        "outline_style": "solid",
+        "outline_width": 3,
+        "box_shadow": "none",
+        "visible": true
+       },
+       {
+        "element": "button.btn.btn-primary[2]",
+        "outline_style": "solid",
+        "outline_width": 3,
+        "box_shadow": "none",
+        "visible": true
+       },
+       {
+        "element": "input.field-input[3]",
+        "outline_style": "solid",
+        "outline_width": 3,
+        "box_shadow": "none",
+        "visible": true
+       }
+      ],
+      "trap": null
+     },
+     {
+      "screen": "orders-list.html",
+      "interactive_elements": 0,
+      "reached": 0,
+      "order": [],
+      "focus_indicators": [],
+      "trap": null
+     }
+    ],
+    "coverage": null,
+    "viewports": null
+   },
+   {
+    "run": 2,
+    "findings": 0,
+    "checked": [
+     "order-create.html",
+     "orders-list.html"
+    ],
+    "measurements": [
+     {
+      "screen": "order-create.html",
+      "interactive_elements": 4,
+      "reached": 4,
+      "order": [
+       "input.field-input[0]",
+       "button.btn.btn-primary[1]",
+       "button.btn.btn-primary[2]",
+       "input.field-input[3]"
+      ],
+      "focus_indicators": [
+       {
+        "element": "input.field-input[0]",
+        "outline_style": "solid",
+        "outline_width": 3,
+        "box_shadow": "none",
+        "visible": true
+       },
+       {
+        "element": "button.btn.btn-primary[1]",
+        "outline_style": "solid",
+        "outline_width": 3,
+        "box_shadow": "none",
+        "visible": true
+       },
+       {
+        "element": "button.btn.btn-primary[2]",
+        "outline_style": "solid",
+        "outline_width": 3,
+        "box_shadow": "none",
+        "visible": true
+       },
+       {
+        "element": "input.field-input[3]",
+        "outline_style": "solid",
+        "outline_width": 3,
+        "box_shadow": "none",
+        "visible": true
+       }
+      ],
+      "trap": null
+     },
+     {
+      "screen": "orders-list.html",
+      "interactive_elements": 0,
+      "reached": 0,
+      "order": [],
+      "focus_indicators": [],
+      "trap": null
+     }
+    ],
+    "coverage": null,
+    "viewports": null
+   }
+  ],
+  "G2-06": [
+   {
+    "run": 1,
+    "findings": 0,
+    "checked": [
+     "order-create.html@360/768/1280",
+     "orders-list.html@360/768/1280"
+    ],
+    "measurements": [
+     {
+      "screen": "order-create.html",
+      "viewport": 360,
+      "targets": 4,
+      "undersized": 0,
+      "sizes": [
+       {
+        "element": "input.field-input[0]",
+        "width": 312,
+        "height": 44
+       },
+       {
+        "element": "button.btn.btn-primary[1]",
+        "width": 115,
+        "height": 44
+       },
+       {
+        "element": "button.btn.btn-primary[2]",
+        "width": 140,
+        "height": 44
+       },
+       {
+        "element": "input.field-input[3]",
+        "width": 312,
+        "height": 44
+       }
+      ]
+     },
+     {
+      "screen": "order-create.html",
+      "viewport": 768,
+      "targets": 4,
+      "undersized": 0,
+      "sizes": [
+       {
+        "element": "input.field-input[0]",
+        "width": 720,
+        "height": 44
+       },
+       {
+        "element": "button.btn.btn-primary[1]",
+        "width": 115,
+        "height": 44
+       },
+       {
+        "element": "button.btn.btn-primary[2]",
+        "width": 140,
+        "height": 44
+       },
+       {
+        "element": "input.field-input[3]",
+        "width": 720,
+        "height": 44
+       }
+      ]
+     }
+    ],
+    "coverage": null,
+    "viewports": [
+     360,
+     768,
+     1280
+    ]
+   },
+   {
+    "run": 2,
+    "findings": 0,
+    "checked": [
+     "order-create.html@360/768/1280",
+     "orders-list.html@360/768/1280"
+    ],
+    "measurements": [
+     {
+      "screen": "order-create.html",
+      "viewport": 360,
+      "targets": 4,
+      "undersized": 0,
+      "sizes": [
+       {
+        "element": "input.field-input[0]",
+        "width": 312,
+        "height": 44
+       },
+       {
+        "element": "button.btn.btn-primary[1]",
+        "width": 115,
+        "height": 44
+       },
+       {
+        "element": "button.btn.btn-primary[2]",
+        "width": 140,
+        "height": 44
+       },
+       {
+        "element": "input.field-input[3]",
+        "width": 312,
+        "height": 44
+       }
+      ]
+     },
+     {
+      "screen": "order-create.html",
+      "viewport": 768,
+      "targets": 4,
+      "undersized": 0,
+      "sizes": [
+       {
+        "element": "input.field-input[0]",
+        "width": 720,
+        "height": 44
+       },
+       {
+        "element": "button.btn.btn-primary[1]",
+        "width": 115,
+        "height": 44
+       },
+       {
+        "element": "button.btn.btn-primary[2]",
+        "width": 140,
+        "height": 44
+       },
+       {
+        "element": "input.field-input[3]",
+        "width": 720,
+        "height": 44
+       }
+      ]
+     }
+    ],
+    "coverage": null,
+    "viewports": [
+     360,
+     768,
+     1280
+    ]
+   }
+  ]
+ },
+ "both_runs_agree": true
+}
