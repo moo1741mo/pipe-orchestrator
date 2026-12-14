@@ -87,7 +87,19 @@ function arg(name) {
                 scrollHeight: el.scrollHeight, clientHeight: el.clientHeight,
               };
             });
+          // The document's own scrollWidth can report no overflow while an element still extends past the
+          // viewport, so the extent of every element is measured too: this is the quantity the rule names.
+          const beyond = Array.from(document.querySelectorAll('*'))
+            .map(el => ({ el, rect: el.getBoundingClientRect() }))
+            .filter(entry => entry.rect.width > 0 && entry.rect.right > window.innerWidth + 1)
+            .map(entry => ({
+              selector: describe(entry.el),
+              right: Math.round(entry.rect.right * 100) / 100,
+              width: Math.round(entry.rect.width * 100) / 100,
+              past_viewport_by: Math.round((entry.rect.right - window.innerWidth) * 100) / 100,
+            }));
           return {
+            beyond_viewport: beyond,
             scrollWidth: doc.scrollWidth,
             clientWidth: doc.clientWidth,
             bodyScrollWidth: document.body ? document.body.scrollWidth : null,
@@ -105,6 +117,16 @@ function arg(name) {
               'px viewport (' + (measured.scrollWidth - measured.clientWidth) + 'px of horizontal ' +
               'overflow); widest element ' + (measured.widest ? measured.widest.selector + ' at ' +
               measured.widest.width + 'px' : 'unknown'),
+            severity: 'blocker',
+          });
+        }
+        for (const element of measured.beyond_viewport) {
+          findings.push({
+            rule_id: 'G2-04',
+            location: screen + '@' + width + 'px ' + element.selector,
+            message: 'horizontal overflow: the element is ' + element.width + 'px wide and its right edge ' +
+              'sits ' + element.past_viewport_by + 'px past the ' + width + 'px viewport, so its content is ' +
+              'cut off or forces a scrollbar',
             severity: 'blocker',
           });
         }
@@ -134,6 +156,7 @@ function arg(name) {
     coverage: {
       measured: [
         'horizontal overflow of the document: documentElement.scrollWidth against clientWidth',
+        'any element whose right edge sits past the viewport width, measured from its bounding rect rather than from the document scrollWidth',
         'content larger than a box whose overflow is hidden or clip, horizontally or vertically',
         'text-overflow: ellipsis on a box whose content is wider than the box',
         'an active -webkit-line-clamp whose content is taller than the box',
