@@ -26,11 +26,15 @@ STAGE = "requirements"
 
 def counts(conn) -> dict[str, int]:
     return {
-        "attempts": db.scalar(conn, "SELECT count(*) FROM attempt"),
+        # Work attempts only: the critic pass is its own attempt kind, present at every stage since M4,
+        # and a clean run has one of those per authoring attempt. It is still counted by distinct_keys
+        # below, so a duplicated critic attempt fails the idempotency assertion rather than slipping past.
+        "attempts": db.scalar(conn, "SELECT count(*) FROM attempt WHERE kind <> 'critic'"),
         "versions": db.scalar(conn, "SELECT count(*) FROM artifact_version"),
         "gate_results": db.scalar(conn, "SELECT count(*) FROM gate_result"),
         "bundles": db.scalar(conn, "SELECT count(*) FROM bundle"),
-        "distinct_keys": db.scalar(conn, "SELECT count(DISTINCT idempotency_key) FROM attempt"),
+        "distinct_keys": db.scalar(
+            conn, "SELECT count(DISTINCT idempotency_key) FROM attempt WHERE kind <> 'critic'"),
         "distinct_gate_pairs": db.scalar(
             conn, "SELECT count(*) FROM (SELECT DISTINCT attempt_id, gate_def_id FROM gate_result) AS pairs"),
         "distinct_versions": db.scalar(

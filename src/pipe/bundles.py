@@ -1232,6 +1232,9 @@ def _unmeasured_block(conn: psycopg.Connection, project: dict[str, Any],
                       bundle: dict[str, Any]) -> list[str]:
     """What this bundle does not measure. Written even when the list is short, because a bundle
     that stays silent about a gap reads as a bundle that has none."""
+    # The critic pass is excluded from both token questions: it is the stub, it reports no usage, and
+    # counting it as an unmeasured provider call would say a stage's tokens are unknown when nothing
+    # about its token rate changed.
     lines = ["--- unmeasured or incomplete results ---"]
     findings: list[str] = []
     unmeasured = db.q(
@@ -1239,6 +1242,7 @@ def _unmeasured_block(conn: psycopg.Connection, project: dict[str, Any],
         """
         SELECT s.stage_key, count(*) AS calls FROM attempt a JOIN stage s ON s.id = a.stage_id
          WHERE s.project_id = %s AND s.stage_key <> 'm2_gate' AND a.status = 'ok' AND NOT a.usage_available
+           AND a.kind <> 'critic'
          GROUP BY 1 ORDER BY 1
         """,
         (project["id"],),
@@ -1251,6 +1255,7 @@ def _unmeasured_block(conn: psycopg.Connection, project: dict[str, Any],
         """
         SELECT s.stage_key, count(*) AS calls FROM attempt a JOIN stage s ON s.id = a.stage_id
          WHERE s.project_id = %s AND s.stage_key <> 'm2_gate' AND a.status = 'ok' AND a.usage_available
+           AND a.kind <> 'critic'
          GROUP BY 1 HAVING count(*) < 3 ORDER BY 1
         """,
         (project["id"],),

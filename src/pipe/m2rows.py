@@ -442,6 +442,7 @@ def pins_row(conn: psycopg.Connection) -> dict[str, Any]:
         """
         SELECT a.id, a.provider_id, a.model_id, d.id AS decision_id, d.provider_id AS decided_by
           FROM attempt a LEFT JOIN routing_decision d ON d.attempt_id = a.id
+         WHERE a.kind <> 'critic'  -- the critic pass is the stub: it routes nowhere and decides nothing
          ORDER BY a.id
         """,
     )
@@ -489,6 +490,7 @@ def router_row(conn: psycopg.Connection) -> dict[str, Any]:
                count(d.id) AS decisions,
                min(d.model_id) AS decision_model, min(d.provider_id) AS decision_provider
           FROM attempt a LEFT JOIN routing_decision d ON d.attempt_id = a.id
+         WHERE a.kind <> 'critic'  -- the critic pass is the stub: it routes nowhere and decides nothing
          GROUP BY a.id, a.model_id, a.provider_id
          ORDER BY a.id
         """,

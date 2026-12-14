@@ -39,11 +39,12 @@ def test_paper_run_completes_all_nine_stages_with_a_bundle_for_each(conn, store,
 
 def test_every_stage_has_exactly_one_attempt_per_kind_and_round(conn, store, project, tmp_path):
     paperrun.run_paper(conn, store, project["name"], outdir=str(tmp_path / "bundles"))
+    # Attempt identity is the idempotency key, not the (stage, round, kind, inner_index) tuple: a stage
+    # legitimately has two critic attempts in one round since M4 - the pass that writes the report before
+    # the gates, and the review that judges the bundle after them - and they differ in their key.
     rows = db.q(
         conn,
-        "SELECT s.stage_key, a.outer_round, a.inner_index, a.kind, count(*) AS n "
-        "FROM attempt a JOIN stage s ON s.id = a.stage_id GROUP BY 1, 2, 3, 4 "
-        "HAVING count(*) > 1",
+        "SELECT a.idempotency_key, count(*) AS n FROM attempt a GROUP BY 1 HAVING count(*) > 1",
     )
     assert rows == []
 
@@ -71,7 +72,8 @@ def test_prompt_is_rebuilt_from_stored_artifacts_and_is_stable(conn, store, proj
     design = projects.stage_row(conn, project["id"], "design")
     upstream = prompt.upstream_versions(conn, project, design)
     assert [v["logical_name"] for v in upstream] == [
-        "requirements/agent_output.json", "requirements/feasibility.json", "requirements/prd.json",
+        "requirements/agent_output.json", "requirements/critic_report.json",
+        "requirements/feasibility.json", "requirements/prd.json",
     ]
     with_prd = prompt.build_author_prompt(conn, store, project=project, stage=design, catalog=catalog,
                                           upstream_versions=upstream)

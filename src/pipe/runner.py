@@ -239,7 +239,9 @@ def _critic_pass(conn: psycopg.Connection, store: ArtifactStore, project: dict[s
     if existing is not None:
         return existing  # the pass already ran for this attempt; a re-run must not add a second report
     attempt, _ = attempts.get_or_create(
-        conn, stage=stage, kind="critic", inner_index=0, pin=pin,
+        # The critic attempt carries the inner index of the attempt it judges, so a repaired stage has one
+        # critic pass per attempt rather than several rows that look like duplicates of each other.
+        conn, stage=stage, kind="critic", inner_index=int(judged["inner_index"]), pin=pin,
         prompt_hash=hashing.canonical_hash({"critic_pass": stage["stage_key"], "judged": judged["id"]}),
         input_bundle_hash=judged["input_bundle_hash"],
         input_version_ids=list(judged["input_version_ids"] or []),

@@ -73,6 +73,26 @@ CLASSIFIED_OUTSIDE: dict[str, str] = {
         "M4 derived view: writes the requirements stage's feasibility.json from the PRD's own "
         "feasibility section so the two cannot disagree silently; no evidence operation reaches it, "
         "and it is in the manifest so a change alters the tooling identity"),
+    "scripts/contrast_matrix.py": (
+        "M4 contrast computation: computes the ratio for every token pair the component set uses, and the "
+        "committed matrix is its output rather than a table typed by hand; no evidence operation reaches "
+        "it, and it is in the manifest so a change alters the tooling identity"),
+    "scripts/prepush_check.py": (
+        "Local pre-push check: runs the fast gates job's steps in order on this box, so a push is tested "
+        "against the same commands CI runs; no evidence operation reaches it, and it is in the manifest "
+        "so a change alters the tooling identity"),
+    "scripts/build_design_css.py": (
+        "M4 design stylesheet generator: writes design/app.css from the tokens so no colour literal is "
+        "authored by hand, and the manifest check reads the result; no evidence operation reaches it, "
+        "and it is in the manifest so a change alters the tooling identity"),
+    "scripts/check_design_manifest.py": (
+        "M4 design manifest check: proves every declared component state is rendered and every token "
+        "pair has a user, run by the design tests rather than by an evidence operation, and in the "
+        "manifest so a change alters the tooling identity"),
+    "scripts/make_m4_design_plants.py": (
+        "M4 design plant generator: derives each planted mockup from the committed screen by one "
+        "declared mutation; no evidence operation reaches it, and it is in the manifest so a change "
+        "alters the tooling identity"),
     "scripts/make_m4_plants.py": (
         "M4 plant generator: derives each seeded-defect plant from the clean control by one declared "
         "mutation, so the one-section diff is produced rather than asserted; no evidence operation "

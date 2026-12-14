@@ -98,9 +98,10 @@ def test_inner_budget_is_three_then_the_candidate_goes_to_review_as_a_fail_bundl
     assert result["state"] == "in_review"
     assert result["inner_repairs_used"] == 3
     assert result["blocking_failures"] == ["G1-03"]
+    # Work attempts: the critic pass is its own kind and judges each of these rather than adding work.
     attempts = db.q(conn, "SELECT kind FROM attempt WHERE stage_id = ("
                           "SELECT id FROM stage WHERE project_id = %s AND stage_key = 'requirements') "
-                          "ORDER BY inner_index", (project["id"],))
+                          "AND kind <> 'critic' ORDER BY inner_index", (project["id"],))
     assert [row["kind"] for row in attempts] == ["author", "repair", "repair", "repair"]
     stage = projects.stage_row(conn, project["id"], "requirements")
     with pytest.raises(state.TransitionRefused, match="blocking gates did not pass"):
@@ -359,7 +360,7 @@ def test_the_stub_attempt_records_its_token_counts(conn, store, project, tmp_pat
     runner.run_stage(conn, store, project["name"], "requirements", outdir=str(tmp_path), replay_gates_for_test=True)
     rows = db.q(conn, "SELECT kind, status, tokens_in, tokens_out FROM attempt ORDER BY inner_index, kind")
     assert rows, "the run recorded no attempt"
-    finished = [row for row in rows if row["status"] == "ok"]
+    finished = [row for row in rows if row["status"] == "ok" and row["kind"] != "critic"]
     assert {row["kind"] for row in finished} >= {"author", "repair"}, rows
     assert {row["tokens_out"] for row in finished} == {400}, rows
     assert all(row["tokens_in"] and row["tokens_in"] > 0 for row in finished), rows

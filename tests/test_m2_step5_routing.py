@@ -22,8 +22,10 @@ def test_run_stage_records_the_decision_and_the_bundle_carries_it(conn, store, p
         "WHERE a.stage_id = %s AND a.outer_round = %s",
         (stage["id"], stage["outer_round"]),
     )
-    attempts = db.q(conn, "SELECT id FROM attempt WHERE stage_id = %s AND outer_round = %s",
-                    (stage["id"], stage["outer_round"]))
+    # The critic pass is its own attempt kind and records no routing decision, because it is the stub and
+    # reaches no provider; the claim here is about attempts that took the execution path.
+    attempts = db.q(conn, "SELECT id FROM attempt WHERE stage_id = %s AND outer_round = %s "
+                          "AND kind <> 'critic'", (stage["id"], stage["outer_round"]))
     # Since step 10 every attempt that reaches the execution path leaves a decision, repairs
     # included: the repair is a call like any other, and a call without a decision is the defect
     # this leg exists to prevent.
