@@ -1,0 +1,43 @@
+{
+ "what": "The resolution check the v1.10 definition requires of M4-DESIGN-SYSTEM, at both ends.",
+ "rule": "every custom property the sheet references resolves to a definition the sheet carries",
+ "before": {
+  "commit": "4d12cb5",
+  "bytes": 5586,
+  "referenced": 36,
+  "defined": 45,
+  "undefined": [
+   "--action-primary-bg",
+   "--action-primary-bg-hover",
+   "--action-primary-fg",
+   "--action-secondary-bg",
+   "--action-secondary-fg",
+   "--border-strong",
+   "--border-subtle",
+   "--feedback-danger-bg",
+   "--feedback-danger-fg",
+   "--feedback-success-bg",
+   "--feedback-success-fg",
+   "--feedback-warning-bg",
+   "--feedback-warning-fg",
+   "--surface-base",
+   "--surface-inverse",
+   "--surface-raised",
+   "--text-inverse",
+   "--text-muted",
+   "--text-primary",
+   "--text-secondary"
+  ]
+ },
+ "after": {
+  "commit": "this commit",
+  "bytes": 5824,
+  "referenced": 36,
+  "defined": 45,
+  "undefined": [],
+  "app_css_sha256": "bc5ad7721a9c5c81ed72f6a232ee0c1adfbc7874103776c2bd6880f5a01bc5c2"
+ },
+ "why_it_mattered": "The generator writes every colour with its group prefix, --colors-focus-ring, and the sheet referenced colours without it, var(--focus-ring). Every colour declaration in the sheet was therefore invalid at computed-value time, so the mockups rendered with no colour at all. The pinned test that app.css equals its generator passed throughout and was telling the truth, because both sides of that comparison were wrong in the same way: a pin proves the artifact was not hand-edited, not that it works.",
+ "superseded": "Every rendered result taken before this fix is superseded as a clean control, because axe had no real colour to evaluate. The four gates were re-run on the fixed sheet: G2-01, G2-04, G2-05 and G2-06 each report 0 findings, and that zero is a statement about a page whose colours resolve.",
+ "fix": "build() now rewrites each var(--name) that resolves under no definition into var(--colors-name) when that name is defined, so the sheet cannot reference a colour it does not define."
+}
