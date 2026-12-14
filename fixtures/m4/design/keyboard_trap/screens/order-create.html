@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Create an order</title>
+  <link rel="stylesheet" href="../app.css">
+</head>
+<body>
+  <main class="page">
+    <header class="page-header"><h1 class="page-title">Create an order</h1></header>
+  <section class="screen-state" data-screen-state="default">
+    <p class="screen-state-label">default</p>
+    <form><label class="field" data-state="default"><span class="field-label">Total (minor units)</span><input class="field-input" name="total"></label><button type="button" class="btn btn-primary" data-state="default">Create order</button></form>
+  </section>
+  <section class="screen-state" data-screen-state="loading">
+    <p class="screen-state-label">loading</p>
+    <form><label class="field" data-state="disabled"><span class="field-label">Total (minor units)</span><input class="field-input" name="total" disabled value="1200"></label><button type="button" class="btn btn-primary" data-state="loading" aria-busy="true">Creating order…</button></form>
+  </section>
+  <section class="screen-state" data-screen-state="error">
+    <p class="screen-state-label">error</p>
+    <div class="alert alert-danger" role="alert" data-state="danger">The request was rejected: total must be greater than zero.</div><label class="field field-invalid" data-state="error"><span class="field-label">Total (minor units)</span><input class="field-input" name="total" aria-invalid="true" aria-describedby="total-error"><span class="field-error" id="total-error">Enter an amount in minor units.</span></label>
+  </section>
+  <section class="screen-state" data-screen-state="success">
+    <p class="screen-state-label">success</p>
+    <div class="alert alert-success" role="status" data-state="success">Order ORD-1002 created.</div>
+  </section>
+    <script>
+    (function () {
+      var form = document.querySelector('form');
+      if (!form) { return; }
+      form.addEventListener('keydown', function (event) {
+        if (event.key !== 'Tab') { return; }
+        var controls = Array.prototype.slice.call(
+          form.querySelectorAll('input:not([disabled]), button:not([disabled]), a[href]'));
+        if (controls.length < 2) { return; }
+        var first = controls[0];
+        var last = controls[controls.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault(); last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault(); first.focus();
+        }
+      });
+    }());
+  </script>
+  </main>
+</body>
+</html>

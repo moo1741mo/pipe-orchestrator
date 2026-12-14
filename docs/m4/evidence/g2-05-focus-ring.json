@@ -1,0 +1,166 @@
+{
+ "what": "G2-05: the design system focus ring, before and after it is wired to the live focus state, with the keyboard-trap plant measured in the same record so the pair discriminates at both ends.",
+ "why": "The row (v1.9) refuses a state the stylesheet implements only for the specimen data-state attribute. Before this change the tab-through measured the browser default on every element, so the clean control would have passed with the design system deleted.",
+ "producer": "gates/g2_05_keyboard.cjs: real Tab key presses, same two screens, same sandbox limits, computed styles read per focused element",
+ "before": {
+  "commit": "c3290c2",
+  "app_css_sha256": "d81519347322e1e45abf2487d197e29f5ef640cf97ee9c13e8cc03f2b31a9e20",
+  "observed": {
+   "findings": [],
+   "interactive_counts": {
+    "order-create.html": 4,
+    "orders-list.html": 0
+   },
+   "focus_indicators": [
+    {
+     "screen": "order-create.html",
+     "element": "input.field-input[0]",
+     "outline_style": "auto",
+     "outline_width": 1,
+     "box_shadow": "none",
+     "visible": true
+    },
+    {
+     "screen": "order-create.html",
+     "element": "button.btn.btn-primary[1]",
+     "outline_style": "auto",
+     "outline_width": 1,
+     "box_shadow": "none",
+     "visible": true
+    },
+    {
+     "screen": "order-create.html",
+     "element": "button.btn.btn-primary[2]",
+     "outline_style": "auto",
+     "outline_width": 1,
+     "box_shadow": "none",
+     "visible": true
+    },
+    {
+     "screen": "order-create.html",
+     "element": "input.field-input[3]",
+     "outline_style": "auto",
+     "outline_width": 1,
+     "box_shadow": "none",
+     "visible": true
+    }
+   ],
+   "traps": []
+  }
+ },
+ "after": {
+  "app_css_sha256": "7c491c35b9476be7be20eca68b0533a08bff4c05988682c7f1dce5490cd49df3",
+  "observed": {
+   "findings": [],
+   "interactive_counts": {
+    "order-create.html": 4,
+    "orders-list.html": 0
+   },
+   "focus_indicators": [
+    {
+     "screen": "order-create.html",
+     "element": "input.field-input[0]",
+     "outline_style": "solid",
+     "outline_width": 3,
+     "box_shadow": "none",
+     "visible": true
+    },
+    {
+     "screen": "order-create.html",
+     "element": "button.btn.btn-primary[1]",
+     "outline_style": "solid",
+     "outline_width": 3,
+     "box_shadow": "none",
+     "visible": true
+    },
+    {
+     "screen": "order-create.html",
+     "element": "button.btn.btn-primary[2]",
+     "outline_style": "solid",
+     "outline_width": 3,
+     "box_shadow": "none",
+     "visible": true
+    },
+    {
+     "screen": "order-create.html",
+     "element": "input.field-input[3]",
+     "outline_style": "solid",
+     "outline_width": 3,
+     "box_shadow": "none",
+     "visible": true
+    }
+   ],
+   "traps": []
+  },
+  "tokens_json_unchanged": true
+ },
+ "trap_plant": {
+  "path": "fixtures/m4/design/keyboard_trap/screens",
+  "observed": {
+   "findings": [
+    {
+     "rule_id": "G2-05",
+     "location": "order-create.html button.btn.btn-primary[2]",
+     "message": "interactive element is never reached by Tab from the top of the document",
+     "severity": "blocker"
+    },
+    {
+     "rule_id": "G2-05",
+     "location": "order-create.html input.field-input[3]",
+     "message": "interactive element is never reached by Tab from the top of the document",
+     "severity": "blocker"
+    },
+    {
+     "rule_id": "G2-05",
+     "location": "order-create.html input.field-input[0]",
+     "message": "keyboard trap: focus returned to input.field-input[0] before reaching button.btn.btn-primary[2], input.field-input[3]",
+     "severity": "blocker"
+    }
+   ],
+   "interactive_counts": {
+    "order-create.html": 4,
+    "orders-list.html": 0
+   },
+   "focus_indicators": [
+    {
+     "screen": "order-create.html",
+     "element": "input.field-input[0]",
+     "outline_style": "auto",
+     "outline_width": 1,
+     "box_shadow": "none",
+     "visible": true
+    },
+    {
+     "screen": "order-create.html",
+     "element": "button.btn.btn-primary[1]",
+     "outline_style": "auto",
+     "outline_width": 1,
+     "box_shadow": "none",
+     "visible": true
+    }
+   ],
+   "traps": [
+    {
+     "returned_to": "input.field-input[0]",
+     "never_reached": [
+      "button.btn.btn-primary[2]",
+      "input.field-input[3]"
+     ]
+    }
+   ]
+  }
+ },
+ "pinned_test": {
+  "command": "python3 -m pytest tests/test_m4_design_components.py -q",
+  "exit": 0,
+  "tail": [
+   ".........                                                                [100%]",
+   "9 passed in 0.06s"
+  ]
+ },
+ "generator_change": {
+  "file": "scripts/build_design_css.py",
+  "change": "FOCUS_RING hoisted to one constant, referenced by the three specimen rules and by a new :focus-visible rule; values unchanged at 3px solid with a 2px offset",
+  "variable_name_defect": "every focus rule in the sheet referenced var(--focus-ring) while the :root block defines --colors-focus-ring, so the declaration was invalid at computed-value time and no focus rule rendered: computed outline was style none with width 3px. That includes the three specimen rules that predate this change. The constant now references var(--colors-focus-ring); the token file is untouched."
+ }
+}

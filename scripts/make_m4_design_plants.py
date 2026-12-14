@@ -32,6 +32,36 @@ PLANT_SPECS: dict[str, dict] = {
     'external_script': {'screen_insert': {
         'screen': 'orders-list', 'needle': '</main>',
         'value': '  <script src="https://cdn.example.com/widget.js"></script>\n  </main>'}},
+    # The G2-05 plant: the create screen's form traps Tab inside itself, so focus returns to the first
+    # control while the fields after it are never reached. Nothing else about the screen changes, and the
+    # trap is the only finding this mutation can produce.
+    'keyboard_trap': {'screen_insert': {
+        'screen': 'order-create', 'needle': '</main>',
+        'value': '''  <script>
+    (function () {
+      var form = document.querySelector('form');
+      if (!form) { return; }
+      form.addEventListener('keydown', function (event) {
+        if (event.key !== 'Tab') { return; }
+        var controls = Array.prototype.slice.call(
+          form.querySelectorAll('input:not([disabled]), button:not([disabled]), a[href]'));
+        if (controls.length < 2) { return; }
+        var first = controls[0];
+        var last = controls[controls.length - 1];
+        if (event.shiftKey && document.activeElement === first) {
+          event.preventDefault(); last.focus();
+        } else if (!event.shiftKey && document.activeElement === last) {
+          event.preventDefault(); first.focus();
+        }
+      });
+    }());
+  </script>
+  </main>'''}},
+    # The G2-04 plant: one block wider than the 360px viewport, which is horizontal overflow and nothing
+    # else. The width is a layout value, not a colour, so the token lint is unaffected.
+    'overflow_360': {'screen_insert': {
+        'screen': 'orders-list', 'needle': '</main>',
+        'value': '  <div class="summary-strip" style="width: 600px"></div>\n  </main>'}},
     'token_literal': {'screen_insert': {'screen': 'orders-list',
                                         'needle': '<h1 class="page-title">Orders</h1>',
                                         'value': '<style>.page-title { color: #1a73e8; }</style>\n    '

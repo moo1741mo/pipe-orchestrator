@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Create an order</title>
+  <link rel="stylesheet" href="../app.css">
+</head>
+<body>
+  <main class="page">
+    <header class="page-header"><h1 class="page-title">Create an order</h1></header>
+  <section class="screen-state" data-screen-state="default">
+    <p class="screen-state-label">default</p>
+    <form><label class="field" data-state="default"><span class="field-label">Total (minor units)</span><input class="field-input" name="total"></label><button type="button" class="btn btn-primary" data-state="default">Create order</button></form>
+  </section>
+  <section class="screen-state" data-screen-state="loading">
+    <p class="screen-state-label">loading</p>
+    <form><label class="field" data-state="disabled"><span class="field-label">Total (minor units)</span><input class="field-input" name="total" disabled value="1200"></label><button type="button" class="btn btn-primary" data-state="loading" aria-busy="true">Creating order…</button></form>
+  </section>
+  <section class="screen-state" data-screen-state="error">
+    <p class="screen-state-label">error</p>
+    <div class="alert alert-danger" role="alert" data-state="danger">The request was rejected: total must be greater than zero.</div><label class="field field-invalid" data-state="error"><span class="field-label">Total (minor units)</span><input class="field-input" name="total" aria-invalid="true" aria-describedby="total-error"><span class="field-error" id="total-error">Enter an amount in minor units.</span></label>
+  </section>
+  <section class="screen-state" data-screen-state="success">
+    <p class="screen-state-label">success</p>
+    <div class="alert alert-success" role="status" data-state="success">Order ORD-1002 created.</div>
+  </section>
+  </main>
+</body>
+</html>
