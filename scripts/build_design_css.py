@@ -29,8 +29,8 @@ SHEET = """
 
 body {
   margin: 0;
-  background: var(--surface-base);
-  color: var(--text-primary);
+  background: var(--colors-surface-base);
+  color: var(--colors-text-primary);
   font-family: var(--type-family-base);
   font-size: var(--type-size-body);
   line-height: var(--type-line-body);
@@ -48,61 +48,61 @@ body {
   cursor: pointer;
   min-height: 44px;
 }
-.btn-primary { background: var(--action-primary-bg); color: var(--action-primary-fg); }
-.btn-primary[data-state="hover"] { background: var(--action-primary-bg-hover); }
+.btn-primary { background: var(--colors-action-primary-bg); color: var(--colors-action-primary-fg); }
+.btn-primary[data-state="hover"] { background: var(--colors-action-primary-bg-hover); }
 .btn-primary[data-state="focus"], .btn-secondary[data-state="focus"] {
   __FOCUS_RING__
 }
-.btn-primary[data-state="active"] { background: var(--action-primary-bg-hover); }
+.btn-primary[data-state="active"] { background: var(--colors-action-primary-bg-hover); }
 .btn-primary[data-state="disabled"],
 .btn-secondary[data-state="disabled"] { opacity: 0.6; cursor: not-allowed; }
-.btn-secondary { background: var(--action-secondary-bg); color: var(--action-secondary-fg);
-  border-color: var(--border-strong); }
+.btn-secondary { background: var(--colors-action-secondary-bg); color: var(--colors-action-secondary-fg);
+  border-color: var(--colors-border-strong); }
 
 .field { display: block; margin-bottom: var(--space-4); }
-.field-label { display: block; margin-bottom: var(--space-1); color: var(--text-secondary); }
+.field-label { display: block; margin-bottom: var(--space-1); color: var(--colors-text-secondary); }
 .field-input {
   font: inherit;
   width: 100%;
   padding: var(--space-2) var(--space-3);
   min-height: 44px;
-  border: 1px solid var(--border-strong);
+  border: 1px solid var(--colors-border-strong);
   border-radius: var(--radius-sm);
-  background: var(--surface-base);
-  color: var(--text-primary);
+  background: var(--colors-surface-base);
+  color: var(--colors-text-primary);
 }
 .field[data-state="focus"] .field-input { __FOCUS_RING__ }
-.field-invalid .field-input { border-color: var(--feedback-danger-bg); }
-.field-error { display: block; margin-top: var(--space-1); color: var(--feedback-danger-bg); }
+.field-invalid .field-input { border-color: var(--colors-feedback-danger-bg); }
+.field-error { display: block; margin-top: var(--space-1); color: var(--colors-feedback-danger-bg); }
 
 .alert { border-radius: var(--radius-sm); padding: var(--space-3) var(--space-4); margin-bottom: var(--space-4); }
-.alert-danger { background: var(--feedback-danger-bg); color: var(--feedback-danger-fg); }
-.alert-success { background: var(--feedback-success-bg); color: var(--feedback-success-fg); }
-.alert-warning { background: var(--feedback-warning-bg); color: var(--feedback-warning-fg); }
-.alert-info { background: var(--surface-raised); color: var(--text-primary); }
+.alert-danger { background: var(--colors-feedback-danger-bg); color: var(--colors-feedback-danger-fg); }
+.alert-success { background: var(--colors-feedback-success-bg); color: var(--colors-feedback-success-fg); }
+.alert-warning { background: var(--colors-feedback-warning-bg); color: var(--colors-feedback-warning-fg); }
+.alert-info { background: var(--colors-surface-raised); color: var(--colors-text-primary); }
 
-.table { width: 100%; border-collapse: collapse; background: var(--surface-base); }
+.table { width: 100%; border-collapse: collapse; background: var(--colors-surface-base); }
 .table th,
-.table td { text-align: left; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--border-subtle); }
-.table th { color: var(--text-secondary); font-weight: var(--type-weight-medium); }
-.table[data-state="loading"] tbody td { color: var(--text-muted); }
+.table td { text-align: left; padding: var(--space-2) var(--space-3); border-bottom: 1px solid var(--colors-border-subtle); }
+.table th { color: var(--colors-text-secondary); font-weight: var(--type-weight-medium); }
+.table[data-state="loading"] tbody td { color: var(--colors-text-muted); }
 
 .card {
-  background: var(--surface-raised);
-  color: var(--text-primary);
-  border: 1px solid var(--border-subtle);
+  background: var(--colors-surface-raised);
+  color: var(--colors-text-primary);
+  border: 1px solid var(--colors-border-subtle);
   border-radius: var(--radius-md);
   padding: var(--space-4);
   margin-bottom: var(--space-4);
 }
-.card[data-state="hover"] { border-color: var(--border-strong); }
+.card[data-state="hover"] { border-color: var(--colors-border-strong); }
 .card[data-state="focus"] { __FOCUS_RING__ }
 .card-title { font-size: var(--type-size-heading-sm); margin: 0 0 var(--space-2); }
 
-.banner { background: var(--surface-inverse); color: var(--text-inverse); padding: var(--space-3) var(--space-4); }
+.banner { background: var(--colors-surface-inverse); color: var(--colors-text-inverse); padding: var(--space-3) var(--space-4); }
 
 .screen-state { margin-bottom: var(--space-6); }
-.screen-state-label { color: var(--text-muted); font-size: var(--type-size-caption); margin-bottom: var(--space-2); }
+.screen-state-label { color: var(--colors-text-muted); font-size: var(--type-size-caption); margin-bottom: var(--space-2); }
 """
 
 # One declaration, used by the specimen rules and the live focus rule alike. If the two drift apart the
@@ -118,22 +118,21 @@ SHEET = SHEET.replace('__FOCUS_RING__', FOCUS_RING)
 # actually defines, so a reference that does not resolve is rewritten to the prefixed name that does. A
 # reference that resolves under neither name is left alone and shows up in the resolution check rather than
 # being silently pointed at something.
-def _resolve_colour_references(sheet: str) -> str:
-    defined = set(re.findall(r'^\s*(--[a-z0-9-]+)\s*:', sheet, re.MULTILINE))
+def unresolved_references(css: str) -> list[str]:
+    """Every custom property the sheet references and does not define.
 
-    def replace(match: re.Match[str]) -> str:
-        name = match.group(1)
-        if name in defined:
-            return match.group(0)
-        prefixed = '--colors-' + name[2:]
-        if prefixed in defined:
-            return f'var({prefixed})'
-        return match.group(0)
-
-    return re.sub(r'var\((--[a-z0-9-]+)\)', replace, sheet)
+    The subject is the sheet's own text: nothing repairs a reference at generation time, so a pass says the
+    author's text resolves rather than that a repair worked.
+    """
+    referenced = set(re.findall(r'var\((--[a-z0-9-]+)\)', css))
+    defined = set(re.findall(r'^\s*(--[a-z0-9-]+)\s*:', css, re.MULTILINE))
+    return sorted(referenced - defined)
 
 
-SHEET = _resolve_colour_references(SHEET)
+def check_sheet(path: Path) -> list[str]:
+    """Read the sheet from disk and report what it references but does not define."""
+    return unresolved_references(path.read_text(encoding='utf-8'))
+
 
 
 def build(tokens: dict) -> str:
@@ -142,7 +141,7 @@ def build(tokens: dict) -> str:
         for name, value in sorted(tokens.get(group, {}).items()):
             lines.append(f'  --{group}-{name.replace(".", "-")}: {value};')
     lines.append('}')
-    return _resolve_colour_references('\n'.join(lines) + '\n' + SHEET)
+    return '\n'.join(lines) + '\n' + SHEET
 
 
 def main() -> int:

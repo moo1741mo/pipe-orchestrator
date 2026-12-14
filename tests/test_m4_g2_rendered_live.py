@@ -1,0 +1,112 @@
+"""G2-01, G2-04, G2-05 and G2-06 through the live dispatcher, with their plants as declared overrides.
+
+The four rendered gates need a real engine, so each run here executes chromium inside the sandbox with the
+pinned toolchain mounted read-only. The clean control is the design stage as the production assembly builds
+it; each plant is the same tree with one screen replaced through `gate_plans.PlantOverride`, so the record
+names the plant and the production version it displaced.
+
+What each test asserts:
+- the design stage declares nine gates and every one passes on the clean control;
+- a plant makes exactly its own gate fail, naming the measurement, and the other three stay green;
+- the failing run is refused at review, so a red gate cannot be signed.
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from pipe import gate_plans, gates, projects, review, runner, stage_gates, state, toolchain
+
+ROOT = Path(__file__).resolve().parents[1]
+PLANTS = ROOT / 'fixtures/m4/design'
+
+
+def _declared():
+    return sorted((gate['id'], gate['version']) for gate in stage_gates.declared_gates('design'))
+
+
+def _approve_requirements(conn, store, project, tmp_path):
+    result = runner.run_stage(
+        conn, store, project['name'], 'requirements', outdir=str(tmp_path / 'requirements'),
+        gate_plan=lambda _: gate_plans.plan_for_attempt(
+            conn, store, projects.stage_row(conn, project['id'], 'requirements'),
+            tool_version=_tool_version()))
+    assert result['blocking_failures'] == []
+    stage = projects.stage_row(conn, project['id'], 'requirements')
+    review.record_review(conn, store, stage, verdict='pass', defects=[])
+    stage = projects.stage_row(conn, project['id'], 'requirements')
+    review.record_approval(conn, stage, store, approver='test-approver', role=stage['approval_role'],
+                           evidence_ref='test: synthetic approval for the design-stage run',
+                           comment='synthetic approval; not a real client approval')
+
+
+def _tool_version() -> str:
+    return toolchain.describe()
+
+
+def _run(conn, store, project, tmp_path, plant: Path | None = None, plant_path: str | None = None):
+    override = None
+    if plant is not None:
+        assert plant_path is not None, 'a plant must name the input it replaces'
+        override = gate_plans.PlantOverride(
+            path=plant_path, content=plant.read_bytes(),
+            reason=f'the {plant.parent.parent.name} plant, substituted for the stage artifact')
+    return runner.run_stage(
+        conn, store, project['name'], 'design', outdir=str(tmp_path),
+        gate_plan=lambda _: gate_plans.plan_for_attempt(
+            conn, store, projects.stage_row(conn, project['id'], 'design'),
+            tool_version=_tool_version(), override=override))
+
+
+def _statuses(conn, result):
+    return {row['gate_def_id']: row['status'] for row in gates.results_for_bundle(conn, result['bundle_id'])}
+
+
+def test_the_design_control_passes_every_declared_gate_including_the_rendered_four(conn, store, project,
+                                                                                  tmp_path):
+    _approve_requirements(conn, store, project, tmp_path)
+    result = _run(conn, store, project, tmp_path)
+    rows = gates.results_for_bundle(conn, result['bundle_id'])
+    assert sorted((row['gate_def_id'], row['gate_def_version']) for row in rows) == _declared()
+    assert len(rows) == 9
+    assert {row['status'] for row in rows} == {'pass'}
+    assert result['blocking_failures'] == []
+    for gate in ('G2-01', 'G2-04', 'G2-05', 'G2-06'):
+        row = next(r for r in rows if r['gate_def_id'] == gate)
+        assert toolchain.pin() in row['tool_version']
+
+
+def test_the_overflow_plant_fails_only_the_overflow_gate(conn, store, project, tmp_path):
+    _approve_requirements(conn, store, project, tmp_path)
+    result = _run(conn, store, project, tmp_path,
+                  plant=PLANTS / 'overflow_360/screens/orders-list.html',
+                  plant_path='design/screens/orders-list.html')
+    statuses = _statuses(conn, result)
+    assert {gate: status for gate, status in statuses.items() if status != 'pass'} == {'G2-04': 'fail'}
+    row = next(r for r in gates.results_for_bundle(conn, result['bundle_id']) if r['gate_def_id'] == 'G2-04')
+    finding, = gates.findings_for(conn, row['id'])
+    assert 'past the 360px viewport' in finding['message']
+    assert result['blocking_failures'] == ['G2-04']
+
+
+def test_the_keyboard_trap_plant_fails_only_the_keyboard_gate(conn, store, project, tmp_path):
+    _approve_requirements(conn, store, project, tmp_path)
+    result = _run(conn, store, project, tmp_path,
+                  plant=PLANTS / 'keyboard_trap/screens/order-create.html',
+                  plant_path='design/screens/order-create.html')
+    statuses = _statuses(conn, result)
+    assert {gate: status for gate, status in statuses.items() if status != 'pass'} == {'G2-05': 'fail'}
+    row = next(r for r in gates.results_for_bundle(conn, result['bundle_id']) if r['gate_def_id'] == 'G2-05')
+    messages = [finding['message'] for finding in gates.findings_for(conn, row['id'])]
+    assert any('keyboard trap' in message for message in messages)
+    assert result['blocking_failures'] == ['G2-05']
+
+
+def test_a_red_rendered_gate_cannot_be_reviewed_through(conn, store, project, tmp_path):
+    _approve_requirements(conn, store, project, tmp_path)
+    _run(conn, store, project, tmp_path, plant=PLANTS / 'overflow_360/screens/orders-list.html',
+         plant_path='design/screens/orders-list.html')
+    stage = projects.stage_row(conn, project['id'], 'design')
+    with pytest.raises(state.TransitionRefused, match='blocking gates did not pass'):
+        review.record_review(conn, store, stage, verdict='pass', defects=[])

@@ -92,6 +92,18 @@ def describe() -> str:
             f'html-validate {versions["html-validate"]}; lock sha256 {pin()}')
 
 
+def env() -> tuple[tuple[str, str], ...]:
+    """The variables a rendered gate needs, named here because the sandbox clears the environment.
+
+    `gate_sandbox.run` passes an empty environment, so nothing the host happens to export can reach a gate.
+    That is the right default and it means the toolchain's own variables have to be declared: where the
+    modules live, and where playwright's browser builds were installed (`PLAYWRIGHT_BROWSERS_PATH=0` put them
+    inside the package tree rather than in a home directory, which the sandbox does not have).
+    """
+    return (('TC_MODULES', f'{TARGET}/node_modules/'),
+            ('PLAYWRIGHT_BROWSERS_PATH', f'{TARGET}/node_modules/playwright-core/.local-browsers'))
+
+
 def mounts() -> tuple[tuple[str, str], ...]:
     """The read-only bind the rendered gates need: (host source, in-sandbox target)."""
     if not root().is_dir():

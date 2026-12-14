@@ -62,7 +62,7 @@ def require_launcher() -> str:
 
 
 def run(argv: Sequence[str], workspace: Path, *, limits: Limits = Limits(),
-        mounts: Sequence[tuple[str, str]] = ()) -> Result:
+        mounts: Sequence[tuple[str, str]] = (), env: Sequence[tuple[str, str]] = ()) -> Result:
     """Run a preinstalled tool in a fresh network/PID/mount namespace, failing closed.
 
     The read-only mounts and per-process rlimits do not establish aggregate cgroup limits.
@@ -94,6 +94,7 @@ def run(argv: Sequence[str], workspace: Path, *, limits: Limits = Limits(),
            '--ro-bind', '/usr', '/usr', '--symlink', 'usr/bin', '/bin',
            '--symlink', 'usr/lib', '/lib', '--symlink', 'usr/lib64', '/lib64',
            '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp',
+           *[item for key, value in env for item in ('--setenv', key, value)],
            '--ro-bind', str(workspace), '/work', *binds, '--chdir', '/work', '--',
            '/usr/bin/prlimit', f'--cpu={limits.cpu_seconds}:{limits.cpu_seconds}',
            *([f'--as={limits.address_bytes}:{limits.address_bytes}'] if limits.address_bytes else []),

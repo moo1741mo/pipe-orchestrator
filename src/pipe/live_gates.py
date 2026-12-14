@@ -34,6 +34,8 @@ class GateSpec:
     # Read-only binds beyond the workspace, as (host source, in-sandbox target). A rendered gate's
     # toolchain is too large to travel as plan bytes, so it is mounted and pinned by the tool string.
     mounts: tuple[tuple[str, str], ...] = ()
+    # Variables the gate needs inside the sandbox, which starts with an empty environment.
+    env: tuple[tuple[str, str], ...] = ()
 
 
 @dataclass(frozen=True)
@@ -112,7 +114,8 @@ def _prepare(conn: psycopg.Connection, stage_key: str,
         'gates': [{'definition': definition, 'argv': spec.argv, 'tool': spec.tool_version,
                    'diagnosis_codes': sorted(spec.diagnosis_codes), 'limits': asdict(spec.limits),
                    'entrypoint': spec.entrypoint,
-                   'mounts': [{'source': source, 'target': target} for source, target in spec.mounts]}
+                   'mounts': [{'source': source, 'target': target} for source, target in spec.mounts],
+                   'env': [{'name': name, 'value': value} for name, value in spec.env]}
                   for definition, spec in sorted(zip(definitions, plan.specs, strict=True),
                                                   key=lambda pair: pair[1].gate_id)],
     }
@@ -186,7 +189,7 @@ def record(conn: psycopg.Connection, store: ArtifactStore, *, stage_key: str, at
                     gate_execution.record(conn, store, attempt_id=attempt_id, gate_def=definition,
                                           argv=spec.argv, workspace=workspace, source_tree_hash=source_tree_hash,
                                           tool_version=spec.tool_version, diagnosis_codes=spec.diagnosis_codes,
-                                          limits=spec.limits, mounts=spec.mounts,
+                                          limits=spec.limits, mounts=spec.mounts, env=spec.env,
                                           manifest_sha256=plan.manifest_sha256,
                                           resolved_entrypoint=_mounted(spec.entrypoint),
                                           runtime_argv=list(spec.argv) if plan.manifest_sha256 else None)

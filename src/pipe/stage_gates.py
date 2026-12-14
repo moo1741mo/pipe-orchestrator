@@ -24,7 +24,8 @@ def declared_gates(stage_key: str) -> list[dict[str, Any]]:
 
 
 def _declared_runtime(gate: dict[str, Any],
-                      tool_version: str) -> tuple[gate_sandbox.Limits, tuple[tuple[str, str], ...], str]:
+                      tool_version: str) -> tuple[gate_sandbox.Limits, tuple[tuple[str, str], ...], str,
+                                                  tuple[tuple[str, str], ...]]:
     """The limits, mounts and tool string a catalogue entry declares for its own gate.
 
     A rendered gate declares a toolchain, and then its tool string is read from the installed tree rather
@@ -39,8 +40,8 @@ def _declared_runtime(gate: dict[str, Any],
         raise ValueError(f'{gate["id"]}: limits name {unknown} which the sandbox does not implement')
     limits = gate_sandbox.Limits(**declared) if declared else gate_sandbox.Limits()
     if not gate.get('toolchain'):
-        return limits, (), tool_version
-    return limits, toolchain.mounts(), toolchain.describe()
+        return limits, (), tool_version, ()
+    return limits, toolchain.mounts(), toolchain.describe(), toolchain.env()
 
 
 def plan_for_stage(stage_key: str, artifacts: Mapping[str, bytes], *,
@@ -54,7 +55,7 @@ def plan_for_stage(stage_key: str, artifacts: Mapping[str, bytes], *,
         argv = tuple(gate['command'])
         if not argv or not argv[0].startswith('/usr/bin/'):
             raise ValueError(f'{gate["id"]}: declared command must start with a preinstalled /usr/bin tool')
-        spec_limits, spec_mounts, spec_tool_version = _declared_runtime(gate, tool_version)
+        spec_limits, spec_mounts, spec_tool_version, spec_env = _declared_runtime(gate, tool_version)
         for argument in argv:
             if not argument.startswith('/work/'):
                 continue
@@ -77,7 +78,7 @@ def plan_for_stage(stage_key: str, artifacts: Mapping[str, bytes], *,
                                  f'supplied artifact, so the gate could not read its input')
             files[relative] = source.read_bytes()
         specs.append(live_gates.GateSpec(gate['id'], gate['version'], argv, spec_tool_version,
-                                         limits=spec_limits, mounts=spec_mounts))
+                                         limits=spec_limits, mounts=spec_mounts, env=spec_env))
     if not specs:
         raise ValueError(f'{stage_key}: no gate in the catalogue declares a command')
     expected = tuple((spec.gate_id, spec.version) for spec in specs)
