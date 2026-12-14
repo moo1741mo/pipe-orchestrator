@@ -68,6 +68,14 @@ CASES = {
                     PLANTS / 'clean/prd.json', []),
     'g1-10-plant': ('gates/g1_10_standard_requirements.py', ['--prd', '/work/prd.json'],
                     PLANTS / 'g1_10_no_deletion/prd.json', []),
+    'g2-09-clean': ('gates/g2_09_html_hygiene.py', ['--root', '/work/design/screens'],
+                    ROOT / 'design/screens/orders-list.html', ['design/screens'],
+                    'design/screens/orders-list.html'),
+    'g2-09-plant': ('gates/g2_09_html_hygiene.py',
+                    ['--root', '/work/fixtures/m4/design/external_script/screens'],
+                    ROOT / 'design/screens/orders-list.html',
+                    ['fixtures/m4/design/external_script/screens'],
+                    'design/screens/orders-list.html'),
     'g2-07-clean': ('gates/g2_07_state_manifest.py',
                     ['--screens', '/work/design/screens.json', '--root', '/work/design/screens'],
                     ROOT / 'design/screens.json', ['design/screens.json', 'design/screens'],
@@ -114,6 +122,7 @@ def run(producer: str, extra: list[str], prd: bytes, repo_files: list[str],
                 continue
             (workspace / relative).parent.mkdir(parents=True, exist_ok=True)
             shutil.copyfile(ROOT / relative, workspace / relative)
+        (workspace / input_name).parent.mkdir(parents=True, exist_ok=True)
         (workspace / input_name).write_bytes(prd)
         argv = ['/usr/bin/python3', '-I', '-B', f'/work/{producer}', *extra]
         result = gate_sandbox.run(argv, workspace)

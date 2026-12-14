@@ -964,11 +964,21 @@
     {
       "blocking": true,
       "blocking_raw": "Yes",
+      "command": [
+        "/usr/bin/python3",
+        "-I",
+        "-B",
+        "/work/gates/g2_09_html_hygiene.py",
+        "--root",
+        "/work/design/screens"
+      ],
       "id": "G2-09",
       "name": "HTML hygiene",
+      "parser": "json",
       "rule": "html-validate passes; no external network requests; no placeholder text such as lorem ipsum",
       "stage_key": "design",
-      "version": 1
+      "version": 2,
+      "version_reason": "M4: the placeholder is replaced by the real producer. v1 named html-validate, which is not in this image; v2 names the sandboxed producer that refuses an external reference, placeholder text and unbalanced tags in the files as written, and says in its docstring that it is not a full HTML validator rather than borrowing the tool name for a different check."
     },
     {
       "blocking": true,

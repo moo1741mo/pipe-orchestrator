@@ -21,8 +21,14 @@ PLANT_SPECS: dict[str, dict] = {
     # defect the row names. The token mutation below is the G2-03 plant.
     # The G2-07 plant: the orders screen stops rendering its error state while the manifest still
     # declares it, which is the "declared but not rendered" defect the row names.
-    'screen_no_error': {'screen_drop': {'screen': 'orders-list',
-                                        'matching': 'data-screen-state="error"'}},
+    'screen_no_error': {'screen_replace': {'screen': 'orders-list',
+                                           'needle': 'data-screen-state="error"',
+                                           'value': 'data-section="error"'}},
+    # The G2-09 plant: an external script in a screen, which is invisible in a screenshot and obvious in
+    # the bytes, so a gate that passes it is reading a rendered page rather than the file.
+    'external_script': {'screen_insert': {'screen': 'orders-list',
+                                          'needle': '</main>',
+                                          'value': '  <script src="https://cdn.example.com/widget.js"></script>\n  </main>'}},
     'token_literal': {'screen_insert': {'screen': 'orders-list',
                                         'needle': '<h1 class="page-title">Orders</h1>',
                                         'value': '<style>.page-title { color: #1a73e8; }</style>\n    '
@@ -39,6 +45,15 @@ def _copy_screens(target: Path) -> None:
     destination.mkdir(parents=True, exist_ok=True)
     for source in sorted((ROOT / 'design/screens').glob('*.html')):
         (destination / source.name).write_bytes(source.read_bytes())
+
+
+def derive_screen_replace(spec: dict) -> str:
+    screen = ROOT / 'design/screens' / f'{spec["screen_replace"]["screen"]}.html'
+    text = screen.read_text(encoding='utf-8')
+    needle = spec['screen_replace']['needle']
+    if text.count(needle) != 1:
+        raise SystemExit(f'{screen}: expected exactly one {needle!r}, found {text.count(needle)}')
+    return text.replace(needle, spec['screen_replace']['value'])
 
 
 def derive_screen_drop(spec: dict) -> str:
@@ -79,6 +94,12 @@ def main() -> None:
     for plant, spec in PLANT_SPECS.items():
         target = DESIGN / plant
         target.mkdir(parents=True, exist_ok=True)
+        if 'screen_replace' in spec:
+            screen = spec['screen_replace']['screen']
+            _copy_screens(target)
+            (target / 'screens' / f'{screen}.html').write_text(derive_screen_replace(spec), encoding='utf-8')
+            print(f'wrote {target / "screens" / (screen + ".html")} from design/screens ({spec})')
+            continue
         if 'screen_drop' in spec:
             screen = spec['screen_drop']['screen']
             _copy_screens(target)
