@@ -1,4 +1,4 @@
-# M4 gate definitions, v1.8
+# M4 gate definitions, v1.9
 
 Reviewer-issued definition of the rows M4 is certified against. Issued 13 December 2026.
 
@@ -19,6 +19,8 @@ v1.6 adds two things the builder's own trace made necessary. The first is that a
 v1.7 names the layer at which a missing critic report is refused, after the builder found that no stage produced a critic report at all. Absence is refused by plan assembly before the gate runs, and the refusal is recorded against the stage with the missing input named. A report that is present but malformed stays an error at the gate. Both are non-pass; the difference is which layer says so.
 
 v1.8 corrects a condition I wrote in v1.3 and could not defend once it was measured. That condition required the four rendered gates to carry an address-space limit, with the measured reason the defaults cannot host a browser launch. Address space means RLIMIT_AS, and the builder measured that no value of it hosts a browser: the table is in the condition now. The word was mine and it was wrong, so the condition is corrected rather than left standing as a requirement that cannot be met, because a condition nobody can satisfy does not make a gate stricter, it makes the row unfalsifiable. The three limit terms are now named separately, the memory bound is the one that exists with its gaps stated, and the CPU limit is recorded as a measurement rather than as the enforcement, since it is per process and cannot bound a browser. Nothing else changes: the nine rows, their claims, artifacts, refusal shapes, non-coverage and empty-pass boundaries are as they were, apart from one added sentence on limits blocks in M4-G2-RULES.
+
+v1.9 adds one sentence to the empty-pass boundary of M4-DESIGN-SYSTEM, and it comes from a measurement rather than a reading. The design system declares a focus state for four components and a focus.ring token with two contrast pairs behind it, and the stylesheet implements that state only as [data-state="focus"], which is markup the specimens carry. A real tab-through on the clean screens found the browser's own outline, auto 1px, and not the system's 3px solid ring, so the manifest check passed while the token was used by nothing a user receives. The boundary as written caught the version of that failure where a state is declared and never rendered, and missed the version where it is rendered as a specimen and never implemented for the interaction. The sentence now names that version. It adds no new work to the design stage: the ring is already declared, the width and offset are already in the generator, and what changes is that the row can no longer pass while the state exists only in a picture. Pointer-driven states that are specimen-only are recorded in those terms rather than fixed here, because accessibility is the promise this row carries and hover styling is a design-quality question for a later round.
 
 Nothing here adds scope to the milestone. Every row names something the plan already promises, and where I could not read a promised detail the row says so instead of inventing it.
 
@@ -131,7 +133,7 @@ Refusal shape: a token pair below threshold is refused at the point of use, nami
 
 Does not cover: taste, hierarchy or brand. Those are review judgements at stage 2, not gate results.
 
-Empty-pass boundary: a contrast table that lists pairs without computed ratios is a claim, not evidence. So is a component set whose "states" are declared in a manifest that nothing checks against the rendered component.
+Empty-pass boundary: a contrast table that lists pairs without computed ratios is a claim, not evidence. So is a component set whose "states" are declared in a manifest that nothing checks against the rendered component. And so is a state the stylesheet implements only for the specimen's data-state attribute, where the user's own interaction with the same component produces nothing: a specimen that demonstrates a state the component does not have is a picture of the state, not the state. For the states accessibility depends on, focus first among them, the evidence is the interaction and not the specimen. Where a declared state is specimen-only and pointer-driven, hover and active for example, the record says so in those terms and does not count it as live.
 
 ### M4-G2-RULES
 
