@@ -13,7 +13,7 @@ from pathlib import Path
 
 import pytest
 
-from pipe import artifacts, gate_plans, projects, stage_gates
+from pipe import artifacts, attempts, db, gate_plans, projects, registry, stage_gates
 
 ROOT = Path(__file__).resolve().parents[1]
 CONTROL_PRD = (ROOT / 'fixtures/m4/plants/clean/prd.json').read_bytes()
@@ -68,6 +68,42 @@ def test_the_read_is_scoped_to_the_project(conn, store, project, monkeypatch):
     with pytest.raises(gate_plans.PlanRefused, match='belongs to another project'):
         gate_plans.plan_for_attempt(conn, store, stage, tool_version=TOOL)
 
+
+
+def _write_a_finished_requirements_artifact(conn, store, target):
+    """One real artifact version from a finished attempt, so the rows below come from the real query."""
+    stage = projects.stage_row(conn, target['id'], 'requirements')
+    pin = registry.model_pin(conn, 'requirements', 'author')
+    assert pin is not None
+    attempt, _ = attempts.get_or_create(
+        conn, stage=stage, kind='author', inner_index=0, pin=pin,
+        prompt_hash='fixture', input_bundle_hash=f'fixture-{target["id"]}', input_version_ids=[])
+    db.x(conn, "UPDATE attempt SET status = 'ok', serving_model_id = %s, serving_provider_id = %s, "
+               "serving_transport = 'stub' WHERE id = %s",
+         (pin['model_id'], pin['provider_id'], attempt['id']))
+    artifacts.create_version(conn, store, project_id=target['id'],
+                             logical_name='requirements/prd.json', content='{"fixture": true}',
+                             attempt_id=attempt['id'])
+
+
+def test_the_cross_project_guard_reads_a_row_the_query_actually_returns(conn, store, project):
+    """The refusal test supplies its own row; this one takes its rows from the query the guard runs on.
+
+    A planted row can carry a field the production query never returns, and project_id was exactly that:
+    the refusal test passed while the real query would have raised KeyError instead of refusing. So the
+    row here is written the way production writes one, read back through artifacts.latest_project_versions,
+    and asserted to carry its project and to serve nothing from the other project.
+    """
+    other = projects.create_project(conn, name='another-project-real-rows', data_class='synthetic',
+                                    frontend_pack_id='frontend-react', backend_pack_id='backend-node')
+    _write_a_finished_requirements_artifact(conn, store, project)
+    _write_a_finished_requirements_artifact(conn, store, other)
+
+    rows = artifacts.latest_project_versions(conn, project['id'])
+    assert rows, 'the real query returned nothing, so this test would prove nothing about the guard'
+    assert {row['logical_name'] for row in rows} == {'requirements/prd.json'}
+    assert {row['project_id'] for row in rows} == {project['id']}
+    assert all(row['content_hash'] and row['storage_ref'] for row in rows)
 
 def test_a_duplicate_logical_name_is_refused_rather_than_resolved_by_order(conn, store, project,
                                                                          monkeypatch):
