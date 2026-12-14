@@ -345,3 +345,17 @@ rendered gates were at catalogue version 2 and the other design gates at version
 the five static gates having reached 2 before the last golden was made. That also gives the better account of the
 stale golden: it was stale against a bump of four inside a set that had already been bumped once, which is why
 four cells moved rather than nine.
+
+## The battery record's acceptance rule
+
+The checklist gate that requires a committed battery record could not be satisfied on any fresh tree: the record
+can only be committed after the battery runs, and committing it moves the tree, so a record whose measured tree
+equals the tree under test cannot exist on that tree. The reviewer's ruling of 14 December 2026 is committed
+verbatim at `docs/00-m0-decisions/17-checklist-battery-record-acceptance-2026-12-14.md`, 20 lines, 3,821 bytes,
+sha256 e989bdeb6b01fd908e9a63f2effbeeff6cd5437bdd94e9ff00ff5aa2c4a85e87, and it is the authority for what that gate
+accepts. Revision 1 of the ruling, sha256 3047588ceb89fdd63feffded5c10397ac46d47a6c73480a36bebe811febd2b32, was
+superseded before either was committed, because clause 4 did not yet say that the manifest lists the record's own
+path; revision 2 says it, so the checker implements clause 3 literally rather than special-casing the record.
+
+It is not in `docs/m4/01-gate-definitions.md`, which is scoped to the nine M4 rows and is the wrong home for an M1
+gate's acceptance rule. The M3 scope receipt stays pinned to `37026ce` and does not acquire the exception.
