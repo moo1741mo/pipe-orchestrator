@@ -14,15 +14,14 @@ from __future__ import annotations
 
 import hashlib
 import json
-import subprocess
 from pathlib import Path
 
 from . import paths
 
-DIRECTORY = 'var/toolchain'
+DIRECTORY = 'toolchain'
 TARGET = '/toolchain'
 LOCK = 'package-lock.json'
-NODE = '/usr/bin/node'
+VERSION_FILE = 'node-version.txt'
 PACKAGES = ('playwright', 'axe-core', 'html-validate')
 
 
@@ -71,12 +70,21 @@ def _chromium() -> tuple[str, str]:
 
 
 def node_version() -> str:
-    if not Path(NODE).is_file():
-        raise ToolchainUnavailable(f'{NODE} is missing, so the interpreter the gate runs on is unknown')
-    out = subprocess.run([NODE, '--version'], capture_output=True, text=True, timeout=30)
-    if out.returncode != 0 or not out.stdout.strip():
-        raise ToolchainUnavailable(f'{NODE} --version failed: {out.stderr.strip()[:200]}')
-    return out.stdout.strip().lstrip('v')
+    """The interpreter version the install step measured, written where the install ran.
+
+    The lock pins playwright, axe-core and html-validate; it does not pin node, so a version read from the
+    lock would be a declaration about a runtime nothing checked. This reads the file the installing step
+    wrote by running the binary, so the tool string cites a measurement. When the file is absent the gate
+    has no version to name and this raises rather than falling back to metadata.
+    """
+    path = root() / VERSION_FILE
+    if not path.is_file():
+        raise ToolchainUnavailable(
+            f'{DIRECTORY}/{VERSION_FILE} is missing, so the interpreter version the install measured is unknown')
+    measured = path.read_text().strip()
+    if not measured:
+        raise ToolchainUnavailable(f'{DIRECTORY}/{VERSION_FILE} is empty, so it records no version')
+    return measured.lstrip('v')
 
 
 def describe() -> str:

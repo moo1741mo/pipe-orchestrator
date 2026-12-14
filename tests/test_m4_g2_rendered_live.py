@@ -129,3 +129,33 @@ def test_a_red_rendered_gate_cannot_be_reviewed_through(conn, store, project, tm
     stage = projects.stage_row(conn, project['id'], 'design')
     with pytest.raises(state.TransitionRefused, match='blocking gates did not pass'):
         review.record_review(conn, store, stage, verdict='pass', defects=[])
+
+
+def test_the_install_step_records_the_node_version_it_ran():
+    """The tool string cites a measurement, so the step that installs has to write it down.
+
+    The lock pins playwright, axe-core and html-validate; it does not pin node. A version read from metadata
+    would be a declaration about a runtime nothing checked, so the version comes from the binary and from the
+    same step that installs, which is the only step that can run it.
+    """
+    workflow = (ROOT / '.github/workflows/ci.yml').read_text()
+    steps = workflow.split('      - name: ')
+    install = [step for step in steps if 'npm ci --prefix toolchain' in step]
+    assert len(install) == 1, f'the workflow has {len(install)} toolchain install steps, expected exactly one'
+    assert '/usr/bin/node --version > toolchain/node-version.txt' in install[0], (
+        'the install step does not record the node version it ran, so the rendered rows would cite a version '
+        'nothing measured')
+
+
+def test_describe_refuses_rather_than_guessing_when_no_version_was_measured(tmp_path, monkeypatch):
+    """No version file is a refusal, not a fallback: a version nobody measured cannot be cited."""
+    copy = tmp_path / 'toolchain'
+    (copy / 'node_modules/playwright-core').mkdir(parents=True)
+    (copy / 'package-lock.json').write_bytes(toolchain.lock_path().read_bytes())
+    (copy / 'node_modules/playwright-core/browsers.json').write_bytes(
+        (toolchain.root() / 'node_modules/playwright-core/browsers.json').read_bytes())
+    monkeypatch.setattr(toolchain, 'root', lambda: copy)
+    with pytest.raises(toolchain.ToolchainUnavailable, match=r'node-version\.txt'):
+        toolchain.describe()
+    (copy / 'node-version.txt').write_text('v99.1.2\n')
+    assert toolchain.describe().startswith('node 99.1.2;'), 'describe() did not read the recorded version'

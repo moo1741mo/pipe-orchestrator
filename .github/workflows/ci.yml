@@ -392,8 +392,12 @@ jobs:
         # The four rendered gates need node, playwright and a browser. The install happens here, where the
         # network exists; the run happens inside the sandbox with no network, which is what the row claims.
         run: |
-          npm ci --prefix var/toolchain --no-audit --no-fund
-          PLAYWRIGHT_BROWSERS_PATH=0 npx --prefix var/toolchain playwright install chromium
+          npm ci --prefix toolchain --no-audit --no-fund
+          PLAYWRIGHT_BROWSERS_PATH=0 npx --prefix toolchain playwright install chromium
+          # The lock pins the packages but not node, so the version the gate reports is the one this
+          # step measured from the binary. describe() reads this file and refuses when it is absent, so
+          # a skipped install fails closed rather than citing a version nothing checked.
+          /usr/bin/node --version > toolchain/node-version.txt
 
       - name: lift the AppArmor restriction on unprivileged user namespaces
         # Copied from the canary job above, which needs it for its network namespace. The two

@@ -216,7 +216,7 @@
  "toolchain": "node 22.23.5; playwright 1.66.0; chromium 160.0.8195.19 (playwright build 1259); axe-core 4.14.1; html-validate 11.29.0; lock sha256 0dbd3452774640ba22c5dde69ff7d32d1890b7bb1dce5bab8600863eb15dcf31",
  "toolchain_mount": [
   {
-   "source": "/home/sandbox/pipe-orchestrator/var/toolchain",
+   "source": "toolchain",
    "target": "/toolchain"
   }
  ],
@@ -255,5 +255,13 @@
    "equal": true,
    "note": "the cgroup shmem counter equals the kernel-wide Shmem total in /proc/meminfo exactly, so the figure is not this sandbox's shared memory: it is every tmpfs page in the machine, including mount namespaces this process cannot see. The tmpfs mounts visible here account for 9,699,328 of those bytes."
   }
- }
+ },
+ "corrections": [
+  {
+   "at": "2026-12-14T11:33+02:00",
+   "what": "the toolchain directory moved from var/toolchain to toolchain, and the mount source recorded here was rewritten to name the new path",
+   "why": "the pin was inside a directory whose name means generated output, which is how it came to be ignored and therefore absent from the repository; a plain tracked directory is checkable at a glance",
+   "unchanged": "the measurement itself: same kernel, same node version, same lock sha256, same limits and the same rows"
+  }
+ ]
 }
