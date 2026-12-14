@@ -23,8 +23,8 @@
    "first": null
   },
   "G2-04": {
-   "findings": 1,
-   "first": "horizontal overflow: the element is 600px wide and its right edge sits 264px past the 360px viewport, so its content is cut off or forces a "
+   "findings": 3,
+   "first": "the document is 1584px wide in a 360px viewport (1224px of horizontal overflow); widest element html at 360px"
   },
   "G2-05": {
    "findings": 0,

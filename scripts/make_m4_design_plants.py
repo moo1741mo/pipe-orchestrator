@@ -59,9 +59,13 @@ PLANT_SPECS: dict[str, dict] = {
   </main>'''}},
     # The G2-04 plant: one block wider than the 360px viewport, which is horizontal overflow and nothing
     # else. The width is a layout value, not a colour, so the token lint is unaffected.
+    # The G2-04 plant: one unbroken token wider than the 360px viewport, which is horizontal extent
+    # and nothing else. The first version of this plant used an inline style attribute and tripped the
+    # token lint as well, because an inline style is exactly what that gate refuses; a plant that
+    # mutates two properties is not evidence about either of them.
     'overflow_360': {'screen_insert': {
         'screen': 'orders-list', 'needle': '</main>',
-        'value': '  <div class="summary-strip" style="width: 600px"></div>\n  </main>'}},
+        'value': '  <p class="summary-note">' + 'REF' * 60 + '</p>\n  </main>'}},
     'token_literal': {'screen_insert': {'screen': 'orders-list',
                                         'needle': '<h1 class="page-title">Orders</h1>',
                                         'value': '<style>.page-title { color: #1a73e8; }</style>\n    '
