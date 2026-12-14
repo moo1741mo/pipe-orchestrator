@@ -1,4 +1,4 @@
-# M4 gate definitions, v1.4
+# M4 gate definitions, v1.5
 
 Reviewer-issued definition of the rows M4 is certified against. Issued 13 December 2026.
 
@@ -11,6 +11,8 @@ v1.2 adds what Appendix A actually says, now that its text has been read rather 
 v1.3 records three rulings that came out of the builder's gate-by-gate plan. The four G2 gates that need a rendering engine are certified under a pinned toolchain with their own recorded limits, on conditions set out in M4-G2-RULES and in Environment declarations. The sample batch is the 23 requests that exist, with the plan's 20 as a floor and a stated denominator. And the critic's model half is recorded as unproven under the stub, because M4 proves the gate and not the model. v1.3 also adds the receipt rule for the implemented-against-placeholder split.
 
 v1.4 changes one paragraph and nothing else. The closing note on Appendix C and D still said, from v1.2, that they belong in the bundle as referenced material, which contradicted Receipts item 3 in the same document. It now states the commitment with both line ranges and hashes, and keeps the part that was true and worth keeping: no row is defined on their content, but their presence is a condition of M4-PROMPT-BINDING being claimable. A reader who diffs v1.3 against v1.4 should see that paragraph and no other change.
+
+v1.5 rules on how G1-11 is wired, after the builder found that no critic report exists anywhere in the pipeline as an artifact. The gate reads a report, which is the catalogue's own rule text rather than a choice made now; what needed settling was provenance, and the conditions are that the report is a first-class artifact authored by the critic role with its model id and hash, that its absence or malformation is a refusal or an error and never a pass, and that the checks-ran line is required. The section is in M4-G1-RULES.
 
 Nothing here adds scope to the milestone. Every row names something the plan already promises, and where I could not read a promised detail the row says so instead of inventing it.
 
@@ -60,7 +62,7 @@ Empty-pass boundary: a schema that accepts an empty object, or whose required li
 
 Claim: the author, critic, repair and intake prompts are the four skeletons of Appendix A, versioned, and each stage 1 attempt records which versions produced it, with the critic running on a different model family from the author.
 
-Artifact: the four prompt artifacts with stable identifiers and hashes; the attempt record for each sample request naming the author prompt hash, the critic prompt hash and the two model families; and the critic report present in the G1 bundle in A.2's output shape.
+Artifact: the four prompt artifacts with stable identifiers and hashes; the attempt record for each sample request naming the author prompt hash, the critic prompt hash and the two model families; and the critic report present in the G1 bundle in A.2's output shape, authored by the critic role with the critic's model id on it rather than filed under the author's files, with the attempt binding the gate result to the report's hash.
 
 The four skeletons, from Appendix A at lines 1354 to 1477, 124 lines, SHA-256 3190f244a36797245c7eae1d1aba1d7dd82c30a50ae855ef20b955b93d2f8ce6:
 - A.1 author prompt, whose output schema is files, checklist, assumptions, asks and contract_issues, and whose checklist items each carry a status of done, not_applicable or not_done plus evidence of file:line, test name or rule id, with a reason where the status is not done and no item left blank.
@@ -94,6 +96,24 @@ Does not cover: PRD quality beyond the five planted classes. A sixth class of ba
 Empty-pass boundary: five failures with no clean pass is a gate that rejects everything, and it fails this row. A failure that names no component, or names a component whose stated rule does not correspond to the planted defect, also fails. This is the control that M3-CERT-DEFECTS established and it carries over.
 
 What this row does not prove about the critic, stated here rather than discovered at review. No provider call is permitted in M4, so the critic runs on the stub model. The contradiction plant therefore proves the gate: that a blocker-severity critic item naming both story ids is refused and that the refusal quotes both. It does not prove that a model finds a semantic contradiction, and the record says so where a reader will meet it. The same applies to A.2's different-model-family control: with two stub families it is satisfied structurally, and it becomes a substantive check only when a real provider model authors and a different family criticises. The contradiction plant is re-run as a model test at the first milestone where that happens, and until then the model half is recorded as unproven rather than implied by a green gate.
+
+How G1-11 is wired, ruled after the builder found that no critic report exists as an artifact today.
+
+The gate reads a report. That is not a choice being made now: the catalogue's rule text for G1-11 is "Structured critic report; any blocker-severity item blocks", and section 4.6 lists the critic report among the components of G1's raw output. The alternative, a linter judging contradictions directly, is the rule invented to fill a gap that this document already rules out.
+
+So the work is provenance, and these are the conditions.
+
+1. The critic report is a first-class stage artifact authored by the critic role, carrying the critic's model id, its own hash, and A.2's output shape: defects with id, severity, location, defect, why_it_matters, required_fix and verification, plus unverifiable_items and gate_gap_suggestions. It is not filed under the author's files, because a report attributed to its author is a false record. The attempt record binds the gate result to the report's hash, so a gate result names the report it judged rather than the file that happened to be on disk.
+
+2. Absence is never a pass. A missing report is refused, and a report that does not validate against A.2's shape is an error rather than a pass. A malformed report is indistinguishable from a clean one to a reader, and the gate must not resolve that ambiguity in the direction of green.
+
+3. A blocker refuses whatever its subject. Where a blocker's location cites more than one story id, the refusal names every id it cites, and each cited id must resolve to a story in the PRD. A blocker citing an id that does not exist is an error about the report rather than a finding about the PRD, because otherwise the "names both ids" requirement can be satisfied with invented ids.
+
+4. A clean report is an empty defects list plus the line naming the checks it ran, as Appendix A.2 requires, and a clean report without that line fails. I am also requiring the checks-ran line on reports that carry defects, which is stricter than Appendix A's letter. The reason is that one line is what distinguishes a critic that looked from one that returned what it was primed to return. If that is too strict for the builder's liking, the fallback is Appendix A's letter, with the line enforced only on the clean case, and the record then says so instead of leaving it ambiguous.
+
+5. First-class beyond M4: yes. A.2's output is a product of the pipeline at every stage, and section 4.6 pastes it in every stage's bundle, so the shape is set here rather than retrofitted at M5. Later stages adopt the same artifact when they are built; M4's obligation is the shape and the instances for stages 1 and 2.
+
+6. The model half stays unproven under the stub, as the paragraph above says. The artifact carries the critic's model id precisely so that when a real provider runs, the same row can be re-read without changing its shape.
 
 ### M4-DESIGN-SYSTEM
 

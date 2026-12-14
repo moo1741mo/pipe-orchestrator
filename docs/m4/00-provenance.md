@@ -5,7 +5,7 @@ document without trusting this file: the hash is of the committed file.
 
 | File | Origin | Lines | Bytes | SHA-256 |
 | --- | --- | --- | --- | --- |
-| `docs/m4/01-gate-definitions.md` | reviewer-issued v1.4, supersedes v1.0, v1.2 and v1.3 entirely | 219 | 26,709 | `c28a366a386f580c461631ad8cf1963af687b264c1f54d20df3267b3905b511d` |
+| `docs/m4/01-gate-definitions.md` | reviewer-issued v1.5, supersedes v1.0, v1.2, v1.3 and v1.4 entirely | 239 | 30,307 | `f766ca56669d37bc4e645956ac8cc2450c85879cdc96bc345052e64d5fa7ad4a` |
 | `docs/m4/03-appendix-c-checklist.md` | `docs/reference/pipeline-build-plan.txt` lines 3244-3459 at `37026ce`, ending where Appendix D begins at 3460 | 216 | 9,513 | `46e8d75dae6c77cf500e5ae14cac329741c29f99490d6252b2f775913f95183a` |
 | `docs/m4/04-appendix-d-known-mistakes.md` | `docs/reference/pipeline-build-plan.txt` lines 3460-3496 at `37026ce`, ending where Appendix E begins at 3497 | 37 | 4,274 | `a9958657c3a220dba3114c05016b967c0fe18c86b25e9e99318a7442d4eaa831` |
 
@@ -24,8 +24,15 @@ declarations and the receipts, and carried a contradiction of its own on Appendi
 receipts section said they are committed as M4 artifacts, while the closing note still said they are
 bundle attachments only. v1.4 (219 lines, 26,709 bytes,
 `c28a366a386f580c461631ad8cf1963af687b264c1f54d20df3267b3905b511d`) resolves that in favour of the
-receipts section and is the canonical file. Each version was committed verbatim and superseded in a
-separate commit, never merged.
+receipts section and is the canonical file. v1.5 (239 lines, 30,307 bytes,
+`f766ca56669d37bc4e645956ac8cc2450c85879cdc96bc345052e64d5fa7ad4a`) settles G1-11: it rules that the
+gate reads a critic report and that the report becomes a first-class stage artifact authored by the
+critic role, adds the six conditions that go with it (absence is never a pass, a malformed report is an
+error rather than a pass, a blocker refuses whatever its subject, every cited story id must resolve, the
+report carries the critic's model id and its own hash with the attempt record binding the gate result to
+that hash, and the checks-ran line is required on every report), and states that requiring the line on
+every report is stricter than Appendix A's letter, with the reason. Each version was committed verbatim
+and superseded in a separate commit, never merged; v1.5 replaced v1.4 in one commit, unedited.
 
 Appendix C and D are committed as M4 artifacts at `docs/m4/03-appendix-c-checklist.md` and
 `docs/m4/04-appendix-d-known-mistakes.md`, and their presence in the tree is a stated condition of
