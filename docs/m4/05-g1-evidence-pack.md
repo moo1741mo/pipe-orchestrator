@@ -1,0 +1,180 @@
+# M4 G1 evidence pack
+
+What this is: the reviewer-facing evidence for the G1 rows of M4-G1-RULES, one row per declared gate,
+each pointing at the producer, the plant that proves it refuses, the control that proves it can pass,
+the captured output, and the live test that ties them together through the dispatcher.
+
+Branch `m4-plan`. The tree this pack describes is `a474d1f` as of writing, and the run it cites is
+named in section 4. Nothing here is a claim about `main`, which is untouched at `e1b4a81`.
+
+## 1. The count, and where it comes from
+
+Ten gates are declared for the requirements stage, printed from one command rather than recalled:
+
+```
+PYTHONPATH=src python3 -c "import sys; sys.path.insert(0,'src'); from pipe import stage_gates; \
+ids=[g['id'] for g in stage_gates.declared_gates('requirements')]; print(ids, len(ids))"
+['G1-01', 'G1-02', 'G1-03', 'G1-04', 'G1-05', 'G1-06', 'G1-07', 'G1-08', 'G1-09', 'G1-10'] 10
+```
+
+"Declared" means the catalogue entry carries a `command`. Every one of the ten is at version 2, and
+each version's `version_reason` says what v1 was: the placeholder string `pipe-gate <id> --stage
+requirements`, which no executable ever provided. So the ten are not ten additions to a working set;
+they are the ten placeholders replaced by real producers, one row at a time.
+
+G1-11 is the eleventh component in the definition and it is not declared. Section 7 says why.
+
+## 2. The rows, as built
+
+Each row: the claim the definition makes, the producer that enforces it, the plant derived from the
+control by one declared mutation, the control that must pass, and the live test that runs the pair
+through `runner.run_stage` and asserts that the plant trips that gate and no other.
+
+| Gate | Claim | Producer | Plant (derived) | Captures | Live test |
+| --- | --- | --- | --- | --- | --- |
+| G1-01 | the PRD conforms to the schema | `gates/g1_01_prd_schema.py` | `g1_01_missing_section` (removes `risks`) | clean, plant, malformed | `tests/test_m4_g1_01_live.py` |
+| G1-02 | every story has a Given/When/Then criterion | `gates/g1_02_testable_criteria.py` | `g1_02_untestable_criterion` | clean, plant | `tests/test_m4_g1_02_live.py` |
+| G1-03 | no unquantified vague term in a criterion | `gates/g1_03_vague_words.py` | `g1_03_vague_criterion` | clean, plant | `tests/test_m4_g1_03_live.py` |
+| G1-04 | every named NFR carries a number or a standard | `gates/g1_04_numeric_nfrs.py` | `g1_04_vague_nfr` | clean, plant | `tests/test_m4_g1_04_live.py` |
+| G1-05 | no open question; assumptions have owner and confirm-by | `gates/g1_05_open_questions.py` | `g1_05_unresolved_question` | clean, plant | `tests/test_m4_g1_05_live.py` |
+| G1-06 | stories, roles and the permission matrix cover each other | `gates/g1_06_role_coverage.py` | `g1_06_unknown_role` | clean, plant | `tests/test_m4_g1_06_live.py` |
+| G1-07 | every entity has a PII class and a retention rule | `gates/g1_07_data_inventory.py` | `g1_07_no_retention` | clean, plant | `tests/test_m4_g1_07_live.py` |
+| G1-08 | the chosen pair is certified and both packs are available | `gates/g1_08_req_stack.py` | `g1_08_unavailable_stack` | clean, plant | `tests/test_m4_g1_08_live.py` |
+| G1-09 | every feasibility flag is accepted, scoped out or rejected | `gates/g1_09_feasibility_decisions.py` | `g1_09_undecided_flag` | clean, plant | `tests/test_m4_g1_09_live.py` |
+| G1-10 | the five standard requirements are named | `gates/g1_10_standard_requirements.py` | `g1_10_no_deletion` | clean, plant | `tests/test_m4_g1_10_live.py` |
+
+Every plant is produced by `scripts/make_m4_plants.py` from the stage-1 control
+`fixtures/m4/plants/clean/prd.json`, which is byte-identical to `fixtures/stubs/requirements/files/prd.json`.
+So a green control is a statement about the artifact the pipeline produces, not about a fixture written
+to be green.
+
+Every capture in `docs/m4/evidence/` records the producer's own `argv`, its process exit code, its exact
+stdout bytes and its stderr, taken through `pipe.gate_sandbox.run`. Two numbers therefore appear in the
+evidence and they belong to different layers: the producer's exit code says whether the tool ran, and
+the recorded `gate_result`'s status and `exit_code` say what the gate decided, per
+`src/pipe/gate_execution.py:34-50` (findings with a clean process exit is `fail`, recorded code
+`native or 1`; an undeclared exit is `error`; a clean exit with no findings is `pass`). The table
+showing both numbers side by side is in `docs/m4/02-plan.md` under "Two exit numbers, and why they differ".
+
+Each row's own evidence section, with the refusal shape, the locations and the limits of the check, is in
+`docs/m4/02-plan.md` under "G1-0x evidence, as built".
+
+## 3. The three framings the reviewer asked to see explicitly
+
+**G1-01: the plant was superseded, and the history stays visible.** The first plant removed `roles`,
+which proved G1-01 until G1-06 existed and then tripped two components: a PRD with no roles section has
+no role coverage either, so the plant could no longer attribute its own failure. The plant moved to
+`risks`, a section the schema requires (`schemas/prd.schema.json`, `required`) and no other declared gate
+reads, so G1-01 is again the only component that can fire. The earlier roles-based plant is recorded in
+the G1-01 evidence section with that reasoning rather than removed, because a record showing only the
+current answer cannot be audited, and a reviewer who can see the plant that stopped working can tell a
+gate that was fixed from a plant that was moved. The gate itself did not change.
+
+**G1-07: the row named a field the artifact does not have.** The plan row said the plant would be "an
+entity with `pii_class` absent". The artifact's entities carry `name`, `pii` and `retention`
+(`schemas/prd.schema.json`), and there is no `pii_class` field anywhere in the PRD. So the row's wording
+against the artifact reads: `pii` is the PII class, a list whose empty value is the entity stating it
+holds no personal data, and `retention` is the retention rule. The gate reads those two fields. The plant
+blanks `retention` rather than removing `pii`, because the schema requires `pii`, so removing it would
+trip G1-01 as well and prove neither gate. The gate was not rewritten to pass; the row named a field that
+does not exist and the evidence says so.
+
+**G1-06: the control could not pass, and the artifact was corrected.** This needs no special framing
+because it is the same shape as G1-04, G1-05 and G1-10. The stub PRD's `permissions` matrix carried three
+rows for two roles and three entities, leaving five of the six (role, entity) pairs silent. The matrix is
+now six rows, one per pair, and the goldens were regenerated from it.
+
+## 4. The gates that found real defects before M4
+
+The question a reviewer actually asks is not whether the gates pass their plants, which is arranged, but
+whether they find anything when nobody arranged it. Four of the ten did, on artifacts that predate M4,
+and each was corrected at the artifact rather than at the gate:
+
+- **G1-04** found `nfrs.retention` reading "see data inventory": no number, no named standard, and a
+  pointer where a retention period belongs.
+- **G1-05** found an assumption carrying `"owner": "product"` and no `confirm_by`, so nothing obliged
+  anyone to confirm it by any date.
+- **G1-06** found the permissions matrix silent on five of six (role, entity) pairs.
+- **G1-10** found a PRD whose three non-goals covered none of the five standard requirements, and whose
+  stories mentioned none of them either: no auth, no audit trail, no deletion or export, no error
+  handling, no notifications, anywhere in the document.
+
+The other six found only what their plants were built to be found. That ratio is the strongest evidence
+in the milestone that these gates are not fitted to their plants, and it is the reason each correction is
+recorded with the gate that found it rather than quietly fixed.
+
+## 5. The named job, and the artifacts a reader can open
+
+The suite result this pack cites is the `fast gates (blocking)` job in `.github/workflows/ci.yml`
+(job at :367), which runs, in order: `python -m mypy src`; the inventory check; `python -m pytest
+--junitxml=ci-artifacts/fast-gates/junit.xml`; an upload of that JUnit report; the M4 capture step, which
+regenerates `docs/m4/evidence/` on the runner and fails if `git diff --exit-code` finds any difference;
+an upload of those captures; the unsigned M3 toy evidence and its upload; and the claims gate.
+
+Three artifacts travel with a run of that job: `fast-gates-junit-<run_id>-<run_attempt>`,
+`m4-gate-captures-<run_id>-<run_attempt>` and `m3-toy-evidence-<run_id>-<run_attempt>`. The capture
+artifact is the point of the capture step: the committed captures must be the bytes the tree produces,
+which the diff proves, and the upload means the reviewer can open them rather than trust a conclusion.
+
+**The run this pack cites: pending.** The rule for this pack is one run, on the branch tip as it stands
+when the pack is written, with every step of that job green and the artifacts attached. The tip is
+`a474d1f` and its run is in flight as this is written; the run id, the JUnit result and the artifact
+names go here when it finishes. If the tip moves after that, the pack either waits for a green run on the
+new tip or states the exact commit it certifies and that the branch has since moved.
+
+## 6. What the pre-push check proves, and where
+
+`scripts/prepush_check.py` runs the job's steps in the job's order and stops at the first failure:
+typecheck, inventory, the suite with the JUnit report, the M4 captures regenerated, the capture diff,
+then the claims gate. `--fast` swaps the whole suite for the M4 live tests and the tree guards and skips
+the claims gate, which reads the full suite's report. Its docstring says that if it and the job ever
+disagree, the script is the one that is wrong.
+
+Which environment proved which step, stated because a green claim about a step nobody could run is the
+failure this project keeps removing:
+
+- **In this box**, `--fast` passed all five steps: typecheck, inventory, the M4 suite (twelve files), the
+  captures regenerated, and the captures unchanged.
+- **In CI**, run 49196899776 on `d1e4b06` proved the whole suite and the claims gate, which the local
+  fast pass does not run.
+
+An earlier attempt at the local pass could not run its sandbox steps at all: this box had accumulated
+1927 defunct `bwrap` processes and `unshare -rn true` failed with "No space left on device". The sandbox
+was not weakened, bypassed or given an unsandboxed fallback to make the script green; the box was
+restarted and the pass was run afterwards. That episode is recorded here rather than left out, because
+the same script in a box in that state would fail and a reader deserves to know why.
+
+## 7. G1-11, and why it is not in this pack
+
+The definition accepts G1-11 (the critic report) for the contradictory-stories class on one condition:
+the refusal must come from the critic's defect list at blocker severity and must name both conflicting
+story ids. There is no critic report in this pipeline to read. What exists is
+`src/pipe/prompt.py:270 build_critic_prompt`, a critic model role in the registry, and
+`review.record_review(conn, store, stage, verdict, defects)` where the defects arrive as an argument.
+Nothing writes a critic report as a stage artifact, and the requirements stub's
+`fixtures/stubs/requirements/output.json` lists the author's files only, so filing a critic report there
+would attribute the critic's work to the author.
+
+The question this raises is a definition question rather than an implementation one, and it is open:
+whether G1-11 gates the critic's output, in which case the report must exist before the gate reads it and
+the row is not a stage gate in the same sense as G1-01 to G1-10, or whether it gates the PRD for
+internal contradictions directly, in which case it needs the semantic judgement the definition says a
+linter cannot supply. The plan's own paragraph already states the consequence either way: no provider
+call is permitted in M4, so the critic runs on the stub model, and the plant can prove the gate refuses a
+blocker naming both story ids but cannot prove that a model finds a contradiction. That distinction goes
+in the row wherever the row lands.
+
+## 8. What this pack does not claim
+
+- No provider call happens anywhere in M4. Every model role is a stub, and every "bundle" or "report"
+  in this evidence is produced by a stub rather than a model.
+- G1-03 and G1-10 are lexical checks. They prove a term or a requirement is present or absent, not that
+  the writing is good, and each producer's docstring states that cost.
+- G1-04 is key-based: it checks the seven NFR keys the catalogue names, so a PRD that quantified latency
+  under a different key would be refused for a missing NFR rather than accepted for having one.
+- G1-06 does not cross-check `roles[].permissions` against the `permissions` matrix; that is a
+  consistency question between two sections, not the coverage question the row asks.
+- G1-08 reads `fixtures/registry.json`, the fixture registry, because a gate runs in a sandbox with no
+  database. It applies the same four rules the intake applies at `src/pipe/projects.py:39-48`.
+- Every project in this milestone is synthetic or public, per the boundary rule; the confidential class
+  is exercised only by the canary.
