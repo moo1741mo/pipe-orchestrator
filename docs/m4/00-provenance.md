@@ -288,3 +288,28 @@ rendered-gate run, with `ps -eo stat,comm | awk '$1 ~ /^Z/' | wc -l`:
 A run that dies with a fork, `EAGAIN`, `No space left on device` from namespace creation or any other
 resource-shaped error is attributed to this table and recorded with the count at that moment, not to the gate or
 to the code under test. The counts above are the baseline that attribution is measured against.
+
+## No push without the whole fast suite, and why the rule exists
+
+On 14 December the branch was pushed eight times on a suite that was red for three independent reasons, and
+none of the three was visible to the person pushing. The habit behind it is worth naming because the rule is
+the answer to it: the local check before a push was `python3 -m pytest` on two M4 test files, the rendered
+live tests and the design components, never the whole suite. Two files passing says the two files pass; it
+says nothing about the golden bundle comparison, the call-path inspection or the M2 execution path, and all
+three were red while the two files were green.
+
+The rule, from here: no push happens without the whole fast suite exiting 0. Not a file list, not the tests
+that look related to the change. The pre-push check is the suite CI runs in its fast gates job, which is the
+only local check whose green means what the hosted job's green means:
+
+    python3 -m pytest
+
+The cost of the habit is on the record rather than in a resolution: one stale golden (the four rendered rows
+recorded at gate_def_version 1 while the catalogue declares 2), one inspection failure (a subprocess added to
+production code outside the reviewed inventory) and one behaviour regression (a browser-served stage's attempt
+row read back as a stub once the critic pass began writing an attempt after it) all rode along on a day of
+pushes, and each was found by CI reporting a step name rather than by the person who pushed it.
+
+Two consequences follow. A green run of a subset is never reported as "the suite passes", and a red CI step is
+reported as a step name until the failing tests are named from a local reproduction, because the hosted logs
+answer 403 without a credential and a step name is not a test name.
