@@ -1,5 +1,5 @@
 {
-  "attempts": 3,
+  "attempts": 5,
   "circuit": "open",
   "decisions": 3,
   "egress_refused": "https://off-the-allowlist.example/v1/chat",
