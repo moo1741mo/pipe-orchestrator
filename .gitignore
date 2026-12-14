@@ -7,7 +7,7 @@ coverage.xml
 # review signs is not throwaway state: it is the record, and it must be carried by the repository
 # rather than force-added by whoever remembers. Every bundle this project wrote before 2026-12-12
 # landed in an ignored directory and only reached the repository because somebody force-added it.
-var/
+var/*
 !var/bundles/
 !var/bundles/**
 docs/m1_gate-r*.txt
@@ -16,5 +16,9 @@ docs/m1_gate-r*.txt
 # editable-install metadata: a pip run rewrites it, so it must not be in the tree
 src/*.egg-info/
 *.egg-info/
-# the pinned rendering toolchain is installed, not tracked: the pin is package-lock.json
-toolchain/node_modules/
+# The pinned rendering toolchain lives under var/ because the catalogue rows and the limits
+# record name it there. The install is a build product; the two pin files are the record, and a
+# pin the repository does not carry is a pin CI cannot install from.
+!var/toolchain/
+!var/toolchain/**
+var/toolchain/node_modules/

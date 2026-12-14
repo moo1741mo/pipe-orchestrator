@@ -392,8 +392,8 @@ jobs:
         # The four rendered gates need node, playwright and a browser. The install happens here, where the
         # network exists; the run happens inside the sandbox with no network, which is what the row claims.
         run: |
-          npm ci --prefix toolchain --no-audit --no-fund
-          PLAYWRIGHT_BROWSERS_PATH=0 npx --prefix toolchain playwright install chromium
+          npm ci --prefix var/toolchain --no-audit --no-fund
+          PLAYWRIGHT_BROWSERS_PATH=0 npx --prefix var/toolchain playwright install chromium
 
       - name: lift the AppArmor restriction on unprivileged user namespaces
         # Copied from the canary job above, which needs it for its network namespace. The two
