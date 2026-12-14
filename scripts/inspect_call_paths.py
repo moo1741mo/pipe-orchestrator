@@ -54,6 +54,7 @@ KNOWN_DIRS = {".github", "docs", "fixtures", "gates", "migrations", "scripts", "
 TEST_FILES: frozenset[str] = frozenset({
     "tests/test_extract_catalog_guard.py",
     "tests/test_m4_g1_01_live.py",
+    "tests/test_m4_g2_rendered_live.py",
     "tests/test_m4_g1_01_validator.py",
     "tests/test_m4_g1_02_live.py",
     "tests/test_m4_g1_03_live.py",
@@ -363,6 +364,78 @@ TOOLING: dict[str, str] = {
         _AUTHORING),
     "var/step9/gates_merge.py": (
         _AUTHORING),
+    "scripts/m4_probes/clean_pairs.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and "
+        "committed as the record of how that number was produced; nothing in src/ imports it and it "
+        "runs only where its measurement was taken"),
+    "scripts/m4_probes/count_design_captures.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and "
+        "committed as the record of how that number was produced; nothing in src/ imports it and it "
+        "runs only where its measurement was taken"),
+    "scripts/m4_probes/count_props.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and "
+        "committed as the record of how that number was produced; nothing in src/ imports it and it "
+        "runs only where its measurement was taken"),
+    "scripts/m4_probes/declare_rendered2.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and "
+        "committed as the record of how that number was produced; nothing in src/ imports it and it "
+        "runs only where its measurement was taken"),
+    "scripts/m4_probes/discriminate2.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and "
+        "committed as the record of how that number was produced; nothing in src/ imports it and it "
+        "runs only where its measurement was taken"),
+    "scripts/m4_probes/finish_limits.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and "
+        "committed as the record of how that number was produced; nothing in src/ imports it and it "
+        "runs only where its measurement was taken"),
+    "scripts/m4_probes/fix_colours2.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and "
+        "committed as the record of how that number was produced; nothing in src/ imports it and it "
+        "runs only where its measurement was taken"),
+    "scripts/m4_probes/fix_focus_var.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and "
+        "committed as the record of how that number was produced; nothing in src/ imports it and it "
+        "runs only where its measurement was taken"),
+    "scripts/m4_probes/focus_record2.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and "
+        "committed as the record of how that number was produced; nothing in src/ imports it and it "
+        "runs only where its measurement was taken"),
+    "scripts/m4_probes/focus_rule.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and "
+        "committed as the record of how that number was produced; nothing in src/ imports it and it "
+        "runs only where its measurement was taken"),
+    "scripts/m4_probes/keep_rules.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and "
+        "committed as the record of how that number was produced; nothing in src/ imports it and it "
+        "runs only where its measurement was taken"),
+    "scripts/m4_probes/limits_matrix.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and "
+        "committed as the record of how that number was produced; nothing in src/ imports it and it "
+        "runs only where its measurement was taken"),
+    "scripts/m4_probes/literal_names3.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and "
+        "committed as the record of how that number was produced; nothing in src/ imports it and it "
+        "runs only where its measurement was taken"),
+    "scripts/m4_probes/narrow_plant.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and "
+        "committed as the record of how that number was produced; nothing in src/ imports it and it "
+        "runs only where its measurement was taken"),
+    "scripts/m4_probes/patch_g204.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and "
+        "committed as the record of how that number was produced; nothing in src/ imports it and it "
+        "runs only where its measurement was taken"),
+    "scripts/m4_probes/shm_meminfo.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and "
+        "committed as the record of how that number was produced; nothing in src/ imports it and it "
+        "runs only where its measurement was taken"),
+    "scripts/m4_probes/shm_record.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and "
+        "committed as the record of how that number was produced; nothing in src/ imports it and it "
+        "runs only where its measurement was taken"),
+    "scripts/m4_probes/smoke_plan.py": (
+        "M4 measurement probe: run by hand once to take a measurement the definition needs, and "
+        "committed as the record of how that number was produced; nothing in src/ imports it and it "
+        "runs only where its measurement was taken"),
 }
 # Where the invariants allow a thing. Everything else is a finding.
 ONE_LIVE_CONSTRUCTION = {"src/pipe/execution.py"}
