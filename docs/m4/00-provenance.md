@@ -5,7 +5,7 @@ document without trusting this file: the hash is of the committed file.
 
 | File | Origin | Lines | Bytes | SHA-256 |
 | --- | --- | --- | --- | --- |
-| `docs/m4/01-gate-definitions.md` | reviewer-issued v1.7, supersedes v1.6 entirely, and v1.0 to v1.5 before it | 259 | 33,941 | `15866d99085f297b5e56c1c9b8cfbafd5ace59285028b7e1da2099ddbc484eb0` |
+| `docs/m4/01-gate-definitions.md` | reviewer-issued v1.8, supersedes v1.7 entirely, and v1.0 to v1.6 before it | 263 | 37,427 | `27b38c83bbf9d868aaa234a9cd336d703b50c09c6d68bdeb8c6ceebc7090b634` |
 | `docs/m4/03-appendix-c-checklist.md` | `docs/reference/pipeline-build-plan.txt` lines 3244-3459 at `37026ce`, ending where Appendix D begins at 3460 | 216 | 9,513 | `46e8d75dae6c77cf500e5ae14cac329741c29f99490d6252b2f775913f95183a` |
 | `docs/m4/04-appendix-d-known-mistakes.md` | `docs/reference/pipeline-build-plan.txt` lines 3460-3496 at `37026ce`, ending where Appendix E begins at 3497 | 37 | 4,274 | `a9958657c3a220dba3114c05016b967c0fe18c86b25e9e99318a7442d4eaa831` |
 
@@ -54,6 +54,30 @@ recorded against the stage with the missing input named, since a refusal that le
 indistinguishable from a stage that never ran and the pack cites these refusals as the evidence that absence
 is not a pass; and the refusal for a missing input must be distinguishable from the assembly's other refusal,
 a stage that has produced nothing at all, with a test for each.
+
+v1.8 (263 lines, 37,427 bytes, `27b38c83bbf9d868aaa234a9cd336d703b50c09c6d68bdeb8c6ceebc7090b634`) replaces v1.7
+in one commit, unedited, and withdraws a condition the reviewer wrote in v1.3 and could not defend once it
+was measured. v1.3 required the four rendered gates to carry an address-space limit with the measured reason
+the defaults cannot host a browser launch. Address space means RLIMIT_AS, and no value of it hosts a browser
+on this toolchain, so the condition is corrected rather than left standing: the withdrawal is the reviewer's
+own, recorded as its error and not as a relaxation by the builder. Its reason generalises and is kept here
+for the next definition that asks for something nobody measured - a condition nobody can satisfy does not
+make a gate stricter, it makes the row unfalsifiable, and a row that can never be satisfied gets signed by
+whoever reads the evidence and not the condition. The condition now names three terms separately, the
+wall-clock limit, the CPU seconds consumed and the memory bound actually applied, with RLIMIT_DATA as the
+per-process bound and its gaps stated in the row itself: shared mappings, which is where chromium puts what
+it puts in `/dev/shm`, and file-backed mappings. Where the sandbox runs inside a container with a memory
+ceiling the record names its value and how it was read; where there is no ceiling the record says so in that
+word and does not let RLIMIT_DATA borrow authority from a ceiling that does not exist. CPU seconds are a
+measurement summed across the process tree and the wall-clock limit is the enforced one, because RLIMIT_CPU
+is per process and a scan that finishes inside the wall-clock limit can exceed it and still pass. A browser
+killed at the wall-clock limit is a timeout and never a pass, and a death on a memory signal, a fork failure
+or any other resource error is a resource failure recorded with the limit values and the process-table state
+at that moment. One sentence is added to the M4-G2-RULES empty-pass boundary: a limits block that states
+values without the measurement that chose them is a claim rather than evidence, and a limits block naming a
+bound the run was not actually held to is worse than a missing one. The nine rows, their claims, artifacts,
+refusal shapes, non-coverage and empty-pass boundaries are otherwise unchanged, so nothing already built is
+reopened by this version.
 
 ## The launch marker, and what it discloses
 
