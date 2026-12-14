@@ -5,7 +5,7 @@ document without trusting this file: the hash is of the committed file.
 
 | File | Origin | Lines | Bytes | SHA-256 |
 | --- | --- | --- | --- | --- |
-| `docs/m4/01-gate-definitions.md` | reviewer-issued v1.5, supersedes v1.0, v1.2, v1.3 and v1.4 entirely | 239 | 30,307 | `f766ca56669d37bc4e645956ac8cc2450c85879cdc96bc345052e64d5fa7ad4a` |
+| `docs/m4/01-gate-definitions.md` | reviewer-issued v1.6, supersedes v1.0, v1.2, v1.3, v1.4 and v1.5 entirely | 257 | 33,002 | `34548137c50651c99ed0208739455c7fc43b087a9e80cc012de79e11c8b6d1d4` |
 | `docs/m4/03-appendix-c-checklist.md` | `docs/reference/pipeline-build-plan.txt` lines 3244-3459 at `37026ce`, ending where Appendix D begins at 3460 | 216 | 9,513 | `46e8d75dae6c77cf500e5ae14cac329741c29f99490d6252b2f775913f95183a` |
 | `docs/m4/04-appendix-d-known-mistakes.md` | `docs/reference/pipeline-build-plan.txt` lines 3460-3496 at `37026ce`, ending where Appendix E begins at 3497 | 37 | 4,274 | `a9958657c3a220dba3114c05016b967c0fe18c86b25e9e99318a7442d4eaa831` |
 
@@ -32,7 +32,17 @@ error rather than a pass, a blocker refuses whatever its subject, every cited st
 report carries the critic's model id and its own hash with the attempt record binding the gate result to
 that hash, and the checks-ran line is required on every report), and states that requiring the line on
 every report is stricter than Appendix A's letter, with the reason. Each version was committed verbatim
-and superseded in a separate commit, never merged; v1.5 replaced v1.4 in one commit, unedited.
+and superseded in a separate commit, never merged; v1.5 replaced v1.4 in one commit, unedited. v1.6 (257
+lines, 33,002 bytes, `34548137c50651c99ed0208739455c7fc43b087a9e80cc012de79e11c8b6d1d4`) adds two sections,
+Plan assembly and run modes, and The pack. It rules that a plan assembled by a test holding the artifact
+bytes is assembled by hand and so fails cross-cutting requirement 1, which makes production plan assembly the
+requirement being met for the first time rather than new scope, and it sets four conditions on that assembly:
+the read is scoped to the project and the stage with a test proving a cross-project read is refused, the plan
+records which artifact versions it fed the gates, every row carries at least one run with no override
+alongside its plant run, and the override names the file it replaces with the mode recorded per run. It also
+rules that the pack cites one run on one head in which every row's live test executes with artifacts
+attached, with no third column for unexecuted rows, and that a row depending on a toolchain not yet
+installed waits for the run in which it is.
 
 Appendix C and D are committed as M4 artifacts at `docs/m4/03-appendix-c-checklist.md` and
 `docs/m4/04-appendix-d-known-mistakes.md`, and their presence in the tree is a stated condition of

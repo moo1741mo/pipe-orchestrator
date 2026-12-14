@@ -1,4 +1,4 @@
-# M4 gate definitions, v1.5
+# M4 gate definitions, v1.6
 
 Reviewer-issued definition of the rows M4 is certified against. Issued 13 December 2026.
 
@@ -13,6 +13,8 @@ v1.3 records three rulings that came out of the builder's gate-by-gate plan. The
 v1.4 changes one paragraph and nothing else. The closing note on Appendix C and D still said, from v1.2, that they belong in the bundle as referenced material, which contradicted Receipts item 3 in the same document. It now states the commitment with both line ranges and hashes, and keeps the part that was true and worth keeping: no row is defined on their content, but their presence is a condition of M4-PROMPT-BINDING being claimable. A reader who diffs v1.3 against v1.4 should see that paragraph and no other change.
 
 v1.5 rules on how G1-11 is wired, after the builder found that no critic report exists anywhere in the pipeline as an artifact. The gate reads a report, which is the catalogue's own rule text rather than a choice made now; what needed settling was provenance, and the conditions are that the report is a first-class artifact authored by the critic role with its model id and hash, that its absence or malformation is a refusal or an error and never a pass, and that the checks-ran line is required. The section is in M4-G1-RULES.
+
+v1.6 adds two things the builder's own trace made necessary. The first is that a gate plan built by whoever calls the runner is hand assembly, so production plan assembly is required before any row's evidence counts, with a declared override for plants and a recorded run mode. The second is that the pack cites one run on one head in which every row's live test executes, with no third column for rows that were only proven somewhere else.
 
 Nothing here adds scope to the milestone. Every row names something the plan already promises, and where I could not read a promised detail the row says so instead of inventing it.
 
@@ -209,6 +211,22 @@ A row's claim is about what a check asserts, not about the machine that hosted i
 1. The M3 scope receipt stays pinned to the source it was generated on, `37026ce`, because it asserts that all 95 ordinary gates are placeholders and an M4 tree makes that false. It is not regenerated.
 2. From M4 the receipt counts implemented and placeholder gates separately, and each count carries a test. The test fails if a gate is implemented while still labelled placeholder, and it fails if a gate is labelled implemented while its catalogue command is still the placeholder string. A split that nothing checks is a label, not a count.
 3. Appendix C, the checklist, and Appendix D, the known-mistakes list, are committed as M4 artifacts with their source line range and hash, not carried only as bundle attachments. A prompt that cites an appendix which exists only in a message thread is not reproducible.
+
+## Plan assembly and run modes
+
+A gate plan built by whoever calls the runner is hand assembly, even when the caller reads the store faithfully. The cross-cutting rule that evidence be regenerated rather than assembled by hand is not satisfied by a test that holds the artifact bytes in its own hand, and until production plan assembly exists no row's evidence meets it.
+
+1. A production path assembles the plan for a stage from the store: the stage's own artifacts, and the predecessor stage's approved artifacts, with an approval check so an unapproved predecessor cannot be read. The read is scoped to the project and the stage, so a plan cannot draw an artifact from another project, and a test proves a cross-project read is refused.
+2. The live tests use that same path rather than building plans themselves, which is what makes a row's evidence evidence about the pipeline instead of about a harness.
+3. A plant is injected through a declared override that names the file it replaces. The evidence records, per run, whether it ran on the production path or with an override, and which file the override replaced. A run with no override is the production path.
+4. Every row carries at least one run with no override, the clean control through the real pipeline, in addition to its plant run. A row proven only by overridden runs has shown that a gate fires, not that a stage can be gated.
+5. The plan records which artifact versions it fed the gates, so a reader can see which bytes were judged rather than inferring it from what was on disk.
+
+## The pack
+
+1. The pack cites one run, on one head, in which every row's live test executes, with the artifacts attached. A pack stitched from rows proven in different places at different heads is assembled by hand in the sense the cross-cutting rule forbids, however honest each row is.
+2. There is no third column. A row whose live test has not executed is not in the pack; the pack waits, or the row is reported as not claimable. A caveat beside an unproven row is the same shape as a pass that could be empty.
+3. Where a row depends on a toolchain that is not installed yet, the pack waits for the run in which it is, which means the four rendered gates land before the pack rather than after it.
 
 ## Cross-cutting requirements
 
