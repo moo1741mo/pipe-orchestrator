@@ -247,6 +247,13 @@
   },
   "unattributed_bytes": 281604096,
   "does_a_chromium_run_move_it": "no: the counter read 291,254,272 bytes at 10:22, before the probe runs, and 291,303,424 bytes at 10:26 after the full measurement sweep, a drift of 49,152 bytes consistent with the PostgreSQL segments in /dev/shm. /dev/shm free blocks were identical before and during a browser scan",
-  "what_the_record_says": "The visible shared memory in this sandbox is /dev/shm, holding 9,679,968 bytes of PostgreSQL segments, plus 4,096 bytes in /run. The counter reports more than that beyond any tmpfs this namespace can see, and that remainder is not attributable from here and does not move when a browser runs. The row therefore does not name /dev/shm as the place chromium puts memory: it states what is present, that a chromium run was not observed to change either /dev/shm or the shmem counter, and that RLIMIT_DATA does not bound shared mappings in any case."
+  "what_the_record_says": "The visible shared memory in this sandbox is /dev/shm, holding 9,679,968 bytes of PostgreSQL segments, plus 4,096 bytes in /run. The counter reports more than that beyond any tmpfs this namespace can see, and that remainder is not attributable from here and does not move when a browser runs. The row therefore does not name /dev/shm as the place chromium puts memory: it states what is present, that a chromium run was not observed to change either /dev/shm or the shmem counter, and that RLIMIT_DATA does not bound shared mappings in any case.",
+  "meminfo": {
+   "Shmem_kB": 284476,
+   "Shmem_bytes": 291303424,
+   "cgroup_shmem_bytes": 291303424,
+   "equal": true,
+   "note": "the cgroup shmem counter equals the kernel-wide Shmem total in /proc/meminfo exactly, so the figure is not this sandbox's shared memory: it is every tmpfs page in the machine, including mount namespaces this process cannot see. The tmpfs mounts visible here account for 9,699,328 of those bytes."
+  }
  }
 }
