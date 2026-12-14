@@ -16,3 +16,5 @@ docs/m1_gate-r*.txt
 # editable-install metadata: a pip run rewrites it, so it must not be in the tree
 src/*.egg-info/
 *.egg-info/
+# the pinned rendering toolchain is installed, not tracked: the pin is package-lock.json
+toolchain/node_modules/

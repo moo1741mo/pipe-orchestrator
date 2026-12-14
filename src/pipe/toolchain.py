@@ -19,7 +19,7 @@ from pathlib import Path
 
 from . import paths
 
-DIRECTORY = 'var/toolchain'
+DIRECTORY = 'toolchain'
 TARGET = '/toolchain'
 LOCK = 'package-lock.json'
 NODE = '/usr/bin/node'

@@ -1,0 +1,10 @@
+{
+  "name": "pipe-rendered-gate-toolchain",
+  "private": true,
+  "version": "1.0.0",
+  "dependencies": {
+    "playwright": "1.66.0",
+    "axe-core": "4.14.1",
+    "html-validate": "11.29.0"
+  }
+}
