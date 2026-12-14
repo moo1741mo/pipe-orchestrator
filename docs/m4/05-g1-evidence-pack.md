@@ -4,17 +4,21 @@ What this is: the reviewer-facing evidence for the G1 rows of M4-G1-RULES, one r
 each pointing at the producer, the plant that proves it refuses, the control that proves it can pass,
 the captured output, and the live test that ties them together through the dispatcher.
 
-Branch `m4-plan`. The tree this pack describes is `a474d1f` as of writing, and the run it cites is
+Branch `m4-plan`. The tree this pack describes is `1808a91` as of writing, and the run it cites is
 named in section 4. Nothing here is a claim about `main`, which is untouched at `e1b4a81`.
 
 ## 1. The count, and where it comes from
 
-Ten gates are declared for the requirements stage, printed from one command rather than recalled:
+Eleven gates are declared for the requirements stage and five for the design stage, printed from one
+command rather than recalled:
 
 ```
-PYTHONPATH=src python3 -c "import sys; sys.path.insert(0,'src'); from pipe import stage_gates; \
-ids=[g['id'] for g in stage_gates.declared_gates('requirements')]; print(ids, len(ids))"
-['G1-01', 'G1-02', 'G1-03', 'G1-04', 'G1-05', 'G1-06', 'G1-07', 'G1-08', 'G1-09', 'G1-10'] 10
+PYTHONPATH=src python3 -c "from pipe import stage_gates
+for stage in ('requirements','design'):
+    ids=[g['id'] for g in stage_gates.declared_gates(stage)]
+    print(stage, ids, len(ids))"
+requirements ['G1-01', 'G1-02', 'G1-03', 'G1-04', 'G1-05', 'G1-06', 'G1-07', 'G1-08', 'G1-09', 'G1-10', 'G1-11'] 11
+design ['G2-02', 'G2-03', 'G2-07', 'G2-08', 'G2-09'] 5
 ```
 
 "Declared" means the catalogue entry carries a `command`. Every one of the ten is at version 2, and
@@ -22,7 +26,7 @@ each version's `version_reason` says what v1 was: the placeholder string `pipe-g
 requirements`, which no executable ever provided. So the ten are not ten additions to a working set;
 they are the ten placeholders replaced by real producers, one row at a time.
 
-G1-11 is the eleventh component in the definition and it is not declared. Section 7 says why.
+G1-11 is the eleventh, and section 7 says what it took to make it a gate rather than a harness.
 
 ## 2. The rows, as built
 
@@ -118,9 +122,27 @@ which the diff proves, and the upload means the reviewer can open them rather th
 
 **The run this pack cites: pending.** The rule for this pack is one run, on the branch tip as it stands
 when the pack is written, with every step of that job green and the artifacts attached. The tip is
-`a474d1f` and its run is in flight as this is written; the run id, the JUnit result and the artifact
-names go here when it finishes. If the tip moves after that, the pack either waits for a green run on the
-new tip or states the exact commit it certifies and that the branch has since moved.
+`1808a91` and no green run on it has been recorded yet; the run id, the JUnit result and the artifact names
+go here when one finishes. If the tip moves after that, the pack either waits for a green run on the new tip
+or states the exact commit it certifies and that the branch has since moved.
+
+**Thirty-one capture records in `docs/m4/evidence/` were captures of a sandbox failure and have been
+regenerated on this tip.** Every one of them recorded `producer_exit_code` 1 with
+`bwrap: Creating new namespace failed: No space left on device` on stderr and no stdout: they were captures
+of a sandbox that never started, filed as producer evidence, and earlier rows of this pack cited them. What
+replaced them, from one command over the directory: 36 records, 33 with exit 0 and 3 with exit 65 (the
+malformed PRD, the invented story id and the report that does not validate against A.2), none carrying a
+sandbox error. The class is now closed at write time rather than by care: the sandbox reports whether the
+producer actually started, set from a launch marker and never inferred from the exit code, and the capture
+writer refuses any record whose marker is absent (`tests/test_m4_capture_records.py`).
+
+A producer can delete its own launch markers, and the only outcome of that is a record that says
+`sandbox-failed` and a writer that refuses it, so tampering can only make a record more conservative and
+never a false start.
+
+That is also why this pack waited for one run on one head. A pack assembled from per-file runs would have
+carried those thirty-one records forward as though they were output, and the alternative to waiting was
+shipping a pack whose evidence was a tool that never started.
 
 ## 6. Which rows were proven where, and which were not proven at all
 
@@ -166,25 +188,42 @@ was not weakened, bypassed or given an unsandboxed fallback to make the script g
 restarted and the pass was run afterwards. That episode is recorded here rather than left out, because
 the same script in a box in that state would fail and a reader deserves to know why.
 
-## 7. G1-11, and why it is not in this pack
+## 7. G1-11, and the pipeline change it needed
 
-The definition accepts G1-11 (the critic report) for the contradictory-stories class on one condition:
-the refusal must come from the critic's defect list at blocker severity and must name both conflicting
-story ids. There is no critic report in this pipeline to read. What exists is
-`src/pipe/prompt.py:270 build_critic_prompt`, a critic model role in the registry, and
-`review.record_review(conn, store, stage, verdict, defects)` where the defects arrive as an argument.
-Nothing writes a critic report as a stage artifact, and the requirements stub's
-`fixtures/stubs/requirements/output.json` lists the author's files only, so filing a critic report there
-would attribute the critic's work to the author.
+G1-11 was not declarable when the rest of this pack was written, and the reason was structural rather than
+a missing entry: no stage produced a critic report. The only critic attempt in the pipeline was created at
+review time, after the gates, so a gate over a critic report had nothing to read and any version of it that
+passed would have had to be handed a report by the test.
 
-The question this raises is a definition question rather than an implementation one, and it is open:
-whether G1-11 gates the critic's output, in which case the report must exist before the gate reads it and
-the row is not a stage gate in the same sense as G1-01 to G1-10, or whether it gates the PRD for
-internal contradictions directly, in which case it needs the semantic judgement the definition says a
-linter cannot supply. The plan's own paragraph already states the consequence either way: no provider
-call is permitted in M4, so the critic runs on the stub model, and the plant can prove the gate refuses a
-blocker naming both story ids but cannot prove that a model finds a contradiction. That distinction goes
-in the row wherever the row lands.
+**This is a change to the stage sequence, not to a gate.** The pipeline now has a critic pass inside the
+stage: after the authoring attempt it judges and before the gates that read its report, it records
+`<stage>/critic_report.json` as an artifact of a critic attempt, carrying the critic's pinned model id and
+its own sha256. It is present at every stage and judged only at stages 1 and 2, since G1-11 is declared on
+requirements alone; staging_acceptance has no critic pin, so it has no pass and no report. A reader who sees
+a new critic attempt in the sequence should know it is new, that it is why G1-11 can be a gate, and that the
+provenance record states the scope.
+
+The hash is over the canonical form: the report object with `report_sha256` removed, keys sorted, separators
+`(',', ':')`, UTF-8, SHA-256. A reader can recompute it from the stored bytes.
+
+What is proven, with the case that produced it:
+- The control judges the report the stage itself produced, and the report names its own hash and the critic's
+  model id (`tests/test_m4_g1_11_live.py`).
+- Absence is refused rather than read as clean. The stage runs with a stub that carries no report, so nothing
+  produces one, and the plan refuses to assemble because a declared input has no artifact behind it. That
+  refusal is recorded against the stage, and it reads differently from the assembly's other refusal - a stage
+  that has produced nothing at all (`critic_report.json` versus `has produced no artifact`).
+- A blocker refuses whatever its subject and names every story id it cites: the captured
+  `docs/m4/evidence/g1-11-blocker.json` says "blocker C1 citing S1, S2".
+- An invented story id is an error about the report, not a finding about the PRD: exit 65, no finding
+  (`g1-11-invented-id.json`), as is a report that does not validate against A.2 (`g1-11-malformed.json`) and
+  one naming a hash that is not its own.
+- A clean report without the checks-ran line fails (`g1-11-no-checks-ran.json`).
+
+What this cannot prove, as the definition says: no provider call happens in M4, so the critic is the stub.
+A green G1-11 proves the gate's refusals over a report shape; it does not prove that a model finds a
+contradiction. The report carries the critic's model id so the row can be re-read unchanged when a real
+provider runs.
 
 ## 8. What this pack does not claim
 

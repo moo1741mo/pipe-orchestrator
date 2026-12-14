@@ -55,6 +55,23 @@ indistinguishable from a stage that never ran and the pack cites these refusals 
 is not a pass; and the refusal for a missing input must be distinguishable from the assembly's other refusal,
 a stage that has produced nothing at all, with a test for each.
 
+## The launch marker, and what it discloses
+
+A capture record is only written when the sandbox reports that the producer started, because thirty-one
+records in `docs/m4/evidence` were captures of bwrap failing to create a namespace and were filed as producer
+evidence: exit 1 from a tool that never launched and exit 1 from a tool that ran and failed are the same
+number. The marker is carried over a writable bind mount, a fresh `mkdtemp` directory per run at mode 0700
+mounted at `/marker`, written by a guard that then execs the tool, and deleted when the run returns. A
+producer can delete its own markers, and the only outcome of that is a record that says `sandbox-failed` and
+a writer that refuses it, so tampering can only make a record more conservative and never a false start.
+
+What that mount discloses: `/proc/self/mountinfo` inside the sandbox names the mount source, a host temp path
+and the underlying filesystem. Nothing today makes that matter, because the boundary rule confines every
+project to synthetic or public until M10 and the pipeline is the only reader of that path. It is a named
+obligation rather than a closed item: closing it means carrying the marker over a pipe or a sync-fd instead of
+a mount, and it must be closed by the milestone that introduces the confidential class, which is the first
+point at which a producer runs over something worth hiding.
+
 ## The critic pass, and where it runs
 
 The pipeline has a critic attempt in the stage sequence, after the authoring attempt it judges and before the
