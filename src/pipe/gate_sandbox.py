@@ -34,6 +34,13 @@ class Result:
     timed_out: bool
     start: str = 'sandbox-failed'  # 'started', 'producer-missing' or 'sandbox-failed'
 
+    # ``start`` comes from one line the guard prints to stderr before it execs, which the host requires as
+    # the first line of the stream. It cannot be forged for an ordering reason rather than a permission one:
+    # the producer only exists after the exec, so nothing it prints can precede the guard's line, and the
+    # same text printed later is a second line the parser ignores. The guard tests ``[ -x "$1" ]``, which is
+    # the interpreter rather than the script, so 'producer-missing' means the interpreter is absent; a
+    # missing script still records 'started' and then carries the interpreter's own exit code.
+
 
 class SandboxUnavailable(RuntimeError):
     """No valid isolated execution was obtained."""
@@ -69,17 +76,15 @@ def run(argv: Sequence[str], workspace: Path, *, limits: Limits = Limits()) -> R
            '/usr/bin/prlimit', f'--cpu={limits.cpu_seconds}:{limits.cpu_seconds}',
            f'--as={limits.address_bytes}:{limits.address_bytes}',
            f'--fsize={limits.output_bytes}:{limits.output_bytes}', '--core=0:0', '--', *argv]
-    # The marker directory is the only writable host path inside the sandbox, and the tool writes to it
-    # before it execs the producer. Its contents are the launch fact; the exit code cannot supply it.
-    with tempfile.TemporaryDirectory(prefix='gate-launch-') as marker_dir, \
-            tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
-        separator = cmd.index('--')  # the mounts end here and the prlimit wrapper begins
-        cmd = [*cmd[:separator], '--bind', marker_dir, '/marker', *cmd[separator:]]
-        cmd = [*cmd[:-len(argv)], '/bin/sh', '-c',
-               'printf sandbox > /marker/sandbox || exit 91\n'
-               'if [ -x "$1" ]; then printf started > /marker/started || exit 92; '
-               'else printf missing > /marker/producer-missing; exit 127; fi\n'
-               'exec "$@"', 'gate-launch', *argv]
+    # No writable path is mounted into the sandbox: the launch fact travels on the launch channel, as one
+    # fixed line the guard writes to stderr before it execs and the host reads as the first line.
+    marker = "gate-launch"
+    guard = (f"printf '%s %s\\n' '{marker}' sandbox >&2 || exit 91\n"
+             f"if [ -x \"$1\" ]; then printf '%s %s\\n' '{marker}' started >&2 || exit 92; "
+             f"else printf '%s %s\\n' '{marker}' producer-missing >&2; exit 127; fi\n"
+             'exec "$@"')
+    cmd = [*cmd[:-len(argv)], '/bin/sh', '-c', guard, marker, *argv]
+    with tempfile.TemporaryFile() as stdout, tempfile.TemporaryFile() as stderr:
         try:
             with subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=stdout, stderr=stderr,
                                   close_fds=True, start_new_session=True, env={}) as child:
@@ -97,11 +102,17 @@ def run(argv: Sequence[str], workspace: Path, *, limits: Limits = Limits()) -> R
         stderr.seek(0)
         out = stdout.read(limits.output_bytes).decode(errors='replace')
         err = stderr.read(limits.output_bytes).decode(errors='replace')
-        markers = {path.name for path in Path(marker_dir).iterdir()}
-        if 'started' in markers:
-            start = 'started'
-        elif 'producer-missing' in markers:
-            start = 'producer-missing'
+        # The guard writes two lines before it execs: the namespace came up, then whether the producer was
+        # reached. Both must be the first two lines of the stream; everything after them is the producer's.
+        lines = err.split('\n')
+        if lines[0].split() == [marker, 'sandbox'] and len(lines) > 1:
+            state = lines[1].split()
+            if state == [marker, 'started']:
+                start, err = 'started', '\n'.join(lines[2:])
+            elif state == [marker, 'producer-missing']:
+                start, err = 'producer-missing', '\n'.join(lines[2:])
+            else:
+                start = 'sandbox-failed'
         else:
-            start = 'sandbox-failed'
+            start = 'sandbox-failed'  # no marker line: the namespace never came up, and stderr is the launcher's
         return Result(code, out, err, timed_out, start)

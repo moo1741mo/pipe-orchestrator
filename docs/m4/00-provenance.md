@@ -60,17 +60,32 @@ a stage that has produced nothing at all, with a test for each.
 A capture record is only written when the sandbox reports that the producer started, because thirty-one
 records in `docs/m4/evidence` were captures of bwrap failing to create a namespace and were filed as producer
 evidence: exit 1 from a tool that never launched and exit 1 from a tool that ran and failed are the same
-number. The marker is carried over a writable bind mount, a fresh `mkdtemp` directory per run at mode 0700
-mounted at `/marker`, written by a guard that then execs the tool, and deleted when the run returns. A
-producer can delete its own markers, and the only outcome of that is a record that says `sandbox-failed` and
-a writer that refuses it, so tampering can only make a record more conservative and never a false start.
+number. The marker travels on the launch channel rather than over a mount. The guard is `/bin/sh -c` running
+before the exec; it writes two fixed lines to stderr, `gate-launch sandbox` and then `gate-launch started` or
+`gate-launch producer-missing`, and the host requires those two lines as the first two lines of the stream.
+The write is the shell's `printf`, a builtin that issues a single `write(2)` with no stdio buffer, which is
+what makes the ordering argument a property of the mechanism rather than a discipline about flushing: nothing
+can be buffered and lost between the guard and the exec.
 
-What that mount discloses: `/proc/self/mountinfo` inside the sandbox names the mount source, a host temp path
-and the underlying filesystem. Nothing today makes that matter, because the boundary rule confines every
-project to synthetic or public until M10 and the pipeline is the only reader of that path. It is a named
-obligation rather than a closed item: closing it means carrying the marker over a pipe or a sync-fd instead of
-a mount, and it must be closed by the milestone that introduces the confidential class, which is the first
-point at which a producer runs over something worth hiding.
+It cannot be forged for an ordering reason rather than a permission reason. The producer only exists after the
+exec, so nothing it prints can precede the guard's lines, and a producer that prints the same text later is a
+second line the parser ignores - the test writes those lines from inside a producer and the record still reads
+started with the producer's own stream intact. The three states are: `started` means the producer was reached,
+`producer-missing` means the interpreter was not executable, and no marker line at all means the namespace
+never came up. A `sandbox` line with no `started` line means the namespace came up and the producer was never
+reached, which is a refusal like the others and not a record that says the sandbox was fine: the writer
+accepts a record only when the started line is present. The guard tests `[ -x "$1" ]`, which is the
+interpreter rather than the script, so a missing script still records started and then carries the
+interpreter's own exit code.
+
+What the sandbox still discloses, measured rather than read. The marker mount was removed, so there is no
+writable host path inside the sandbox at all. The residual disclosure is that every bind in the launcher names
+its host source in `/proc/self/mountinfo`, and a probe inside the sandbox shows it: the workspace bind appears
+as `... /tmp/tmpoluamthj /work ro,...` and the toolchain bind as `... /usr /usr ro,...`. For the pipeline's own
+runs that path is a working clone under the runner's home, which tells a producer where the repository lives.
+Closing it means feeding inputs over file descriptors into a tmpfs inside the sandbox rather than binding
+them, which is a larger launcher change and must be closed by the milestone that introduces the confidential
+class, alongside the marker mount obligation that is now discharged.
 
 ## The critic pass, and where it runs
 

@@ -76,38 +76,31 @@ def test_every_committed_capture_carries_a_launch_marker() -> None:
         assert 'bwrap' not in record['stderr'] and 'No space left' not in record['stderr'], path.name
 
 
-def test_the_marker_directory_is_private_to_one_run_and_leaves_nothing_behind(tmp_path):
-    """The marker mount is a fresh 0700 directory per run, deleted when the run ends."""
-    probe = tmp_path / 'probe.py'
-    probe.write_text('import json, os, pathlib\n'
-                     'print(json.dumps({"mode": oct(os.stat("/marker").st_mode & 0o777),\n'
-                     '                  "names": sorted(p.name for p in pathlib.Path("/marker").iterdir())}))\n')
-    result = gate_sandbox.run(['/usr/bin/python3', '-I', '-B', f'/work/{probe.name}'], tmp_path)
-    assert result.start == 'started' and result.exit_code == 0
-    seen = json.loads(result.stdout)
-    assert seen['mode'] == '0o700', seen
-    assert seen['names'] == ['sandbox', 'started'], seen
-    leftovers = list(Path('/tmp').glob('gate-launch-*'))
-    assert not [path for path in leftovers if path.is_dir()], leftovers
+def test_a_producer_that_prints_the_marker_line_is_still_recorded_as_started(tmp_path):
+    """The parser keys on position, not on content: a forged line later in the stream is just stderr."""
+    fake = tmp_path / 'noisy.py'
+    fake.write_text('import sys\n'
+                    'sys.stderr.write("gate-launch started\\ngate-launch sandbox\\nreal diagnostic\\n")\n'
+                    'print("output")\n')
+    result = gate_sandbox.run(['/usr/bin/python3', '-I', '-B', f'/work/{fake.name}'], tmp_path)
+    assert result.start == 'started'
+    assert result.stdout.strip() == 'output'
+    # The producer's own stream survives intact, including the marker text it printed itself.
+    assert result.stderr == 'gate-launch started\ngate-launch sandbox\nreal diagnostic\n', result.stderr
 
 
-def test_a_producer_cannot_manufacture_a_started_marker(tmp_path):
-    """A producer that removes the guard's markers cannot make the record claim a start it did not earn.
-
-    The guard writes `started` before it execs, so the only process that can create it is the guard. A
-    producer that clears the directory can only make the record more conservative: the run is reported as a
-    sandbox failure and refused, never filed as a producer result.
-    """
+def test_a_run_whose_namespace_fails_leaves_no_marker_line(tmp_path, monkeypatch):
+    """A launcher that cannot create a namespace prints its own error and no marker, and is refused."""
     module = _capture_module()
-    tamper = tmp_path / 'tamper.py'
-    tamper.write_text('import pathlib\n'
-                      'for path in pathlib.Path("/marker").iterdir():\n'
-                      '    path.unlink()\n'
-                      'print("tampered")\n')
-    result = gate_sandbox.run(['/usr/bin/python3', '-I', '-B', f'/work/{tamper.name}'], tmp_path)
-    assert result.exit_code == 0 and result.stdout.strip() == 'tampered', 'the producer must have run'
-    assert result.start == 'sandbox-failed', result.start
-    record = {'argv': [], 'producer_started': result.start, 'producer_exit_code': result.exit_code,
-              'timed_out': False, 'stdout': result.stdout, 'stdout_bytes': 0, 'stderr': result.stderr}
+    fake_launcher = tmp_path / 'bwrap-that-fails'
+    fake_launcher.write_text('#!/bin/sh\necho "bwrap: Creating new namespace failed: No space left on device" >&2\n'
+                             'exit 1\n')
+    fake_launcher.chmod(0o755)
+    monkeypatch.setattr(gate_sandbox, 'require_launcher', lambda: str(fake_launcher))
+    record = module.run('gates/g1_02_testable_criteria.py', ['--prd', '/work/prd.json'],
+                        (PLANTS / 'clean/prd.json').read_bytes(), [])
+    assert record['producer_started'] == 'sandbox-failed', record
+    assert 'No space left' in record['stderr']
     with pytest.raises(RuntimeError, match='never started'):
-        module.write_record(tmp_path, 'tampered-markers', record)
+        module.write_record(tmp_path, 'planted-namespace-failure', record)
+    assert not (tmp_path / 'planted-namespace-failure.json').exists()

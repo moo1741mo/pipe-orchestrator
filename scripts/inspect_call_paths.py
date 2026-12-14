@@ -744,10 +744,11 @@ def browser_worker_shape(sources: dict[str, str]) -> tuple[bool, str]:
 _SANDBOX_PATH = "src/pipe/gate_sandbox.py"
 # Exact reviewed AST, not an exemption by filename. Any change to executable source or
 # launch construction requires reviewing the boundary again. Line and comment edits are free.
-# Re-pinned when the launcher gained the launch marker: the sandbox writes /marker/started before it
-# execs the tool, so a namespace that never started cannot be filed as a producer result. Any change to
-# src/pipe/gate_sandbox.py still trips this clause, which is the point.
-_SANDBOX_REVIEWED_AST = "94c430755aeaaf46213a463e50c2d868eee4d8b03dcac2fb364bbb034b071f25"
+# Re-pinned when the launch marker moved off a writable mount and onto the launch channel: the guard
+# prints two fixed lines to stderr before it execs, and the host requires them as the first two lines, so a
+# namespace that never started cannot be filed as a producer result. Any change to src/pipe/gate_sandbox.py
+# still trips this clause, which is the point.
+_SANDBOX_REVIEWED_AST = "0bfa967a5054a094e77f95ab626ffac3558789b7a2e7facfebab6a80844c9f84"
 
 
 def sandbox_worker_shape(sources: dict[str, str]) -> tuple[bool, str]:

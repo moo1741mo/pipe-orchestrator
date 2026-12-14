@@ -136,9 +136,11 @@ sandbox error. The class is now closed at write time rather than by care: the sa
 producer actually started, set from a launch marker and never inferred from the exit code, and the capture
 writer refuses any record whose marker is absent (`tests/test_m4_capture_records.py`).
 
-A producer can delete its own launch markers, and the only outcome of that is a record that says
-`sandbox-failed` and a writer that refuses it, so tampering can only make a record more conservative and
-never a false start.
+The launch marker travels on the launch channel: two fixed lines the guard writes to stderr with the shell's
+`printf`, a builtin that issues one `write(2)` with no buffer, before it execs the producer, and the host
+requires them as the first two lines of the stream. A producer that prints the same text later is a second
+line the parser ignores, and a run whose namespace never came up carries no marker line at all, which is a
+refusal rather than a record.
 
 That is also why this pack waited for one run on one head. A pack assembled from per-file runs would have
 carried those thirty-one records forward as though they were output, and the alternative to waiting was
