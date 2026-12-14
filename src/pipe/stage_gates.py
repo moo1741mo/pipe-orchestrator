@@ -8,11 +8,12 @@ complete. Gates still carrying the placeholder are not declared and are not run.
 """
 from __future__ import annotations
 
+import dataclasses
 import json
 from collections.abc import Mapping
 from typing import Any
 
-from . import live_gates, paths
+from . import gate_sandbox, live_gates, paths, toolchain
 
 
 def declared_gates(stage_key: str) -> list[dict[str, Any]]:
@@ -20,6 +21,26 @@ def declared_gates(stage_key: str) -> list[dict[str, Any]]:
     catalog = json.loads((paths.fixtures_dir() / 'catalog.json').read_text(encoding='utf-8'))
     return [gate for gate in catalog['gates']
             if gate['stage_key'] == stage_key and gate.get('command')]
+
+
+def _declared_runtime(gate: dict[str, Any],
+                      tool_version: str) -> tuple[gate_sandbox.Limits, tuple[tuple[str, str], ...], str]:
+    """The limits, mounts and tool string a catalogue entry declares for its own gate.
+
+    A rendered gate declares a toolchain, and then its tool string is read from the installed tree rather
+    than passed in: the versions and the lock hash belong to the gate that needed the engine, and a plan
+    built for a stage whose other gates are pure Python still has to name them per gate. Limits are
+    declared by the entry rather than defaulted, because the sandbox defaults cannot host a browser.
+    """
+    declared = gate.get('limits') or {}
+    known = {field.name for field in dataclasses.fields(gate_sandbox.Limits)}
+    unknown = sorted(set(declared) - known)
+    if unknown:
+        raise ValueError(f'{gate["id"]}: limits name {unknown} which the sandbox does not implement')
+    limits = gate_sandbox.Limits(**declared) if declared else gate_sandbox.Limits()
+    if not gate.get('toolchain'):
+        return limits, (), tool_version
+    return limits, toolchain.mounts(), toolchain.describe()
 
 
 def plan_for_stage(stage_key: str, artifacts: Mapping[str, bytes], *,
@@ -33,6 +54,7 @@ def plan_for_stage(stage_key: str, artifacts: Mapping[str, bytes], *,
         argv = tuple(gate['command'])
         if not argv or not argv[0].startswith('/usr/bin/'):
             raise ValueError(f'{gate["id"]}: declared command must start with a preinstalled /usr/bin tool')
+        spec_limits, spec_mounts, spec_tool_version = _declared_runtime(gate, tool_version)
         for argument in argv:
             if not argument.startswith('/work/'):
                 continue
@@ -54,7 +76,8 @@ def plan_for_stage(stage_key: str, artifacts: Mapping[str, bytes], *,
                 raise ValueError(f'{gate["id"]}: {relative} is neither a repository file nor a '
                                  f'supplied artifact, so the gate could not read its input')
             files[relative] = source.read_bytes()
-        specs.append(live_gates.GateSpec(gate['id'], gate['version'], argv, tool_version))
+        specs.append(live_gates.GateSpec(gate['id'], gate['version'], argv, spec_tool_version,
+                                         limits=spec_limits, mounts=spec_mounts))
     if not specs:
         raise ValueError(f'{stage_key}: no gate in the catalogue declares a command')
     expected = tuple((spec.gate_id, spec.version) for spec in specs)

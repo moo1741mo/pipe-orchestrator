@@ -18,6 +18,14 @@ class Limits:
     address_bytes: int = 128 * 1024 * 1024
     wall_seconds: float = 4
     output_bytes: int = 256 * 1024
+    # A rendered gate cannot run under ``address_bytes``: node and chromium reserve address space they
+    # never touch (undici's wasm memory, chromium's own mappings), so an address-space bound kills them
+    # before a browser exists. 0 leaves RLIMIT_AS unset, which is what the rendered gates declare and what
+    # their evidence records, rather than a large number that would read as a bound the run was held to.
+    # ``data_bytes`` sets RLIMIT_DATA instead, which bounds the data segment and committed private
+    # anonymous mappings. It does not bound shared memory or file-backed mappings, so it is a per-process
+    # bound and not a total one. 0 leaves RLIMIT_DATA unset.
+    data_bytes: int = 0
 
 
 @dataclass(frozen=True)
@@ -53,28 +61,43 @@ def require_launcher() -> str:
     return launcher
 
 
-def run(argv: Sequence[str], workspace: Path, *, limits: Limits = Limits()) -> Result:
+def run(argv: Sequence[str], workspace: Path, *, limits: Limits = Limits(),
+        mounts: Sequence[tuple[str, str]] = ()) -> Result:
     """Run a preinstalled tool in a fresh network/PID/mount namespace, failing closed.
 
     The read-only mounts and per-process rlimits do not establish aggregate cgroup limits.
     The tool gets a read-only input workspace, isolated scratch, and no inherited handles
     beyond its standard streams. No fallback executes the command on the host.
+
+    ``mounts`` are extra read-only binds as (host source, in-sandbox target), used for a toolchain that
+    is too large to travel as plan bytes. Each source must exist, and no mount may take the workspace's
+    own target: the workspace stays the only input a gate reads besides its declared toolchain.
     """
     launcher = require_launcher()
-    if not argv or not argv[0].startswith('/usr/bin/') or any(x <= 0 for x in (
-            limits.cpu_seconds, limits.address_bytes, limits.wall_seconds, limits.output_bytes)):
+    if not argv or not argv[0].startswith('/usr/bin/') or (
+            limits.cpu_seconds <= 0 or limits.address_bytes < 0 or limits.wall_seconds <= 0
+            or limits.output_bytes <= 0 or limits.data_bytes < 0):
         raise ValueError('expected a preinstalled absolute tool command and positive limits')
     workspace = workspace.resolve(strict=True)
     if not workspace.is_dir():
         raise ValueError('sandbox input must be a directory')
+    binds: list[str] = []
+    for source, target in mounts:
+        source_path = Path(source).resolve(strict=True)
+        if not source_path.is_dir():
+            raise ValueError(f'mount source {source!r} is not a directory')
+        if not target.startswith('/') or target == '/work' or target.startswith('/work/'):
+            raise ValueError(f'mount target {target!r} may not be the workspace')
+        binds.extend(['--ro-bind', str(source_path), target])
     cmd = [launcher, '--unshare-all', '--die-with-parent', '--cap-drop', 'ALL', '--clearenv',
            '--setenv', 'PATH', '/usr/bin:/bin', '--setenv', 'HOME', '/tmp',
            '--ro-bind', '/usr', '/usr', '--symlink', 'usr/bin', '/bin',
            '--symlink', 'usr/lib', '/lib', '--symlink', 'usr/lib64', '/lib64',
            '--proc', '/proc', '--dev', '/dev', '--tmpfs', '/tmp',
-           '--ro-bind', str(workspace), '/work', '--chdir', '/work', '--',
+           '--ro-bind', str(workspace), '/work', *binds, '--chdir', '/work', '--',
            '/usr/bin/prlimit', f'--cpu={limits.cpu_seconds}:{limits.cpu_seconds}',
-           f'--as={limits.address_bytes}:{limits.address_bytes}',
+           *([f'--as={limits.address_bytes}:{limits.address_bytes}'] if limits.address_bytes else []),
+           *([f'--data={limits.data_bytes}:{limits.data_bytes}'] if limits.data_bytes else []),
            f'--fsize={limits.output_bytes}:{limits.output_bytes}', '--core=0:0', '--', *argv]
     # No writable path is mounted into the sandbox: the launch fact travels on the launch channel, as one
     # fixed line the guard writes to stderr before it execs and the host reads as the first line.

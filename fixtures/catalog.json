@@ -870,11 +870,27 @@
     {
       "blocking": true,
       "blocking_raw": "Yes",
+      "command": [
+        "/usr/bin/node",
+        "/work/gates/g2_01_axe.cjs",
+        "--root",
+        "/work/design/screens"
+      ],
       "id": "G2-01",
+      "limits": {
+        "address_bytes": 0,
+        "cpu_seconds": 60,
+        "data_bytes": 1073741824,
+        "output_bytes": 1048576,
+        "wall_seconds": 120
+      },
       "name": "Accessibility scan",
+      "parser": "json",
       "rule": "axe-core on every mockup in every state; serious and critical block, moderate is reported",
       "stage_key": "design",
-      "version": 1
+      "toolchain": "var/toolchain",
+      "version": 2,
+      "version_reason": "M4: the placeholder is replaced by a real producer. v1 named axe, which was not in this image; v2 runs axe-core 4.14.1 inside chromium 160.0.8195.19 under playwright 1.66.0, mounted read-only from the pinned toolchain, at three viewports, and blocks on serious and critical only, which is the threshold the definition states. The rule text is unchanged from v1 and the producer scans the whole document at 360, 768 and 1280, so every state section the mockup renders is in the tree axe judges."
     },
     {
       "blocking": true,
@@ -919,29 +935,77 @@
     {
       "blocking": true,
       "blocking_raw": "Yes",
+      "command": [
+        "/usr/bin/node",
+        "/work/gates/g2_04_overflow.cjs",
+        "--root",
+        "/work/design/screens"
+      ],
       "id": "G2-04",
+      "limits": {
+        "address_bytes": 0,
+        "cpu_seconds": 60,
+        "data_bytes": 1073741824,
+        "output_bytes": 1048576,
+        "wall_seconds": 120
+      },
       "name": "Responsive",
+      "parser": "json",
       "rule": "Playwright screenshots at 360, 768 and 1280 px; no horizontal overflow, no clipped text",
       "stage_key": "design",
-      "version": 1
+      "toolchain": "var/toolchain",
+      "version": 2,
+      "version_reason": "M4: the placeholder is replaced by a real producer. v1 named Playwright at three viewports; v2 measures documentElement scrollWidth against clientWidth in a real browser at 360, 768 and 1280 and prints the widest offending element, so a run that only checked one width cannot pass this case. The rule text is unchanged from v1: the producer measures horizontal overflow and clipped text (an element whose scrollWidth or scrollHeight exceeds its clientWidth or clientHeight while its overflow is hidden) at all three viewports, and it takes measurements rather than screenshots, which is recorded here because v1 named screenshots and no screenshot is produced by this producer."
     },
     {
       "blocking": true,
       "blocking_raw": "Yes",
+      "command": [
+        "/usr/bin/node",
+        "/work/gates/g2_05_keyboard.cjs",
+        "--root",
+        "/work/design/screens"
+      ],
       "id": "G2-05",
+      "limits": {
+        "address_bytes": 0,
+        "cpu_seconds": 60,
+        "data_bytes": 1073741824,
+        "output_bytes": 1048576,
+        "wall_seconds": 120
+      },
       "name": "Keyboard",
+      "parser": "json",
       "rule": "Scripted tab-through reaches every interactive element, visible focus, no trap",
       "stage_key": "design",
-      "version": 1
+      "toolchain": "var/toolchain",
+      "version": 2,
+      "version_reason": "M4: the placeholder is replaced by a real producer. v1 named a keyboard test with no tool; v2 presses Tab on the rendered page, reports every element reached, measures the focus indicator from computed style, and detects a trap when focus returns to a visited element while others remain unreached. The rule text is unchanged from v1."
     },
     {
       "blocking": true,
       "blocking_raw": "Yes",
+      "command": [
+        "/usr/bin/node",
+        "/work/gates/g2_06_touch_targets.cjs",
+        "--root",
+        "/work/design/screens"
+      ],
       "id": "G2-06",
+      "limits": {
+        "address_bytes": 0,
+        "cpu_seconds": 60,
+        "data_bytes": 1073741824,
+        "output_bytes": 1048576,
+        "wall_seconds": 120
+      },
       "name": "Touch targets",
+      "parser": "json",
       "rule": "Interactive targets meet the WCAG 2.2 minimum target size",
       "stage_key": "design",
-      "version": 1
+      "toolchain": "var/toolchain",
+      "version": 2,
+      "version_reason": "M4: the placeholder is replaced by a real producer. v1 named measured touch targets with no number; v2 measures the border box of every interactive element at three viewports against the WCAG 2.2 minimum of 24 by 24 CSS pixels and prints each measured size. The rule text is unchanged from v1; the minimum is stated as the number 24 by 24 CSS pixels, which is WCAG 2.2 SC 2.5.8 at AA."
     },
     {
       "blocking": true,

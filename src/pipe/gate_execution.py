@@ -17,6 +17,7 @@ def record(conn: psycopg.Connection, store: ArtifactStore, *, attempt_id: str, g
            argv: Sequence[str], workspace: Path, source_tree_hash: str, tool_version: str,
            diagnosis_codes: frozenset[int] = frozenset(),
            limits: gate_sandbox.Limits = gate_sandbox.Limits(),
+           mounts: Sequence[tuple[str, str]] = (),
            manifest_sha256: str | None = None, resolved_entrypoint: str | None = None,
            runtime_argv: list[str] | None = None) -> dict[str, Any]:
     """Only a declared diagnostic exit code may produce `fail`; crashes and parser errors block."""
@@ -24,7 +25,7 @@ def record(conn: psycopg.Connection, store: ArtifactStore, *, attempt_id: str, g
     clock = time.monotonic()
     findings: list[dict[str, str]] = []
     try:
-        result = gate_sandbox.run(argv, workspace, limits=limits)
+        result = gate_sandbox.run(argv, workspace, limits=limits, mounts=mounts)
     except gate_sandbox.SandboxUnavailable as exc:
         status, code, raw = 'error', 125, f'native exit: unavailable (not launched)\nstderr:\n{exc}'
     else:
