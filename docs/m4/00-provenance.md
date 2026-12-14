@@ -329,3 +329,19 @@ That is the mechanism working rather than a cost of it. Every other red in this 
 silently stopped matching the thing it named, and this is the one place where the tree refuses to let that happen:
 the runner cannot describe itself as unchanged when it has changed. The ceremony is the price of that refusal, and
 it is worth paying once per change to the instrument rather than once per defect it would have hidden.
+
+## v1.12 supersedes v1.11, and v1.11 is not in the tree
+
+v1.12 is the definition at 299 lines, 47,719 bytes, sha256 308cefbd278b7e363ec8588bbe0211c967de27c60e9952db899fb3b7dd83de97, committed verbatim as
+`docs/m4/01-gate-definitions.md`. It supersedes v1.11 (281 lines, 44,488 bytes, sha256
+db0af7182921ba2ab6ec574ac2ca8138a90c0e52de5abc836350a37e59aa1c20), which was reviewed and never committed, so
+there is no commit of it to point at and nothing to revert.
+
+Two reasons, both in v1.12 itself. The first is the list: v1.11 said four of the nine G2 gates need a rendering
+engine and named those four, but the only G2 ids it mentioned anywhere were G2-01 through G2-07, so it asserted
+nine and named seven. v1.12 names all nine by id with the catalogue's names and says which are rendered, which is
+what made the declared-gate-set red settleable at all. The second is a correction to v1.11: it said the four
+rendered gates were at catalogue version 2 and the other design gates at version 1. All nine are at version 2,
+the five static gates having reached 2 before the last golden was made. That also gives the better account of the
+stale golden: it was stale against a bump of four inside a set that had already been bumped once, which is why
+four cells moved rather than nine.

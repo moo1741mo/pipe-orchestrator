@@ -1,4 +1,4 @@
-# M4 gate definitions, v1.10
+# M4 gate definitions, v1.12
 
 Reviewer-issued definition of the rows M4 is certified against. Issued 13 December 2026.
 
@@ -24,6 +24,16 @@ v1.9 adds one sentence to the empty-pass boundary of M4-DESIGN-SYSTEM, and it co
 
 v1.10 corrects the account in v1.9 and adds the check whose absence let the defect through. v1.9 said the stylesheet implements the focus state only as a specimen attribute, so the token was used by nothing a user receives. That was too generous: the specimen did not receive it either. The generated sheet references its colour tokens without the group prefix the generator writes, var(--focus-ring) where the :root block defines --colors-focus-ring, so the declaration is invalid at computed-value time and the ring never rendered anywhere. Read out of the sheet itself: 36 distinct custom properties are referenced, 21 of them are defined by nothing, and all 21 are colours. So every colour declaration in the sheet was invalid, not only the focus rules, and the spacing, type and radius references, which do carry their prefix, were the only ones that ever applied. The empty-pass boundary from v1.9 stands as written and needs no change. What was missing was a check, so the artifact for M4-DESIGN-SYSTEM now includes one: every custom property the stylesheet references must be defined by the token file, with the counts of references and definitions reported. A sheet that names a property nothing defines renders as though the token did not exist, and a row about a token scale that cannot see that is a row about a token file rather than about a design system.
 
+v1.11 answers two questions about what this document does and does not own, because the answers were implicit and an implicit answer is what produced a red suite. The first is versioning. This document's version versions the nine rows. A gate's catalogue version versions what that gate declares: its command, its limits, its mounts and its inputs. A golden is a record of what a tree produced and is neither of those. The three were being read as one thing, so a bump of four gates from catalogue version 1 to 2 appeared nowhere except in a golden that had not been regenerated, and the only way to discover that a row's evidence had changed meaning was a failing suite. There is now a section that says which version is which, records that the four rendered gates are at catalogue version 2 as of this version, and requires a bump to be announced, recorded and landed in the same commit as the golden it moves.
+
+The second is what the tree has to contain. A pin that the repository's ignore rules excluded existed only on the machine that ran the job, and the four rendered rows would have cited it as the thing that fixed the engine behind a certified result. The entry conditions now require that any file a row's evidence cites is tracked, proved by a check rather than by an eye. The shape that hid it is worth recording: a var/ directory with negations for two paths makes tracked-ness something a reader has to reason about, where a plain tracked directory is checkable at a glance, which is what the pin became.
+
+Neither change alters any row's claim, artifact, refusal shape, non-coverage or empty-pass boundary.
+
+v1.12 supersedes v1.11 before either is committed, for two reasons, and the second is a correction of my own sentence rather than an addition. The first is that this document asserted nine G2 gates and named seven: the ids that appeared anywhere in it were G2-01 to G2-07, because each had been named where a row needed it and G2-08 and G2-09 were never mentioned at all. A document that says nine and names seven cannot settle what a stage declares, which is why a test, a catalogue and a bundle line could each hold a different number and none of them be checkable against the definition. The design stage's declared set is now written out in M4-G2-RULES, by id, with the catalogue's own name for each, and with the rule that a declared set larger or smaller than the nine is a finding to be explained rather than a definition change.
+
+The second is that v1.11 said the four rendered gates were at catalogue version 2 and the other design gates at version 1. Read out of the catalogue, all nine are at version 2: the five static gates reached 2 before the golden was last made, and the four rendered ones moved to 2 when they gained their own limits and a toolchain mount. That reconciles with the golden diff, which moved four cells rather than nine, and it is a better account of the same defect than the one I gave: the golden was stale against a bump of four, inside a set that had already been bumped once. Correcting it matters because a document that states the wrong version for five gates is the same class of error as the golden it was complaining about.
+
 Nothing here adds scope to the milestone. Every row names something the plan already promises, and where I could not read a promised detail the row says so instead of inventing it.
 
 ## Entry conditions
@@ -33,10 +43,18 @@ Nothing here adds scope to the milestone. Every row names something the plan alr
 3. The regression rule applies from M4 onward: after any change to a prompt, model pin, gate, pack or skeleton, the synthetic sample-request suite and the seeded-defect suite both re-run, and nothing is accepted if either regresses.
 4. The egress allowlist stays empty, no tier is claimed anywhere, and the push guard and one-writer rule are unchanged.
 5. No provider call is required by any M4 row. The 20 sample requests run on synthetic input, and the tier question belongs to the router work already signed at M2.
+6. Every file a row's evidence cites exists in the committed tree. A pin, a fixture or a record that exists only on the machine that ran the job is not evidence, and a path the repository's ignore rules exclude is the same as a path that does not exist. A mechanical check proves that the paths the evidence names are tracked, so that this is found by a check rather than by a reader who happens to notice.
 
 ## Row format
 
 Each row states the claim in one sentence, the artifact that proves it, what a refusal looks like where refusal is the correct outcome, what the row does not cover, and the boundary where a pass could be empty. That last line is the one that matters: it names the failure this row exists to catch.
+
+## Three versions, and which one is which
+
+1. The version in this document's title versions the nine rows. It moves when a row's claim, artifact, refusal shape, non-coverage or empty-pass boundary changes.
+2. A gate carries its own catalogue version, which versions what that gate declares: its command, the limits it runs under, the mounts it needs and the inputs it reads. As of v1.12 every gate in the design stage's declared set, G2-01 through G2-09, is at catalogue version 2: the five static gates reached 2 before the last golden was made, and the four rendered ones moved to 2 when they gained their own limits and a pinned toolchain mount. Every other gate's version is read from the catalogue rather than from this document, and the evidence names the id and the version of every gate a row rests on.
+3. A golden is neither of those. It is a record of what a particular tree produced, and it is regenerated by the documented script in the same commit as any change that moves it.
+4. A bump to a gate's catalogue version changes what a row's evidence means, so it is announced and recorded rather than discovered. A bump that arrives without the golden it moves has put the version somewhere the only evidence of it is a red suite, which is what happened here: four gates moved to version 2, the golden still said 1, and nothing in this document said either number.
 
 ## The nine rows
 
@@ -156,6 +174,20 @@ Does not cover: flows, copy or screen-to-requirement traceability, which the rev
 
 Empty-pass boundary: the same control as G1. Five failures without a clean pass fails the row. A viewport claim that only ran one width fails the overflow case even if the defect was caught, because the plan asks for three. A limits block that states values without the measurement that chose them is a claim rather than evidence, and a limits block naming a bound the run was not actually held to is worse than a missing one, because it reads as a bound. Either fails the row.
 
+The design stage's declared set is these nine gates. The id and the name are the catalogue's; the sentence after each is the catalogue's own description of what the producer does, and the rule text governs where the two differ.
+
+- G2-01 Accessibility scan. axe-core over every screen in every state, serious and critical blocking. Rendered.
+- G2-02 Token lint. Refuses a colour literal, an inline style and a hard-coded dimension in a screen or a component. Static.
+- G2-03 Contrast. Computed ratios from the token file against the stated thresholds. Static.
+- G2-04 Responsive. No clipped or overflowing content at 360, 768 and 1280. Rendered.
+- G2-05 Keyboard. A scripted tab-through reaching every interactive element with visible focus and no trap. Rendered.
+- G2-06 Touch targets. Every interactive target at or above the WCAG 2.2 minimum, stated as a number. Rendered.
+- G2-07 State manifest. Every declared screen state rendered, and every rendered state declared. Static.
+- G2-08 Traceability. Both directions: every screen maps to a story that exists, and every story maps to a screen. Static.
+- G2-09 HTML hygiene. No external reference, no placeholder text, balanced markup. Static.
+
+A stage that declares more or fewer than these nine is a finding to be explained, not a definition change. This document names the set, so a declared set of twelve means either three gates have been added that M4 does not certify or the reader is looking at another stage's set, and either way the number to reconcile is the declared set against this list rather than against another count.
+
 Four of the nine G2 gates need a rendering engine: G2-01 axe, G2-04 Playwright at three viewports, G2-05 a scripted tab-through, G2-06 measured touch targets. The ruling is to build them on a real engine rather than replace them with static approximations, and the conditions are these.
 
 - The toolchain is pinned at exact versions and named in the evidence per gate: node, chromium, playwright, axe-core and html-validate, each with its version, plus the hash of the pin or lock file that fixed them. A later image change must not be able to change the engine behind a certified result without changing the evidence.
@@ -212,7 +244,7 @@ Empty-pass boundary: two green suites on different sources do not satisfy this r
 A row's claim is about what a check asserts, not about the machine that hosted it. So an environment may be declared and an assertion may not be reduced.
 
 1. Where a gate cannot run inside the default runner limits, the gate records its own limits and the measured reason, and the runner still kills at those limits. A limit that is declared but not enforced is a hole.
-2. Where a gate needs a tool that is not in the base image, the toolchain is pinned at exact versions, installed where the network exists, and named per gate in the evidence. The run itself happens with no network.
+2. Where a gate needs a tool that is not in the base image, the toolchain is pinned at exact versions, installed where the network exists, and named per gate in the evidence. The run itself happens with no network. Where the lock file does not pin a runtime, the version the evidence cites for that runtime is recorded from the tool itself at install time rather than read out of package metadata, because a lock file that does not pin a runtime cannot supply its version, and a tool string that cites a declaration is not a measurement.
 3. The egress allowlist rule is unchanged. It governs the pipeline's own runtime egress, not the setup step that installs a build toolchain, and the record says so, so that "no network at run time" and "installed from the network at setup" do not read as a contradiction.
 4. Anything that varies between machines and changes a measurement, fonts being the obvious one, is pinned or declared with the measurement it affects.
 
