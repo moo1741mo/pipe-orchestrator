@@ -1,0 +1,237 @@
+{
+  "failures": [],
+  "formula": "WCAG 2.2 relative luminance, ratio = (Lmax + 0.05) / (Lmin + 0.05)",
+  "pairs": [
+    {
+      "bg": "surface.base",
+      "bg_hex": "#FFFFFF",
+      "fg": "text.primary",
+      "fg_hex": "#10151A",
+      "id": "body-on-base",
+      "passes": true,
+      "ratio": 18.35,
+      "threshold": 4.5,
+      "usage": "body",
+      "used_by": [
+        "heading",
+        "paragraph",
+        "table",
+        "card",
+        "form-field"
+      ]
+    },
+    {
+      "bg": "surface.raised",
+      "bg_hex": "#F4F6F8",
+      "fg": "text.primary",
+      "fg_hex": "#10151A",
+      "id": "body-on-raised",
+      "passes": true,
+      "ratio": 16.94,
+      "threshold": 4.5,
+      "usage": "body",
+      "used_by": [
+        "card",
+        "table",
+        "banner"
+      ]
+    },
+    {
+      "bg": "feedback.danger.bg",
+      "bg_hex": "#B42318",
+      "fg": "feedback.danger.fg",
+      "fg_hex": "#FFFFFF",
+      "id": "danger-alert",
+      "passes": true,
+      "ratio": 6.57,
+      "threshold": 4.5,
+      "usage": "body",
+      "used_by": [
+        "alert-danger"
+      ]
+    },
+    {
+      "bg": "surface.inverse",
+      "bg_hex": "#10151A",
+      "fg": "text.inverse",
+      "fg_hex": "#FFFFFF",
+      "id": "inverse-on-inverse",
+      "passes": true,
+      "ratio": 18.35,
+      "threshold": 4.5,
+      "usage": "body",
+      "used_by": [
+        "banner",
+        "toast"
+      ]
+    },
+    {
+      "bg": "surface.raised",
+      "bg_hex": "#F4F6F8",
+      "fg": "text.muted",
+      "fg_hex": "#5C6875",
+      "id": "muted-on-raised",
+      "passes": true,
+      "ratio": 5.25,
+      "threshold": 4.5,
+      "usage": "body",
+      "used_by": [
+        "card",
+        "table"
+      ]
+    },
+    {
+      "bg": "action.primary.bg",
+      "bg_hex": "#1A56DB",
+      "fg": "action.primary.fg",
+      "fg_hex": "#FFFFFF",
+      "id": "primary-action",
+      "passes": true,
+      "ratio": 6.18,
+      "threshold": 4.5,
+      "usage": "body",
+      "used_by": [
+        "button-primary"
+      ]
+    },
+    {
+      "bg": "action.primary.bg.hover",
+      "bg_hex": "#1642A8",
+      "fg": "action.primary.fg",
+      "fg_hex": "#FFFFFF",
+      "id": "primary-action-hover",
+      "passes": true,
+      "ratio": 8.83,
+      "threshold": 4.5,
+      "usage": "body",
+      "used_by": [
+        "button-primary"
+      ]
+    },
+    {
+      "bg": "action.secondary.bg",
+      "bg_hex": "#EEF2F7",
+      "fg": "action.secondary.fg",
+      "fg_hex": "#10151A",
+      "id": "secondary-action",
+      "passes": true,
+      "ratio": 16.33,
+      "threshold": 4.5,
+      "usage": "body",
+      "used_by": [
+        "button-secondary"
+      ]
+    },
+    {
+      "bg": "surface.base",
+      "bg_hex": "#FFFFFF",
+      "fg": "text.secondary",
+      "fg_hex": "#4C5866",
+      "id": "secondary-on-base",
+      "passes": true,
+      "ratio": 7.25,
+      "threshold": 4.5,
+      "usage": "body",
+      "used_by": [
+        "paragraph",
+        "table",
+        "form-field"
+      ]
+    },
+    {
+      "bg": "feedback.success.bg",
+      "bg_hex": "#067647",
+      "fg": "feedback.success.fg",
+      "fg_hex": "#FFFFFF",
+      "id": "success-alert",
+      "passes": true,
+      "ratio": 5.69,
+      "threshold": 4.5,
+      "usage": "body",
+      "used_by": [
+        "alert-success"
+      ]
+    },
+    {
+      "bg": "feedback.warning.bg",
+      "bg_hex": "#B54708",
+      "fg": "feedback.warning.fg",
+      "fg_hex": "#FFFFFF",
+      "id": "warning-alert",
+      "passes": true,
+      "ratio": 5.43,
+      "threshold": 4.5,
+      "usage": "body",
+      "used_by": [
+        "alert-warning"
+      ]
+    },
+    {
+      "bg": "surface.base",
+      "bg_hex": "#FFFFFF",
+      "fg": "text.primary",
+      "fg_hex": "#10151A",
+      "id": "heading-on-base",
+      "passes": true,
+      "ratio": 18.35,
+      "threshold": 3.0,
+      "usage": "large",
+      "used_by": [
+        "heading"
+      ]
+    },
+    {
+      "bg": "surface.base",
+      "bg_hex": "#FFFFFF",
+      "fg": "border.strong",
+      "fg_hex": "#6B7683",
+      "id": "border-on-base",
+      "passes": true,
+      "ratio": 4.62,
+      "threshold": 3.0,
+      "usage": "ui",
+      "used_by": [
+        "form-field",
+        "table",
+        "button-secondary"
+      ]
+    },
+    {
+      "bg": "surface.base",
+      "bg_hex": "#FFFFFF",
+      "fg": "focus.ring",
+      "fg_hex": "#1A56DB",
+      "id": "focus-on-base",
+      "passes": true,
+      "ratio": 6.18,
+      "threshold": 3.0,
+      "usage": "ui",
+      "used_by": [
+        "button-primary",
+        "button-secondary",
+        "form-field"
+      ]
+    },
+    {
+      "bg": "surface.raised",
+      "bg_hex": "#F4F6F8",
+      "fg": "focus.ring",
+      "fg_hex": "#1A56DB",
+      "id": "focus-on-raised",
+      "passes": true,
+      "ratio": 5.7,
+      "threshold": 3.0,
+      "usage": "ui",
+      "used_by": [
+        "card",
+        "form-field"
+      ]
+    }
+  ],
+  "source": "design/tokens.json",
+  "thresholds": {
+    "body": 4.5,
+    "large": 3.0,
+    "ui": 3.0
+  }
+}

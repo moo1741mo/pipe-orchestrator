@@ -64,6 +64,7 @@ TEST_FILES: frozenset[str] = frozenset({
     "tests/test_m4_g1_08_live.py",
     "tests/test_m4_g1_09_live.py",
     "tests/test_m4_g1_10_live.py",
+    "tests/test_m4_design_tokens.py",
     "tests/test_m4_stage1_artifact.py",
     "tests/fixtures/m3/toy-pack/tool.py",
     "tests/test_m3_gate_parsers.py",
@@ -209,6 +210,11 @@ TOOLING: dict[str, str] = {
         "M4 G1-09 producer: the feasibility-decision check, run only inside the gate sandbox"),
     "gates/g1_10_standard_requirements.py": (
         "M4 G1-10 producer: the standard-requirement check, run only inside the gate sandbox"),
+    "scripts/contrast_matrix.py": (
+        "M4 design: computes the WCAG 2.2 contrast ratio of every token pair the component set uses, so the "
+        "matrix is the computation's output rather than a table"),
+    "scripts/make_m4_design_plants.py": (
+        "M4 design: derives the design-content plants from design/tokens.json by one named mutation"),
     "scripts/prepush_check.py": (
         "the local run of the fast gates job's steps in the job's order, so a push is checked before it "
         "leaves rather than by a red run"),
