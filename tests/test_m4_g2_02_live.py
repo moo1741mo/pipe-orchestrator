@@ -11,7 +11,7 @@ from pathlib import Path
 
 import pytest
 
-from pipe import gate_sandbox, gates, projects, review, runner, stage_gates, state
+from pipe import gate_plans, gate_sandbox, gates, projects, review, runner, stage_gates, state
 
 ROOT = Path(__file__).resolve().parents[1]
 STUB_FILES = ROOT / 'fixtures/stubs/design/files'
@@ -31,11 +31,12 @@ def _tool_version() -> str:
 
 
 def _approve_requirements(conn, store, project, tmp_path):
-    artifacts = {'prd.json': CONTROL_PRD.read_bytes(),
-                 'feasibility.json': (REQ_STUB / 'feasibility.json').read_bytes()}
-    plan = stage_gates.plan_for_stage('requirements', artifacts, tool_version=_tool_version())
-    result = runner.run_stage(conn, store, project['name'], 'requirements',
-                              outdir=str(tmp_path / 'requirements'), gate_plan=lambda _: plan)
+    """The requirements stage through the production assembly with no plant: this run is the control."""
+    result = runner.run_stage(
+        conn, store, project['name'], 'requirements', outdir=str(tmp_path / 'requirements'),
+        gate_plan=lambda _: gate_plans.plan_for_attempt(
+            conn, store, projects.stage_row(conn, project['id'], 'requirements'),
+            tool_version=_tool_version()))
     assert result['blocking_failures'] == []
     stage = projects.stage_row(conn, project['id'], 'requirements')
     review.record_review(conn, store, stage, verdict='pass', defects=[])
@@ -45,14 +46,19 @@ def _approve_requirements(conn, store, project, tmp_path):
                            comment='synthetic approval; not a real client approval')
 
 
-def _run(conn, store, project, tmp_path):
-    artifacts = {path.name: path.read_bytes() for path in sorted(STUB_FILES.glob('*.json'))}
-    # G2-08 traces the screens against the requirements stage's stories, so the PRD travels as an artifact
-    # of the run rather than being read from a fixture path that a real project would not have.
-    artifacts['prd.json'] = CONTROL_PRD.read_bytes()
-    plan = stage_gates.plan_for_stage('design', artifacts, tool_version=_tool_version())
-    return runner.run_stage(conn, store, project['name'], 'design', outdir=str(tmp_path),
-                            gate_plan=lambda _: plan)
+def _run(conn, store, project, tmp_path, plant: Path | None = None, plant_path: str | None = None):
+    """The production assembly, with the plant declared as an override rather than patched into the plan."""
+    override = None
+    if plant is not None:
+        assert plant_path is not None, 'a plant must name the input it replaces'
+        override = gate_plans.PlantOverride(
+            path=plant_path, content=plant.read_bytes(),
+            reason=f'the {plant.parent.name} plant, substituted for the stage artifact')
+    return runner.run_stage(
+        conn, store, project['name'], 'design', outdir=str(tmp_path),
+        gate_plan=lambda _: gate_plans.plan_for_attempt(
+            conn, store, projects.stage_row(conn, project['id'], 'design'),
+            tool_version=_tool_version(), override=override))
 
 
 def test_the_design_control_passes_every_declared_gate(conn, store, project, tmp_path):
@@ -64,20 +70,10 @@ def test_the_design_control_passes_every_declared_gate(conn, store, project, tmp
     assert result['blocking_failures'] == []
 
 
-def test_the_token_plant_is_refused_with_its_file_and_line(conn, store, project, tmp_path, monkeypatch):
+def test_the_token_plant_is_refused_with_its_file_and_line(conn, store, project, tmp_path):
     _approve_requirements(conn, store, project, tmp_path)
-    planted = PLANT_SCREEN.read_bytes()
-    original = stage_gates.plan_for_stage
-
-    def plan_with_plant(stage_key, artifacts, *, tool_version):
-        plan = original(stage_key, artifacts, tool_version=tool_version)
-        files = dict(plan.files)
-        assert 'design/screens/orders-list.html' in files, sorted(files)
-        files['design/screens/orders-list.html'] = planted
-        return type(plan)(files=tuple(sorted(files.items())), expected=plan.expected, specs=plan.specs)
-
-    monkeypatch.setattr(stage_gates, 'plan_for_stage', plan_with_plant)
-    result = _run(conn, store, project, tmp_path)
+    result = _run(conn, store, project, tmp_path, plant=PLANT_SCREEN,
+                 plant_path='design/screens/orders-list.html')
     rows = {row['gate_def_id']: row for row in gates.results_for_bundle(conn, result['bundle_id'])}
     assert sorted(rows) == [gate for gate, _ in _declared()]
     assert {gate: row['status'] for gate, row in rows.items() if row['status'] != 'pass'} == \

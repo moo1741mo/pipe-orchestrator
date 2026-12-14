@@ -106,6 +106,22 @@ def test_a_plant_is_recorded_as_the_bytes_judged_and_the_production_version_kept
     assert dict(plan.files)['prd.json'] == PLANT_PRD
 
 
+
+def test_a_plant_on_a_repository_file_records_that_it_replaced_no_artifact(conn, store, project,
+                                                                          monkeypatch):
+    """A design gate reads files the plan supplies from the tree, so the record names the tree, not a version."""
+    stage = projects.stage_row(conn, project['id'], 'design')
+    monkeypatch.setattr(gate_plans, '_upstream_artifacts', lambda *a, **k: {})
+    monkeypatch.setattr(gate_plans, '_own_artifacts', lambda *a, **k: _fake_read())
+    planted = b'{"planted": true}'
+    override = gate_plans.PlantOverride(path='design/tokens.json', content=planted, reason='G2-03 plant')
+    plan = gate_plans.plan_for_attempt(conn, store, stage, tool_version=TOOL, override=override)
+    name, version, digest, reason = plan.overrides[0]
+    assert (name, version, reason) == ('design/tokens.json', 'repo', 'G2-03 plant')
+    assert digest == hashlib.sha256((ROOT / 'design/tokens.json').read_bytes()).hexdigest()
+    sources = {entry: (v, d) for entry, v, d in plan.sources}
+    assert sources['design/tokens.json'][0] == f'plant:{hashlib.sha256(planted).hexdigest()}'
+
 def test_a_plant_must_name_a_file_the_plan_actually_reads(conn, store, project, monkeypatch):
     stage = projects.stage_row(conn, project['id'], 'requirements')
     monkeypatch.setattr(gate_plans, '_own_artifacts', lambda *a, **k: _fake_read())

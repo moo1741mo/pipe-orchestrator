@@ -51,6 +51,31 @@ class PlanRefused(RuntimeError):
     """The plan cannot be assembled for this stage, and guessing would be worse than refusing."""
 
 
+def _gate_read_paths(stage_key: str) -> set[str]:
+    """The paths this stage's declared gates name inside their work dir."""
+    paths: set[str] = set()
+    for gate in stage_gates.declared_gates(stage_key):
+        for argument in gate['command']:
+            if argument.startswith('/work/'):
+                paths.add(argument[len('/work/'):])
+    return paths
+
+
+def _is_read_by_a_gate(path: str, read_paths: set[str]) -> bool:
+    """True when a gate reads this file, directly or as a member of a directory it is given."""
+    return any(path == candidate or path.startswith(candidate + '/') for candidate in read_paths)
+
+
+def work_path(logical_name: str) -> str:
+    """The path a gate reads inside its work dir.
+
+    The runner names an artifact ``f"{stage_key}/{declared_path}"``, so the first segment is the stage
+    namespace and the rest is the path the producing agent declared - which is the path the gates name.
+    """
+    head, sep, rest = logical_name.partition('/')
+    return rest if sep and rest else logical_name
+
+
 def _stage_ord(conn: psycopg.Connection, stage: dict[str, Any]) -> int:
     row = db.q1(conn, 'SELECT ord FROM stage_def WHERE key = %s', (stage['stage_key'],))
     if row is None:
@@ -139,14 +164,33 @@ def plan_for_attempt(conn: psycopg.Connection, store: ArtifactStore, stage: dict
     shadowed = sorted(set(upstream) & set(own))
     if shadowed:
         raise PlanRefused(
-            f'this stage\'s artifacts shadow upstream artifacts under the same logical name: '
-            f'{", ".join(shadowed)}; the gates would judge one and the record would name the other')
+            f'{", ".join(shadowed)}: this stage\'s own artifact may not shadow upstream artifacts under '
+            f'the same logical name, because the gates would judge one and the record would name the other')
     read = {**upstream, **own}
     if not read:
         raise PlanRefused(f'stage {stage["stage_key"]!r} has produced no artifact, so there is nothing for '
                           f'its gates to judge')
 
-    files = {name: entry['content'] for name, entry in read.items()}
+    # Two artifacts can carry different logical names and still be judged as one file: a stage artifact
+    # declared as `prd.json` shadows an upstream `requirements/prd.json`, because both are read as
+    # `/work/prd.json`. Where a gate reads that path the assembly refuses, because the gates would judge
+    # one and the record would name the other. Where no gate reads it - every stage writes its own
+    # `agent_output.json`, and no gate opens one - the stage's own artifact is the one presented, and the
+    # record keeps both.
+    read_paths = _gate_read_paths(stage['stage_key'])
+    by_work: dict[str, str] = {}
+    for name in sorted(read):
+        path = work_path(name)
+        prior = by_work.get(path)
+        if prior is not None and prior != name and _is_read_by_a_gate(path, read_paths):
+            raise PlanRefused(
+                f'artifacts {prior!r} and {name!r} would both be judged as {path!r}: one of them shadows '
+                f'upstream artifacts under the same name, so the gates would judge one and the record '
+                f'would name the other')
+        if prior is None or name in own:
+            by_work[path] = name
+
+    files = {path: read[name]['content'] for path, name in by_work.items()}
     plan = stage_gates.plan_for_stage(stage['stage_key'], files, tool_version=tool_version)
 
     sources: dict[str, tuple[str, str]] = {
@@ -158,13 +202,19 @@ def plan_for_attempt(conn: psycopg.Connection, store: ArtifactStore, stage: dict
         if override.path not in known:
             raise PlanRefused(f'the plant names {override.path!r}, which is not an input of this plan '
                               f'({", ".join(sorted(known))})')
-        logical = override.path
-        production_version, production_hash = sources.get(logical, ('', ''))
+        logical = by_work.get(override.path, override.path)
+        if logical in sources:
+            production_version, production_hash = sources[logical]
+        else:
+            # The plan supplies this file from the repository rather than from an artifact, so there is no
+            # production version to name. The record says so and pins the bytes that would have been used.
+            production_version = 'repo'
+            production_hash = hashlib.sha256(known[override.path]).hexdigest()
         overrides = ((logical, production_version, production_hash, override.reason),)
         # The plant's own hash, because `sources` names the bytes the gates actually judged.
         sources[logical] = (f'plant:{hashlib.sha256(override.content).hexdigest()}',
                             hashlib.sha256(override.content).hexdigest())
-        known[logical] = override.content
+        known[override.path] = override.content
         plan = replace(plan, files=tuple(sorted(known.items())))
 
     return replace(plan, plant=None if override is None else override.describe(),

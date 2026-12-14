@@ -10,12 +10,11 @@ from pathlib import Path
 
 import pytest
 
-from pipe import gate_sandbox, gates, paperrun, projects, review, runner, stage_gates, state
+from pipe import gate_plans, gate_sandbox, gates, paperrun, projects, review, runner, stage_gates, state
 
 ROOT = Path(__file__).resolve().parents[1]
 STUB_FILES = ROOT / 'fixtures/stubs/requirements/files'
 PLANTS = ROOT / 'fixtures/m4/plants'
-CONTROL = PLANTS / 'clean/prd.json'
 PLANT = PLANTS / 'g1_05_unresolved_question/prd.json'
 
 
@@ -30,16 +29,22 @@ def _tool_version() -> str:
     return result.stdout.strip().lower()
 
 
-def _run(conn, store, project, tmp_path, prd: Path):
-    artifacts = {'prd.json': prd.read_bytes(),
-                 'feasibility.json': (STUB_FILES / 'feasibility.json').read_bytes()}
-    plan = stage_gates.plan_for_stage('requirements', artifacts, tool_version=_tool_version())
-    return runner.run_stage(conn, store, project['name'], 'requirements', outdir=str(tmp_path),
-                            gate_plan=lambda _: plan)
+def _run(conn, store, project, tmp_path, plant: Path | None = None):
+    """The production assembly, with the plant declared as an override rather than passed as the artifact."""
+    override = None
+    if plant is not None:
+        override = gate_plans.PlantOverride(
+            path='prd.json', content=plant.read_bytes(),
+            reason=f'the {plant.parent.name} plant, substituted for the stage artifact')
+    return runner.run_stage(
+        conn, store, project['name'], 'requirements', outdir=str(tmp_path),
+        gate_plan=lambda _: gate_plans.plan_for_attempt(
+            conn, store, projects.stage_row(conn, project['id'], 'requirements'),
+            tool_version=_tool_version(), override=override))
 
 
 def test_the_control_passes_every_declared_gate(conn, store, project, tmp_path):
-    result = _run(conn, store, project, tmp_path, CONTROL)
+    result = _run(conn, store, project, tmp_path)
     rows = gates.results_for_bundle(conn, result['bundle_id'])
     assert sorted((row['gate_def_id'], row['gate_def_version']) for row in rows) == _declared()
     assert {row['status'] for row in rows} == {'pass'}

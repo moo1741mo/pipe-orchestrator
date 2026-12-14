@@ -178,7 +178,8 @@ def latest_project_versions(conn: psycopg.Connection, project_id: str,
     is not served as the artifact's latest output even when it is the newest row.
     """
     sql = """
-        SELECT DISTINCT ON (a.id) v.*, a.logical_name, a.kind, COALESCE(sd.ord, 0) AS stage_ord
+        SELECT DISTINCT ON (a.id) v.*, a.logical_name, a.kind, a.project_id,
+               COALESCE(sd.ord, 0) AS stage_ord
           FROM artifact a
           JOIN artifact_version v ON v.artifact_id = a.id
           JOIN attempt at ON at.id = v.produced_by_attempt_id
