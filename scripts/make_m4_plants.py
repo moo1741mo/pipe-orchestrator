@@ -44,6 +44,11 @@ PLANT_SPECS: dict[str, dict] = {
                              'criteria': ['Given a support agent, when the queue opens, then 20 '
                                           'tickets are listed per page.']}},
     },
+    # A blank retention rule: the field is present and still a string, so the schema is satisfied, and
+    # the PII list is untouched, so only the inventory check can fire.
+    'g1_07_no_retention': {
+        'set': {'path': ['entities', 0, 'retention'], 'value': ''},
+    },
     'g1_04_vague_nfr': {
         'set': {'path': ['nfrs', 'p95_latency_ms'], 'value': 'responsive enough'},
     },

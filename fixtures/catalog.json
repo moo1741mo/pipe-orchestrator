@@ -771,11 +771,21 @@
     {
       "blocking": true,
       "blocking_raw": "Yes",
+      "command": [
+        "/usr/bin/python3",
+        "-I",
+        "-B",
+        "/work/gates/g1_07_data_inventory.py",
+        "--prd",
+        "/work/prd.json"
+      ],
       "id": "G1-07",
       "name": "Data inventory",
+      "parser": "json",
       "rule": "Every entity has a PII class and a retention rule",
       "stage_key": "requirements",
-      "version": 1
+      "version": 2,
+      "version_reason": "M4: the placeholder is replaced by the real producer. v1 carried no command; v2 names the sandboxed producer that refuses an entity with no PII class stated and an entity with no retention rule."
     },
     {
       "blocking": true,

@@ -50,6 +50,10 @@ CASES = {
                     PLANTS / 'clean/prd.json', []),
     'g1-06-plant': ('gates/g1_06_role_coverage.py', ['--prd', '/work/prd.json'],
                     PLANTS / 'g1_06_unknown_role/prd.json', []),
+    'g1-07-clean': ('gates/g1_07_data_inventory.py', ['--prd', '/work/prd.json'],
+                    PLANTS / 'clean/prd.json', []),
+    'g1-07-plant': ('gates/g1_07_data_inventory.py', ['--prd', '/work/prd.json'],
+                    PLANTS / 'g1_07_no_retention/prd.json', []),
 }
 
 
