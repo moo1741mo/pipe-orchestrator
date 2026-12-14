@@ -151,6 +151,6 @@ def scope_receipt(conn: psycopg.Connection) -> dict[str, object]:
                       f'placeholders. No ordinary project can be certified on the strength of this record.'),
             'gate_definition_count': count, 'implemented_count': implemented,
             'excluded_placeholder_count': count - implemented, 'excluded_requirements_count': requirements,
-            'implemented_gate_ids': sorted(g_['id'] for gates_ in by_stage.values() for g_ in gates_
-                                           if g_['implemented']),
+            'implemented_gate_ids': sorted(str(g_['id']) for gates_ in by_stage.values()
+                                           for g_ in gates_ if g_['implemented']),
             'placeholders_by_stage': by_stage}

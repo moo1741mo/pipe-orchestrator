@@ -10,11 +10,12 @@ from __future__ import annotations
 
 import json
 from collections.abc import Mapping
+from typing import Any
 
 from . import live_gates, paths
 
 
-def declared_gates(stage_key: str) -> list[dict]:
+def declared_gates(stage_key: str) -> list[dict[str, Any]]:
     """The catalogue's implemented gates for a stage, in catalogue order."""
     catalog = json.loads((paths.fixtures_dir() / 'catalog.json').read_text(encoding='utf-8'))
     return [gate for gate in catalog['gates']
