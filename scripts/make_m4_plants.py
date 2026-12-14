@@ -49,6 +49,11 @@ PLANT_SPECS: dict[str, dict] = {
     'g1_07_no_retention': {
         'set': {'path': ['entities', 0, 'retention'], 'value': ''},
     },
+    # A pair the registry has never certified, made of two packs that are both `coming_soon`: the
+    # stack section stays schema-valid, so the only component that can fire is the stack rule.
+    'g1_08_unavailable_stack': {
+        'set': {'path': ['stack'], 'value': {'frontend': 'frontend-vue', 'backend': 'backend-php'}},
+    },
     'g1_04_vague_nfr': {
         'set': {'path': ['nfrs', 'p95_latency_ms'], 'value': 'responsive enough'},
     },

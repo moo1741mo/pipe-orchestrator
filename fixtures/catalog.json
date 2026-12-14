@@ -790,11 +790,23 @@
     {
       "blocking": true,
       "blocking_raw": "Yes",
+      "command": [
+        "/usr/bin/python3",
+        "-I",
+        "-B",
+        "/work/gates/g1_08_req_stack.py",
+        "--prd",
+        "/work/prd.json",
+        "--registry",
+        "/work/fixtures/registry.json"
+      ],
       "id": "G1-08",
       "name": "REQ-STACK",
+      "parser": "json",
       "rule": "The chosen pair exists in pack_pair and both packs are available",
       "stage_key": "requirements",
-      "version": 1
+      "version": 2,
+      "version_reason": "M4: the placeholder is replaced by the real producer. v1 carried no command; v2 names the sandboxed producer that applies the intake rule to the PRD stack: each pack exists, has the right kind, is available, and the pair is certified."
     },
     {
       "blocking": true,
