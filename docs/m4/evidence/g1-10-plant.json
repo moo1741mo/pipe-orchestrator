@@ -1,0 +1,15 @@
+{
+  "argv": [
+    "/usr/bin/python3",
+    "-I",
+    "-B",
+    "/work/gates/g1_10_standard_requirements.py",
+    "--prd",
+    "/work/prd.json"
+  ],
+  "producer_exit_code": 0,
+  "stderr": "",
+  "stdout": "{\n  \"findings\": [\n    {\n      \"location\": \"prd.json#\",\n      \"message\": \"no story and no non-goal addresses deletion or export: the requirement is \\\"deletion and export\\\", and a PRD that is silent about it has forgotten it rather than decided against it\",\n      \"rule_id\": \"G1-10\",\n      \"severity\": \"blocker\"\n    }\n  ]\n}\n",
+  "stdout_bytes": 322,
+  "timed_out": false
+}

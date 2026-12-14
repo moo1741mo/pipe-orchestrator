@@ -830,11 +830,21 @@
     {
       "blocking": true,
       "blocking_raw": "Yes",
+      "command": [
+        "/usr/bin/python3",
+        "-I",
+        "-B",
+        "/work/gates/g1_10_standard_requirements.py",
+        "--prd",
+        "/work/prd.json"
+      ],
       "id": "G1-10",
       "name": "Standard requirements",
+      "parser": "json",
       "rule": "Authentication, audit trail, deletion and export, error handling, notifications each present as a story or an explicit non-goal",
       "stage_key": "requirements",
-      "version": 1
+      "version": 2,
+      "version_reason": "M4: the placeholder is replaced by the real producer. v1 carried no command; v2 names the sandboxed producer that requires auth, audit trail, deletion and export, error handling and notifications each to be named in a story or an explicit non-goal."
     },
     {
       "blocking": true,

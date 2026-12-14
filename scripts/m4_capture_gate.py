@@ -64,6 +64,10 @@ CASES = {
                     PLANTS / 'clean/prd.json', []),
     'g1-09-plant': ('gates/g1_09_feasibility_decisions.py', ['--prd', '/work/prd.json'],
                     PLANTS / 'g1_09_undecided_flag/prd.json', []),
+    'g1-10-clean': ('gates/g1_10_standard_requirements.py', ['--prd', '/work/prd.json'],
+                    PLANTS / 'clean/prd.json', []),
+    'g1-10-plant': ('gates/g1_10_standard_requirements.py', ['--prd', '/work/prd.json'],
+                    PLANTS / 'g1_10_no_deletion/prd.json', []),
 }
 
 

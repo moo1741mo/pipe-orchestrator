@@ -59,6 +59,11 @@ PLANT_SPECS: dict[str, dict] = {
     'g1_09_undecided_flag': {
         'set': {'path': ['feasibility', 0, 'decision'], 'value': ''},
     },
+    # The deletion-and-export non-goal dropped: every other standard requirement keeps its coverage,
+    # so the only finding is the one for the requirement that went missing.
+    'g1_10_no_deletion': {
+        'drop': {'path': ['non_goals'], 'matching': 'deletion'},
+    },
     'g1_04_vague_nfr': {
         'set': {'path': ['nfrs', 'p95_latency_ms'], 'value': 'responsive enough'},
     },
@@ -89,6 +94,17 @@ def derive(control: dict, spec: dict) -> dict:
         mutation = spec['set']
         node, last = _at(document, mutation['path'])
         node[last] = mutation['value']  # type: ignore[index]
+        return document
+    if 'drop' in spec:
+        mutation = spec['drop']
+        node, last = _at(document, mutation['path'])
+        items = node[last]  # type: ignore[index]
+        kept = [item for item in items
+                if not (isinstance(item, str) and mutation['matching'] in item)]
+        if len(kept) == len(items):
+            raise SystemExit(f'{CONTROL}: cannot drop an item matching {mutation["matching"]!r} from '
+                             f'{mutation["path"]}, no item contains it')
+        node[last] = kept  # type: ignore[index]
         return document
     if 'append' in spec:
         mutation = spec['append']

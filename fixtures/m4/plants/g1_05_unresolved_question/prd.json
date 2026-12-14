@@ -63,7 +63,12 @@
   "non_goals": [
     "No mobile application in release 1.",
     "No payment processing; totals are recorded, not charged.",
-    "No multi-currency in release 1."
+    "No multi-currency in release 1.",
+    "No single sign-on in release 1; accounts sign in with email and password.",
+    "No separate audit log in release 1; the order status history is the audit trail.",
+    "No self-service account deletion or data export in release 1; support handles both on request.",
+    "No custom error pages in release 1; a rejected request returns a typed error with a message.",
+    "No email or push notifications in release 1."
   ],
   "open_questions": [
     {
