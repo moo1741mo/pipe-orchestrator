@@ -10,6 +10,7 @@
     "/work/schemas/prd.schema.json"
   ],
   "producer_exit_code": 65,
+  "producer_started": "started",
   "stderr": "G1-01: input is not valid JSON: Expecting value at line 1 column 12\n",
   "stdout": "",
   "stdout_bytes": 0,

@@ -10,6 +10,7 @@
     "/work/prd.json"
   ],
   "producer_exit_code": 0,
+  "producer_started": "started",
   "stderr": "",
   "stdout": "{\n  \"critic\": {\n    \"checks_ran\": [\n      \"prd.contradictions\"\n    ],\n    \"model_id\": \"stub-critic-v1\",\n    \"report_sha256\": \"9f18901aeb5be9e204c290a8e2afe7e0d22e468eda9e65d80273fa1b2ca8ae0d\"\n  },\n  \"findings\": [\n    {\n      \"location\": \"critic_report.json#/defects/0\",\n      \"message\": \"blocker C1 citing S1, S2: S1 says the export is immediate and S2 says it is batched (required fix: state which one holds)\",\n      \"rule_id\": \"G1-11\",\n      \"severity\": \"blocker\"\n    }\n  ],\n  \"gate_gap_suggestions\": [],\n  \"reported_not_blocking\": [],\n  \"unverifiable_items\": []\n}\n",
   "stdout_bytes": 567,

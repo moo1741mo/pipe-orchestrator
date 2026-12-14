@@ -8,6 +8,7 @@
     "/work/design"
   ],
   "producer_exit_code": 0,
+  "producer_started": "started",
   "stderr": "G2-02: 9 file(s) linted, 0 finding(s)\n",
   "stdout": "{\n  \"findings\": [],\n  \"linted\": [\n    \"alert.html\",\n    \"banner.html\",\n    \"button-primary.html\",\n    \"button-secondary.html\",\n    \"card.html\",\n    \"form-field.html\",\n    \"table.html\",\n    \"order-create.html\",\n    \"orders-list.html\"\n  ]\n}\n",
   "stdout_bytes": 239,

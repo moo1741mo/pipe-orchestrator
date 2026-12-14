@@ -10,6 +10,7 @@
     "/work/prd.json"
   ],
   "producer_exit_code": 0,
+  "producer_started": "started",
   "stderr": "",
   "stdout": "{\n  \"critic\": {\n    \"checks_ran\": [\n      \"prd.contradictions\",\n      \"prd.evidence\"\n    ],\n    \"model_id\": \"stub-critic-v1\",\n    \"report_sha256\": \"40196106e730e293c6a654f1f7afb2cb8f5e765e0a1a31e81f0469337d49eac0\"\n  },\n  \"findings\": [],\n  \"gate_gap_suggestions\": [],\n  \"reported_not_blocking\": [],\n  \"unverifiable_items\": []\n}\n",
   "stdout_bytes": 327,

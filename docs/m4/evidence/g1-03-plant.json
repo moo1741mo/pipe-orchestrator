@@ -8,6 +8,7 @@
     "/work/prd.json"
   ],
   "producer_exit_code": 0,
+  "producer_started": "started",
   "stderr": "",
   "stdout": "{\n  \"findings\": [\n    {\n      \"location\": \"prd.json#/stories/1/criteria/0\",\n      \"message\": \"the banned term 'user-friendly' is unquantified: no number appears in 'Given an operator, when the list opens, then the interface is user-friendly.'\",\n      \"rule_id\": \"G1-03\",\n      \"severity\": \"blocker\"\n    }\n  ]\n}\n",
   "stdout_bytes": 311,

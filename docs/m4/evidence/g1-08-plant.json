@@ -10,6 +10,7 @@
     "/work/fixtures/registry.json"
   ],
   "producer_exit_code": 0,
+  "producer_started": "started",
   "stderr": "",
   "stdout": "{\n  \"findings\": [\n    {\n      \"location\": \"prd.json#/stack/frontend\",\n      \"message\": \"frontend pack 'frontend-vue' is coming_soon, not available, so the intake would refuse the pair\",\n      \"rule_id\": \"G1-08\",\n      \"severity\": \"blocker\"\n    },\n    {\n      \"location\": \"prd.json#/stack/backend\",\n      \"message\": \"backend pack 'backend-php' is coming_soon, not available, so the intake would refuse the pair\",\n      \"rule_id\": \"G1-08\",\n      \"severity\": \"blocker\"\n    },\n    {\n      \"location\": \"prd.json#/stack\",\n      \"message\": \"the pair frontend-vue + backend-php is not a certified pair in the registry, so nothing has built them together\",\n      \"rule_id\": \"G1-08\",\n      \"severity\": \"blocker\"\n    }\n  ]\n}\n",
   "stdout_bytes": 714,

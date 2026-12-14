@@ -10,6 +10,7 @@
     "/work/prd.json"
   ],
   "producer_exit_code": 65,
+  "producer_started": "started",
   "stderr": "G1-11: defect C1 cites S9, which is not a story in the PRD (S1, S2); that is an error about the report rather than a finding about the PRD\n",
   "stdout": "",
   "stdout_bytes": 0,

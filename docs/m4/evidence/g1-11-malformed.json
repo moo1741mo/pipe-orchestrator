@@ -10,6 +10,7 @@
     "/work/prd.json"
   ],
   "producer_exit_code": 65,
+  "producer_started": "started",
   "stderr": "G1-11: the critic report does not validate against A.2s shape: defect #0 has severity 'catastrophic', which is not one of blocker, major, minor\n",
   "stdout": "",
   "stdout_bytes": 0,

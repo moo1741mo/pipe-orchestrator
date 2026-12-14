@@ -8,6 +8,7 @@
     "/work/prd.json"
   ],
   "producer_exit_code": 0,
+  "producer_started": "started",
   "stderr": "",
   "stdout": "{\n  \"findings\": [\n    {\n      \"location\": \"prd.json#/open_questions/0/answer\",\n      \"message\": \"open question Q1 is unresolved: it has no answer, so the PRD is not ready to build against\",\n      \"rule_id\": \"G1-05\",\n      \"severity\": \"blocker\"\n    }\n  ]\n}\n",
   "stdout_bytes": 256,

@@ -10,6 +10,7 @@
     "/work/schemas/prd.schema.json"
   ],
   "producer_exit_code": 0,
+  "producer_started": "started",
   "stderr": "",
   "stdout": "{\n  \"findings\": []\n}\n",
   "stdout_bytes": 21,

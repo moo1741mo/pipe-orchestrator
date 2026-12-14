@@ -156,10 +156,34 @@ def run(producer: str, extra: list[str], prd: bytes, repo_files: list[str],
             (workspace / relative).parent.mkdir(parents=True, exist_ok=True)
             (workspace / relative).write_bytes(content)
         argv = ['/usr/bin/python3', '-I', '-B', f'/work/{producer}', *extra]
-        result = gate_sandbox.run(argv, workspace)
-        return {'argv': argv, 'producer_exit_code': result.exit_code, 'timed_out': result.timed_out,
+        try:
+            result = gate_sandbox.run(argv, workspace)
+        except gate_sandbox.SandboxUnavailable as exc:
+            # A sandbox that never started is recorded as exactly that, and write_record refuses it, so the
+            # failure lands at write time rather than being read as a producer result later.
+            return {'argv': argv, 'producer_started': 'sandbox-failed', 'producer_exit_code': None,
+                    'timed_out': False, 'stdout': '', 'stdout_bytes': 0, 'stderr': str(exc)}
+        return {'argv': argv, 'producer_started': result.start,
+                'producer_exit_code': result.exit_code, 'timed_out': result.timed_out,
                 'stdout': result.stdout, 'stdout_bytes': len(result.stdout.encode()),
                 'stderr': result.stderr}
+
+
+def write_record(out_dir: Path, name: str, record: dict) -> Path:
+    """Write one capture, refusing anything whose producer did not actually start.
+
+    Thirty-one records in this directory were captures of bwrap failing to create a namespace, filed as
+    producer evidence because exit 1 from a tool that never launched looks exactly like exit 1 from a tool
+    that ran and failed. The launch marker is what tells them apart, and this is where it is enforced.
+    """
+    if record.get('producer_started') != 'started':
+        raise RuntimeError(
+            f'{name}: the producer never started ({record.get("producer_started")}); '
+            f'{record.get("stderr", "")!r} is a sandbox failure, not producer evidence')
+    out_dir.mkdir(parents=True, exist_ok=True)
+    path = out_dir / f'{name}.json'
+    path.write_text(json.dumps(record, indent=2, sort_keys=True) + '\n', encoding='utf-8')
+    return path
 
 
 def main() -> None:
@@ -168,8 +192,7 @@ def main() -> None:
         producer, extra, prd, repo_files = case[:4]
         input_name = case[4] if len(case) > 4 else 'prd.json'
         record = run(producer, extra, prd.read_bytes(), repo_files, input_name)
-        (OUT / f'{name}.json').write_text(json.dumps(record, indent=2, sort_keys=True) + '\n',
-                                         encoding='utf-8')
+        write_record(OUT, name, record)
         print(name, 'producer exit', record['producer_exit_code'],
               'stdout bytes', record['stdout_bytes'])
     g1_11 = ['--report', '/work/critic_report.json', '--prd', '/work/prd.json']
@@ -192,15 +215,13 @@ def main() -> None:
     for name, report in g1_11_cases.items():
         record = run('gates/g1_11_critic_report.py', g1_11, clean_prd, [],
                      also={'critic_report.json': report})
-        (OUT / f'{name}.json').write_text(json.dumps(record, indent=2, sort_keys=True) + '\n',
-                                         encoding='utf-8')
+        write_record(OUT, name, record)
         print(name, 'producer exit', record['producer_exit_code'],
               'stdout bytes', record['stdout_bytes'])
     malformed = run('gates/g1_01_prd_schema.py',
                     ['--prd', '/work/prd.json', '--schema', '/work/schemas/prd.schema.json'],
                     b'{"roles": [', ['schemas/prd.schema.json'])
-    (OUT / 'g1-01-malformed.json').write_text(json.dumps(malformed, indent=2, sort_keys=True) + '\n',
-                                             encoding='utf-8')
+    write_record(OUT, 'g1-01-malformed', malformed)
     print('g1-01-malformed producer exit', malformed['producer_exit_code'],
           'stdout bytes', malformed['stdout_bytes'])
 

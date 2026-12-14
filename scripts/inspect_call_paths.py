@@ -64,6 +64,8 @@ TEST_FILES: frozenset[str] = frozenset({
     "tests/test_m4_g1_08_live.py",
     "tests/test_m4_g1_09_live.py",
     "tests/test_m4_g1_10_live.py",
+    "tests/test_m4_g1_11_live.py",
+    "tests/test_m4_capture_records.py",
     "tests/test_m4_design_tokens.py",
     "tests/test_m4_design_components.py",
     "tests/test_m4_g2_03_live.py",
@@ -742,7 +744,10 @@ def browser_worker_shape(sources: dict[str, str]) -> tuple[bool, str]:
 _SANDBOX_PATH = "src/pipe/gate_sandbox.py"
 # Exact reviewed AST, not an exemption by filename. Any change to executable source or
 # launch construction requires reviewing the boundary again. Line and comment edits are free.
-_SANDBOX_REVIEWED_AST = "785ad7f956f8bc2de05bd28dd763c90a57cc53612ce1b3a98061da86ee32e491"
+# Re-pinned when the launcher gained the launch marker: the sandbox writes /marker/started before it
+# execs the tool, so a namespace that never started cannot be filed as a producer result. Any change to
+# src/pipe/gate_sandbox.py still trips this clause, which is the point.
+_SANDBOX_REVIEWED_AST = "94c430755aeaaf46213a463e50c2d868eee4d8b03dcac2fb364bbb034b071f25"
 
 
 def sandbox_worker_shape(sources: dict[str, str]) -> tuple[bool, str]:
