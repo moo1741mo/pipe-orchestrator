@@ -19,6 +19,10 @@ CONTROL = DESIGN / 'clean'
 PLANT_SPECS: dict[str, dict] = {
     # The G2-02 plant: one screen with a hard-coded colour in a style attribute, which is exactly the
     # defect the row names. The token mutation below is the G2-03 plant.
+    # The G2-07 plant: the orders screen stops rendering its error state while the manifest still
+    # declares it, which is the "declared but not rendered" defect the row names.
+    'screen_no_error': {'screen_drop': {'screen': 'orders-list',
+                                        'matching': 'data-screen-state="error"'}},
     'token_literal': {'screen_insert': {'screen': 'orders-list',
                                         'needle': '<h1 class="page-title">Orders</h1>',
                                         'value': '<style>.page-title { color: #1a73e8; }</style>\n    '
@@ -27,6 +31,23 @@ PLANT_SPECS: dict[str, dict] = {
     # G2-03. Nothing else changes, so the only pair below threshold is the one this mutation makes.
     'contrast_below': {'set': {'path': ['colors', 'text.secondary'], 'value': '#929292'}},
 }
+
+
+def _copy_screens(target: Path) -> None:
+    """Every plant ships the whole screens directory, so the only difference is the named mutation."""
+    destination = target / 'screens'
+    destination.mkdir(parents=True, exist_ok=True)
+    for source in sorted((ROOT / 'design/screens').glob('*.html')):
+        (destination / source.name).write_bytes(source.read_bytes())
+
+
+def derive_screen_drop(spec: dict) -> str:
+    screen = ROOT / 'design/screens' / f'{spec["screen_drop"]["screen"]}.html'
+    lines = screen.read_text(encoding='utf-8').splitlines(keepends=True)
+    kept = [line for line in lines if spec['screen_drop']['matching'] not in line]
+    if len(kept) == len(lines):
+        raise SystemExit(f'{screen}: nothing matched {spec["screen_drop"]["matching"]!r} to drop')
+    return ''.join(kept)
 
 
 def derive_screen(spec: dict) -> str:
@@ -58,9 +79,15 @@ def main() -> None:
     for plant, spec in PLANT_SPECS.items():
         target = DESIGN / plant
         target.mkdir(parents=True, exist_ok=True)
+        if 'screen_drop' in spec:
+            screen = spec['screen_drop']['screen']
+            _copy_screens(target)
+            (target / 'screens' / f'{screen}.html').write_text(derive_screen_drop(spec), encoding='utf-8')
+            print(f'wrote {target / "screens" / (screen + ".html")} from design/screens ({spec})')
+            continue
         if 'screen_insert' in spec:
             screen = spec['screen_insert']['screen']
-            (target / 'screens').mkdir(parents=True, exist_ok=True)
+            _copy_screens(target)
             (target / 'screens' / f'{screen}.html').write_text(derive_screen(spec), encoding='utf-8')
             print(f'wrote {target / "screens" / (screen + ".html")} from design/screens ({spec})')
             continue

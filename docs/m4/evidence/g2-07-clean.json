@@ -1,0 +1,17 @@
+{
+  "argv": [
+    "/usr/bin/python3",
+    "-I",
+    "-B",
+    "/work/gates/g2_07_state_manifest.py",
+    "--screens",
+    "/work/design/screens.json",
+    "--root",
+    "/work/design/screens"
+  ],
+  "producer_exit_code": 0,
+  "stderr": "",
+  "stdout": "{\n  \"findings\": [],\n  \"screens\": [\n    \"orders-list\",\n    \"order-create\"\n  ]\n}\n",
+  "stdout_bytes": 79,
+  "timed_out": false
+}

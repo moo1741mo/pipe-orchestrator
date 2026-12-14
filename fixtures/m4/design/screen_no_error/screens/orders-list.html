@@ -1,0 +1,32 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <title>Orders</title>
+  <link rel="stylesheet" href="../app.css">
+</head>
+<body>
+  <main class="page">
+    <header class="page-header"><h1 class="page-title">Orders</h1></header>
+  <section class="screen-state" data-screen-state="loading">
+    <p class="screen-state-label">loading</p>
+    <table class="table" data-state="loading" aria-busy="true"><caption class="table-caption">Orders</caption><tbody><tr><td>Loading orders…</td></tr></tbody></table>
+  </section>
+  <section class="screen-state" data-screen-state="empty">
+    <p class="screen-state-label">empty</p>
+    <table class="table" data-state="empty"><caption class="table-caption">Orders</caption><tbody><tr><td>No orders yet.</td></tr></tbody></table>
+  </section>
+    <p class="screen-state-label">error</p>
+    <div class="alert alert-danger" role="alert" data-state="danger">Orders could not be loaded. Try again.</div>
+  </section>
+  <section class="screen-state" data-screen-state="success">
+    <p class="screen-state-label">success</p>
+    <table class="table" data-state="default"><caption class="table-caption">Orders</caption><thead><tr><th scope="col">Order</th><th scope="col">Status</th></tr></thead><tbody><tr><td>ORD-1001</td><td>draft</td></tr></tbody></table>
+  </section>
+  <section class="screen-state" data-screen-state="forbidden">
+    <p class="screen-state-label">forbidden</p>
+    <div class="alert alert-warning" role="status" data-state="warning">Your role cannot list orders for this tenant.</div>
+  </section>
+  </main>
+</body>
+</html>

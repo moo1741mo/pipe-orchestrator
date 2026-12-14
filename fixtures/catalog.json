@@ -934,11 +934,23 @@
     {
       "blocking": true,
       "blocking_raw": "Yes",
+      "command": [
+        "/usr/bin/python3",
+        "-I",
+        "-B",
+        "/work/gates/g2_07_state_manifest.py",
+        "--screens",
+        "/work/design/screens.json",
+        "--root",
+        "/work/design/screens"
+      ],
       "id": "G2-07",
       "name": "State manifest",
+      "parser": "json",
       "rule": "Every screen declares and renders empty, loading, error, success and forbidden where applicable",
       "stage_key": "design",
-      "version": 1
+      "version": 2,
+      "version_reason": "M4: the placeholder is replaced by the real producer. v1 carried no command; v2 names the sandboxed producer that requires every declared screen state to be rendered, every rendered state to be declared, and the required states to be present by a stated rule rather than by taste: error and success always, empty and loading on a list surface, forbidden on a role-gated screen."
     },
     {
       "blocking": true,

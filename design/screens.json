@@ -8,6 +8,7 @@
       "requirements": [
         "S2"
       ],
+      "role_gated": true,
       "states": [
         "loading",
         "empty",
