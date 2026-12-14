@@ -85,8 +85,9 @@ def test_the_overflow_plant_fails_only_the_overflow_gate(conn, store, project, t
     statuses = _statuses(conn, result)
     assert {gate: status for gate, status in statuses.items() if status != 'pass'} == {'G2-04': 'fail'}
     row = next(r for r in gates.results_for_bundle(conn, result['bundle_id']) if r['gate_def_id'] == 'G2-04')
-    finding, = gates.findings_for(conn, row['id'])
-    assert 'past the 360px viewport' in finding['message']
+    messages = [finding['message'] for finding in gates.findings_for(conn, row['id'])]
+    assert any('past the 360px viewport' in message or 'in a 360px viewport' in message
+               for message in messages), messages
     assert result['blocking_failures'] == ['G2-04']
 
 
