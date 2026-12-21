@@ -3,12 +3,12 @@ pg_dump: detail: artifact_version
 pg_dump: hint: You might not be able to restore the dump without using --disable-triggers or temporarily dropping the constraints.
 pg_dump: hint: Consider using a full dump instead of a --data-only dump to avoid this problem.
 {
-  "commit": "18da7de3d00e052f91e5458b88bcec285a20fcfa",
+  "commit": "f6684392ddcb731fa6dbe920a50391a86a5b0083",
   "file": "m2-row-state.sql",
   "rows": 188,
-  "run_id": "50572813976",
+  "run_id": "50718652190",
   "schema_version": 2,
-  "sql_sha256": "6099771f94f87ed2562be745decbf31e41022a554a6b28248e9526901ef51a5d",
+  "sql_sha256": "ebed3bcb56f54163dbe865c5595d8e07f267dd8039ba03afb3f2fc55748fa4b5",
   "table_fingerprints": {
     "artifact": {
       "rows": 3,
@@ -16,15 +16,15 @@ pg_dump: hint: Consider using a full dump instead of a --data-only dump to avoid
     },
     "artifact_version": {
       "rows": 6,
-      "sha256": "89f9c231a70149e16412749736ac4d0b15e36b8c29a0df738ca096be9d903c31"
+      "sha256": "d0c5ad8e5b8052fd8eeebec8332f27a586fc25976e25724278d838f3be3bbf2b"
     },
     "attempt": {
       "rows": 3,
-      "sha256": "939a7cdf3b0b96bef227b7e423979fff3dd63bf95ee847d9ce267bc152971062"
+      "sha256": "bc3e217e8f2f30cea540808d098820ec162e9ff1750f261db2c95e94b3fc5548"
     },
     "event_log": {
       "rows": 13,
-      "sha256": "022870bb6c125ee250ed34bb422b783a81f97f0508480810748554834afbe094"
+      "sha256": "6ce7e8f94ff0fef7600f769c40520b3632b10d619b5db8741786b2995d915be2"
     },
     "gate_def": {
       "rows": 95,
@@ -44,7 +44,7 @@ pg_dump: hint: Consider using a full dump instead of a --data-only dump to avoid
     },
     "project": {
       "rows": 1,
-      "sha256": "8164cf2572f707836eea1050873b279f228aa2ec221a7545e604485be35789bc"
+      "sha256": "069a3d2ea12aafec5e63ffaf88d417f83ab76e5131c9841e3f8e7146eb7ca203"
     },
     "provider": {
       "rows": 5,
@@ -52,11 +52,11 @@ pg_dump: hint: Consider using a full dump instead of a --data-only dump to avoid
     },
     "provider_terms": {
       "rows": 5,
-      "sha256": "ed940cc5fa6da45847585cd5343e58d5d8a4b7c6b67e2638648ac8a37ddac2ff"
+      "sha256": "7676ebb6d48df6667d2da3c6703ac0dce48656e2dd3136843d1c00be6924b247"
     },
     "quota_state": {
       "rows": 1,
-      "sha256": "27114c62276166bb382ac577a02f99903cbbdc8b48fd141d27193bbd613dd6a3"
+      "sha256": "b70848893fff4ab5cc706fcd14ab7bf399156bd8a9f50842664e846680f992ca"
     },
     "quota_tolerance": {
       "rows": 3,
@@ -64,11 +64,11 @@ pg_dump: hint: Consider using a full dump instead of a --data-only dump to avoid
     },
     "routing_decision": {
       "rows": 3,
-      "sha256": "36941315727882ff7499fa9f7fe3dc11ccc45cc0973a94e0c1a69f49e495296f"
+      "sha256": "92b2533cf2a227d7fb1de08b82f40a142b743733eb613fa5e27d689af21ef3c5"
     },
     "stage": {
       "rows": 9,
-      "sha256": "4adc60b17604c07317f3ec7f41a495f3aaaa0e5271d2f40a0d2e0e5693c91e52"
+      "sha256": "fd15406d13c6cf6e10882b48f25335baca5fc61a1fe17f676cd8910d0408f68d"
     },
     "stage_def": {
       "rows": 9,
