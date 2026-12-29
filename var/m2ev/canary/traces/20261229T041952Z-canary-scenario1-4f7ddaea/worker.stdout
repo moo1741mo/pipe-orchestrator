@@ -1,0 +1,22 @@
+{
+  "attempt": null,
+  "availability": {
+    "candidates": [
+      "canary-free-synthetic",
+      "local-escalation-author",
+      "local-stub",
+      "local-stub-critic"
+    ],
+    "data_class": "confidential",
+    "eligible": [],
+    "outcome": "no_provider_for_data_class"
+  },
+  "error_class": "capacity_unknown",
+  "parked": true,
+  "problems": [
+    "no active enabled provider is allowed for data class confidential"
+  ],
+  "retry_at": null,
+  "stage": "requirements",
+  "state": "waiting_capacity"
+}
