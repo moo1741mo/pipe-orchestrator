@@ -1,10 +1,10 @@
 {
-  "commit": "f4de04bd91375b757804dc50b24d2993ca505d81",
+  "commit": "baa5767dcb7f6788dc7f37b5c07b18a95be3192a",
   "file": "m2-row-state.sql",
   "rows": 188,
-  "run_id": "53079486377",
+  "run_id": "53239021008",
   "schema_version": 2,
-  "sql_sha256": "dce3505a1046bf266ef2e2a0817b602425157af69219d70a4d43478533fcb43a",
+  "sql_sha256": "c4627ea7a2cb4eb53b69024690526516c47902166bbd82cbffb7cf5c2bf770b0",
   "table_fingerprints": {
     "artifact": {
       "rows": 3,
@@ -12,15 +12,15 @@
     },
     "artifact_version": {
       "rows": 6,
-      "sha256": "11226254e4af0c9a5e7a05298c0b2c613036c5d42136c3746e31486bc34e7fce"
+      "sha256": "7ceb9179113c413896fc2f22a64db96fc791c3e3d878fee783c145572502bae8"
     },
     "attempt": {
       "rows": 3,
-      "sha256": "e0e0a38d62b94c2fd502f20a860b2b5b2b1b5f6a8675e396773f60058127c23c"
+      "sha256": "8e585cac4f65b1b1926c008fc2967ecdebe4c54902ff3125779f251620cf9a53"
     },
     "event_log": {
       "rows": 13,
-      "sha256": "b99e32ecb5563ea494d64aa2f7fb1162c34b17ea75c753587eaee2deefed8fc8"
+      "sha256": "de616f888092a3427739f5cb9b52d5d6736c5d0c9406128cce2673bd605f89b0"
     },
     "gate_def": {
       "rows": 95,
@@ -40,7 +40,7 @@
     },
     "project": {
       "rows": 1,
-      "sha256": "cd55eda404f393d4a3deda1c8dfb2d2053fcb5e4fe7a9adf964405b3f6a5feb2"
+      "sha256": "6c9c2a174dfd39364450189dd1aa1f576dca7d67df684ffb6b264c8dabc314f1"
     },
     "provider": {
       "rows": 5,
@@ -48,11 +48,11 @@
     },
     "provider_terms": {
       "rows": 5,
-      "sha256": "d512378098e3680b7adc99ce133813b53680f0a644a93236c53495ec34a9a737"
+      "sha256": "06bc2154fc74e791f92bec490a50963efa1cfedc8d9a877b5ff2bdf17c1e5a62"
     },
     "quota_state": {
       "rows": 1,
-      "sha256": "618823f75bf9315d5de05dff039e33ed08bbbf28e615c18dbc7a09860322b7c1"
+      "sha256": "d092ad2de22208ac94efd06b869da970289e2ea2f3eaa1a38912c5035d4c07d3"
     },
     "quota_tolerance": {
       "rows": 3,
@@ -60,11 +60,11 @@
     },
     "routing_decision": {
       "rows": 3,
-      "sha256": "ad3eacff30bd2a05a602415b17429e5eae3f25bb0a8f125f3cef5b0b70d5af97"
+      "sha256": "3308ad75c21615265dc42eaecbe1b299332fa4ddc175ad93704a749df1ed63e5"
     },
     "stage": {
       "rows": 9,
-      "sha256": "6ab0a281579510b4e81b5bbbf58640dc86bdbd61a64bc350b54568f030aefe74"
+      "sha256": "549e7416de8fc8b9d255feea607a41c089a2d7da148d2bde8ed61ecd75d1a63a"
     },
     "stage_def": {
       "rows": 9,
